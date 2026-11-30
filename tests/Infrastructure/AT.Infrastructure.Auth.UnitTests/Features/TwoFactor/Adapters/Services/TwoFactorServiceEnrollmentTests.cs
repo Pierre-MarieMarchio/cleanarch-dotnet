@@ -222,10 +222,11 @@ public sealed class TwoFactorServiceEnrollmentTests
     public async Task ConfirmSetupAsync_ARightPasswordButAWrongCode_IsRefusedAndEnablesNothing()
     {
         var user = GivenTheAccountExists();
-        await GivenAPendingKeyAsync();
+        string sharedKey = await GivenAPendingKeyAsync();
         _passwordHasher.NextVerification = PasswordVerificationResult.Success;
 
-        var confirmation = await CreateEnrollment().ConfirmSetupAsync(_userId, "correct horse battery", "000000", TestToken);
+        var confirmation = await CreateEnrollment().ConfirmSetupAsync(
+            _userId, "correct horse battery", AuthenticatorCodes.WrongCodeFor(sharedKey), TestToken);
 
         confirmation.Status.ShouldBe(TwoFactorConfirmationStatus.InvalidCode);
         user.TwoFactorEnabled.ShouldBeFalse();

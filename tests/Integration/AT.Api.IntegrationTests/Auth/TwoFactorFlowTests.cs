@@ -42,7 +42,7 @@ public sealed class TwoFactorFlowTests(ApiFixture fixture) : IntegrationTestBase
 
         using var wrongResponse = await loginClient.PostAsJsonAsync(
             $"{AuthRoute}/login/two-factor",
-            new VerifyTwoFactorRequest(challenge.ChallengeToken, "000000"),
+            new VerifyTwoFactorRequest(challenge.ChallengeToken, AuthenticatorCodes.WrongCodeFor(sharedKey)),
             TestToken);
         wrongResponse.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
