@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "openapi-fetch": "0.17.0",
-    "openid-client": "6.9.0"
+    "openid-client": "6.9.1"
   },
   "devDependencies": {
     "@app-template/eslint-config": "workspace:*",
