@@ -186,7 +186,7 @@ public sealed class TwoFactorServiceChallengeTests
         string sharedKey = GivenAnAuthenticatorKey(user);
         var issued = await challenges.IssueChallengeAsync(_userId, TestToken);
 
-        var wrong = await challenges.RedeemChallengeAsync(issued.ChallengeToken, "000000", TestToken);
+        var wrong = await challenges.RedeemChallengeAsync(issued.ChallengeToken, AuthenticatorCodes.WrongCodeFor(sharedKey), TestToken);
         wrong.Status.ShouldBe(TwoFactorRedemptionStatus.InvalidCode);
 
         var right = await challenges.RedeemChallengeAsync(issued.ChallengeToken, AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
@@ -203,7 +203,7 @@ public sealed class TwoFactorServiceChallengeTests
 
         for (int attempt = 1; attempt <= 3; attempt++)
         {
-            var refused = await challenges.RedeemChallengeAsync(issued.ChallengeToken, "000000", TestToken);
+            var refused = await challenges.RedeemChallengeAsync(issued.ChallengeToken, AuthenticatorCodes.WrongCodeFor(sharedKey), TestToken);
 
             refused.Status.ShouldBe(
                 TwoFactorRedemptionStatus.InvalidCode,
@@ -235,7 +235,7 @@ public sealed class TwoFactorServiceChallengeTests
         string sharedKey = GivenAnAuthenticatorKey(user);
         var issued = await challenges.IssueChallengeAsync(_userId, TestToken);
 
-        var wrong = await challenges.RedeemChallengeAsync(issued.ChallengeToken, "000000", TestToken);
+        var wrong = await challenges.RedeemChallengeAsync(issued.ChallengeToken, AuthenticatorCodes.WrongCodeFor(sharedKey), TestToken);
         wrong.Status.ShouldBe(TwoFactorRedemptionStatus.InvalidCode);
 
         _timeProvider.Advance(TimeSpan.FromMinutes(5));
@@ -281,11 +281,11 @@ public sealed class TwoFactorServiceChallengeTests
     {
         var challenges = CreateChallenges(maxChallengeAttempts: 2);
         var user = GivenTheAccountExists();
-        GivenAnAuthenticatorKey(user);
+        string sharedKey = GivenAnAuthenticatorKey(user);
         var issued = await challenges.IssueChallengeAsync(_userId, TestToken);
         GivenTheStoredChallengeEndsWith(string.Empty);
 
-        var wrong = await challenges.RedeemChallengeAsync(issued.ChallengeToken, "000000", TestToken);
+        var wrong = await challenges.RedeemChallengeAsync(issued.ChallengeToken, AuthenticatorCodes.WrongCodeFor(sharedKey), TestToken);
 
         wrong.Status.ShouldBe(TwoFactorRedemptionStatus.InvalidCode);
         _tokens.ShouldHaveSingleItem().Value.Split(':')[^1].ShouldBe(
