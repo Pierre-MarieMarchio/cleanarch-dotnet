@@ -18,7 +18,7 @@ namespace AppTemplate.Api.IntegrationTests.Storage;
 public sealed class ObjectStoreFixture : IAsyncLifetime
 {
     private const string _storeImage =
-        "chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15";
+        "chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9";
 
     private const ushort _s3Port = 9000;
 
