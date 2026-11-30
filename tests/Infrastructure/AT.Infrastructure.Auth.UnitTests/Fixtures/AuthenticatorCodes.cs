@@ -14,10 +14,27 @@ internal static class AuthenticatorCodes
         .GetType("Microsoft.AspNetCore.Identity.Rfc6238AuthenticationService", throwOnError: true)!
         .GetMethod("ComputeTotp", BindingFlags.NonPublic | BindingFlags.Static)!;
 
-    public static string CurrentCodeFor(string base32SharedKey)
+    private const int _timestepsIdentityAcceptsOnEitherSide = 2;
+
+    public static string CurrentCodeFor(string base32SharedKey) => CodeAt(base32SharedKey, CurrentTimestep());
+
+    public static string WrongCodeFor(string base32SharedKey)
+    {
+        ulong now = CurrentTimestep();
+        var accepted = Enumerable.Range(-_timestepsIdentityAcceptsOnEitherSide, (2 * _timestepsIdentityAcceptsOnEitherSide) + 1)
+            .Select(offset => CodeAt(base32SharedKey, (ulong)((long)now + offset)))
+            .ToHashSet();
+
+        return Enumerable.Range(0, accepted.Count + 1)
+            .Select(candidate => candidate.ToString("D6", CultureInfo.InvariantCulture))
+            .First(candidate => !accepted.Contains(candidate));
+    }
+
+    private static ulong CurrentTimestep() => (ulong)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
+
+    private static string CodeAt(string base32SharedKey, ulong timestep)
     {
         byte[] key = (byte[])_fromBase32.Invoke(null, [base32SharedKey])!;
-        ulong timestep = (ulong)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
         int code = (int)_computeTotp.Invoke(null, [key, timestep, null])!;
 
         return code.ToString("D6", CultureInfo.InvariantCulture);
