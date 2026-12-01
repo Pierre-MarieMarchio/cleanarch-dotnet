@@ -1,4 +1,7 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
+﻿//#if (accessKeys)
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
+//#endif
+using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
 using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.LockAccount;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
@@ -112,7 +115,16 @@ public sealed class LockAccountTests
         _administration.LockAsync(_targetId, Arg.Any<CancellationToken>()).Returns(outcome);
 
     private ValidatedHandler<LockAccountCommand, Result> UseCaseFor(ICurrentUser currentUser) =>
-        new(new LockAccountCommandHandler(_administration, _sessionTokens, _securityEventLog, currentUser).Handle, new LockAccountCommandValidator());
+        new(
+            new LockAccountCommandHandler(
+                _administration,
+                _sessionTokens,
+                //#if (accessKeys)
+                Substitute.For<IAccessKeysService>(),
+                //#endif
+                _securityEventLog,
+                currentUser).Handle,
+            new LockAccountCommandValidator());
 
     private ValidatedHandler<LockAccountCommand, Result> UseCase() => UseCaseFor(StubCurrentUser.WithId(_callerId));
 }

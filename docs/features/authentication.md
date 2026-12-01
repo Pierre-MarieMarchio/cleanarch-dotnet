@@ -195,12 +195,23 @@ the sign-in rule.
 
 An access key stands for its owner where a token cannot be refreshed: at this project's MCP server,
 whose clients keep one credential for weeks. `POST /api/v1/auth/access-keys`
-creates one from a name, its scopes (`read`, `write` or both) and an optional expiry, and
+creates one from a name, its scopes (`read`, `write` or both) and an expiry, and
 [re-authenticates](#re-authentication) the caller. The response carries the key, `ak_` and
 43 characters, once: only its SHA-256 hash is stored. `GET /api/v1/auth/access-keys` lists the
-live keys with their first characters and when each was last used, to the minute;
-`DELETE /api/v1/auth/access-keys/{accessKeyId}` revokes one. An account holds at most 25 live keys;
-a password change leaves them alive, a lockout refuses them and deleting the account deletes them.
+live keys with their first characters, their expiry and when each was last used, to the minute;
+`DELETE /api/v1/auth/access-keys/{accessKeyId}` revokes one. An account holds at most 25 live keys.
+
+Every key expires. `AccessKeys:MaximumLifetimeInDays`, 90 days by default, bounds the expiry: a
+request without one gets the maximum, and one beyond it answers `400` `request.validationFailed` on
+`expiresAt`. A key stored without an expiry expires at its creation plus the maximum: the
+authentication and the list read it so, and the row needs no migration.
+
+A password reset and an administrator's lock revoke every key of the account, as they end its
+sessions: both take the account back from whoever held it, and a key minted by a thief would
+otherwise outlive the recovery. A password change, a role change, an administrator's two-factor
+reset and a confirmed address change keep the keys, since the holder stays the same. A lockout
+refuses them while it lasts, and deleting the account deletes them. `AccessKeyManagementTests`
+holds the bound, the revocations and the role change that keeps a key.
 
 This API never accepts an access key: its bearer scheme reads JWTs only. The MCP server validates
 the key by sending `AuthenticateAccessKeyCommand` and acts as its owner. A malformed, unknown,

@@ -76,6 +76,7 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   add:
 
   ```csharp
+  using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeyGrants;
   using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
   ```
 
@@ -114,6 +115,7 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 
   ```csharp
           services.AddScoped<IAccessKeysService, AccessKeysService>();
+          services.AddScoped<IAccessKeyGrants, AccessKeyGrantsService>();
   ```
 
 - in `src/Infrastructure/AT.Infrastructure.Auth/Common/Contexts/AuthDbContext.cs`, before the line:
@@ -225,6 +227,147 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
       private static partial void LogAccessKeyRevoked(ILogger logger, Guid? userId);
   ```
 
+- in `src/Application/AT.Application.Auth/AppTemplate.Application.Auth.csproj`, after the line:
+
+  ```xml
+      <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  ```
+
+  add:
+
+  ```xml
+      <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  ```
+
+- in `src/Application/AT.Application.Auth/ApplicationAuthModule.cs`, before the line:
+
+  ```csharp
+  using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+  ```
+
+  add:
+
+  ```csharp
+  using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
+  ```
+
+- in `src/Application/AT.Application.Auth/ApplicationAuthModule.cs`, after the line:
+
+  ```csharp
+  using Microsoft.Extensions.DependencyInjection;
+  ```
+
+  add:
+
+  ```csharp
+  using Microsoft.Extensions.DependencyInjection.Extensions;
+  using Microsoft.Extensions.Options;
+  ```
+
+- in `src/Application/AT.Application.Auth/ApplicationAuthModule.cs`, after the line:
+
+  ```csharp
+          services.AddScoped<ReAuthenticationPolicy>();
+  ```
+
+  add:
+
+  ```csharp
+
+          services.AddOptions<AccessKeysOptions>()
+              .BindConfiguration(AccessKeysOptions.SectionName)
+              .ValidateOnStart();
+          services.TryAddEnumerable(
+              ServiceDescriptor.Singleton<IValidateOptions<AccessKeysOptions>, AccessKeysOptionsValidator>());
+  ```
+
+- in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/ResetPassword/ResetPassword.cs`, before the line:
+
+  ```csharp
+  using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+  ```
+
+  add:
+
+  ```csharp
+  using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
+  ```
+
+- in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/ResetPassword/ResetPassword.cs`, after the line:
+
+  ```csharp
+      ISessionTokensService sessionTokens,
+  ```
+
+  add:
+
+  ```csharp
+      IAccessKeysService accessKeys,
+  ```
+
+- in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/ResetPassword/ResetPassword.cs`, after the line:
+
+  ```csharp
+          await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, userId, cancellationToken);
+  ```
+
+  add:
+
+  ```csharp
+          await accessKeys.RevokeAllAsync(userId, cancellationToken);
+  ```
+
+- in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/LockAccount/LockAccount.cs`, before the line:
+
+  ```csharp
+  using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+  ```
+
+  add:
+
+  ```csharp
+  using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
+  ```
+
+- in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/LockAccount/LockAccount.cs`, after the line:
+
+  ```csharp
+      ISessionTokensService sessionTokens,
+  ```
+
+  add:
+
+  ```csharp
+      IAccessKeysService accessKeys,
+  ```
+
+- in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/LockAccount/LockAccount.cs`, after the line:
+
+  ```csharp
+          await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, request.UserId, cancellationToken);
+  ```
+
+  add:
+
+  ```csharp
+          await accessKeys.RevokeAllAsync(request.UserId, cancellationToken);
+  ```
+
+- in `src/Presentation/AT.Api/appsettings.json`, after the lines:
+
+  ```json
+      "RetentionInDays": 7
+    },
+  ```
+
+  add:
+
+  ```json
+    "AccessKeys": {
+      "MaximumLifetimeInDays": 90
+    },
+  ```
+
 - in `tests/Architecture/AT.Architecture.Tests/Rules/PortConventionTests.cs`, before the line:
 
   ```csharp
@@ -237,6 +380,78 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
           "AccessKeys: 4",
   ```
 
+- in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, before the line:
+
+  ```csharp
+                  "Model/Errors", "Model/Policies", "Ports", "UseCases",
+  ```
+
+  add:
+
+  ```csharp
+                  "Configuration/Options",
+  ```
+
+- in `tests/Application/AT.Application.Auth.UnitTests/AppTemplate.Application.Auth.UnitTests.csproj`, before the line:
+
+  ```xml
+      <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  ```
+
+  add:
+
+  ```xml
+      <PackageReference Include="Microsoft.Extensions.Configuration" />
+  ```
+
+- in `tests/Application/AT.Application.Auth.UnitTests/Features/Accounts/UseCases/Commands/ResetPassword/ResetPasswordTests.cs`, before the line:
+
+  ```csharp
+  using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
+  ```
+
+  add:
+
+  ```csharp
+  using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
+  ```
+
+- in `tests/Application/AT.Application.Auth.UnitTests/Features/Accounts/UseCases/Commands/ResetPassword/ResetPasswordTests.cs`, after the line:
+
+  ```csharp
+                  _sessionTokens,
+  ```
+
+  add:
+
+  ```csharp
+                  Substitute.For<IAccessKeysService>(),
+  ```
+
+- in `tests/Application/AT.Application.Auth.UnitTests/Features/Accounts/UseCases/Commands/LockAccount/LockAccountTests.cs`, before the line:
+
+  ```csharp
+  using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
+  ```
+
+  add:
+
+  ```csharp
+  using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
+  ```
+
+- in `tests/Application/AT.Application.Auth.UnitTests/Features/Accounts/UseCases/Commands/LockAccount/LockAccountTests.cs`, after the line:
+
+  ```csharp
+                  _sessionTokens,
+  ```
+
+  add:
+
+  ```csharp
+                  Substitute.For<IAccessKeysService>(),
+  ```
+
 - in `docs/reference/api.md`, after the line:
 
   ```markdown
@@ -246,7 +461,7 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   add:
 
   ```markdown
-  | POST | `/access-keys` † | 201 | A name, `read` and/or `write` scopes and an optional `expiresAt`; re-authenticates; the only response that carries the key. |
+  | POST | `/access-keys` † | 201 | A name, `read` and/or `write` scopes and an `expiresAt` within `AccessKeys:MaximumLifetimeInDays`, that maximum when absent and `request.validationFailed` on `expiresAt` beyond it; re-authenticates; the only response that carries the key. |
   | GET | `/access-keys` | 200 | The caller's live access keys, newest first, without their secrets. |
   | DELETE | `/access-keys/{accessKeyId}` | 204 | Revokes one of the caller's access keys. |
   ```
@@ -292,12 +507,23 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 
   An access key stands for its owner where a token cannot be refreshed: at this project's MCP server,
   whose clients keep one credential for weeks. `POST /api/v1/auth/access-keys`
-  creates one from a name, its scopes (`read`, `write` or both) and an optional expiry, and
+  creates one from a name, its scopes (`read`, `write` or both) and an expiry, and
   [re-authenticates](#re-authentication) the caller. The response carries the key, `ak_` and
   43 characters, once: only its SHA-256 hash is stored. `GET /api/v1/auth/access-keys` lists the
-  live keys with their first characters and when each was last used, to the minute;
-  `DELETE /api/v1/auth/access-keys/{accessKeyId}` revokes one. An account holds at most 25 live keys;
-  a password change leaves them alive, a lockout refuses them and deleting the account deletes them.
+  live keys with their first characters, their expiry and when each was last used, to the minute;
+  `DELETE /api/v1/auth/access-keys/{accessKeyId}` revokes one. An account holds at most 25 live keys.
+
+  Every key expires. `AccessKeys:MaximumLifetimeInDays`, 90 days by default, bounds the expiry: a
+  request without one gets the maximum, and one beyond it answers `400` `request.validationFailed` on
+  `expiresAt`. A key stored without an expiry expires at its creation plus the maximum: the
+  authentication and the list read it so, and the row needs no migration.
+
+  A password reset and an administrator's lock revoke every key of the account, as they end its
+  sessions: both take the account back from whoever held it, and a key minted by a thief would
+  otherwise outlive the recovery. A password change, a role change, an administrator's two-factor
+  reset and a confirmed address change keep the keys, since the holder stays the same. A lockout
+  refuses them while it lasts, and deleting the account deletes them. `AccessKeyManagementTests`
+  holds the bound, the revocations and the role change that keeps a key.
 
   This API never accepts an access key: its bearer scheme reads JWTs only. The MCP server validates
   the key by sending `AuthenticateAccessKeyCommand` and acts as its owner. A malformed, unknown,
@@ -311,6 +537,23 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   server with the device flow is the standard answer once third parties act for users, but a whole
   server and its consent screens for what is still the owner's own credential.
 
+  ```
+
+- in `docs/reference/configuration.md`, after the line:
+
+  ```markdown
+  | `RetentionInDays` | int | `7` | 1–90. How long an expired grant's row is kept, so a late replay is still recognised, before the maintenance job purges it. |
+  ```
+
+  add:
+
+  ```markdown
+
+  ### `AccessKeys`
+
+  | Key | Type | Default | Notes |
+  |---|---|---|---|
+  | `MaximumLifetimeInDays` | int | `90` | 1–365. The longest an access key lives: a request without an expiry gets it, one beyond it is refused, and a key stored without an expiry expires at its creation plus it. |
   ```
 
 <!--#endif-->

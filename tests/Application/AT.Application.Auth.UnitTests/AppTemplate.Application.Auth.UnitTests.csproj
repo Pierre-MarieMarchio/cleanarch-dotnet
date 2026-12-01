@@ -5,6 +5,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!--#if (accessKeys)-->
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
+    <!--#endif-->
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />

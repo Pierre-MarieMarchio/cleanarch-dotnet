@@ -7977,9 +7977,9 @@ export interface components {
             createdAt: string;
             /**
              * Format: date-time
-             * @description When it stops working, or `null` when it lives until revoked.
+             * @description When it stops working.
              */
-            expiresAt: null | string;
+            expiresAt: string;
             /**
              * Format: uuid
              * @description The key's id: what the revoke route takes.
@@ -8072,7 +8072,7 @@ export interface components {
             currentPassword: null | string;
             /**
              * Format: date-time
-             * @description When the key stops working, in the future; `null` for a key that lives until revoked.
+             * @description When the key stops working: in the future, and within `AccessKeys:MaximumLifetimeInDays` of now; `null` for the latest the setting allows.
              */
             expiresAt: null | string;
             /** @description A label for the key, shown in the access key list. */
@@ -8091,9 +8091,9 @@ export interface components {
             createdAt: string;
             /**
              * Format: date-time
-             * @description When it stops working, or `null` when it lives until revoked.
+             * @description When it stops working.
              */
-            expiresAt: null | string;
+            expiresAt: string;
             /**
              * Format: uuid
              * @description The key's id: what the revoke route takes.

@@ -144,13 +144,14 @@ internal sealed class EmailTokensService(
         }
 
         string? previousUserName = user.UserName;
+        string? previousEmail = user.Email;
         user.UserName = newEmail;
 
         var result = await userManager.ChangeEmailAsync(user, newEmail, token);
 
         if (result.Succeeded)
         {
-            return EmailChangeOutcome.Changed;
+            return EmailChangeOutcome.Changed(previousEmail);
         }
 
         user.UserName = previousUserName;

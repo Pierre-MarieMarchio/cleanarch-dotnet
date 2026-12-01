@@ -1,4 +1,7 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+﻿//#if (accessKeys)
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
+//#endif
+using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
@@ -13,6 +16,9 @@ public sealed record ResetPasswordCommand(string Email, string Token, string New
 public sealed class ResetPasswordCommandHandler(
     IEmailTokensService emailTokens,
     ISessionTokensService sessionTokens,
+    //#if (accessKeys)
+    IAccessKeysService accessKeys,
+    //#endif
     ISecurityEventLog securityEventLog) : ICommandHandler<ResetPasswordCommand, Result>
 {
     public async ValueTask<Result> Handle(ResetPasswordCommand request, CancellationToken cancellationToken)
@@ -38,6 +44,9 @@ public sealed class ResetPasswordCommandHandler(
         }
 
         await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, userId, cancellationToken);
+        //#if (accessKeys)
+        await accessKeys.RevokeAllAsync(userId, cancellationToken);
+        //#endif
 
         return Result.Success();
     }

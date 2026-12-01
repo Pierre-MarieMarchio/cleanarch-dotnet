@@ -7,4 +7,4 @@ public sealed record LiveAccessKey(
     IReadOnlyList<string> Scopes,
     DateTimeOffset CreatedAt,
     DateTimeOffset? LastUsedAt,
-    DateTimeOffset? ExpiresAt);
+    DateTimeOffset ExpiresAt);

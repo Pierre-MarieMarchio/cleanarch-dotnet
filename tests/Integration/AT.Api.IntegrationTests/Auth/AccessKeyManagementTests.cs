@@ -4,8 +4,11 @@ using System.Net.Http.Json;
 using AppTemplate.Api.Features.Auth.Contracts.Requests;
 using AppTemplate.Api.Features.Auth.Contracts.Responses;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 using AppTemplate.Application.Auth.Features.AccessKeys.UseCases.Commands.AuthenticateAccessKey;
 using AppTemplate.Application.Core.Common.Results;
+using AppTemplate.Infrastructure.Auth.Common.Contexts;
+using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seeding;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -16,6 +19,10 @@ namespace AppTemplate.Api.IntegrationTests.Auth;
 public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTestBase(fixture)
 {
     private const string _accessKeysRoute = AuthRoute + "/access-keys";
+
+    private const string _accountsRoute = AuthRoute + "/accounts";
+
+    private static readonly TimeSpan _maximumLifetime = TimeSpan.FromDays(90);
 
     private static readonly string[] _read = ["read"];
 
@@ -32,6 +39,7 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
         key.Key.ShouldStartWith("ak_");
         key.Prefix.ShouldBe(key.Key[..key.Prefix.Length]);
         key.Scopes.ShouldBe(_read);
+        key.ExpiresAt.ShouldBe(Clock.GetUtcNow() + _maximumLifetime);
 
         using var listed = await client.GetAsync(new Uri(_accessKeysRoute, UriKind.Relative), TestToken);
         listed.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -39,7 +47,7 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
         body.ShouldNotContain(key.Key[key.Prefix.Length..], Case.Sensitive, "the list never carries the secret");
         var keys = (await ApiJson.ReadAsync<AccessKeysResponse>(listed, TestToken)).AccessKeys;
         keys.ShouldHaveSingleItem().ShouldBe(
-            new AccessKeyResponse(key.Id, "CI", key.Prefix, keys[0].Scopes, key.CreatedAt, null, null));
+            new AccessKeyResponse(key.Id, "CI", key.Prefix, keys[0].Scopes, key.CreatedAt, null, key.ExpiresAt));
         keys[0].Scopes.ShouldBe(_read);
     }
 
@@ -56,11 +64,11 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var key = await ApiJson.ReadAsync<CreatedAccessKeyResponse>(created, TestToken);
         key.ExpiresAt.ShouldBe(expiresAt);
-        key.ExpiresAt!.Value.Offset.ShouldBe(TimeSpan.Zero);
+        key.ExpiresAt.Offset.ShouldBe(TimeSpan.Zero);
 
         var listed = (await ListAsync(client)).ShouldHaveSingleItem();
         listed.ExpiresAt.ShouldBe(expiresAt);
-        listed.ExpiresAt!.Value.Offset.ShouldBe(TimeSpan.Zero);
+        listed.ExpiresAt.Offset.ShouldBe(TimeSpan.Zero);
     }
 
     [Fact]
@@ -109,9 +117,18 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
     }
 
     [Fact]
-    public async Task AnExpiryInThePast_OrAnUnknownScope_IsRefused()
+    public async Task AnExpiryInThePast_OrBeyondTheMaximum_OrAnUnknownScope_IsRefused()
     {
         var (client, user, _) = await SignInAsync();
+        var beyond = Clock.GetUtcNow() + _maximumLifetime + TimeSpan.FromSeconds(1);
+
+        using (var tooLate = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, beyond, user.Password, null)))
+        {
+            tooLate.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            var problem = await ApiJson.ReadProblemAsync(tooLate, TestToken);
+            problem.Code.ShouldBe("request.validationFailed");
+            problem.Body.ShouldContain("expiresAt");
+        }
 
         using (var past = await CreateAsync(
             client, new CreateAccessKeyRequest("CI", _read, Clock.GetUtcNow().AddMinutes(-1), user.Password, null)))
@@ -201,6 +218,75 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
     }
 
     [Fact]
+    public async Task AKeyStoredWithoutAnExpiry_LivesUntilItsCreationPlusTheMaximum()
+    {
+        var (client, user, session) = await SignInAsync();
+        var key = await CreateKeyAsync(client, user.Password);
+        await Database.ExecuteAsync(
+            $"""
+            UPDATE {DatabaseServer.Table(AuthDbContext.IdentitySchema, "AccessKeys")} SET "ExpiresAt" = NULL
+            WHERE "Id" = {DatabaseServer.Literal(key.Id)}
+            """,
+            TestToken);
+
+        Clock.Advance(_maximumLifetime - TimeSpan.FromSeconds(1));
+        (await AuthenticateAsync(key.Key)).IsSuccess.ShouldBeTrue();
+        (await LiveKeysAsync(session.UserId)).ShouldHaveSingleItem().ExpiresAt.ShouldBe(key.CreatedAt + _maximumLifetime);
+
+        Clock.Advance(TimeSpan.FromSeconds(1));
+        (await AuthenticateAsync(key.Key)).Error!.Code.ShouldBe("auth.accessKey.invalid");
+        (await LiveKeysAsync(session.UserId)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task APasswordReset_RevokesTheKeysCreatedBefore()
+    {
+        var (client, user, _) = await SignInAsync();
+        var key = await CreateKeyAsync(client, user.Password);
+
+        using var requested = await client.PostAsJsonAsync(
+            $"{AuthRoute}/forgot-password", new RequestPasswordResetRequest(user.Email), TestToken);
+        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
+        using var reset = await client.PostAsJsonAsync(
+            $"{AuthRoute}/reset-password", new ResetPasswordRequest(email, token, "Rotated!Password2"), TestToken);
+        reset.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await AuthenticateAsync(key.Key)).Error!.Code.ShouldBe("auth.accessKey.invalid");
+    }
+
+    [Fact]
+    public async Task ARoleChange_KeepsTheKeys_WhileAnAdministratorsLockRevokesThem()
+    {
+        var (administrator, _, _) = await SignInAsAdministratorAsync();
+        var (client, user, session) = await SignInAsync();
+        var key = await CreateKeyAsync(client, user.Password);
+        var account = $"{_accountsRoute}/{session.UserId}";
+
+        using (var granted = await administrator.PutAsync(
+            new Uri($"{account}/roles/{IdentityRoles.Administrator}", UriKind.Relative), content: null, TestToken))
+        {
+            granted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        (await AuthenticateAsync(key.Key)).IsSuccess.ShouldBeTrue();
+
+        using (var locked = await administrator.PostAsync(
+            new Uri($"{account}/lockout", UriKind.Relative), content: null, TestToken))
+        {
+            locked.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        using (var unlocked = await administrator.DeleteAsync(new Uri($"{account}/lockout", UriKind.Relative), TestToken))
+        {
+            unlocked.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        (await AuthenticateAsync(key.Key)).Error!.Code.ShouldBe(
+            "auth.accessKey.invalid",
+            "the account is unlocked again, so only the revocation can refuse the key");
+    }
+
+    [Fact]
     public async Task ThisApi_NeverAcceptsAnAccessKeyAsABearerToken()
     {
         var (client, user, _) = await SignInAsync();
@@ -232,6 +318,13 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
 
         return await scope.ServiceProvider.GetRequiredService<ISender>()
             .Send(new AuthenticateAccessKeyCommand(key), TestToken);
+    }
+
+    private async Task<IReadOnlyList<LiveAccessKey>> LiveKeysAsync(Guid userId)
+    {
+        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
+
+        return await scope.ServiceProvider.GetRequiredService<IAccessKeysService>().ListLiveAsync(userId, TestToken);
     }
 
     private static async Task<IReadOnlyList<AccessKeyResponse>> ListAsync(HttpClient client)

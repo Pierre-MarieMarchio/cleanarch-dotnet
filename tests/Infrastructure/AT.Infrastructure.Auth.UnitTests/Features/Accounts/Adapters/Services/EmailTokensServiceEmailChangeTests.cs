@@ -82,7 +82,7 @@ public sealed class EmailTokensServiceEmailChangeTests
     }
 
     [Fact]
-    public async Task ARightToken_Changes()
+    public async Task ARightToken_Changes_AndNamesTheAddressItReplaced()
     {
         GivenTheAccountExists();
         GivenTheStoreAcceptsAnUpdate();
@@ -90,7 +90,7 @@ public sealed class EmailTokensServiceEmailChangeTests
         var confirmation = await CreateTokens()
             .ChangeEmailAsync(_userId, _newEmail, StubTokenProvider.Token, TestToken);
 
-        confirmation.Status.ShouldBe(EmailChangeStatus.Changed);
+        confirmation.ShouldBe(EmailChangeOutcome.Changed(_currentEmail));
     }
 
     [Fact]

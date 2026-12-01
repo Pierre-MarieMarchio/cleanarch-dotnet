@@ -1,7 +1,7 @@
 ﻿using System.Buffers.Text;
 using System.Security.Cryptography;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
-using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeyGrants;
 using AppTemplate.Application.Auth.Features.AccessKeys.UseCases.Commands.AuthenticateAccessKey;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
@@ -21,7 +21,7 @@ public sealed class AuthenticateAccessKeyTests
     private static readonly DateTimeOffset _now = TheClock.DefaultInstant;
     private static readonly string _key = AKey();
 
-    private readonly IAccessKeysService _accessKeys = Substitute.For<IAccessKeysService>();
+    private readonly IAccessKeyGrants _grants = Substitute.For<IAccessKeyGrants>();
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
@@ -50,7 +50,7 @@ public sealed class AuthenticateAccessKeyTests
         var result = await UseCase().Handle(new AuthenticateAccessKeyCommand(key), TestToken);
 
         ShouldBeInvalid(result);
-        _accessKeys.ReceivedCalls().ShouldBeEmpty();
+        _grants.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class AuthenticateAccessKeyTests
         GivenTheOwnerMaySignIn(true);
 
         ShouldBeInvalid(await UseCase().Handle(new AuthenticateAccessKeyCommand(_key), TestToken));
-        await _accessKeys.DidNotReceiveWithAnyArgs().RecordUseAsync(default, default, Arg.Any<CancellationToken>());
+        await _grants.DidNotReceiveWithAnyArgs().RecordUseAsync(default, default, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -99,7 +99,7 @@ public sealed class AuthenticateAccessKeyTests
         GivenTheOwnerMaySignIn(false);
 
         ShouldBeInvalid(await UseCase().Handle(new AuthenticateAccessKeyCommand(_key), TestToken));
-        await _accessKeys.DidNotReceiveWithAnyArgs().RecordUseAsync(default, default, Arg.Any<CancellationToken>());
+        await _grants.DidNotReceiveWithAnyArgs().RecordUseAsync(default, default, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class AuthenticateAccessKeyTests
 
         await UseCase().Handle(new AuthenticateAccessKeyCommand(_key), TestToken);
 
-        await _accessKeys.Received(1).RecordUseAsync(_accessKeyId, _now, Arg.Any<CancellationToken>());
+        await _grants.Received(1).RecordUseAsync(_accessKeyId, _now, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class AuthenticateAccessKeyTests
 
         (await UseCase().Handle(new AuthenticateAccessKeyCommand(_key), TestToken)).IsSuccess.ShouldBeTrue();
 
-        await _accessKeys.DidNotReceiveWithAnyArgs().RecordUseAsync(default, default, Arg.Any<CancellationToken>());
+        await _grants.DidNotReceiveWithAnyArgs().RecordUseAsync(default, default, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class AuthenticateAccessKeyTests
 
         await UseCase().Handle(new AuthenticateAccessKeyCommand(_key), TestToken);
 
-        await _accessKeys.Received(1).RecordUseAsync(_accessKeyId, _now, Arg.Any<CancellationToken>());
+        await _grants.Received(1).RecordUseAsync(_accessKeyId, _now, Arg.Any<CancellationToken>());
     }
 
     private static void ShouldBeInvalid(Result<AccessKeyCaller> result)
@@ -161,17 +161,17 @@ public sealed class AuthenticateAccessKeyTests
     }
 
     private void GivenTheKey(AccessKeyGrant? grant) =>
-        _accessKeys.FindAsync(_key, Arg.Any<CancellationToken>()).Returns(grant);
+        _grants.FindAsync(_key, Arg.Any<CancellationToken>()).Returns(grant);
 
     private void GivenTheOwnerMaySignIn(bool maySignIn) =>
         _accounts.CanSignInAsync(_ownerId, Arg.Any<CancellationToken>()).Returns(maySignIn);
 
     private static AccessKeyGrant AGrant() =>
-        new(_accessKeyId, _ownerId, ["read"], ExpiresAt: null, RevokedAt: null, LastUsedAt: null);
+        new(_accessKeyId, _ownerId, ["read"], ExpiresAt: _now.AddDays(1), RevokedAt: null, LastUsedAt: null);
 
     private static string AKey() =>
         AccessKeyPolicy.KeyPrefix
         + Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(AccessKeyPolicy.SecretSizeInBytes));
 
-    private AuthenticateAccessKeyCommandHandler UseCase() => new(_accessKeys, _accounts, TheClock.Start());
+    private AuthenticateAccessKeyCommandHandler UseCase() => new(_grants, _accounts, TheClock.Start());
 }

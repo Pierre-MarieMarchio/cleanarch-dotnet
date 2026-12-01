@@ -1,8 +1,15 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+﻿//#if (accessKeys)
+using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
+//#endif
+using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
 using AppTemplate.Application.Core;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+//#if (accessKeys)
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+//#endif
 
 namespace AppTemplate.Application.Auth;
 
@@ -17,6 +24,14 @@ public static class ApplicationAuthModule
             includeInternalTypes: true);
 
         services.AddScoped<ReAuthenticationPolicy>();
+        //#if (accessKeys)
+
+        services.AddOptions<AccessKeysOptions>()
+            .BindConfiguration(AccessKeysOptions.SectionName)
+            .ValidateOnStart();
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IValidateOptions<AccessKeysOptions>, AccessKeysOptionsValidator>());
+        //#endif
 
         return services.AddUseCasePipeline();
     }

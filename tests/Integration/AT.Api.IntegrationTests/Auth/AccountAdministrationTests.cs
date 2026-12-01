@@ -6,10 +6,7 @@ using AppTemplate.Api.Features.Auth.Contracts.Requests;
 using AppTemplate.Api.Features.Auth.Contracts.Responses;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
-using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seeding;
-using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
 
@@ -111,7 +108,7 @@ public sealed class AccountAdministrationTests(ApiFixture fixture) : Integration
         var (adminClient, _, _) = await SignInAsAdministratorAsync();
         var (targetClient, targetUser, target) = await SignInAsync();
 
-        await GrantRoleAsync(target.UserId, IdentityRoles.Administrator);
+        await AccountTestSupport.GrantRoleAsync(Fixture, target.UserId, IdentityRoles.Administrator, TestToken);
 
         var tokensWithRole = await LoginAsync(targetClient, targetUser);
         targetClient.DefaultRequestHeaders.Authorization =
@@ -372,47 +369,5 @@ public sealed class AccountAdministrationTests(ApiFixture fixture) : Integration
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         return await ApiJson.ReadAsync<PagedResponse<AccountSummaryResponse>>(response, TestToken);
-    }
-
-    private async Task<(HttpClient Client, TestUser User, TestSession Session)> SignInAsAdministratorAsync()
-    {
-        var (client, user, session) = await SignInAsync();
-
-        await GrantRoleAsync(session.UserId, IdentityRoles.Administrator);
-
-        var tokens = await LoginAsync(client, user);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
-
-        return (client, user, session with { Tokens = tokens });
-    }
-
-    private async Task GrantRoleAsync(Guid userId, string role)
-    {
-        await EnsureRoleExistsAsync(role);
-
-        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
-
-        var administration = scope.ServiceProvider.GetRequiredService<IAccountAdministrationService>();
-        var change = await administration.GrantRoleAsync(userId, role, TestToken);
-
-        if (change.Status != AccountAdministrationStatus.Applied)
-        {
-            throw new InvalidOperationException(
-                $"Granting role '{role}' to '{userId}' failed with {change.Status}: {change.RejectionMessage}");
-        }
-    }
-
-    private async Task EnsureRoleExistsAsync(string role)
-    {
-        string normalizedRole = role.ToUpperInvariant();
-
-        await Database.ExecuteAsync(
-            $"""
-            INSERT INTO {DatabaseServer.Table(AuthDbContext.IdentitySchema, "Role")} ("Id", "Name", "NormalizedName", "ConcurrencyStamp")
-            SELECT {DatabaseServer.Literal(Guid.CreateVersion7())}, '{role}', '{normalizedRole}', '{Guid.CreateVersion7()}'
-            WHERE NOT EXISTS (
-                SELECT 1 FROM {DatabaseServer.Table(AuthDbContext.IdentitySchema, "Role")} WHERE "NormalizedName" = '{normalizedRole}')
-            """,
-            TestToken);
     }
 }

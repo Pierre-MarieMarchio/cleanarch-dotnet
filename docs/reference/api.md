@@ -66,7 +66,7 @@ five minutes old instead.
 | GET | `/passkeys` | 200 | The caller's passkeys, newest first. |
 | POST | `/passkeys/{credentialId}/remove` † | 204 | Re-authenticates; removes one, ends every other session. |
 | <!--#if (accessKeys)--> |
-| POST | `/access-keys` † | 201 | A name, `read` and/or `write` scopes and an optional `expiresAt`; re-authenticates; the only response that carries the key. |
+| POST | `/access-keys` † | 201 | A name, `read` and/or `write` scopes and an `expiresAt` within `AccessKeys:MaximumLifetimeInDays`, that maximum when absent and `request.validationFailed` on `expiresAt` beyond it; re-authenticates; the only response that carries the key. |
 | GET | `/access-keys` | 200 | The caller's live access keys, newest first, without their secrets. |
 | DELETE | `/access-keys/{accessKeyId}` | 204 | Revokes one of the caller's access keys. |
 <!--#endif-->

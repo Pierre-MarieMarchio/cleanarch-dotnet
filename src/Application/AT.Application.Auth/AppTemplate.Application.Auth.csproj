@@ -10,6 +10,9 @@
     <PackageReference Include="Mediator.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <!--#if (accessKeys)-->
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <!--#endif-->
   </ItemGroup>
 
   <ItemGroup>
