@@ -7,6 +7,8 @@ internal sealed class CurrentSession(IHttpContextAccessor httpContextAccessor) :
 {
     public Guid? SessionId => null;
 
+    public DateTimeOffset? AuthenticatedAt => null;
+
     public SessionClient Client =>
         httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString() is { Length: > 0 } userAgent
             ? new SessionClient(userAgent)

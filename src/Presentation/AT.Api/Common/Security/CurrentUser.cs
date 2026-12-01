@@ -36,8 +36,6 @@ internal static class CurrentUserExtensions
                 ? new NoCallerCurrentUser()
                 : new CurrentUser(provider.GetRequiredService<IHttpContextAccessor>()));
 
-        services.AddScoped<ICurrentAccessToken, CurrentAccessToken>();
-
         services.AddScoped<IAuditActor>(static provider =>
             provider.GetRequiredService<BackgroundScope>().IsActive
                 ? new BackgroundAuditActor()

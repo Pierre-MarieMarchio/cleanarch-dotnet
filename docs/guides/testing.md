@@ -375,7 +375,8 @@ Async calls pass `TestContext.Current.CancellationToken`; NSubstitute placeholde
   needs `.Cascade(CascadeMode.Stop)`.
 - `Arg.Is<T>` takes an expression tree, which refuses pattern matching (CS8122).
 - The injectable clock moves neither token validation nor the account store, which read the system
-  clock.
+  clock. A test that ages a session sets the clock back before signing in, then advances it, so every
+  token it issues is already valid on the system clock.
 - The rate limiter's window runs on wall-clock time; `RateLimiting:Window` lets a test host widen it.
 <!--#if (localAuth)-->
 - The end-to-end suite calls the sign-in routes up to nine times, under the ten a minute

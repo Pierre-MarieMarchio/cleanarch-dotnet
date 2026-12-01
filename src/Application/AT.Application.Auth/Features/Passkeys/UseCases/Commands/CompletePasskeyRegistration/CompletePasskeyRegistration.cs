@@ -5,6 +5,7 @@ using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteMyA
 using AppTemplate.Application.Auth.Features.Passkeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
@@ -21,7 +22,7 @@ public sealed class CompletePasskeyRegistrationCommandHandler(
     IPasskeyService passkeys,
     IAccountsService accounts,
     IReAuthenticationService reAuthentication,
-    ICurrentAccessToken currentAccessToken,
+    ICurrentSession currentSession,
     TimeProvider timeProvider,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser) : ICommandHandler<CompletePasskeyRegistrationCommand, Result<PasskeyCredential>>
@@ -59,8 +60,8 @@ public sealed class CompletePasskeyRegistrationCommandHandler(
                 return Result.Failure<PasskeyCredential>(AccountsErrors.IncorrectCurrentPassword);
             }
         }
-        else if (currentAccessToken.IssuedAt is not { } issuedAt
-            || timeProvider.GetUtcNow() - issuedAt > DeleteMyAccountCommandHandler.RecentAuthenticationWindow)
+        else if (currentSession.AuthenticatedAt is not { } authenticatedAt
+            || timeProvider.GetUtcNow() - authenticatedAt > DeleteMyAccountCommandHandler.RecentAuthenticationWindow)
         {
             return Result.Failure<PasskeyCredential>(AccountsErrors.ReAuthenticationRequired);
         }

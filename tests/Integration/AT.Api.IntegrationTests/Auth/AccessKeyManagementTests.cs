@@ -86,6 +86,29 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
     }
 
     [Fact]
+    public async Task ARefreshedSession_CreatesAKeyWithoutAPassword_OnlyWithinTheWindowOfItsSignIn()
+    {
+        var sixMinutesAgo = Clock.GetUtcNow() - TimeSpan.FromMinutes(6);
+        Clock.AdjustTime(sixMinutesAgo);
+        var client = CreateClient();
+        var tokens = await PasskeyTestSupport.SignInExternallyAsync(Fixture, client, TestToken);
+
+        Clock.Advance(TimeSpan.FromMinutes(4));
+        tokens = await SessionTestSupport.RefreshAsync(client, tokens.RefreshToken, TestToken);
+        using (var withinTheWindow = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, null)))
+        {
+            withinTheWindow.StatusCode.ShouldBe(HttpStatusCode.Created);
+        }
+
+        Clock.Advance(TimeSpan.FromMinutes(2));
+        await SessionTestSupport.RefreshAsync(client, tokens.RefreshToken, TestToken);
+
+        await SessionTestSupport.ShouldAskToSignInAgainAsync(
+            await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, null)),
+            TestToken);
+    }
+
+    [Fact]
     public async Task AnExpiryInThePast_OrAnUnknownScope_IsRefused()
     {
         var (client, user, _) = await SignInAsync();

@@ -1,6 +1,8 @@
-﻿using System.Security.Claims;
+﻿using System.Globalization;
+using System.Security.Claims;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
+using AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -10,6 +12,7 @@ namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 
 internal sealed class AccessTokenIssuer(
     IAppUserDirectory directory,
+    IRefreshTokenFamilyTable families,
     IOptions<JwtOptions> options,
     TimeProvider timeProvider)
 {
@@ -19,6 +22,9 @@ internal sealed class AccessTokenIssuer(
     {
         var user = await directory.FindByIdAsync(userId, cancellationToken)
             ?? throw new InvalidOperationException($"No account with id '{userId}' exists.");
+
+        var signedInAt = await families.FindCreatedAtAsync(userId, sessionId, cancellationToken)
+            ?? throw new InvalidOperationException($"No session with id '{sessionId}' exists for account '{userId}'.");
 
         var claims = await directory.GenerateClaimsAsync(user, cancellationToken);
 
@@ -30,6 +36,10 @@ internal sealed class AccessTokenIssuer(
         identity.AddClaim(new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")));
 
         identity.AddClaim(new Claim(JwtRegisteredClaimNames.Sid, sessionId.ToString()));
+        identity.AddClaim(new Claim(
+            JwtRegisteredClaimNames.AuthTime,
+            signedInAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+            ClaimValueTypes.Integer64));
 
         var descriptor = new SecurityTokenDescriptor
         {

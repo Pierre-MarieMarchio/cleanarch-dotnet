@@ -268,11 +268,15 @@ internal static class FeatureEdits
 
         editor.Step = $"edit 11 ({composition})";
         editor.PlaceInEachMethod(composition, "services.AddPurgeExpiredIdempotencyKeys();", before: false, "        services.AddDeletedAccountSweep();");
-        editor.PlaceInEachMethod(
-            composition,
-            "services.AddScoped<ICurrentAccessToken, ArchitectureTestCurrentAccessToken>();",
-            before: false,
-            "        services.AddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();");
+        string[] auditActors = ["ArchitectureTestAuditActor", "ArchitectureTestBackgroundAuditActor"];
+        foreach (string auditActor in auditActors)
+        {
+            editor.PlaceInEachMethod(
+                composition,
+                $"services.AddScoped<IAuditActor, {auditActor}>();",
+                before: false,
+                "        services.AddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();");
+        }
         editor.Place(
             composition,
             ["internal sealed class ArchitectureTestBackgroundAuditActor"],

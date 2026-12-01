@@ -4,8 +4,8 @@ using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteMyA
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.Passkeys.UseCases.Commands.CompletePasskeyRegistration;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
-using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Application.Core.Common.Validation;
 using NSubstitute;
@@ -24,7 +24,7 @@ public sealed class CompletePasskeyRegistrationTests
     private readonly IPasskeyService _passkeys = Substitute.For<IPasskeyService>();
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly IReAuthenticationService _reAuthentication = Substitute.For<IReAuthenticationService>();
-    private readonly ICurrentAccessToken _currentAccessToken = Substitute.For<ICurrentAccessToken>();
+    private readonly ICurrentSession _currentSession = Substitute.For<ICurrentSession>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
     private readonly TimeProvider _timeProvider = TheClock.Start();
 
@@ -92,10 +92,10 @@ public sealed class CompletePasskeyRegistrationTests
     }
 
     [Fact]
-    public async Task AProoflessAccount_WithAStaleAccessToken_IsAskedToSignInAgain()
+    public async Task AProoflessAccount_SignedInBeforeTheWindow_IsAskedToSignInAgain()
     {
         GivenTheProfile(hasPassword: false);
-        _currentAccessToken.IssuedAt.Returns(_now - _window - TimeSpan.FromSeconds(1));
+        _currentSession.AuthenticatedAt.Returns(_now - _window - TimeSpan.FromSeconds(1));
 
         var result = await UseCase().Handle(ARequest(), TestToken);
 
@@ -105,10 +105,10 @@ public sealed class CompletePasskeyRegistrationTests
     }
 
     [Fact]
-    public async Task AProoflessAccount_WithNoIssuedAtClaim_IsAskedToSignInAgain()
+    public async Task AProoflessAccount_WithNoSignInTime_IsAskedToSignInAgain()
     {
         GivenTheProfile(hasPassword: false);
-        _currentAccessToken.IssuedAt.Returns((DateTimeOffset?)null);
+        _currentSession.AuthenticatedAt.Returns((DateTimeOffset?)null);
 
         var result = await UseCase().Handle(ARequest(), TestToken);
 
@@ -192,10 +192,10 @@ public sealed class CompletePasskeyRegistrationTests
     }
 
     [Fact]
-    public async Task AProoflessAccountWithAFreshToken_CanRegisterWithoutAPassword()
+    public async Task AProoflessAccountSignedInWithinTheWindow_CanRegisterWithoutAPassword()
     {
         GivenTheProfile(hasPassword: false);
-        _currentAccessToken.IssuedAt.Returns(_now - _window + TimeSpan.FromSeconds(1));
+        _currentSession.AuthenticatedAt.Returns(_now - _window + TimeSpan.FromSeconds(1));
         var stored = new PasskeyCredential([1, 2, 3], null, _now);
         _passkeys.CompleteRegistrationAsync(_callerId, "the-credential", "the-state", null, Arg.Any<CancellationToken>())
             .Returns(PasskeyRegistrationOutcome.Registered(stored));
@@ -220,7 +220,7 @@ public sealed class CompletePasskeyRegistrationTests
         new(new CompletePasskeyRegistrationCommandHandler(_passkeys,
             _accounts,
             _reAuthentication,
-            _currentAccessToken,
+            _currentSession,
             _timeProvider,
             _securityEventLog,
             caller).Handle, new CompletePasskeyRegistrationCommandValidator());

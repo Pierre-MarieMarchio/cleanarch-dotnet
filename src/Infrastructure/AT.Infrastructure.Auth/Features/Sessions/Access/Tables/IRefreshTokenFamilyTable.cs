@@ -6,6 +6,8 @@ public interface IRefreshTokenFamilyTable
 {
     Guid Start(Guid userId, DateTimeOffset createdAt, string? userAgent);
 
+    Task<DateTimeOffset?> FindCreatedAtAsync(Guid userId, Guid familyId, CancellationToken cancellationToken = default);
+
     Task MarkUsedAsync(Guid familyId, string? userAgent, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     Task<bool> EndAsync(

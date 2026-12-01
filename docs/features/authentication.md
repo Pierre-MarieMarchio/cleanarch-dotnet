@@ -73,6 +73,12 @@ carries a `sid` claim naming it. `GET /api/v1/auth/sessions` lists the caller's 
 `DELETE /api/v1/auth/sessions/{sessionId}` ends one, `logout` ends the current one and
 `logout-all` ends them all.
 
+Every access token of a session carries the instant of its sign-in as `auth_time`, a refresh
+included, so holding a refresh token never passes for having just signed in. A token without `sid`
+is refused, as `SessionlessTokenTests` shows, and no token is issued for a session that no longer
+exists. A token issued before `auth_time` existed carries none and counts as an old sign-in.
+`RecentSignInTests` refreshes a session past five minutes and is asked to sign in again.
+
 A credential change (password, second factor, passkey removal) ends every other session; a
 password reset through the mailed link ends them all.
 
@@ -107,10 +113,11 @@ lockout, bounds guessing.
 ### Passkeys
 
 WebAuthn on ASP.NET Core Identity. Registering takes two calls (`passkeys/register/options`, then
-`passkeys/register`) and re-authenticates the caller; signing in takes two anonymous calls
-(`passkeys/sign-in/options`, then `passkeys/sign-in`). A user-verified passkey is a whole sign-in,
-so it never asks for the second factor. The ceremony state travels to the client sealed, lives
-five minutes and is spent once.
+`passkeys/register`) and re-authenticates the caller: the current password, or, for an account
+without one, a sign-in under five minutes old, read from `auth_time`. Signing in takes two anonymous
+calls (`passkeys/sign-in/options`, then `passkeys/sign-in`). A user-verified passkey is a whole
+sign-in, so it never asks for the second factor. The ceremony state travels to the client sealed,
+lives five minutes and is spent once.
 
 Identity keeps the state between the two calls in a cookie, and this API sets no cookie for sign-in
 and keeps no session between calls, so the client carries it: a time-limited data protector seals

@@ -1,5 +1,4 @@
-﻿using AppTemplate.Application.Core.Common.Ports;
-using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
+﻿using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 using AppTemplate.Presentation.Core.Common.Jobs;
 using AppTemplate.Presentation.Core;
 
@@ -15,7 +14,6 @@ internal static class WorkerCallerIdentity
 
         services.AddNoCallerIdentity();
         services.AddScoped<IAuditActor, BackgroundAuditActor>();
-        services.AddScoped<ICurrentAccessToken, NoCurrentAccessToken>();
 
         return services;
     }

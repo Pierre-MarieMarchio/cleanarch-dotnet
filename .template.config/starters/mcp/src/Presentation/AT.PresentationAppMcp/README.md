@@ -254,13 +254,13 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 - in `docs/reference/api.md`, replace the line:
 
   ```markdown
-  | `auth.account.reAuthenticationRequired` | 403 | Deleting the account or registering a passkey needs a proof, or an access token under five minutes old |
+  | `auth.account.reAuthenticationRequired` | 403 | Deleting the account or registering a passkey needs a proof, or a sign-in under five minutes old |
   ```
 
   with:
 
   ```markdown
-  | `auth.account.reAuthenticationRequired` | 403 | Deleting the account, registering a passkey or creating an access key needs a proof, or an access token under five minutes old |
+  | `auth.account.reAuthenticationRequired` | 403 | Deleting the account, registering a passkey or creating an access key needs a proof, or a sign-in under five minutes old |
   ```
 
 - in `docs/reference/api.md`, after the line:

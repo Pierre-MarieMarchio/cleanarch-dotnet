@@ -2,6 +2,7 @@
 using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
 using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteMyAccount;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
 using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Application.Core.Common.Ports;
@@ -22,7 +23,7 @@ public sealed class DeleteMyAccountTests
 
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly IReAuthenticationService _reAuthentication = Substitute.For<IReAuthenticationService>();
-    private readonly ICurrentAccessToken _currentAccessToken = Substitute.For<ICurrentAccessToken>();
+    private readonly ICurrentSession _currentSession = Substitute.For<ICurrentSession>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
     private readonly IDomainEventPublisher _domainEvents = Substitute.For<IDomainEventPublisher>();
     private readonly TimeProvider _timeProvider = TheClock.Start();
@@ -103,10 +104,10 @@ public sealed class DeleteMyAccountTests
     }
 
     [Fact]
-    public async Task AProoflessAccount_WithAStaleAccessToken_IsAskedToSignInAgain()
+    public async Task AProoflessAccount_SignedInBeforeTheWindow_IsAskedToSignInAgain()
     {
         GivenTheProfile(hasPassword: false, twoFactorEnabled: false);
-        _currentAccessToken.IssuedAt.Returns(_now - _window - TimeSpan.FromSeconds(1));
+        _currentSession.AuthenticatedAt.Returns(_now - _window - TimeSpan.FromSeconds(1));
 
         var result = await UseCase().Handle(new DeleteMyAccountCommand(null, null), TestToken);
 
@@ -116,10 +117,10 @@ public sealed class DeleteMyAccountTests
     }
 
     [Fact]
-    public async Task AProoflessAccount_WithNoIssuedAtClaim_IsAskedToSignInAgain()
+    public async Task AProoflessAccount_WithNoSignInTime_IsAskedToSignInAgain()
     {
         GivenTheProfile(hasPassword: false, twoFactorEnabled: false);
-        _currentAccessToken.IssuedAt.Returns((DateTimeOffset?)null);
+        _currentSession.AuthenticatedAt.Returns((DateTimeOffset?)null);
 
         var result = await UseCase().Handle(new DeleteMyAccountCommand(null, null), TestToken);
 
@@ -128,10 +129,10 @@ public sealed class DeleteMyAccountTests
     }
 
     [Fact]
-    public async Task AProoflessAccount_WithARecentlyIssuedAccessToken_Succeeds()
+    public async Task AProoflessAccount_SignedInWithinTheWindow_Succeeds()
     {
         GivenTheProfile(hasPassword: false, twoFactorEnabled: false);
-        _currentAccessToken.IssuedAt.Returns(_now - _window + TimeSpan.FromSeconds(1));
+        _currentSession.AuthenticatedAt.Returns(_now - _window + TimeSpan.FromSeconds(1));
         _accounts.DeleteAsync(_callerId, Arg.Any<CancellationToken>())
             .Returns(AccountDeletionOutcome.Deleted);
 
@@ -152,7 +153,7 @@ public sealed class DeleteMyAccountTests
         var result = await UseCase().Handle(new DeleteMyAccountCommand("the password", "123456"), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
-        _currentAccessToken.ReceivedCalls().ShouldBeEmpty();
+        _currentSession.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -233,7 +234,7 @@ public sealed class DeleteMyAccountTests
     private ValidatedHandler<DeleteMyAccountCommand, Result> UseCaseFor(ICurrentUser currentUser) =>
         new(new DeleteMyAccountCommandHandler(_accounts,
             _reAuthentication,
-            _currentAccessToken,
+            _currentSession,
             _securityEventLog,
             _domainEvents,
             currentUser,

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
@@ -87,6 +88,12 @@ internal sealed class ConfigureJwtBearerOptions(IOptions<JwtOptions> jwtOptions)
                 if (identity.FindFirst("AspNet.Identity.SecurityStamp") is null)
                 {
                     context.Fail("This token carries no security stamp.");
+                    return;
+                }
+
+                if (!Guid.TryParse(identity.FindFirst(JwtRegisteredClaimNames.Sid)?.Value, out _))
+                {
+                    context.Fail("This token carries no session.");
                     return;
                 }
 

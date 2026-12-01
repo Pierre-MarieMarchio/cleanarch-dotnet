@@ -11,5 +11,7 @@ internal sealed class StubCurrentSession(Guid? sessionId, SessionClient client) 
 
     public Guid? SessionId => sessionId;
 
+    public DateTimeOffset? AuthenticatedAt => null;
+
     public SessionClient Client => client;
 }

@@ -2,6 +2,7 @@
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
@@ -15,7 +16,7 @@ public sealed record DeleteMyAccountCommand(string? CurrentPassword, string? Two
 public sealed class DeleteMyAccountCommandHandler(
     IAccountsService accounts,
     IReAuthenticationService reAuthentication,
-    ICurrentAccessToken currentAccessToken,
+    ICurrentSession currentSession,
     ISecurityEventLog securityEventLog,
     IDomainEventPublisher domainEvents,
     ICurrentUser currentUser,
@@ -104,8 +105,8 @@ public sealed class DeleteMyAccountCommandHandler(
     }
 
     private bool SignedInRecently() =>
-        currentAccessToken.IssuedAt is { } issuedAt
-        && timeProvider.GetUtcNow() - issuedAt <= RecentAuthenticationWindow;
+        currentSession.AuthenticatedAt is { } authenticatedAt
+        && timeProvider.GetUtcNow() - authenticatedAt <= RecentAuthenticationWindow;
 
     private async Task<Result> DeleteAsync(Guid userId, CancellationToken cancellationToken)
     {
