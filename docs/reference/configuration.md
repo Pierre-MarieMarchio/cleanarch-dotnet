@@ -350,7 +350,12 @@ What every transport reads.
 | `Host` | string | `""` | **Required** when `Email:Transport` is `Smtp`. |
 | `Port` | int | `587` | 1–65535. |
 | `Security` | enum | `StartTls` | `None`, `Auto`, `SslOnConnect`, `StartTls`, `StartTlsWhenAvailable`. Against a host other than loopback, `None`, `Auto` and `StartTlsWhenAvailable` need `AllowInsecureTransport`. |
+| <!--#if (sendsEmail)--> |
 | `AllowInsecureTransport` | bool | `false` | Explicit opt-in to an unencrypted relay, such as Mailpit under Compose; `true` is refused outside Development. |
+| <!--#endif--> |
+| <!--#if (!sendsEmail)--> |
+| `AllowInsecureTransport` | bool | `false` | Explicit opt-in to an unencrypted relay; `true` is refused outside Development. |
+| <!--#endif--> |
 | `UserName` | string | `null` | |
 | `Password` | string | `null` | Secret. |
 

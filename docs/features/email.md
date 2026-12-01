@@ -31,6 +31,16 @@ other than loopback, a mode that could send in clear, unless `Email:Smtp:AllowIn
 says so explicitly, which only Development accepts. Each SMTP operation (connecting,
 authenticating, sending) gets ten seconds, not MailKit's default two minutes, so a stalled relay
 fails the send instead of holding whoever waits for it; `MailKitEmailSenderTests` holds the bound.
+<!--#if (sendsEmail)-->
+
+This project sends mail, so every host's `appsettings.json` sets `Email:Transport` to `Smtp`, and
+Compose runs Mailpit to catch it.
+<!--#endif-->
+<!--#if (!sendsEmail)-->
+
+This project sends no mail yet, so every host's `appsettings.json` sets `Email:Transport` to
+`None`, and Compose runs no Mailpit.
+<!--#endif-->
 
 The SMTP sender keeps one connection for the scope it lives in: it connects on the first mail,
 reuses the connection for the next ones and says `QUIT` when the scope ends, so whatever sends
@@ -145,11 +155,13 @@ mail templates under `src` that it does not name until the folder joins its list
 
 The identity provider writes its own account mails.
 <!--#endif-->
-<!--#if (!localAuth && !reminders)-->
+<!--#if (!sendsEmail)-->
 
-No mail ships with this project yet: a feature that sends one embeds its templates and calls
-`IEmailSender`.
+No mail ships with this project yet: a feature that sends one embeds its templates, calls
+`IEmailSender`, and sets `Email:Transport` in each host to a transport that sends, with its
+settings.
 <!--#endif-->
+<!--#if (sendsEmail)-->
 
 ## Mailpit locally
 
@@ -157,6 +169,7 @@ Compose runs Mailpit as `mailpit`: every mail the API sends lands at <http://loc
 none leaves the machine. The API reaches it at `mailpit:1025` with `Email:Smtp:Security` = `None`
 and `Email:Smtp:AllowInsecureTransport` = `true`; on the host, `appsettings.Development.json` points at
 `localhost:1025`, where loopback needs no opt-in.
+<!--#endif-->
 
 ## Configure
 

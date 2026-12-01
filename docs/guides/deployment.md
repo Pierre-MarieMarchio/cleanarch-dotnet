@@ -57,7 +57,9 @@ each of their values trades safety for a start that needs nothing. A deployment 
 | <!--#if (sqlite)--> |
 | SQLite, in a file the containers share | a server database, as [when](#when) says |
 | <!--#endif--> |
+| <!--#if (sendsEmail)--> |
 | Mailpit, which catches every mail, reached without TLS (`EMAIL_SECURITY=None`, `EMAIL_ALLOW_INSECURE_TRANSPORT=true`, which the hosts refuse outside Development) | a relay over `StartTls` or `SslOnConnect`, with `Email:Smtp:AllowInsecureTransport` false |
+| <!--#endif--> |
 | plain HTTP on ports bound to `127.0.0.1` | TLS at the proxy in front, as [behind a proxy](#behind-a-proxy) says |
 | <!--#if (api)--> |
 | `Cors:AllowedOrigins` empty, `AllowedHosts` at `*` | an origin only for a browser that calls the API from another origin, and your own host names |

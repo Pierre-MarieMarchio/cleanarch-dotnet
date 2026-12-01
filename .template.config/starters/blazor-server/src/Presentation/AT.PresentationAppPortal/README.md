@@ -54,11 +54,27 @@ the command stops:
   !src/Presentation/AT.PresentationAppPortal/appsettings.json
   ```
 
+<!--#if (sendsEmail)-->
 - in `.env.example`, before the line:
 
   ```bash
   # Mailpit host ports, loopback only: the web UI is where the mails land.
   ```
+<!--#endif-->
+<!--#if (!sendsEmail && externalAuth)-->
+- in `.env.example`, before the line:
+
+  ```bash
+  # Authentication:External section: your OpenID Connect provider's issuer URL and this API's identifier there, both required.
+  ```
+<!--#endif-->
+<!--#if (publicApi)-->
+- in `.env.example`, before the line:
+
+  ```bash
+  # The language of a mail whose reader has not said which one they read.
+  ```
+<!--#endif-->
 
   add:
 
@@ -68,11 +84,41 @@ the command stops:
 
   ```
 
+<!--#if (sendsEmail)-->
 - in `docs/getting-started/first-run.md`, before the line:
 
   ```markdown
   | Mailpit, where mails land | <http://localhost:8025> |
   ```
+<!--#endif-->
+<!--#if (!sendsEmail && postgreSql)-->
+- in `docs/getting-started/first-run.md`, before the line:
+
+  ```markdown
+  | PostgreSQL | `127.0.0.1:5432` |
+  ```
+<!--#endif-->
+<!--#if (!sendsEmail && sqlServer)-->
+- in `docs/getting-started/first-run.md`, before the line:
+
+  ```markdown
+  | SQL Server | `127.0.0.1:1433` |
+  ```
+<!--#endif-->
+<!--#if (!sendsEmail && sqlite && files)-->
+- in `docs/getting-started/first-run.md`, before the line:
+
+  ```markdown
+  | Object store (SeaweedFS, S3 API) | <http://localhost:9000> |
+  ```
+<!--#endif-->
+<!--#if (!sendsEmail && sqlite && !files)-->
+- in `docs/getting-started/first-run.md`, after the line:
+
+  ```markdown
+  | Scalar, the OpenAPI UI (Development only) | <http://localhost:8080/scalar/v1> |
+  ```
+<!--#endif-->
 
   add:
 
@@ -80,11 +126,28 @@ the command stops:
   | The portal | <http://localhost:8090> |
   ```
 
+<!--#if (sendsEmail)-->
 - in `README.md`, before the line:
 
   ```markdown
   | Mailpit | <http://localhost:8025> |
   ```
+<!--#endif-->
+<!--#if (!sendsEmail && api)-->
+- in `README.md`, after the line:
+
+  ```markdown
+  | Scalar, the OpenAPI UI | <http://localhost:8080/scalar/v1> |
+  ```
+<!--#endif-->
+<!--#if (!sendsEmail && !api)-->
+- in `README.md`, after the lines:
+
+  ```markdown
+  | Service | Address |
+  |---|---|
+  ```
+<!--#endif-->
 
   add:
 
@@ -120,6 +183,7 @@ the command stops:
   ```
 
 <!--#endif-->
+<!--#if (sendsEmail)-->
 - in `docker-compose.yml`, after the mailpit service's last lines:
 
   ```yaml
@@ -127,6 +191,23 @@ the command stops:
       networks: [backend]
 
   ```
+<!--#endif-->
+<!--#if (!sendsEmail && serverDatabase)-->
+- in `docker-compose.yml`, after the database service's last lines:
+
+  ```yaml
+        service: db
+      networks: [backend]
+
+  ```
+<!--#endif-->
+<!--#if (!sendsEmail && sqlite)-->
+- in `docker-compose.yml`, after the line:
+
+  ```yaml
+  services:
+  ```
+<!--#endif-->
 
   add:
 
@@ -165,7 +246,7 @@ the command stops:
         db:
           condition: service_healthy
   <!--#endif-->
-  <!--#if (!api)-->
+  <!--#if (!api && sendsEmail)-->
         mailpit:
           condition: service_started
   <!--#endif-->

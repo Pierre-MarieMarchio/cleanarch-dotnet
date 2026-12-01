@@ -248,6 +248,29 @@
       "type": "computed",
       "value": "(todoLists || reminders || notes || files)"
     },
+    "sendsEmail": {
+      "type": "computed",
+      "value": "(localAuth || reminders)"
+    },
+    "emailTransport": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"Transport\": \"Smtp\"",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          {
+            "condition": "(sendsEmail)",
+            "value": "\"Transport\": \"Smtp\""
+          },
+          {
+            "condition": "(true)",
+            "value": "\"Transport\": \"None\""
+          }
+        ]
+      }
+    },
     "canAddFeature": {
       "type": "computed",
       "value": "(localAuth || externalAuth)"
