@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Infrastructure.Email.Common.Http;
 using AppTemplate.Infrastructure.Email.Common.Smtp;
+using AppTemplate.Infrastructure.Email.UnitTests.Fixtures;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
@@ -105,6 +106,7 @@ public sealed class EmailModuleTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton(TheEnvironment.Production);
 
         services.AddEmailModule(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
 

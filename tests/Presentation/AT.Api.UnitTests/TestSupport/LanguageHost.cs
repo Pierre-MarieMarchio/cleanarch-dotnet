@@ -9,6 +9,8 @@ using AppTemplate.Presentation.Core.Common.Jobs;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using NSubstitute;
 
 namespace AppTemplate.Api.UnitTests.TestSupport;
 
@@ -33,6 +35,7 @@ internal sealed class LanguageHost : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
         services.AddLogging();
+        services.AddSingleton(ProductionEnvironment());
         services.AddBackgroundScope();
         services.AddRequestLanguage();
         services.AddEmailModule(configuration);
@@ -67,6 +70,14 @@ internal sealed class LanguageHost : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => _services.DisposeAsync();
+
+    private static IHostEnvironment ProductionEnvironment()
+    {
+        var environment = Substitute.For<IHostEnvironment>();
+        environment.EnvironmentName.Returns(Environments.Production);
+
+        return environment;
+    }
 }
 
 internal sealed class RecordingEmailSender : IEmailSender

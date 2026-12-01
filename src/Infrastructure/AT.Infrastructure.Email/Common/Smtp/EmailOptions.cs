@@ -1,4 +1,5 @@
 ﻿using MailKit.Security;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MimeKit;
 
@@ -31,7 +32,7 @@ public sealed class EmailOptions
     public bool AllowInsecureTransport { get; set; }
 }
 
-internal sealed class EmailOptionsValidator : IValidateOptions<EmailOptions>
+internal sealed class EmailOptionsValidator(IHostEnvironment environment) : IValidateOptions<EmailOptions>
 {
     private static readonly string[] _loopbackHosts = ["localhost", "127.0.0.1", "::1", "[::1]"];
 
@@ -54,6 +55,14 @@ internal sealed class EmailOptionsValidator : IValidateOptions<EmailOptions>
         if (isSmtp)
         {
             failures.AddRange(SmtpFailures(options));
+        }
+
+        if (options.AllowInsecureTransport && !environment.IsDevelopment())
+        {
+            failures.Add(
+                $"'{EmailOptions.SectionName}:AllowInsecureTransport' is true in the " +
+                $"'{environment.EnvironmentName}' environment; it is accepted in Development only. Reach " +
+                "the relay over 'StartTls' or 'SslOnConnect' instead.");
         }
 
         if (string.IsNullOrWhiteSpace(options.FromAddress))
@@ -85,8 +94,9 @@ internal sealed class EmailOptionsValidator : IValidateOptions<EmailOptions>
             yield return
                 $"'{EmailOptions.SectionName}:Security' is '{options.Security}', which permits sending in " +
                 $"plaintext, and '{EmailOptions.SectionName}:Host' is not a loopback address. Use " +
-                $"'StartTls' or 'SslOnConnect', or set '{EmailOptions.SectionName}:AllowInsecureTransport' " +
-                "to true to accept an unencrypted transport deliberately.";
+                "'StartTls' or 'SslOnConnect', or, in Development, set " +
+                $"'{EmailOptions.SectionName}:AllowInsecureTransport' to true to accept an unencrypted " +
+                "transport deliberately.";
         }
     }
 

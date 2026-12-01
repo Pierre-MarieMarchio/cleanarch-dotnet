@@ -265,7 +265,7 @@ the same places as `Api` (`SignIn__ClientId`, `--SignIn:ClientId=<id>`); the API
 | `ForcePathStyle` | bool | `false` | `true` for a store addressed by host and port. |
 | `AccessKeyId` | string | `""` | Empty in production: the SDK resolves an instance role. |
 | `SecretAccessKey` | string | `""` | Secret. Exactly one of the pair is refused. |
-| `AllowInsecureTransport` | bool | `false` | For a plain-HTTP local endpoint only. |
+| `AllowInsecureTransport` | bool | `false` | For a plain-HTTP local endpoint only; `true` is refused outside Development. |
 | `MaxGrantLifetime` | timespan | `00:30:00` | How long a signed URL is a bearer right. |
 
 ### `Files:Storage:FileSystem`
@@ -340,7 +340,7 @@ in `.env`. The API never reads it.
 | `Host` | string | `""` | **Required for `Smtp`.** |
 | `Port` | int | `587` | 1–65535. |
 | `Security` | enum | `StartTls` | `None`, `Auto`, `SslOnConnect`, `StartTls`, `StartTlsWhenAvailable`. Against a host other than loopback, `None`, `Auto` and `StartTlsWhenAvailable` need `AllowInsecureTransport`. |
-| `AllowInsecureTransport` | bool | `false` | Explicit opt-in to an unencrypted relay, such as Mailpit under Compose. |
+| `AllowInsecureTransport` | bool | `false` | Explicit opt-in to an unencrypted relay, such as Mailpit under Compose; `true` is refused outside Development. |
 | `UserName` | string | `null` | |
 | `Password` | string | `null` | Secret. |
 | `FromAddress` | string | `""` | **Required.** A mailbox address. |
@@ -365,7 +365,7 @@ in `.env`. The API never reads it.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `ConfirmEmailUrl` | URI | — | **Required.** The confirmation page: absolute, no fragment, reachable from a browser. |
+| `ConfirmEmailUrl` | URI | — | **Required.** The confirmation page: absolute, no fragment, reachable from a browser, `https` outside Development. |
 
 ### `PasswordReset`
 

@@ -1,5 +1,7 @@
 ﻿using AppTemplate.Infrastructure.Email.Common.Smtp;
+using AppTemplate.Infrastructure.Email.UnitTests.Fixtures;
 using MailKit.Security;
+using Microsoft.Extensions.Hosting;
 using Shouldly;
 using Xunit;
 
@@ -14,7 +16,7 @@ public sealed class EmailOptionsValidatorTests
         SecureSocketOptions.StartTlsWhenAvailable,
     ];
 
-    private static readonly EmailOptionsValidator _validator = new();
+    private static readonly EmailOptionsValidator _validator = new(TheEnvironment.Development);
 
     public static TheoryData<SecureSocketOptions> DowngradableModes => [.. _downgradableModes];
 
@@ -70,13 +72,27 @@ public sealed class EmailOptionsValidatorTests
     }
 
     [Fact]
-    public void Validate_AcceptsADowngradableModeWhenInsecureTransportIsAllowedByName()
+    public void Validate_AcceptsADowngradableModeWhenInsecureTransportIsAllowedByNameInDevelopment()
     {
         var options = Valid();
         options.Security = SecureSocketOptions.None;
         options.AllowInsecureTransport = true;
 
         _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Validate_RefusesToAllowInsecureTransportOutsideDevelopment()
+    {
+        var options = Valid();
+        options.Security = SecureSocketOptions.None;
+        options.AllowInsecureTransport = true;
+
+        var result = new EmailOptionsValidator(TheEnvironment.Production).Validate(name: null, options);
+
+        result.Failed.ShouldBeTrue();
+        result.FailureMessage.ShouldContain($"'{EmailOptions.SectionName}:AllowInsecureTransport'");
+        result.FailureMessage.ShouldContain($"'{Environments.Production}'");
     }
 
     [Theory]
