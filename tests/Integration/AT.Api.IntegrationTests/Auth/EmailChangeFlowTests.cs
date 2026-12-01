@@ -94,6 +94,29 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
     }
 
     [Fact]
+    public async Task ChangeEmail_OnAnAccountWithoutAPassword_SignedInRecently_IsMailedAndConfirmed()
+    {
+        var client = CreateClient();
+        var tokens = await PasskeyTestSupport.SignInExternallyAsync(Fixture, client, TestToken);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+        string newEmail = NewAddress();
+        Emails.Clear();
+
+        using var requested = await client.PostAsJsonAsync(
+            $"{AuthRoute}/change-email",
+            new RequestEmailChangeRequest(CurrentPassword: null, newEmail, TwoFactorCode: null),
+            TestToken);
+        requested.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var (confirmedEmail, token) = ReadEmailLink(await RequireLastEmailToAsync(newEmail));
+        using var confirmed = await client.PostAsJsonAsync(
+            $"{AuthRoute}/confirm-email-change",
+            new ConfirmEmailChangeRequest(confirmedEmail, token),
+            TestToken);
+        confirmed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task ChangeEmail_OnAnArmedAccount_WithoutItsCode_IsRejectedAndMailsNothing()
     {
         var (client, user, session) = await SignInAsync();

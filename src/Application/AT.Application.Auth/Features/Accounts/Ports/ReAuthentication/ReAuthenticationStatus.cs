@@ -7,4 +7,6 @@ public enum ReAuthenticationStatus
     Verified,
 
     LockedOut,
+
+    AlreadyLockedOut,
 }

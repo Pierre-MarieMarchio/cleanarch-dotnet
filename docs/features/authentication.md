@@ -126,23 +126,39 @@ older than a code already accepted.
 
 A signed-in caller proves again who they are before an operation that would let a stolen session
 keep or take the account. `ReAuthenticationPolicy` decides, the same way for each of them: the
-current password, plus a two-factor or recovery code when the second factor is armed; for an
-account without a password, a sign-in under five minutes old, read from `auth_time`, which a
-refresh does not renew. A missing or wrong proof answers `400` naming `currentPassword` or
-`twoFactorCode`; a sign-in too old answers `403` `auth.account.reAuthenticationRequired`, and the
-client signs in again. A wrong code counts against the lockout as it does at sign-in, and a locked
-account answers `403` `auth.account.lockedOut`, recorded as `AccountLockedOut`. A stolen session
-can therefore lock its holder out on purpose: the refresh checks the lockout, so the thief loses
-the session, and the holder waits out `Identity:LockoutDurationInMinutes`.
+current password, plus a two-factor or recovery code when the second factor is armed; for an account
+without a password, a sign-in under five minutes old, read from `auth_time`, which a refresh does
+not renew. A missing or wrong proof answers `400` naming `currentPassword` or `twoFactorCode`; a
+sign-in too old answers `403` `auth.account.reAuthenticationRequired`, and the client signs in
+again. The password goes through `SignInManager.CheckPasswordSignInAsync`, as at sign-in: a wrong
+password or code counts against the lockout, a password stored under older hashing parameters is
+hashed again with the current ones, and an address no longer confirmed is refused. A locked account
+answers `403` `auth.account.lockedOut`. A stolen session can therefore lock its holder out on
+purpose: the refresh checks the lockout, so the thief loses the session, and the holder waits out
+`Identity:LockoutDurationInMinutes`. Only the attempt that locks the account is recorded as
+`AccountLockedOut`: trying a locked account again, an administrator's lock included, records no new
+lockout.
 
+<!--#if (accessKeys)-->
 The policy guards deleting the account, changing its email address, disarming the second factor,
-and registering or removing a passkey. A new operation of that kind calls the policy rather than
-checking a proof of its own. Changing the address and disarming the factor also check the password
-in the account store, so an account without a password changes neither.
-`ReAuthenticationPolicyTests` holds the rule; `RecentSignInTests` refreshes an old session of an
-account without a password and is refused a passkey, its removal and the deletion.
-`TwoFactorReplayTests` replays a spent code at sign-in and in re-authentication, and
-`TwoFactorLockoutTests` locks an account by its codes, one at a time and in parallel.
+registering or removing a passkey, and creating an access key.
+<!--#else-->
+The policy guards deleting the account, changing its email address, disarming the second factor, and
+registering or removing a passkey.
+<!--#endif-->
+A new operation of that kind calls the policy rather than checking a proof of its own, and the
+adapter behind it checks none either. Arming the second factor
+and changing the password ask the policy for the current password alone, whatever the sign-in time,
+so a wrong one counts there too, and Identity reads it once more as it writes the new password. An
+account without a password never arms the factor, which the rule for such an account relies on.
+`ReAuthenticationPolicyTests` holds the rule, and `ReAuthenticationServiceTests` tells an account
+locked before the attempt from one the attempt locks; `RecentSignInTests` refreshes an old session
+of an account without a password and is refused a passkey, its removal and the deletion, and
+`EmailChangeFlowTests` changes the address of such an account just signed in. `TwoFactorReplayTests`
+replays a spent code at sign-in and in re-authentication, `TwoFactorLockoutTests` locks an account
+by its codes, one at a time and in parallel, and `PasswordReAuthenticationTests` locks it by its
+passwords, in a re-authentication and at a password change, hashes an outdated password again and
+refuses an address no longer confirmed.
 
 ### Passkeys
 

@@ -46,21 +46,24 @@ public sealed class ReAuthenticationPolicy(
         return await VerifyTwoFactorCodeAsync(userId, twoFactorCode, cancellationToken);
     }
 
-    private bool SignedInRecently() =>
-        currentSession.AuthenticatedAt is { } authenticatedAt
-        && timeProvider.GetUtcNow() - authenticatedAt <= RecentSignInWindow;
-
-    private async Task<Result> VerifyPasswordAsync(Guid userId, string? password, CancellationToken cancellationToken)
+    public async Task<Result> VerifyPasswordAsync(
+        Guid userId,
+        string? password,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(password))
         {
             return Result.Failure(AccountsErrors.MissingCurrentPassword);
         }
 
-        return await reAuthentication.VerifyPasswordAsync(userId, password, cancellationToken)
-            ? Result.Success()
-            : Result.Failure(AccountsErrors.IncorrectCurrentPassword);
+        var status = await reAuthentication.VerifyPasswordAsync(userId, password, cancellationToken);
+
+        return await ToResultAsync(userId, status, AccountsErrors.IncorrectCurrentPassword);
     }
+
+    private bool SignedInRecently() =>
+        currentSession.AuthenticatedAt is { } authenticatedAt
+        && timeProvider.GetUtcNow() - authenticatedAt <= RecentSignInWindow;
 
     private async Task<Result> VerifyTwoFactorCodeAsync(Guid userId, string? code, CancellationToken cancellationToken)
     {
@@ -71,13 +74,16 @@ public sealed class ReAuthenticationPolicy(
 
         var status = await reAuthentication.VerifyTwoFactorCodeAsync(userId, code, cancellationToken);
 
-        return status switch
-        {
-            ReAuthenticationStatus.Verified => Result.Success(),
-            ReAuthenticationStatus.LockedOut => await LockedOutAsync(userId),
-            _ => Result.Failure(AccountsErrors.InvalidTwoFactorConfirmationCode),
-        };
+        return await ToResultAsync(userId, status, AccountsErrors.InvalidTwoFactorConfirmationCode);
     }
+
+    private async Task<Result> ToResultAsync(Guid userId, ReAuthenticationStatus status, Error refusal) => status switch
+    {
+        ReAuthenticationStatus.Verified => Result.Success(),
+        ReAuthenticationStatus.LockedOut => await LockedOutAsync(userId),
+        ReAuthenticationStatus.AlreadyLockedOut => Result.Failure(AccountsErrors.AccountLockedOut),
+        _ => Result.Failure(refusal),
+    };
 
     private async Task<Result> LockedOutAsync(Guid userId)
     {

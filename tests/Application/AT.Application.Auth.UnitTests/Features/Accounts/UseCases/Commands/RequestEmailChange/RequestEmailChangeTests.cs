@@ -68,20 +68,6 @@ public sealed class RequestEmailChangeTests
     }
 
     [Fact]
-    public async Task AWrongCurrentPassword_IsRefused()
-    {
-        GivenTheOutcomeIs(EmailChangeRequestOutcome.IncorrectCurrentPassword);
-
-        var result = await UseCase().Handle(ARequest(), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe("request.validationFailed");
-        result.Error.Details!["currentPassword"].ShouldContain("The current password is incorrect.");
-        _emailFactory.ReceivedCalls().ShouldBeEmpty();
-        _emailSender.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
     public async Task AnAvailableAddress_IsSentAConfirmationLink()
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.Issued("the-token"));
@@ -177,7 +163,7 @@ public sealed class RequestEmailChangeTests
         new(TheReAuthenticationPolicy.Password, "new@example.com", null);
 
     private void GivenTheOutcomeIs(EmailChangeRequestOutcome request) =>
-        _emailTokens.IssueEmailChangeAsync(_callerId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _emailTokens.IssueEmailChangeAsync(_callerId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(request);
 
     private ValidatedHandler<RequestEmailChangeCommand, Result> UseCaseFor(ICurrentUser currentUser) =>

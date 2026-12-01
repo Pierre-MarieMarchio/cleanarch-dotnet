@@ -25,7 +25,8 @@ internal static class TheReAuthenticationPolicy
                 HasPassword: true));
 
         var reAuthentication = Substitute.For<IReAuthenticationService>();
-        reAuthentication.VerifyPasswordAsync(userId, Password, Arg.Any<CancellationToken>()).Returns(true);
+        reAuthentication.VerifyPasswordAsync(userId, Password, Arg.Any<CancellationToken>())
+            .Returns(ReAuthenticationStatus.Verified);
 
         return new ReAuthenticationPolicy(
             accounts,

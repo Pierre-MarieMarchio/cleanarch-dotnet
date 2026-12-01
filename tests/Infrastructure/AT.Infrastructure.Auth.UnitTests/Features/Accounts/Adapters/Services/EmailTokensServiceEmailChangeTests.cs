@@ -14,13 +14,10 @@ namespace AppTemplate.Infrastructure.Auth.UnitTests.Features.Accounts.Adapters.S
 public sealed class EmailTokensServiceEmailChangeTests
 {
     private static readonly Guid _userId = Guid.CreateVersion7();
-    private const string _currentPassword = "correct horse battery";
-    private const string _storedHash = "stored-hash";
     private const string _newEmail = "new@example.test";
     private const string _currentEmail = "current@example.test";
 
-    private readonly IUserEmailStore<AppUser> _store =
-        Substitute.For<IUserEmailStore<AppUser>, IUserPasswordStore<AppUser>>();
+    private readonly IUserEmailStore<AppUser> _store = Substitute.For<IUserEmailStore<AppUser>>();
     private readonly IPasswordHasher<AppUser> _passwordHasher = Substitute.For<IPasswordHasher<AppUser>>();
     private readonly IAppUserDirectory _directory = Substitute.For<IAppUserDirectory>();
 
@@ -31,47 +28,33 @@ public sealed class EmailTokensServiceEmailChangeTests
     {
         _directory.FindByIdAsync(_userId, Arg.Any<CancellationToken>()).Returns((AppUser?)null);
 
-        var request = await CreateTokens().IssueEmailChangeAsync(_userId, _currentPassword, _newEmail, TestToken);
+        var request = await CreateTokens().IssueEmailChangeAsync(_userId, _newEmail, TestToken);
 
         request.Status.ShouldBe(EmailChangeRequestStatus.NoSuchAccount);
         request.Token.ShouldBeNull();
     }
 
     [Fact]
-    public async Task AWrongCurrentPassword_IsRefused()
+    public async Task AnAlreadyTakenAddress_IsReportedAsSuch_WithNoToken()
     {
         GivenTheAccountExists();
-        _passwordHasher.VerifyHashedPassword(Arg.Any<AppUser>(), _storedHash, _currentPassword)
-            .Returns(PasswordVerificationResult.Failed);
-
-        var request = await CreateTokens().IssueEmailChangeAsync(_userId, _currentPassword, _newEmail, TestToken);
-
-        request.Status.ShouldBe(EmailChangeRequestStatus.IncorrectCurrentPassword);
-    }
-
-    [Fact]
-    public async Task ACorrectPasswordAndAnAlreadyTakenAddress_IsReportedAsSuch_WithNoToken()
-    {
-        GivenTheAccountExists();
-        GivenThePasswordVerifies();
         ((IUserEmailStore<AppUser>)_store).FindByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new AppUser { Id = Guid.CreateVersion7(), UserName = "someone-else" });
 
-        var request = await CreateTokens().IssueEmailChangeAsync(_userId, _currentPassword, _newEmail, TestToken);
+        var request = await CreateTokens().IssueEmailChangeAsync(_userId, _newEmail, TestToken);
 
         request.Status.ShouldBe(EmailChangeRequestStatus.AddressAlreadyRegistered);
         request.Token.ShouldBeNull();
     }
 
     [Fact]
-    public async Task ACorrectPasswordAndAFreeAddress_IsReportedAsRequested_WithTheToken()
+    public async Task AFreeAddress_IsReportedAsRequested_WithTheToken()
     {
         GivenTheAccountExists();
-        GivenThePasswordVerifies();
         ((IUserEmailStore<AppUser>)_store).FindByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((AppUser?)null);
 
-        var request = await CreateTokens().IssueEmailChangeAsync(_userId, _currentPassword, _newEmail, TestToken);
+        var request = await CreateTokens().IssueEmailChangeAsync(_userId, _newEmail, TestToken);
 
         request.Status.ShouldBe(EmailChangeRequestStatus.Requested);
         request.Token.ShouldBe(StubTokenProvider.Token);
@@ -151,15 +134,11 @@ public sealed class EmailTokensServiceEmailChangeTests
 
     private AppUser GivenTheAccountExists()
     {
-        var user = new AppUser { Id = _userId, UserName = _currentEmail, Email = _currentEmail, PasswordHash = _storedHash };
+        var user = new AppUser { Id = _userId, UserName = _currentEmail, Email = _currentEmail };
         _directory.FindByIdAsync(_userId, Arg.Any<CancellationToken>()).Returns(user);
 
         return user;
     }
-
-    private void GivenThePasswordVerifies() =>
-        _passwordHasher.VerifyHashedPassword(Arg.Any<AppUser>(), _storedHash, _currentPassword)
-            .Returns(PasswordVerificationResult.Success);
 
     private void GivenTheStoreAcceptsAnUpdate() =>
         _store.UpdateAsync(Arg.Any<AppUser>(), Arg.Any<CancellationToken>()).Returns(IdentityResult.Success);

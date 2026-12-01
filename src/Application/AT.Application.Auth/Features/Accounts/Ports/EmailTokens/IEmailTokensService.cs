@@ -16,7 +16,6 @@ public interface IEmailTokensService
 
     Task<EmailChangeRequestOutcome> IssueEmailChangeAsync(
         Guid userId,
-        string currentPassword,
         string newEmail,
         CancellationToken cancellationToken = default);
 

@@ -2,9 +2,6 @@
 
 public sealed record EmailChangeRequestOutcome(EmailChangeRequestStatus Status, string? Token = null)
 {
-    public static EmailChangeRequestOutcome IncorrectCurrentPassword { get; } =
-        new(EmailChangeRequestStatus.IncorrectCurrentPassword);
-
     public static EmailChangeRequestOutcome NoSuchAccount { get; } = new(EmailChangeRequestStatus.NoSuchAccount);
 
     public static EmailChangeRequestOutcome AddressAlreadyRegistered { get; } =

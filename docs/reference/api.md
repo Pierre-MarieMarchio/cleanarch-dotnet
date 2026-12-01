@@ -54,12 +54,12 @@ five minutes old instead.
 | DELETE | `/sessions/{sessionId}` | 204 | Ends one of the caller's sessions. |
 | GET, HEAD | `/me` | 200 | The caller's profile and roles. |
 | GET | `/me/security-events` | 200 | The caller's security log, newest first, offset-paged. |
-| POST | `/change-password` † | 204 | Current and new password; ends every other session. |
+| POST | `/change-password` † | 204 | Current password, checked as a re-authentication would, and the new one; ends every other session. |
 | POST | `/change-email` † | 204 | The new address; re-authenticates; mails the new address. |
 | POST | `/confirm-email-change` † | 204 | `newEmail` and `token` from the mailed link. |
 | POST | `/delete-account` † | 204 | Re-authenticates; the account and its sessions go at once. |
 | POST | `/two-factor/setup` † | 200 | Provisions a key; rotates the security stamp, so sign in again before confirming. |
-| POST | `/two-factor/confirm` † | 200 | Current password and a code; arms the factor, returns ten recovery codes, ends every other session. |
+| POST | `/two-factor/confirm` † | 200 | Current password, checked as a re-authentication would, and a code; arms the factor, returns ten recovery codes, ends every other session. |
 | POST | `/two-factor/disable` † | 204 | Re-authenticates, the code included; ends every other session. |
 | POST | `/passkeys/register/options` † | 200 | Options for `navigator.credentials.create()` and the sealed `registrationState`. |
 | POST | `/passkeys/register` † | 200 | The credential, the state, an optional name; re-authenticates. |
@@ -208,7 +208,7 @@ carries once one does.
 | `auth.externalSignIn.refused` | 401 | An unknown provider or a token that did not verify |
 | `auth.passkeySignIn.invalid` | 401 | Any passkey sign-in refusal |
 | `auth.confirmEmail.invalid`, `auth.resetPassword.invalid`, `auth.changeEmail.invalid` | 400 | The token is unknown, spent or expired |
-| `auth.account.lockedOut` | 403 | A route that re-authenticates, called by an account locked out by its failures or by an administrator |
+| `auth.account.lockedOut` | 403 | A route that re-authenticates, `two-factor/confirm` or `change-password`, called by an account locked out by its failures or by an administrator |
 | `auth.account.reAuthenticationRequired` | 403 | A route that re-authenticates, called by an account without a password whose sign-in is over five minutes old |
 | `auth.account.notFound` | 404 | An administration action naming no account |
 | `auth.session.notFound` | 404 | A session that is not the caller's |

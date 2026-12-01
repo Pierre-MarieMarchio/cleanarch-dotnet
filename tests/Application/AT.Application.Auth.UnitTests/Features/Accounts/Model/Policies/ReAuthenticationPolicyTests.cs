@@ -114,6 +114,34 @@ public sealed class ReAuthenticationPolicyTests
     }
 
     [Fact]
+    public async Task APasswordAccount_LockedOutByItsPasswords_IsRefusedWithAnErrorOfItsOwn_AndTheLockoutIsRecorded()
+    {
+        GivenTheProfile(hasPassword: true, twoFactorEnabled: true);
+        _reAuthentication.VerifyPasswordAsync(_userId, _password, Arg.Any<CancellationToken>())
+            .Returns(ReAuthenticationStatus.LockedOut);
+
+        var result = await Policy().VerifyAsync(_userId, _password, _code, TestToken);
+
+        result.Error!.Code.ShouldBe("auth.account.lockedOut");
+        await _securityEventLog.Received(1).RecordAsync(SecurityEvent.AccountLockedOut(_userId));
+        await _reAuthentication.DidNotReceive()
+            .VerifyTwoFactorCodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AnAccountLockedBeforeTheAttempt_IsRefusedWithTheSameError_ButNoLockoutIsRecordedAgain()
+    {
+        GivenTheProfile(hasPassword: true, twoFactorEnabled: false);
+        _reAuthentication.VerifyPasswordAsync(_userId, _password, Arg.Any<CancellationToken>())
+            .Returns(ReAuthenticationStatus.AlreadyLockedOut);
+
+        var result = await Policy().VerifyAsync(_userId, _password, null, TestToken);
+
+        result.Error!.Code.ShouldBe("auth.account.lockedOut");
+        await _securityEventLog.DidNotReceive().RecordAsync(Arg.Any<SecurityEvent>());
+    }
+
+    [Fact]
     public async Task APasswordlessAccount_SignedInWithinTheWindow_IsReAuthenticatedWithoutAProof()
     {
         GivenTheProfile(hasPassword: false, twoFactorEnabled: false);
@@ -152,7 +180,8 @@ public sealed class ReAuthenticationPolicyTests
                 twoFactorEnabled,
                 hasPassword));
 
-        _reAuthentication.VerifyPasswordAsync(_userId, _password, Arg.Any<CancellationToken>()).Returns(true);
+        _reAuthentication.VerifyPasswordAsync(_userId, _password, Arg.Any<CancellationToken>())
+            .Returns(ReAuthenticationStatus.Verified);
         _reAuthentication.VerifyTwoFactorCodeAsync(_userId, _code, Arg.Any<CancellationToken>())
             .Returns(ReAuthenticationStatus.Verified);
     }
