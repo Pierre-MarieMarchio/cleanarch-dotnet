@@ -265,6 +265,20 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   | `auth.accessKey.invalid` | 401 | Answered by a host that accepts access keys, never by this API: a malformed, unknown, revoked or expired key, or one whose account may not sign in |
   ```
 
+- in `docs/features/authentication.md`, replace the lines:
+
+  ```markdown
+  The policy guards deleting the account, changing its email address, disarming the second factor, and
+  registering or removing a passkey.
+  ```
+
+  with:
+
+  ```markdown
+  The policy guards deleting the account, changing its email address, disarming the second factor,
+  registering or removing a passkey, and creating an access key.
+  ```
+
 - in `docs/features/authentication.md`, before the line:
 
   ```markdown

@@ -6,14 +6,10 @@ public interface ITwoFactorService
 
     Task<TwoFactorConfirmationOutcome> ConfirmSetupAsync(
         Guid userId,
-        string currentPassword,
         string code,
         CancellationToken cancellationToken = default);
 
-    Task<TwoFactorDisableStatus> DisableAsync(
-        Guid userId,
-        string currentPassword,
-        CancellationToken cancellationToken = default);
+    Task<TwoFactorDisableStatus> DisableAsync(Guid userId, CancellationToken cancellationToken = default);
 
     Task<IssuedTwoFactorChallenge> IssueChallengeAsync(Guid userId, CancellationToken cancellationToken = default);
 

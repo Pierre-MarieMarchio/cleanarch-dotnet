@@ -6,9 +6,6 @@ public sealed record TwoFactorConfirmationOutcome(
 {
     public static TwoFactorConfirmationOutcome InvalidCode { get; } = new(TwoFactorConfirmationStatus.InvalidCode);
 
-    public static TwoFactorConfirmationOutcome IncorrectPassword { get; } =
-        new(TwoFactorConfirmationStatus.IncorrectPassword);
-
     public static TwoFactorConfirmationOutcome NoSuchAccount { get; } = new(TwoFactorConfirmationStatus.NoSuchAccount);
 
     public static TwoFactorConfirmationOutcome AlreadyEnabled { get; } = new(TwoFactorConfirmationStatus.AlreadyEnabled);

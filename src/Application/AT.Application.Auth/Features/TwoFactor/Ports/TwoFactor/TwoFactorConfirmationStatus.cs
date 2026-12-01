@@ -6,8 +6,6 @@ public enum TwoFactorConfirmationStatus
 
     InvalidCode,
 
-    IncorrectPassword,
-
     NoSuchAccount,
 
     AlreadyEnabled,

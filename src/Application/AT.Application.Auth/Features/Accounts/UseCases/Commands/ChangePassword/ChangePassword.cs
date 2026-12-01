@@ -14,6 +14,7 @@ public sealed record ChangePasswordCommand(string CurrentPassword, string NewPas
 
 public sealed class ChangePasswordCommandHandler(
     IAccountsService accounts,
+    ReAuthenticationPolicy reAuthentication,
     ISessionTokensService sessionTokens,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser,
@@ -23,15 +24,24 @@ public sealed class ChangePasswordCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var userId = currentUser.RequireUserId();
+        var callerId = currentUser.RequireUserId();
 
-        if (userId.IsFailure)
+        if (callerId.IsFailure)
         {
-            return userId;
+            return callerId;
         }
 
+        var userId = callerId.Value.Value;
+
+        var proof = await reAuthentication.VerifyPasswordAsync(userId, request.CurrentPassword, cancellationToken);
+
+        return proof.IsFailure ? proof : await ChangeAsync(userId, request, cancellationToken);
+    }
+
+    private async Task<Result> ChangeAsync(Guid userId, ChangePasswordCommand request, CancellationToken cancellationToken)
+    {
         var change = await accounts.ChangePasswordAsync(
-            userId.Value.Value,
+            userId,
             request.CurrentPassword,
             request.NewPassword,
             cancellationToken);
@@ -56,7 +66,7 @@ public sealed class ChangePasswordCommandHandler(
         await CredentialInvalidationPolicy.InvalidateOtherSessionsAsync(
             sessionTokens,
             securityEventLog,
-            userId.Value.Value,
+            userId,
             currentSession.SessionId,
             cancellationToken);
 

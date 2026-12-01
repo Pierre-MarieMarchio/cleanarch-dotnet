@@ -1,5 +1,4 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
-using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Core.Common.Ports;
@@ -51,20 +50,11 @@ public sealed class RequestEmailChangeCommandHandler(
         RequestEmailChangeCommand request,
         CancellationToken cancellationToken)
     {
-        var issued = await emailTokens.IssueEmailChangeAsync(
-            userId,
-            request.CurrentPassword ?? string.Empty,
-            request.NewEmail,
-            cancellationToken);
+        var issued = await emailTokens.IssueEmailChangeAsync(userId, request.NewEmail, cancellationToken);
 
         if (issued.Status is EmailChangeRequestStatus.NoSuchAccount)
         {
             return Result.Failure(CommonErrors.NotAuthenticated);
-        }
-
-        if (issued.Status is EmailChangeRequestStatus.IncorrectCurrentPassword)
-        {
-            return Result.Failure(AccountsErrors.IncorrectCurrentPassword);
         }
 
         await TrySendAsync(request.NewEmail, issued, cancellationToken);

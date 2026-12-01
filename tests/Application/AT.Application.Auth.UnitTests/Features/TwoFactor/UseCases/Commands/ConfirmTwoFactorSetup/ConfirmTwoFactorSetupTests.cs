@@ -45,7 +45,7 @@ public sealed class ConfirmTwoFactorSetupTests
     public async Task ABlankCode_NeverReachesTheTwoFactorPort()
     {
         var result = await UseCase().Handle(
-            new ConfirmTwoFactorSetupCommand("correct horse battery", ""), TestToken);
+            new ConfirmTwoFactorSetupCommand(TheReAuthenticationPolicy.Password, ""), TestToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Error!.Type.ShouldBe(ErrorType.Validation);
@@ -53,24 +53,13 @@ public sealed class ConfirmTwoFactorSetupTests
     }
 
     [Fact]
-    public async Task AWrongPassword_IsRefused()
+    public async Task AWrongPassword_IsRefusedBeforeTheCodeIsSpent_AndEndsNoSession()
     {
-        GivenTheOutcomeIs(TwoFactorConfirmationOutcome.IncorrectPassword);
+        var result = await UseCase().Handle(new ConfirmTwoFactorSetupCommand("not it", "123456"), TestToken);
 
-        var result = await UseCase().Handle(ARequest(), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
         result.Error!.Details!["currentPassword"].ShouldContain("The current password is incorrect.");
-    }
-
-    [Fact]
-    public async Task AWrongPassword_ArmsNothingAndRevokesNoRefreshTokenAndRecordsNoEvent()
-    {
-        GivenTheOutcomeIs(TwoFactorConfirmationOutcome.IncorrectPassword);
-
-        await UseCase().Handle(ARequest(), TestToken);
-
-        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(default, cancellationToken: Arg.Any<CancellationToken>());
+        _twoFactor.ReceivedCalls().ShouldBeEmpty();
+        _sessionTokens.ReceivedCalls().ShouldBeEmpty();
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
@@ -185,16 +174,22 @@ public sealed class ConfirmTwoFactorSetupTests
             Arg.Any<CancellationToken>());
     }
 
-    private static ConfirmTwoFactorSetupCommand ARequest() => new("correct horse battery", "123456");
+    private static ConfirmTwoFactorSetupCommand ARequest() => new(TheReAuthenticationPolicy.Password, "123456");
 
     private void GivenTheOutcomeIs(TwoFactorConfirmationOutcome confirmation) =>
-        _twoFactor.ConfirmSetupAsync(_callerId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _twoFactor.ConfirmSetupAsync(_callerId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(confirmation);
 
     private readonly StubCurrentSession _currentSession = StubCurrentSession.InSession(Guid.CreateVersion7());
 
     private ValidatedHandler<ConfirmTwoFactorSetupCommand, Result<ConfirmTwoFactorSetupOutcome>> UseCaseFor(ICurrentUser currentUser, StubCurrentSession currentSession) =>
-        new(new ConfirmTwoFactorSetupCommandHandler(_twoFactor, _sessionTokens, _securityEventLog, currentUser, currentSession).Handle, new ConfirmTwoFactorSetupCommandValidator());
+        new(new ConfirmTwoFactorSetupCommandHandler(
+            _twoFactor,
+            TheReAuthenticationPolicy.OverAPasswordAccount(_callerId),
+            _sessionTokens,
+            _securityEventLog,
+            currentUser,
+            currentSession).Handle, new ConfirmTwoFactorSetupCommandValidator());
 
     private ValidatedHandler<ConfirmTwoFactorSetupCommand, Result<ConfirmTwoFactorSetupOutcome>> UseCase() => UseCaseFor(StubCurrentUser.WithId(_callerId), _currentSession);
 }

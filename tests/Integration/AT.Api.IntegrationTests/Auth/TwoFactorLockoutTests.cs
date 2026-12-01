@@ -4,11 +4,6 @@ using System.Net.Http.Json;
 using AppTemplate.Api.Features.Auth.Contracts.Requests;
 using AppTemplate.Api.Features.Auth.Contracts.Responses;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
-using AppTemplate.Infrastructure.Auth.Common.Contexts;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
 
@@ -42,7 +37,7 @@ public sealed class TwoFactorLockoutTests(ApiFixture fixture) : IntegrationTestB
         using var refreshed = await client.PostAsJsonAsync(
             $"{AuthRoute}/refresh", new RefreshAccessTokenRequest(tokens.RefreshToken), TestToken);
         refreshed.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await FindUserAsync(user.Email)).ShouldNotBeNull();
+        (await AccountTestSupport.FindAsync(Fixture, user.Email, TestToken)).ShouldNotBeNull();
     }
 
     [Fact]
@@ -63,7 +58,7 @@ public sealed class TwoFactorLockoutTests(ApiFixture fixture) : IntegrationTestB
         using var right = await VerifyAsync(challenge.ChallengeToken, AuthenticatorCodes.CurrentCodeFor(sharedKey));
 
         right.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await FindUserAsync(user.Email))!.LockoutEnd.ShouldNotBeNull();
+        (await AccountTestSupport.FindAsync(Fixture, user.Email, TestToken))!.LockoutEnd.ShouldNotBeNull();
     }
 
     [Fact]
@@ -72,7 +67,7 @@ public sealed class TwoFactorLockoutTests(ApiFixture fixture) : IntegrationTestB
         var (client, user, session) = await SignInAsync();
         var (sharedKey, _) = await TwoFactorTestSupport.EnableTwoFactorAsync(client, user, session, TestToken);
         var challenge = await TwoFactorTestSupport.LoginExpectingChallengeAsync(CreateClient(), user, TestToken);
-        await LockAsAnAdministratorAsync(session.UserId);
+        await AccountTestSupport.LockAsAnAdministratorAsync(Fixture, session.UserId, TestToken);
 
         for (int attempt = 1; attempt <= _threshold; attempt++)
         {
@@ -80,7 +75,7 @@ public sealed class TwoFactorLockoutTests(ApiFixture fixture) : IntegrationTestB
             wrong.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         }
 
-        (await FindUserAsync(user.Email))!.LockoutEnd.ShouldBe(DateTimeOffset.MaxValue);
+        (await AccountTestSupport.FindAsync(Fixture, user.Email, TestToken))!.LockoutEnd.ShouldBe(DateTimeOffset.MaxValue);
     }
 
     private async Task<(HttpClient Client, TokenResponse Tokens)> SignInWithTheCurrentCodeAsync(
@@ -111,22 +106,4 @@ public sealed class TwoFactorLockoutTests(ApiFixture fixture) : IntegrationTestB
             $"{AuthRoute}/delete-account",
             new DeleteMyAccountRequest(user.Password, code),
             TestToken);
-
-    private async Task LockAsAnAdministratorAsync(Guid userId)
-    {
-        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
-        var locked = await scope.ServiceProvider.GetRequiredService<IAccountAdministrationService>()
-            .LockAsync(userId, TestToken);
-
-        locked.Status.ShouldBe(AccountAdministrationStatus.Applied);
-    }
-
-    private async Task<AppUser?> FindUserAsync(string email)
-    {
-        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
-
-        return await scope.ServiceProvider.GetRequiredService<AuthDbContext>().Users
-            .AsNoTracking()
-            .SingleOrDefaultAsync(row => row.Email == email, TestToken);
-    }
 }

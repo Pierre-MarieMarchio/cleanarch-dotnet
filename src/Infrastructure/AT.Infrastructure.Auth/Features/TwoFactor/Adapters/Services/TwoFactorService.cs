@@ -59,11 +59,9 @@ internal sealed class TwoFactorService(
 
     public async Task<TwoFactorConfirmationOutcome> ConfirmSetupAsync(
         Guid userId,
-        string currentPassword,
         string code,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(currentPassword);
         ArgumentNullException.ThrowIfNull(code);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -77,13 +75,6 @@ internal sealed class TwoFactorService(
         if (await userManager.GetTwoFactorEnabledAsync(user))
         {
             return TwoFactorConfirmationOutcome.AlreadyEnabled;
-        }
-
-        if (user.PasswordHash is not { } hash ||
-            userManager.PasswordHasher.VerifyHashedPassword(user, hash, currentPassword)
-                is PasswordVerificationResult.Failed)
-        {
-            return TwoFactorConfirmationOutcome.IncorrectPassword;
         }
 
         if (!await secondFactor.TrySpendAuthenticatorCodeAsync(user, code))
@@ -110,10 +101,7 @@ internal sealed class TwoFactorService(
         return TwoFactorConfirmationOutcome.Confirmed([.. recoveryCodes]);
     }
 
-    public async Task<TwoFactorDisableStatus> DisableAsync(
-        Guid userId,
-        string currentPassword,
-        CancellationToken cancellationToken = default)
+    public async Task<TwoFactorDisableStatus> DisableAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -122,12 +110,6 @@ internal sealed class TwoFactorService(
         if (user is null)
         {
             return TwoFactorDisableStatus.NoSuchAccount;
-        }
-
-        if (userManager.PasswordHasher.VerifyHashedPassword(
-                user, user.PasswordHash ?? string.Empty, currentPassword) == PasswordVerificationResult.Failed)
-        {
-            return TwoFactorDisableStatus.IncorrectPassword;
         }
 
         return await TurnOffAsync(userManager, user)

@@ -8,10 +8,11 @@ namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
 
 internal sealed class ReAuthenticationService(
     UserManager<AppUser> userManager,
+    SignInManager<AppUser> signInManager,
     IAppUserDirectory directory,
     SecondFactorVerifier secondFactor) : IReAuthenticationService
 {
-    public async Task<bool> VerifyPasswordAsync(
+    public async Task<ReAuthenticationStatus> VerifyPasswordAsync(
         Guid userId,
         string password,
         CancellationToken cancellationToken = default)
@@ -21,14 +22,22 @@ internal sealed class ReAuthenticationService(
 
         var user = await directory.FindByIdAsync(userId, cancellationToken);
 
-        if (user is null)
+        if (user?.PasswordHash is null)
         {
-            return false;
+            return ReAuthenticationStatus.Refused;
         }
 
-        return user.PasswordHash is { } hash
-            && userManager.PasswordHasher.VerifyHashedPassword(user, hash, password)
-                is not PasswordVerificationResult.Failed;
+        if (await userManager.IsLockedOutAsync(user))
+        {
+            return ReAuthenticationStatus.AlreadyLockedOut;
+        }
+
+        return await signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true) switch
+        {
+            { Succeeded: true } => ReAuthenticationStatus.Verified,
+            { IsLockedOut: true } => ReAuthenticationStatus.LockedOut,
+            _ => ReAuthenticationStatus.Refused,
+        };
     }
 
     public async Task<ReAuthenticationStatus> VerifyTwoFactorCodeAsync(
@@ -44,6 +53,11 @@ internal sealed class ReAuthenticationService(
         if (user is null || !await userManager.GetTwoFactorEnabledAsync(user))
         {
             return ReAuthenticationStatus.Refused;
+        }
+
+        if (await userManager.IsLockedOutAsync(user))
+        {
+            return ReAuthenticationStatus.AlreadyLockedOut;
         }
 
         return await secondFactor.VerifyAsync(user, code) switch

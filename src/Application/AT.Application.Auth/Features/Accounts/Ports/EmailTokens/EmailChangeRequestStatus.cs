@@ -2,11 +2,9 @@
 
 public enum EmailChangeRequestStatus
 {
-    IncorrectCurrentPassword,
+    NoSuchAccount,
 
     Requested,
 
     AddressAlreadyRegistered,
-
-    NoSuchAccount,
 }

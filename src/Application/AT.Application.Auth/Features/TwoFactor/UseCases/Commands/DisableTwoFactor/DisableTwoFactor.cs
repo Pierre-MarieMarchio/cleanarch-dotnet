@@ -1,5 +1,4 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
-using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
@@ -40,21 +39,16 @@ public sealed class DisableTwoFactorCommandHandler(
             request.TwoFactorCode,
             cancellationToken);
 
-        return proof.IsFailure ? proof : await DisableAsync(userId, request.CurrentPassword, cancellationToken);
+        return proof.IsFailure ? proof : await DisableAsync(userId, cancellationToken);
     }
 
-    private async Task<Result> DisableAsync(Guid userId, string? currentPassword, CancellationToken cancellationToken)
+    private async Task<Result> DisableAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var disabled = await twoFactor.DisableAsync(userId, currentPassword ?? string.Empty, cancellationToken);
+        var disabled = await twoFactor.DisableAsync(userId, cancellationToken);
 
         if (disabled is TwoFactorDisableStatus.NoSuchAccount)
         {
             return Result.Failure(CommonErrors.NotAuthenticated);
-        }
-
-        if (disabled is TwoFactorDisableStatus.IncorrectPassword)
-        {
-            return Result.Failure(AccountsErrors.IncorrectCurrentPassword);
         }
 
         if (disabled is TwoFactorDisableStatus.Rejected)

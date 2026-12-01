@@ -55,28 +55,6 @@ public sealed class DisableTwoFactorTests
     }
 
     [Fact]
-    public async Task AWrongPassword_IsRefused()
-    {
-        GivenTheOutcomeIs(TwoFactorDisableStatus.IncorrectPassword);
-
-        var result = await UseCase().Handle(ARequest(), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Details!["currentPassword"].ShouldContain("The current password is incorrect.");
-    }
-
-    [Fact]
-    public async Task AWrongPassword_RevokesNoRefreshTokenAndRecordsNoEvent()
-    {
-        GivenTheOutcomeIs(TwoFactorDisableStatus.IncorrectPassword);
-
-        await UseCase().Handle(ARequest(), TestToken);
-
-        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(default, cancellationToken: Arg.Any<CancellationToken>());
-        _securityEventLog.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
     public async Task AStoreRefusal_IsReportedAndRevokesNothingAndRecordsNothing()
     {
         GivenTheOutcomeIs(TwoFactorDisableStatus.Rejected);
@@ -140,7 +118,7 @@ public sealed class DisableTwoFactorTests
     private static DisableTwoFactorCommand ARequest() => new(TheReAuthenticationPolicy.Password, null);
 
     private void GivenTheOutcomeIs(TwoFactorDisableStatus disable) =>
-        _twoFactor.DisableAsync(_callerId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(disable);
+        _twoFactor.DisableAsync(_callerId, Arg.Any<CancellationToken>()).Returns(disable);
 
     private readonly StubCurrentSession _currentSession = StubCurrentSession.InSession(Guid.CreateVersion7());
 
