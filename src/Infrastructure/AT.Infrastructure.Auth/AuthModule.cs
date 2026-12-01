@@ -222,7 +222,8 @@ public static class AuthModule
     {
         services.AddIdentity<AppUser, AppRole>()
             .AddEntityFrameworkStores<AuthDbContext>()
-            .AddDefaultTokenProviders()
+            .AddTokenProvider<DataProtectorTokenProvider<AppUser>>(TokenOptions.DefaultProvider)
+            .AddTokenProvider<AuthenticatorTokenProvider<AppUser>>(TokenOptions.DefaultAuthenticatorProvider)
             .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProviderName.Value)
             .AddTokenProvider<EmailChangeTokenProvider>(EmailChangeTokenProviderName.Value);
 
@@ -286,5 +287,6 @@ public static class AuthModule
         }).AddJwtBearer();
 
         services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
+        services.AddScoped<SecurityStampVerifier>();
     }
 }

@@ -63,7 +63,11 @@ public sealed class ConfigureJwtBearerOptionsTests
         directory.FindByIdAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(new AppUser { Id = _userId, UserName = "someone", Email = "someone@example.com" });
         directory.GenerateClaimsAsync(Arg.Any<AppUser>(), Arg.Any<CancellationToken>())
-            .Returns([new Claim(ClaimTypes.NameIdentifier, _userId.ToString())]);
+            .Returns(
+            [
+                new Claim(ClaimTypes.NameIdentifier, _userId.ToString()),
+                new Claim(SecurityStampVerifier.StampClaimType, Guid.CreateVersion7().ToString("N")),
+            ]);
 
         var families = Substitute.For<IRefreshTokenFamilyTable>();
         families.FindCreatedAtAsync(_userId, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(DateTimeOffset.UtcNow);

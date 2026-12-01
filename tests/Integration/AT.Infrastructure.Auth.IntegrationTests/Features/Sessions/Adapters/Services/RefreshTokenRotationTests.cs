@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+﻿using System.Security.Claims;
+using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
@@ -198,7 +199,8 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
 
         var directory = Substitute.For<IAppUserDirectory>();
         directory.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-        directory.GenerateClaimsAsync(user, Arg.Any<CancellationToken>()).Returns([]);
+        directory.GenerateClaimsAsync(user, Arg.Any<CancellationToken>())
+            .Returns([new Claim(SecurityStampVerifier.StampClaimType, user.SecurityStamp!)]);
 
         var options = new JwtOptions
         {

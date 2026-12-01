@@ -32,7 +32,7 @@ internal sealed class AccessTokenIssuer(
         var issuedAt = timeProvider.GetUtcNow();
         var expiresAt = issuedAt.AddMinutes(settings.AccessTokenLifetimeInMinutes);
 
-        var identity = new ClaimsIdentity(claims);
+        var identity = new ClaimsIdentity(WithTheStampFingerprinted(claims, userId));
         identity.AddClaim(new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")));
 
         identity.AddClaim(new Claim(JwtRegisteredClaimNames.Sid, sessionId.ToString()));
@@ -53,5 +53,15 @@ internal sealed class AccessTokenIssuer(
         };
 
         return new IssuedAccessToken(_handler.CreateToken(descriptor), expiresAt);
+    }
+
+    private static IEnumerable<Claim> WithTheStampFingerprinted(IReadOnlyCollection<Claim> claims, Guid userId)
+    {
+        var stamp = claims.FirstOrDefault(claim => claim.Type == SecurityStampVerifier.StampClaimType)
+            ?? throw new InvalidOperationException($"Account '{userId}' has no security stamp to fingerprint.");
+
+        return claims
+            .Where(claim => claim != stamp)
+            .Append(new Claim(SecurityStampVerifier.FingerprintClaimType, SecurityStampVerifier.FingerprintOf(stamp.Value)));
     }
 }
