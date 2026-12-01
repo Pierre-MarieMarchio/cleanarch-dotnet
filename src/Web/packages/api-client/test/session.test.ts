@@ -367,6 +367,28 @@ describe('the session middleware', () => {
     expect(browserSession.isSignedIn()).toBe(false);
   });
 
+  it('hands back a 401 that asks for a new sign-in without refreshing, since a refresh keeps the sign-in time', async () => {
+    const reAuthenticationRequired = () => () =>
+      new Response(JSON.stringify({ code: 'auth.account.reAuthenticationRequired', status: 401 }), {
+        status: 401,
+        headers: {
+          'Content-Type': 'application/problem+json',
+          'WWW-Authenticate': 'Bearer error="insufficient_user_authentication", max_age=300',
+        },
+      });
+    const api = new FakeApi().answer('/api/v1/auth/delete-account', reAuthenticationRequired());
+    const browserSession = session(api);
+    browserSession.signedIn(tokens('access-1'));
+
+    const { response, error } = await client(api, browserSession).POST('/api/v1/auth/delete-account', { body: {} });
+
+    expect(response.status).toBe(401);
+    expect(error).toMatchObject({ code: 'auth.account.reAuthenticationRequired' });
+    expect(api.to('/api/v1/auth/delete-account')).toHaveLength(1);
+    expect(api.to('/api/v1/auth/refresh')).toHaveLength(0);
+    expect(browserSession.isSignedIn()).toBe(true);
+  });
+
   it('never refreshes on a 401 from a sign-in, refresh or logout call', async () => {
     const api = new FakeApi().answer('/api/v1/auth/login', unauthorized());
     const browserSession = session(api);

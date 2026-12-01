@@ -33,7 +33,7 @@ internal static class CorsExtensions
                 policy.WithOrigins([.. allowedOrigins])
                     .AllowAnyHeader()
                     .AllowAnyMethod()
-                    .WithExposedHeaders("Retry-After", "ETag", "Location", "Idempotency-Replayed")
+                    .WithExposedHeaders("Retry-After", "ETag", "Location", "Idempotency-Replayed", "WWW-Authenticate")
                     .SetPreflightMaxAge(TimeSpan.FromMinutes(10));
             }));
 

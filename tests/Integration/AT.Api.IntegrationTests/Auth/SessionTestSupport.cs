@@ -36,7 +36,9 @@ internal static class SessionTestSupport
     {
         using (response)
         {
-            response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            response.Headers.WwwAuthenticate.ToString()
+                .ShouldBe("""Bearer error="insufficient_user_authentication", max_age=300""");
             (await ApiJson.ReadProblemAsync(response, cancellationToken)).Code.ShouldBe(ReAuthenticationRequired);
         }
     }

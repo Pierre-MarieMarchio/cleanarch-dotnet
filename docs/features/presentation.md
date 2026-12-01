@@ -323,7 +323,9 @@ failure with the standard resilience handler.
 The main window signs in with the API's own routes. `MainViewModel` posts the email and the password
 to `POST /api/v1/auth/login`, hands the tokens to `ApiSession`, then reads `GET /api/v1/auth/me`.
 `ApiSession` keeps the access token in memory and puts it on every call; on a `401` it refreshes
-once, shared by every call waiting on it, and replays the call. The refresh token travels in the
+once, shared by every call waiting on it, and replays the call, except a `401` that
+[asks for a new sign-in](../architecture/http-api.md#errors-and-codes), returned as it came. The
+refresh token travels in the
 request body, as a client outside a browser does, and is held in memory, so a restart signs out.
 Signing out posts it to `POST /api/v1/auth/logout`. An account with a second factor is not signed
 in: the window does not ask for it.

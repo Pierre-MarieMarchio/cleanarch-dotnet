@@ -171,7 +171,7 @@ export function sessionMiddleware(session: BrowserSession): Middleware {
       const retry = retries.get(id);
       retries.delete(id);
 
-      if (retry === undefined || response.status !== 401) {
+      if (retry === undefined || response.status !== 401 || asksForANewSignIn(response)) {
         return response;
       }
 
@@ -190,6 +190,10 @@ export function sessionMiddleware(session: BrowserSession): Middleware {
       retries.delete(id);
     },
   };
+}
+
+function asksForANewSignIn(response: Response): boolean {
+  return response.headers.get('WWW-Authenticate')?.includes('insufficient_user_authentication') ?? false;
 }
 
 async function readAccessToken(response: Response): Promise<string | undefined> {

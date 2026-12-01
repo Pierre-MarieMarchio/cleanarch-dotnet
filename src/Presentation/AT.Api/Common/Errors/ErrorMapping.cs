@@ -45,11 +45,14 @@ public static class ErrorMapping
             problem.Type = ProblemTypes.For(error.Code);
         }
 
-        return new ObjectResult(problem)
-        {
-            StatusCode = status,
-            ContentTypes = { "application/problem+json" },
-        };
+        ObjectResult result = error.MaxAuthenticationAge is { } maxAge
+            ? new InsufficientUserAuthenticationResult(problem, maxAge)
+            : new ObjectResult(problem);
+
+        result.StatusCode = status;
+        result.ContentTypes.Add("application/problem+json");
+
+        return result;
     }
 
     private static Dictionary<string, string[]> ToFieldErrors(

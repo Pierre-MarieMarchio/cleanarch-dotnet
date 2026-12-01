@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Api.Common.Caching;
 using AppTemplate.Api.Common.Controllers;
+using AppTemplate.Api.Common.Errors;
 using AppTemplate.Api.Common.Security;
 using AppTemplate.Api.Features.Auth.Contracts.Mapping;
 using AppTemplate.Api.Features.Auth.Contracts.Requests;
@@ -62,7 +63,7 @@ public sealed class TwoFactorController(
     [EnableRateLimiting(RateLimitingExtensions.Authentication)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesInsufficientUserAuthentication]
     [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     public async Task<ActionResult> DisableTwoFactor(
         [FromBody] DisableTwoFactorRequest request,

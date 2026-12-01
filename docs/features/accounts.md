@@ -130,7 +130,7 @@ its role assignments. No security log is kept in this mode: the provider's own l
 A holder deletes their own account with `POST /api/v1/auth/delete-account`, which
 [re-authenticates](authentication.md#re-authentication) the caller on the way out: the current
 password, a two-factor code when the factor is armed, and for an account without a password a
-sign-in under five minutes old, which a refresh does not renew (`403`
+sign-in under five minutes old, which a refresh does not renew (`401`
 `auth.account.reAuthenticationRequired` when the sign-in is older). An administrator deletes any
 other account with `DELETE /api/v1/auth/accounts/{userId}`. Either way the account and its sessions
 go at once.

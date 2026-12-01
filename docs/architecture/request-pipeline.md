@@ -168,9 +168,9 @@ uses `[DisableRequestTimeout]`.
 ## CORS and security headers
 
 CORS denies by default: an empty `Cors:AllowedOrigins` allows no origin, and an empty entry is dropped before validation. A listed origin may send
-any header and method, can read `Retry-After`, `ETag`, `Location` and `Idempotency-Replayed`, and
-caches its preflight for ten minutes. Credentials are never allowed: the combination of credentials
-and a permissive origin is what turns CORS into a hole.
+any header and method, can read `Retry-After`, `ETag`, `Location`, `Idempotency-Replayed` and
+`WWW-Authenticate`, and caches its preflight for ten minutes. Credentials are never allowed: the
+combination of credentials and a permissive origin is what turns CORS into a hole.
 <!--#if (localAuth)-->
 The refresh-token cookie depends on that: no other origin can send the custom header that unlocks
 it with the cookie attached.
