@@ -129,9 +129,13 @@ keep or take the account. `ReAuthenticationPolicy` decides, the same way for eac
 current password, plus a two-factor or recovery code when the second factor is armed; for an account
 without a password, a sign-in under five minutes old, read from `auth_time`, which a refresh does
 not renew. A missing or wrong proof answers `400` naming `currentPassword` or `twoFactorCode`; a
-sign-in too old answers `403` `auth.account.reAuthenticationRequired`, and the client signs in
-again. The password goes through `SignInManager.CheckPasswordSignInAsync`, as at sign-in: a wrong
-password or code counts against the lockout, a password stored under older hashing parameters is
+sign-in too old answers `401` `auth.account.reAuthenticationRequired` with
+`WWW-Authenticate: Bearer error="insufficient_user_authentication", max_age=300`, as RFC 9470 has
+it, and the client signs in again rather than refresh, which would keep the old `auth_time`. The
+error carries the policy's window, and the API's error mapping writes the header from it, so every
+operation the policy guards answers alike and declares that `401` in the OpenAPI document. The
+password goes through `SignInManager.CheckPasswordSignInAsync`, as at sign-in: a wrong password or
+code counts against the lockout, a password stored under older hashing parameters is
 hashed again with the current ones, and an address no longer confirmed is refused. A locked account
 answers `403` `auth.account.lockedOut`. A stolen session can therefore lock its holder out on
 purpose: the refresh checks the lockout, so the thief loses the session, and the holder waits out

@@ -48,7 +48,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ValidationProblemDetails"];
                     };
                 };
-                /** @description Unauthorized */
+                /** @description No valid token, or a sign-in older than this operation accepts. The latter carries WWW-Authenticate: Bearer error="insufficient_user_authentication" with max_age, the longest age in seconds it accepts, which a new sign-in satisfies and a refresh does not. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1094,7 +1094,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ValidationProblemDetails"];
                     };
                 };
-                /** @description Unauthorized */
+                /** @description No valid token, or a sign-in older than this operation accepts. The latter carries WWW-Authenticate: Bearer error="insufficient_user_authentication" with max_age, the longest age in seconds it accepts, which a new sign-in satisfies and a refresh does not. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1479,7 +1479,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ValidationProblemDetails"];
                     };
                 };
-                /** @description Unauthorized */
+                /** @description No valid token, or a sign-in older than this operation accepts. The latter carries WWW-Authenticate: Bearer error="insufficient_user_authentication" with max_age, the longest age in seconds it accepts, which a new sign-in satisfies and a refresh does not. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -2487,7 +2487,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ValidationProblemDetails"];
                     };
                 };
-                /** @description Unauthorized */
+                /** @description No valid token, or a sign-in older than this operation accepts. The latter carries WWW-Authenticate: Bearer error="insufficient_user_authentication" with max_age, the longest age in seconds it accepts, which a new sign-in satisfies and a refresh does not. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -2606,7 +2606,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ValidationProblemDetails"];
                     };
                 };
-                /** @description Unauthorized */
+                /** @description No valid token, or a sign-in older than this operation accepts. The latter carries WWW-Authenticate: Bearer error="insufficient_user_authentication" with max_age, the longest age in seconds it accepts, which a new sign-in satisfies and a refresh does not. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -3643,7 +3643,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ValidationProblemDetails"];
                     };
                 };
-                /** @description Unauthorized */
+                /** @description No valid token, or a sign-in older than this operation accepts. The latter carries WWW-Authenticate: Bearer error="insufficient_user_authentication" with max_age, the longest age in seconds it accepts, which a new sign-in satisfies and a refresh does not. */
                 401: {
                     headers: {
                         [name: string]: unknown;

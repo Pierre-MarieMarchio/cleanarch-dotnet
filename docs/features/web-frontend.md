@@ -195,7 +195,9 @@ app needs its framework's own HTTP client for something it cannot carry.
 A browser keeps the access token in a variable and leaves the refresh token to the `HttpOnly`
 cookie the API sets in cookie mode ([Authentication](authentication.md#browsers-the-refresh-token-cookie)).
 `createBrowserSession` holds the token; `sessionMiddleware` sends it, asks for cookie mode on the
-sign-in, refresh and logout routes, and on a `401` refreshes once and replays the call. Call
+sign-in, refresh and logout routes, and on a `401` refreshes once and replays the call, except a
+`401` that [asks for a new sign-in](../architecture/http-api.md#errors-and-codes), which it hands
+back as it came. Call
 `refresh()` at start: a reload loses the variable, and the cookie brings the token back.
 
 ```ts

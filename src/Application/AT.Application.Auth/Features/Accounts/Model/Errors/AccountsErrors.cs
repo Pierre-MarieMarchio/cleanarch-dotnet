@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Core.Common.Results;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Application.Core.Common.Validation;
 
 namespace AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
@@ -70,9 +71,10 @@ public static class AccountsErrors
         "auth.account.deletionRejected",
         "The account could not be deleted.");
 
-    public static Error ReAuthenticationRequired { get; } = Error.Forbidden(
+    public static Error ReAuthenticationRequired { get; } = Error.InsufficientUserAuthentication(
         "auth.account.reAuthenticationRequired",
-        "Sign in again and retry within five minutes.");
+        "Sign in again and retry within five minutes.",
+        ReAuthenticationPolicy.RecentSignInWindow);
 
     public static Error AccountLockedOut { get; } = Error.Forbidden(
         "auth.account.lockedOut",

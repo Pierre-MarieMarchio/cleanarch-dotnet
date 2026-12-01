@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations;
 //#endif
 using AppTemplate.Api.Common.Caching;
 using AppTemplate.Api.Common.Controllers;
+using AppTemplate.Api.Common.Errors;
 using AppTemplate.Api.Common.Security;
 //#if (browserSessions)
 using AppTemplate.Api.Features.Auth.Composition;
@@ -55,7 +56,7 @@ public sealed class PasskeysController(
     [EnableRateLimiting(RateLimitingExtensions.Authentication)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PasskeyResponse))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesInsufficientUserAuthentication]
     [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     public async Task<ActionResult<PasskeyResponse>> CompletePasskeyRegistration(
         [FromBody] CompletePasskeyRegistrationRequest request,
@@ -92,7 +93,7 @@ public sealed class PasskeysController(
     [EnableRateLimiting(RateLimitingExtensions.Authentication)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesInsufficientUserAuthentication]
     [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     public async Task<ActionResult> RemovePasskey(

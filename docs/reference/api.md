@@ -209,7 +209,7 @@ carries once one does.
 | `auth.passkeySignIn.invalid` | 401 | Any passkey sign-in refusal |
 | `auth.confirmEmail.invalid`, `auth.resetPassword.invalid`, `auth.changeEmail.invalid` | 400 | The token is unknown, spent or expired |
 | `auth.account.lockedOut` | 403 | A route that re-authenticates, `two-factor/confirm` or `change-password`, called by an account locked out by its failures or by an administrator |
-| `auth.account.reAuthenticationRequired` | 403 | A route that re-authenticates, called by an account without a password whose sign-in is over five minutes old |
+| `auth.account.reAuthenticationRequired` | 401 | A route that re-authenticates, called by an account without a password whose sign-in is over five minutes old; it carries `WWW-Authenticate: Bearer error="insufficient_user_authentication", max_age=300`, which a new sign-in satisfies and a refresh does not |
 | `auth.account.notFound` | 404 | An administration action naming no account |
 | `auth.session.notFound` | 404 | A session that is not the caller's |
 | `auth.passkey.notFound` | 404 | A passkey that is not the caller's |

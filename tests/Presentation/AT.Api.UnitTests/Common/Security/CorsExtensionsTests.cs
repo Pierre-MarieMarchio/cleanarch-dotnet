@@ -27,6 +27,7 @@ public sealed class CorsExtensionsTests
         ("ETag", "ApiControllerBase, and If-Match is how every conditional write is made"),
         ("Location", "ApiControllerBase, on a 201"),
         ("Idempotency-Replayed", "IdempotencyFilter, telling a stored answer from a fresh one"),
+        ("WWW-Authenticate", "ErrorMapping, on a 401 that asks for a new sign-in rather than a refresh"),
     ];
 
     [Fact]
