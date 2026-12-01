@@ -3,6 +3,8 @@ using AppTemplate.Infrastructure.Auth.Common.Contexts;
 //#endif
 using AppTemplate.Infrastructure.InMemory.Common.Email;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -15,9 +17,15 @@ public sealed class ApiFixture : IAsyncLifetime
     private readonly DatabaseServer _server = new("apptemplate_integration_tests");
 
     private ApiFactory? _factory;
+    private WebApplicationFactory<Program>? _probeHost;
     private TestDatabase? _database;
 
     public ApiFactory Factory => _factory ?? throw NotInitialised();
+
+    public WebApplicationFactory<Program> ProbeHost => _probeHost ??= Factory.WithWebHostBuilder(
+        builder => builder.ConfigureTestServices(
+            services => services.AddControllers().ConfigureApplicationPartManager(
+                manager => manager.FeatureProviders.Add(new ProbeControllerFeature()))));
 
     public TestDatabase Database => _database ?? throw NotInitialised();
 

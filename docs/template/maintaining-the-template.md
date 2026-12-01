@@ -571,7 +571,9 @@ would ask the same question six times.
    project holds, then how callers sign in, then its data, then its tooling, so that an answer
    leaves out what it rules out in the questions after it.
 2. Exclude whole paths with a source modifier under a condition; condition content inside a file in
-   that file's own comment syntax.
+   that file's own comment syntax. A test file is excluded only when every fact in it needs what the
+   option removes: otherwise it stays, and a marker wraps the facts that need the option, with the
+   usings and support only they read, as `RequestLogRedactionTests` wraps the one that signs in.
 3. A combination that cannot hold together is a hidden required parameter, and the same condition in
    `refusedOptions`, so the `#error` variant catches a hand-passed bypass.
 4. Add the leg that generates the new shape, as [adding a leg](#adding-a-leg) says, and a refusal

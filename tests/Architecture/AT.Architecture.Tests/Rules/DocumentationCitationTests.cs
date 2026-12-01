@@ -25,7 +25,11 @@ public sealed class DocumentationCitationTests
 
     private static readonly string[] _skippedDirectories = ["bin", "obj", "node_modules", "plans", "code-templates"];
 
+    /*#if (gitlabHost)*/
+    private static readonly string[] _keptDotDirectories = [".github", ".gitlab", ".template.config"];
+    /*#else
     private static readonly string[] _keptDotDirectories = [".github", ".template.config"];
+    #endif*/
 
     private static readonly Regex _commandCitation = new(
         @"dotnet cleanarch (?<first>[a-z][a-z-]*)(?:[ \t]+(?<second>[a-z][a-z-]*))?(?<rest>[^`\n#]*)",
@@ -48,7 +52,11 @@ public sealed class DocumentationCitationTests
         TimeSpan.FromSeconds(1));
 
     private static readonly Regex _rootedPath = new(
+        /*#if (gitlabHost)
+        @"^(?:src|tests|tools|docs|\.github|\.gitlab|\.config)/[\w\-./]+$",
+        #else*/
         @"^(?:src|tests|tools|docs|\.github|\.config)/[\w\-./]+$",
+        /*#endif*/
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
