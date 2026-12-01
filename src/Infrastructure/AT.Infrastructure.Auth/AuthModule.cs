@@ -1,4 +1,5 @@
 ﻿//#if (accessKeys)
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeyGrants;
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 //#endif
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
@@ -98,6 +99,7 @@ public static class AuthModule
         services.AddScoped<IPasskeyService, PasskeyService>();
         //#if (accessKeys)
         services.AddScoped<IAccessKeysService, AccessKeysService>();
+        services.AddScoped<IAccessKeyGrants, AccessKeyGrantsService>();
         //#endif
         services.AddScoped<PasskeyCeremonyStateIssuer>();
         services.AddScoped<IAccountAdministrationService, AccountAdministrationService>();

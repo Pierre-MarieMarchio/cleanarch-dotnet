@@ -55,12 +55,17 @@ answers `204` whether or not the address exists. A confirmation token lives one 
 | Reset | `POST /api/v1/auth/reset-password` | address, token, new password | every session |
 | Change the password | `POST /api/v1/auth/change-password` | current and new password | every other session |
 | Ask to change the address | `POST /api/v1/auth/change-email` | new address; [re-authenticates](authentication.md#re-authentication) | nothing |
-| Confirm the new address | `POST /api/v1/auth/confirm-email-change` | new address, token; authenticated | nothing |
+| Confirm the new address | `POST /api/v1/auth/confirm-email-change` | new address, token; authenticated; mails the previous address a notice | every session |
 
 Each mailed token has its own provider and lifespan: one hour for a reset
 (`PasswordReset:TokenLifespan`) and for an address change (`EmailChange:TokenLifespan`), so one
 purpose's token never opens another. An address change naming an address another account holds
 answers `204` as well, and mails that address a notice instead of a link.
+
+Confirming the change mails the previous address a notice: the account's address changed, when, in
+UTC, and that a holder who did not make the change contacts the service's support, since a password
+reset now goes to the new address. A notice that fails to send is logged, and the change stands.
+`ConfirmEmailChangeTests` holds it.
 
 ## The pages the mailed links open
 

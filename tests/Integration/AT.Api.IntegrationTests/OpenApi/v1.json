@@ -9658,11 +9658,8 @@
             "format": "date-time"
           },
           "expiresAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "When it stops working, or `null` when it lives until revoked.",
+            "type": "string",
+            "description": "When it stops working.",
             "format": "date-time"
           }
         },
@@ -9915,7 +9912,7 @@
               "null",
               "string"
             ],
-            "description": "When the key stops working, in the future; `null` for a key that lives until revoked.",
+            "description": "When the key stops working: in the future, and within `AccessKeys:MaximumLifetimeInDays` of now; `null` for the latest the setting allows.",
             "format": "date-time"
           },
           "currentPassword": {
@@ -10003,11 +10000,8 @@
             "format": "date-time"
           },
           "expiresAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "When it stops working, or `null` when it lives until revoked.",
+            "type": "string",
+            "description": "When it stops working.",
             "format": "date-time"
           },
           "key": {

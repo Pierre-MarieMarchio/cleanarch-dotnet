@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Auth.Features.AccessKeys.Model.Errors;
+﻿using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
+using AppTemplate.Application.Auth.Features.AccessKeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
@@ -6,6 +7,7 @@ using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLo
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Application.Auth.Features.AccessKeys.UseCases.Commands.CreateAccessKey;
 
@@ -20,6 +22,7 @@ public sealed class CreateAccessKeyCommandHandler(
     IAccessKeysService accessKeys,
     ReAuthenticationPolicy reAuthentication,
     TimeProvider timeProvider,
+    IOptions<AccessKeysOptions> options,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser) : ICommandHandler<CreateAccessKeyCommand, Result<CreateAccessKeyOutcome>>
 {
@@ -36,11 +39,11 @@ public sealed class CreateAccessKeyCommandHandler(
             return callerId.To<CreateAccessKeyOutcome>();
         }
 
-        var expiresAt = request.ExpiresAt?.ToUniversalTime();
+        var expiresAt = ExpiryOf(request.ExpiresAt);
 
-        if (expiresAt <= timeProvider.GetUtcNow())
+        if (expiresAt.IsFailure)
         {
-            return Result.Failure<CreateAccessKeyOutcome>(AccessKeysErrors.ExpiryNotInTheFuture);
+            return expiresAt.To<CreateAccessKeyOutcome>();
         }
 
         var userId = callerId.Value.Value;
@@ -64,7 +67,7 @@ public sealed class CreateAccessKeyCommandHandler(
             userId,
             request.Name,
             request.Scopes,
-            expiresAt,
+            expiresAt.Value,
             cancellationToken);
 
         await securityEventLog.RecordAsync(SecurityEvent.AccessKeyCreated(userId));
@@ -75,7 +78,27 @@ public sealed class CreateAccessKeyCommandHandler(
             issued.Prefix,
             request.Scopes,
             issued.CreatedAt,
-            expiresAt,
+            expiresAt.Value,
             issued.Key));
+    }
+
+    private Result<DateTimeOffset> ExpiryOf(DateTimeOffset? requested)
+    {
+        var now = timeProvider.GetUtcNow();
+        var latest = now + options.Value.MaximumLifetime;
+
+        if (requested?.ToUniversalTime() is not { } expiresAt)
+        {
+            return Result.Success(latest);
+        }
+
+        if (expiresAt <= now)
+        {
+            return Result.Failure<DateTimeOffset>(AccessKeysErrors.ExpiryNotInTheFuture);
+        }
+
+        return expiresAt > latest
+            ? Result.Failure<DateTimeOffset>(AccessKeysErrors.ExpiryBeyondMaximum(options.Value.MaximumLifetimeInDays))
+            : Result.Success(expiresAt);
     }
 }

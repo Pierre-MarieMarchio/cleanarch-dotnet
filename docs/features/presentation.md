@@ -507,7 +507,8 @@ It reads the provider from `Authentication:External` and its own address from `M
 which is required. The [configuration reference](../reference/configuration.md#mcp) has the row.
 <!--#endif-->
 <!--#if (localAuth)-->
-It needs no section of its own: an access key is checked against the accounts' own database.
+It needs no section of its own: an access key is checked against the accounts' own database, under
+the lifetime bound `AccessKeys:MaximumLifetimeInDays` it shares with the API.
 <!--#endif-->
 In Compose the server answers on `127.0.0.1`, on the port `PRESENTATION_MCP_HOST_PORT` sets in
 `.env`, at `/mcp`; `/health` and `/health/ready` answer anyone.

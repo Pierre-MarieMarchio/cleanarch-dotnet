@@ -11,4 +11,6 @@ public interface IAccountEmailFactory
     EmailMessage CreateEmailChange(string newEmail, string token);
 
     EmailMessage CreateAlreadyRegistered(string email);
+
+    EmailMessage CreateAddressChanged(DateTimeOffset changedAt);
 }

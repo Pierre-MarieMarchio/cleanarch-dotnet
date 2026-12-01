@@ -1,4 +1,7 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
+﻿//#if (accessKeys)
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
+//#endif
+using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.ResetPassword;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
@@ -22,6 +25,9 @@ public sealed class ResetPasswordTests
             new ResetPasswordCommandHandler(
                 _emailTokens,
                 _sessionTokens,
+                //#if (accessKeys)
+                Substitute.For<IAccessKeysService>(),
+                //#endif
                 _securityEventLog).Handle,
             new ResetPasswordCommandValidator());
 

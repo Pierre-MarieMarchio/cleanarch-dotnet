@@ -23,7 +23,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
 #else
         public string CurrentPassword { get; set; }
 #endif
-        /// <summary>When the key stops working, in the future; `null` for a key that lives until revoked.</summary>
+        /// <summary>When the key stops working: in the future, and within `AccessKeys:MaximumLifetimeInDays` of now; `null` for the latest the setting allows.</summary>
         public DateTimeOffset? ExpiresAt { get; set; }
         /// <summary>A label for the key, shown in the access key list.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER

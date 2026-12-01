@@ -81,6 +81,14 @@ The Default column is what a deployment gets. `appsettings.Development.json` on 
 | `LifetimeInDays` | int | `7` | 1–90. |
 | `RetentionInDays` | int | `7` | 1–90. How long an expired grant's row is kept, so a late replay is still recognised, before the maintenance job purges it. |
 
+<!--#if (accessKeys)-->
+### `AccessKeys`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `MaximumLifetimeInDays` | int | `90` | 1–365. The longest an access key lives: a request without an expiry gets it, one beyond it is refused, and a key stored without an expiry expires at its creation plus it. |
+
+<!--#endif-->
 ### `Identity`
 
 | Key | Type | Default | Notes |

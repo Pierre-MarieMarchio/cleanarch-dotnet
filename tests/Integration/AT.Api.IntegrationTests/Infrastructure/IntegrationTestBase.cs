@@ -19,6 +19,9 @@ using System.Net.Http.Json;
 using AppTemplate.Api.Features.TodoLists.Contracts.Requests;
 using AppTemplate.Api.Features.TodoLists.Contracts.Responses;
 //#endif
+//#if (localAuth)
+using AppTemplate.Api.IntegrationTests.Auth;
+//#endif
 /*#if (externalAuth)
 using AppTemplate.Application.Features.ExternalIdentity.Model.Dtos;
 using AppTemplate.Application.Features.ExternalIdentity.Services;
@@ -27,6 +30,9 @@ using AppTemplate.Application.Features.ExternalIdentity.Services;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.TodoLists.Model.Entities;
 using AppTemplate.Domain.Features.TodoLists.Repositories;
+//#endif
+//#if (localAuth)
+using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seeding;
 //#endif
 using AppTemplate.Infrastructure.InMemory.Common.Email;
 //#if (todoLists || externalAuth)
@@ -218,6 +224,18 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
 
         return (client, user, new TestSession(await ReadOwnUserIdAsync(client), tokens));
+    }
+
+    protected async Task<(HttpClient Client, TestUser User, TestSession Session)> SignInAsAdministratorAsync()
+    {
+        var (client, user, session) = await SignInAsync();
+
+        await AccountTestSupport.GrantRoleAsync(Fixture, session.UserId, IdentityRoles.Administrator, TestToken);
+
+        var tokens = await LoginAsync(client, user);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+
+        return (client, user, session with { Tokens = tokens });
     }
 
     protected static async Task<Guid> ReadOwnUserIdAsync(HttpClient client)

@@ -1,9 +1,11 @@
-﻿using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
+﻿using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
+using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 using AppTemplate.Application.Auth.Features.AccessKeys.UseCases.Commands.CreateAccessKey;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
 using AppTemplate.Application.Core.Common.Results;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -18,6 +20,7 @@ public sealed class CreateAccessKeyTests
 
     private static readonly Guid _callerId = Guid.CreateVersion7();
     private static readonly DateTimeOffset _now = TheClock.DefaultInstant;
+    private static readonly AccessKeysOptions _options = new() { MaximumLifetimeInDays = 30 };
 
     private readonly IAccessKeysService _accessKeys = Substitute.For<IAccessKeysService>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
@@ -58,6 +61,35 @@ public sealed class CreateAccessKeyTests
     }
 
     [Fact]
+    public async Task AnExpiryBeyondTheMaximumLifetime_IsRefusedNamingTheField()
+    {
+        var result = await UseCase().Handle(
+            new CreateAccessKeyCommand("CI", ["read"], _now + _options.MaximumLifetime + TimeSpan.FromSeconds(1), _password, null),
+            TestToken);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error!.Details!["expiresAt"].ShouldBe(["The expiry must be within 30 days."]);
+        _accessKeys.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AKeyAskedWithoutAnExpiry_ExpiresAtTheMaximumLifetime()
+    {
+        GivenTheAccountHolds(0);
+        GivenTheKeyIsIssued();
+
+        var result = await UseCase().Handle(ARequest(), TestToken);
+
+        result.Value.ExpiresAt.ShouldBe(_now + _options.MaximumLifetime);
+        await _accessKeys.Received(1).IssueAsync(
+            _callerId,
+            Arg.Any<string>(),
+            Arg.Any<IReadOnlyList<string>>(),
+            _now + _options.MaximumLifetime,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ARefusedProof_IssuesNothing()
     {
         var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["read"], null, "not it", null), TestToken);
@@ -78,7 +110,7 @@ public sealed class CreateAccessKeyTests
         result.Error!.Code.ShouldBe("auth.accessKey.limitReached");
         result.Error.Type.ShouldBe(ErrorType.Conflict);
         await _accessKeys.DidNotReceiveWithAnyArgs().IssueAsync(
-            default, "", [], null, Arg.Any<CancellationToken>());
+            default, "", [], default, Arg.Any<CancellationToken>());
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
@@ -98,7 +130,7 @@ public sealed class CreateAccessKeyTests
     {
         GivenTheAccountHolds(0);
         var issued = GivenTheKeyIsIssued();
-        var expiresAt = _now.AddDays(30);
+        var expiresAt = _now + _options.MaximumLifetime;
 
         var result = await UseCase().Handle(
             new CreateAccessKeyCommand("CI", _bothScopes, expiresAt, _password, null), TestToken);
@@ -130,7 +162,7 @@ public sealed class CreateAccessKeyTests
                 _callerId,
                 Arg.Any<string>(),
                 Arg.Any<IReadOnlyList<string>>(),
-                Arg.Any<DateTimeOffset?>(),
+                Arg.Any<DateTimeOffset>(),
                 Arg.Any<CancellationToken>())
             .Returns(issued);
 
@@ -143,6 +175,7 @@ public sealed class CreateAccessKeyTests
         new(new CreateAccessKeyCommandHandler(_accessKeys,
             TheReAuthenticationPolicy.OverAPasswordAccount(_callerId),
             TheClock.Start(),
+            Options.Create(_options),
             _securityEventLog,
             caller).Handle, new CreateAccessKeyCommandValidator());
 }

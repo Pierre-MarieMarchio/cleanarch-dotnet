@@ -21,7 +21,12 @@ public sealed class LayoutConventionTests
         ["src/Application/AT.Application.Core"] = ["UseCases"],
         //#if (localAuth)
         ["src/Application/AT.Application.Auth"] =
-            ["Model/Errors", "Model/Policies", "Ports", "UseCases"],
+            [
+                //#if (accessKeys)
+                "Configuration/Options",
+                //#endif
+                "Model/Errors", "Model/Policies", "Ports", "UseCases",
+            ],
         //#endif
         ["src/Domain/AT.Domain"] =
             ["Model/Entities", "Model/Events", "Model/ValueObjects", "Repositories"],

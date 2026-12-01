@@ -6,5 +6,5 @@ public sealed record CreateAccessKeyOutcome(
     string Prefix,
     IReadOnlyList<string> Scopes,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? ExpiresAt,
+    DateTimeOffset ExpiresAt,
     string Key);
