@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
+using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using NSubstitute;
 
@@ -26,6 +27,11 @@ internal static class TheReAuthenticationPolicy
         var reAuthentication = Substitute.For<IReAuthenticationService>();
         reAuthentication.VerifyPasswordAsync(userId, Password, Arg.Any<CancellationToken>()).Returns(true);
 
-        return new ReAuthenticationPolicy(accounts, reAuthentication, Substitute.For<ICurrentSession>(), TheClock.Start());
+        return new ReAuthenticationPolicy(
+            accounts,
+            reAuthentication,
+            Substitute.For<ISecurityEventLog>(),
+            Substitute.For<ICurrentSession>(),
+            TheClock.Start());
     }
 }

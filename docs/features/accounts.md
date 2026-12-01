@@ -105,6 +105,13 @@ the account's security stamp, so its tokens stop working at once.
 No write may target the caller's own account: each refuses with `403` and a
 `*.cannotTargetSelf` code, so a stolen administrator session cannot lock out, demote or strip the
 account it runs as. The two reads include the caller.
+
+An administrator's lock lasts until it is lifted. Identity's own lockout, after
+`Identity:LockoutMaxFailedAccessAttempts` wrong passwords or second-factor codes, lasts
+`Identity:LockoutDurationInMinutes`. A locked account is refused before any proof is read, so an
+automatic lockout never shortens an administrator's lock. `login` and `login/two-factor` answer a
+locked account like any other refusal; a [re-authentication](authentication.md#re-authentication),
+whose caller is signed in, answers `403` `auth.account.lockedOut`.
 <!--#endif-->
 <!--#if (externalAuth)-->
 The provider holds the accounts, their credentials and their administration. This project holds

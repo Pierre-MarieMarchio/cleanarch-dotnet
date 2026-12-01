@@ -26,6 +26,7 @@ public sealed class TwoFactorServiceChallengeTests
             typeof(IUserAuthenticatorKeyStore<AppUser>),
             typeof(IUserTwoFactorRecoveryCodeStore<AppUser>),
             typeof(IUserAuthenticationTokenStore<AppUser>),
+            typeof(IUserLockoutStore<AppUser>),
         ],
         []);
 
@@ -194,40 +195,6 @@ public sealed class TwoFactorServiceChallengeTests
     }
 
     [Fact]
-    public async Task RedeemChallengeAsync_AfterTheConfiguredNumberOfWrongCodes_DestroysTheChallenge()
-    {
-        var challenges = CreateChallenges(maxChallengeAttempts: 3);
-        var user = GivenTheAccountExists();
-        string sharedKey = GivenAnAuthenticatorKey(user);
-        var issued = await challenges.IssueChallengeAsync(_userId, TestToken);
-
-        for (int attempt = 1; attempt <= 3; attempt++)
-        {
-            var refused = await challenges.RedeemChallengeAsync(issued.ChallengeToken, AuthenticatorCodes.WrongCodeFor(sharedKey), TestToken);
-
-            refused.Status.ShouldBe(
-                TwoFactorRedemptionStatus.InvalidCode,
-                $"attempt {attempt} of 3 is a wrong code against a live challenge, which is a wrong " +
-                "code rather than a spent challenge — the two answer identically to a client and " +
-                "must not answer identically here.");
-        }
-
-        _tokens.ShouldBeEmpty(
-            "the third wrong code took the last attempt, so the challenge must already be gone from " +
-            "the store rather than waiting to be refused on presentation.");
-
-        var afterTheCeiling = await challenges.RedeemChallengeAsync(
-            issued.ChallengeToken,
-            AuthenticatorCodes.CurrentCodeFor(sharedKey),
-            TestToken);
-
-        afterTheCeiling.Status.ShouldBe(
-            TwoFactorRedemptionStatus.InvalidChallenge,
-            "the challenge has spent its attempts, so even the right code must not redeem it. " +
-            "Anything else leaves the six-digit space open to whoever already has the password.");
-    }
-
-    [Fact]
     public async Task RedeemChallengeAsync_AWrongCode_DoesNotExtendTheChallengesLife()
     {
         var challenges = CreateChallenges(TimeSpan.FromMinutes(5));
@@ -251,49 +218,6 @@ public sealed class TwoFactorServiceChallengeTests
             "make the lifetime a value an attacker controls.");
     }
 
-    [Theory]
-    [InlineData("not-a-number")]
-    [InlineData("-1")]
-    [InlineData("")]
-    [InlineData("99999999999")]
-    public async Task RedeemChallengeAsync_AnUnreadableAttemptCount_ReadsAsExhausted(string storedAttempts)
-    {
-        var challenges = CreateChallenges();
-        var user = GivenTheAccountExists();
-        string sharedKey = GivenAnAuthenticatorKey(user);
-        var issued = await challenges.IssueChallengeAsync(_userId, TestToken);
-        GivenTheStoredChallengeEndsWith($":{storedAttempts}");
-
-        var redemption = await challenges.RedeemChallengeAsync(
-            issued.ChallengeToken,
-            AuthenticatorCodes.CurrentCodeFor(sharedKey),
-            TestToken);
-
-        redemption.Status.ShouldBe(
-            TwoFactorRedemptionStatus.InvalidChallenge,
-            "a count that cannot be read back must read as the ceiling, never as zero: reading it as " +
-            "zero would hand a corrupted challenge a fresh set of guesses.");
-        _tokens.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task RedeemChallengeAsync_ALegacyTwoPartChallenge_CountsAsNoAttemptSpent()
-    {
-        var challenges = CreateChallenges(maxChallengeAttempts: 2);
-        var user = GivenTheAccountExists();
-        string sharedKey = GivenAnAuthenticatorKey(user);
-        var issued = await challenges.IssueChallengeAsync(_userId, TestToken);
-        GivenTheStoredChallengeEndsWith(string.Empty);
-
-        var wrong = await challenges.RedeemChallengeAsync(issued.ChallengeToken, AuthenticatorCodes.WrongCodeFor(sharedKey), TestToken);
-
-        wrong.Status.ShouldBe(TwoFactorRedemptionStatus.InvalidCode);
-        _tokens.ShouldHaveSingleItem().Value.Split(':')[^1].ShouldBe(
-            "1",
-            "a challenge stored before the count existed has had no attempt counted against it, so " +
-            "the first wrong code is its first.");
-    }
-
     [Fact]
     public async Task IssueChallengeAsync_CalledAgain_SupersedesThePreviousChallenge()
     {
@@ -306,15 +230,6 @@ public sealed class TwoFactorServiceChallengeTests
         var redemption = await challenges.RedeemChallengeAsync(first.ChallengeToken, AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
 
         redemption.Status.ShouldBe(TwoFactorRedemptionStatus.InvalidChallenge);
-    }
-
-    private void GivenTheStoredChallengeEndsWith(string attemptsPart)
-    {
-        var stored = _tokens.ShouldHaveSingleItem();
-        string[] parts = stored.Value.Split(':');
-
-        parts.Length.ShouldBe(3);
-        _tokens[stored.Key] = $"{parts[0]}:{parts[1]}{attemptsPart}";
     }
 
     private string GivenAnAuthenticatorKey(AppUser user)
@@ -400,9 +315,7 @@ public sealed class TwoFactorServiceChallengeTests
         return user;
     }
 
-    private TwoFactorService CreateChallenges(
-        TimeSpan? challengeLifetime = null,
-        int maxChallengeAttempts = 5)
+    private TwoFactorService CreateChallenges(TimeSpan? challengeLifetime = null)
     {
         var userManager = new UserManager<AppUser>(
             _store,
@@ -418,12 +331,13 @@ public sealed class TwoFactorServiceChallengeTests
         userManager.RegisterTokenProvider(TokenOptions.DefaultAuthenticatorProvider, new AuthenticatorTokenProvider<AppUser>());
 
         var options = new OptionsWrapper<TwoFactorOptions>(
-            new TwoFactorOptions
-            {
-                ChallengeLifetime = challengeLifetime ?? TimeSpan.FromMinutes(5),
-                MaxChallengeAttempts = maxChallengeAttempts,
-            });
+            new TwoFactorOptions { ChallengeLifetime = challengeLifetime ?? TimeSpan.FromMinutes(5) });
 
-        return new TwoFactorService(userManager, _directory, _timeProvider, options);
+        return new TwoFactorService(
+            userManager,
+            _directory,
+            new SecondFactorVerifier(userManager, _directory, _timeProvider),
+            _timeProvider,
+            options);
     }
 }

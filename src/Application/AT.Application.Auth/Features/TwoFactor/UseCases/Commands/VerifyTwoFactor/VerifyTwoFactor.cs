@@ -27,13 +27,10 @@ public sealed class VerifyTwoFactorCommandHandler(
 
         var redemption = await twoFactor.RedeemChallengeAsync(request.ChallengeToken, request.Code, cancellationToken);
 
-        if (redemption is { Status: TwoFactorRedemptionStatus.InvalidCode, Account: { } failedAccount })
-        {
-            await securityEventLog.RecordAsync(SecurityEvent.TwoFactorChallengeFailed(failedAccount.UserId));
-        }
-
         if (redemption is not { Status: TwoFactorRedemptionStatus.Verified, Account: { } account })
         {
+            await RecordRefusalAsync(redemption);
+
             return Result.Failure<LoginOutcome>(TwoFactorErrors.InvalidTwoFactorChallenge);
         }
 
@@ -65,5 +62,19 @@ public sealed class VerifyTwoFactorCommandHandler(
             accessToken.ExpiresAt,
             refreshToken.Value,
             refreshToken.ExpiresAt));
+    }
+
+    private async Task RecordRefusalAsync(TwoFactorRedemptionOutcome redemption)
+    {
+        switch (redemption)
+        {
+            case { Status: TwoFactorRedemptionStatus.LockedOut, Account: { } lockedOut }:
+                await securityEventLog.RecordAsync(SecurityEvent.AccountLockedOut(lockedOut.UserId));
+                break;
+
+            case { Status: TwoFactorRedemptionStatus.InvalidCode, Account: { } failed }:
+                await securityEventLog.RecordAsync(SecurityEvent.TwoFactorChallengeFailed(failed.UserId));
+                break;
+        }
     }
 }

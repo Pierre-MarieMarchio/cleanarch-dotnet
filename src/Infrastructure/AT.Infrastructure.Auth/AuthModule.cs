@@ -94,6 +94,7 @@ public static class AuthModule
         services.AddScoped<ISessionTokensService, SessionTokensService>();
         services.AddScoped<ISessionsService, SessionsService>();
         services.AddScoped<ITwoFactorService, TwoFactorService>();
+        services.AddScoped<SecondFactorVerifier>();
         services.AddScoped<IPasskeyService, PasskeyService>();
         //#if (accessKeys)
         services.AddScoped<IAccessKeysService, AccessKeysService>();

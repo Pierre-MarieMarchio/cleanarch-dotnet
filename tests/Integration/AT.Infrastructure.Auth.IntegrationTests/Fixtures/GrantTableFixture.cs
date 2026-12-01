@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using NSubstitute;
 using Xunit;
 
 namespace AppTemplate.Infrastructure.Auth.IntegrationTests.Fixtures;
@@ -33,6 +35,9 @@ public sealed class GrantTableFixture : IAsyncLifetime
                 ["ConnectionStrings:Default"] = _server.ConnectionString,
 
                 ["IdentitySeed:Enabled"] = "false",
+                ["EmailConfirmation:ConfirmEmailUrl"] = "https://app.example.test/confirm-email",
+                ["PasswordReset:ResetPasswordUrl"] = "https://app.example.test/reset-password",
+                ["EmailChange:ConfirmEmailChangeUrl"] = "https://app.example.test/confirm-email-change",
             })
             .Build();
 
@@ -143,10 +148,19 @@ public sealed class GrantTableFixture : IAsyncLifetime
 
         services.AddLogging();
         services.AddSingleton<IAuditActor, AnonymousAuditActor>();
+        services.AddSingleton(ProductionEnvironment());
         services.AddAuthModule(configuration);
         adjust?.Invoke(services);
 
         return services.BuildServiceProvider();
+    }
+
+    private static IHostEnvironment ProductionEnvironment()
+    {
+        var environment = Substitute.For<IHostEnvironment>();
+        environment.EnvironmentName.Returns(Environments.Production);
+
+        return environment;
     }
 
     private static DbParameter Parameter(DbCommand command, string name, object value)
