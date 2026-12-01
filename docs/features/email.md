@@ -21,9 +21,11 @@ chosen by `Email:Transport` at start-up:
 | `None` | none | nothing |
 
 Pick `Postmark` where the host blocks outbound SMTP, as most do. `Email:FromAddress` and
-`Email:FromName` apply to both transports that send. `None` is for a host that sends no mail: start-up asks for neither a
-relay nor a sender, and the first mail anything sends throws, naming `Email:Transport`
-(`NoTransportEmailSenderTests`). Each transport is one entry of `EmailTransports`
+`Email:FromName` apply to both transports that send. `None` is for a host that sends no mail:
+start-up asks for neither a relay nor a sender, and the first mail anything sends throws, naming
+`Email:Transport` (`NoTransportEmailSenderTests`); `EmailTransportTests` refuses it in a host's
+`appsettings.json` while a type that takes an `IEmailSender` or an `IBackgroundEmailSender` ships.
+Each transport is one entry of `EmailTransports`
 (`src/Infrastructure/AT.Infrastructure.Email/Common/Options/EmailTransports.cs`), which registers its
 adapter and its settings: a new transport is a new entry, and an unknown name stops start-up with
 one message naming the transports there are (`EmailModuleTests`). SMTP refuses, against any host
