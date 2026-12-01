@@ -66,6 +66,13 @@ public sealed class GrantTableFixture : IAsyncLifetime
             _configuration ?? throw new InvalidOperationException($"{nameof(GrantTableFixture)} has not been initialised."),
             services => services.ConfigureDbContext<AuthDbContext>(options => options.AddInterceptors(interceptors)));
 
+    public ServiceProvider ComposeWith(IReadOnlyDictionary<string, string?> settings) =>
+        Compose(new ConfigurationBuilder()
+            .AddConfiguration(_configuration
+                ?? throw new InvalidOperationException($"{nameof(GrantTableFixture)} has not been initialised."))
+            .AddInMemoryCollection(settings)
+            .Build());
+
     public async Task<AppUser> CreateUserAsync(CancellationToken cancellationToken)
     {
         string suffix = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)[..12];

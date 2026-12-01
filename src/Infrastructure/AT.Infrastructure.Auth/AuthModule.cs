@@ -119,7 +119,7 @@ public static class AuthModule
         AddExternalIdentityKeys(services);
         AddIdentityCore(services);
         AddJwtBearerAuthentication(services);
-        AddDataProtection(services);
+        AddDataProtection(services, configuration);
 
         return services;
     }
@@ -270,11 +270,26 @@ public static class AuthModule
                 (identityPasskeys, passkeys) => identityPasskeys.ServerDomain = passkeys.Value.ServerDomain);
     }
 
-    private static void AddDataProtection(IServiceCollection services)
+    private static void AddDataProtection(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDataProtection()
+        var dataProtection = services.AddDataProtection()
             .PersistKeysToDbContext<AuthDbContext>()
             .SetApplicationName(DataProtectionApplicationName);
+
+        if (DataProtectionCertificates.Load(configuration) is not { } certificates)
+        {
+            return;
+        }
+
+        dataProtection.ProtectKeysWithCertificate(certificates.Current);
+
+        if (certificates.Previous is not null)
+        {
+            dataProtection.UnprotectKeysWithAnyCertificate(certificates.Previous);
+        }
+
+        services.AddHostedService(provider =>
+            ActivatorUtilities.CreateInstance<DataProtectionCertificateExpiryWarning>(provider, certificates.Current));
     }
 
     private static void AddJwtBearerAuthentication(IServiceCollection services)
