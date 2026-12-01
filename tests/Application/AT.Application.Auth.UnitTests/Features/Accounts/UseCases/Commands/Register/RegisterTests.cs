@@ -26,7 +26,7 @@ public sealed class RegisterTests
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly IEmailTokensService _emailTokens = Substitute.For<IEmailTokensService>();
     private readonly IAccountEmailFactory _emailFactory = Substitute.For<IAccountEmailFactory>();
-    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
+    private readonly IBackgroundEmailSender _emails = Substitute.For<IBackgroundEmailSender>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
     private readonly ValidatedHandler<RegisterCommand, Result> _useCase;
 
@@ -37,7 +37,7 @@ public sealed class RegisterTests
                 _accounts,
                 _emailTokens,
                 _emailFactory,
-                _emailSender,
+                _emails,
                 _securityEventLog,
                 NullLogger<RegisterCommandHandler>.Instance).Handle,
             new RegisterCommandValidator());
@@ -67,7 +67,7 @@ public sealed class RegisterTests
 
         result.IsSuccess.ShouldBeTrue();
         await _securityEventLog.Received(1).RecordAsync(SecurityEvent.Registered(userId));
-        await _emailSender.Received(1).SendAsync(_email, _confirmation.Subject, _confirmation.HtmlBody, Arg.Any<CancellationToken>());
+        _emails.Received(1).Enqueue(_email, _confirmation.Subject, _confirmation.HtmlBody);
         await _emailFactory.DidNotReceive().CreateAlreadyRegisteredAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -79,7 +79,7 @@ public sealed class RegisterTests
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
-        await _emailSender.Received(1).SendAsync(_email, _notice.Subject, _notice.HtmlBody, Arg.Any<CancellationToken>());
+        _emails.Received(1).Enqueue(_email, _notice.Subject, _notice.HtmlBody);
         _emailTokens.ReceivedCalls().ShouldBeEmpty();
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
@@ -92,7 +92,7 @@ public sealed class RegisterTests
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
-        await _emailSender.Received(1).SendAsync(_email, _confirmation.Subject, _confirmation.HtmlBody, Arg.Any<CancellationToken>());
+        _emails.Received(1).Enqueue(_email, _confirmation.Subject, _confirmation.HtmlBody);
         await _emailFactory.DidNotReceive().CreateAlreadyRegisteredAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
@@ -105,8 +105,8 @@ public sealed class RegisterTests
 
         await _useCase.Handle(AValidRequest(), TestToken);
 
-        _emailSender.ReceivedCalls().Count().ShouldBe(1);
-        await _emailSender.Received(1).SendAsync(_email, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _emails.ReceivedCalls().Count().ShouldBe(1);
+        _emails.Received(1).Enqueue(_email, Arg.Any<string>(), Arg.Any<string>());
     }
 
     [Fact]
@@ -125,19 +125,6 @@ public sealed class RegisterTests
 
     [Theory]
     [MemberData(nameof(EveryState))]
-    public async Task AFailedDelivery_NeverChangesTheAnswer(AddressState state)
-    {
-        GivenTheAddressIs(state);
-        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("The relay is unreachable."));
-
-        var result = await _useCase.Handle(AValidRequest(), TestToken);
-
-        result.IsSuccess.ShouldBeTrue();
-    }
-
-    [Theory]
-    [MemberData(nameof(EveryState))]
     public async Task AFailureWhileComposingTheMessage_NeverChangesTheAnswer(AddressState state)
     {
         GivenTheAddressIs(state);
@@ -149,19 +136,7 @@ public sealed class RegisterTests
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
-        _emailSender.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task ACreatedAccount_IsKeptWhenDeliveryFails()
-    {
-        GivenTheAddressIs(AddressState.Unknown);
-        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("The relay is unreachable."));
-
-        await _useCase.Handle(AValidRequest(), TestToken);
-
-        _accounts.ReceivedCalls().Count().ShouldBe(1);
+        _emails.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -173,15 +148,17 @@ public sealed class RegisterTests
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
-        _emailSender.ReceivedCalls().ShouldBeEmpty();
+        _emails.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Theory]
     [MemberData(nameof(EveryState))]
-    public async Task ACancelledDelivery_Propagates(AddressState state)
+    public async Task ACancelledRequest_Propagates(AddressState state)
     {
         GivenTheAddressIs(state);
-        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _emailFactory.CreateConfirmationAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new OperationCanceledException());
+        _emailFactory.CreateAlreadyRegisteredAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new OperationCanceledException());
 
         await Should.ThrowAsync<OperationCanceledException>(() => _useCase.Handle(AValidRequest(), TestToken).AsTask());
@@ -199,7 +176,7 @@ public sealed class RegisterTests
             _accounts.RegisterAsync(_email, _password, Arg.Any<CancellationToken>());
             _emailTokens.IssueEmailConfirmationAsync(_email, Arg.Any<CancellationToken>());
             _emailFactory.CreateConfirmationAsync(_email, _token, Arg.Any<CancellationToken>());
-            _emailSender.SendAsync(_email, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            _emails.Enqueue(_email, Arg.Any<string>(), Arg.Any<string>());
         });
     }
 
@@ -215,7 +192,7 @@ public sealed class RegisterTests
         result.Error!.Type.ShouldBe(ErrorType.Validation);
         result.Error.Code.ShouldBe("request.validationFailed");
         _accounts.ReceivedCalls().ShouldBeEmpty();
-        _emailSender.ReceivedCalls().ShouldBeEmpty();
+        _emails.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -248,7 +225,7 @@ public sealed class RegisterTests
         result.Error!.Code.ShouldBe("request.validationFailed");
         result.Error.Details!["email"].ShouldBe(["Email 'x' is invalid."]);
         result.Error.Details["password"].ShouldBe(["Passwords must have at least one digit."]);
-        _emailSender.ReceivedCalls().ShouldBeEmpty();
+        _emails.ReceivedCalls().ShouldBeEmpty();
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 

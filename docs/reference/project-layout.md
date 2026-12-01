@@ -133,7 +133,12 @@ src/Infrastructure/
 <!--#endif-->
   AT.Infrastructure.InMemory            Common/Email             Features/<F>/, files side by side
 src/Presentation/
+<!--#if (localAuth)-->
+  AT.Presentation.Core                  Common/{Email,Jobs,Localization,Observability,Outbound,
+                                                Security}
+<!--#else-->
   AT.Presentation.Core                  Common/{Jobs,Localization,Observability,Outbound,Security}
+<!--#endif-->
                                         no Features/
 <!--#if (dotnetClient)-->
   AT.Presentation.Client                Common/{Composition,Errors,Sessions}

@@ -190,7 +190,12 @@ public sealed class LayoutConventionTests
             ],
         //#endif
         ["src/Presentation/AT.Presentation.Core"] =
-            ["Jobs", "Localization", "Observability", "Outbound", "Security"],
+            [
+                //#if (localAuth)
+                "Email",
+                //#endif
+                "Jobs", "Localization", "Observability", "Outbound", "Security",
+            ],
         //#if (aspire)
         ["src/AppHost"] = ["Hosting"],
         //#endif

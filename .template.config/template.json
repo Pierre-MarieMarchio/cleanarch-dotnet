@@ -1871,6 +1871,10 @@
           "condition": "(!localAuth)",
           "exclude": [
             "src/Application/AT.Application.Auth/**",
+            "src/Application/AT.Application.Core/Common/Ports/IBackgroundEmailSender.cs",
+            "src/Presentation/AT.Presentation.Core/Common/Email/**",
+            "tests/Presentation/AT.Presentation.Core.UnitTests/Common/Email/**",
+            "tests/Presentation/AT.Presentation.Core.UnitTests/TestDoubles/**",
             "src/Infrastructure/AT.Infrastructure.Auth/**",
             "src/**/Features/Auth/**",
             "src/Infrastructure/AT.Infrastructure.InMemory/Features/ExternalLogins/**",
@@ -1880,6 +1884,7 @@
             "tests/**/Features/Auth/**",
             "tests/Infrastructure/AT.Infrastructure.InMemory.UnitTests/Features/ExternalLogins/**",
             "tests/Integration/AT.Api.IntegrationTests/Auth/**",
+            "tests/Integration/AT.Api.IntegrationTests/Infrastructure/MailSettlement.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/AccountLockoutTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/AdministratorPolicyTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/AuthenticationProblemDetailsTests.cs",

@@ -1,4 +1,5 @@
 ﻿//#if (localAuth)
+using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 //#endif
 using AppTemplate.Infrastructure.InMemory.Common.Email;
@@ -28,6 +29,13 @@ public sealed class ApiFixture : IAsyncLifetime
     public CapturedLogs Logs => Factory.Services.GetRequiredService<CapturedLogs>();
 
     public RecordedDomainEvents DomainEvents => Factory.Services.GetRequiredService<RecordedDomainEvents>();
+    //#if (localAuth)
+
+    public Task SettleMailAsync() =>
+        Factory.Services.GetRequiredService<MailSettlement>().SettleAsync(
+            Factory.Services.GetRequiredService<IBackgroundEmailSender>(),
+            TestContext.Current.CancellationToken);
+    //#endif
 
     public async ValueTask InitializeAsync()
     {

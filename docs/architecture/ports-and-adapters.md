@@ -32,6 +32,9 @@ The cross-cutting ports, and what implements each:
 |---|---|
 | `IUnitOfWork` | `EfUnitOfWork` over the business context |
 | `IEmailSender` | `MailKitEmailSender` or `PostmarkEmailSender`, chosen by configuration |
+| <!--#if (localAuth)--> |
+| `IBackgroundEmailSender` | `BackgroundEmailSender`, a bounded in-process queue `EmailDelivery` drains through `IEmailSender` |
+| <!--#endif--> |
 | `ICurrentUser`, `ICurrentAccessToken` | the host, from the request's claims |
 | `ICurrentLanguage` | the host, from the request's `Accept-Language` where it reads one, else `Localization:DefaultCulture` |
 | <!--#if (postgreSql)--> |

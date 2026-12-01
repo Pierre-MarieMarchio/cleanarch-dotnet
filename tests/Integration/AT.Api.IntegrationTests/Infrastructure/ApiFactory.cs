@@ -75,6 +75,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             //#if (localAuth)
 
             ExposeTheReasonATokenWasRefused(services);
+            MailSettlement.InterceptTheMarker(services);
 
             services.AddSingleton<PasskeyCeremonyFailures>();
             services.Replace(ServiceDescriptor.Scoped<IPasskeyHandler<AppUser>, RecordingPasskeyHandler>());

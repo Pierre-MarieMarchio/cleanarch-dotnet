@@ -29,8 +29,34 @@ for it; `MailKitEmailSenderTests` holds the bound.
 There is one transport and no fallback, and a failed send is not retried: sending is a `POST`, and
 the outbound policy retries safe verbs only.
 <!--#if (localAuth)-->
-A caller who missed an account mail asks for it again; registration answers the same whether or
-not the mail left.
+
+## Account mails leave after the answer
+
+`register`, `forgot-password` and `resend-confirmation-email` mail only some addresses, so a mail
+sent during the request would make the answer slower for an address that has an account. Their
+handler writes the mail in the request, in the request's language, and hands it to
+`IBackgroundEmailSender`
+(`src/Application/AT.Application.Core/Common/Ports/IBackgroundEmailSender.cs`); the answer leaves
+at once, and `EmailDelivery` sends the mail through `IEmailSender` from a background scope.
+`AccountMailDeliveryTests` holds both: the answer comes while the relay still holds the mail, and
+the mail is in the language the request asked for.
+
+The queue is in memory and holds 1,000 mails. A full queue drops the new mail and logs a warning
+rather than make the request wait, which would bring the timing back
+(`BackgroundEmailSenderTests`). When the host stops, the queue closes and drains within the host's
+shutdown timeout; what is still queued when that timeout elapses, the mail the relay holds
+included, is lost and counted in a warning, and what is queued when the process crashes is lost.
+A mail that fails while the host runs, a send cancelled by its own timeout included, is logged and
+the next one still leaves (`EmailDeliveryTests`). There is no outbox: a caller who missed an
+account mail asks for it again with `resend-confirmation-email` or `forgot-password`, and
+registration answers the same whether or not the mail left.
+
+Every host that composes local accounts (the API, and the portal, the MCP server and the worker
+where they exist) registers the queue and drains its own: a mail queued in one process cannot leave
+from another. The drain is no job. It lives under `Common/Email`, not a `Jobs` folder, so it stays
+in its host when the jobs move to the worker, and it takes no lease, since no other process holds
+the mails it sends. The host tests that keep jobs out of the portal and the MCP server count the
+hosted services under a `Jobs` folder, which leaves it out.
 <!--#endif-->
 
 ## Templates and languages

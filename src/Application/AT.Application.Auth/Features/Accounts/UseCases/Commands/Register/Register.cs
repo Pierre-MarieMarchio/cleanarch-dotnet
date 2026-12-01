@@ -16,7 +16,7 @@ public sealed class RegisterCommandHandler(
     IAccountsService accounts,
     IEmailTokensService emailTokens,
     IAccountEmailFactory emailFactory,
-    IEmailSender emailSender,
+    IBackgroundEmailSender backgroundEmails,
     ISecurityEventLog securityEventLog,
     ILogger<RegisterCommandHandler> logger) : ICommandHandler<RegisterCommand, Result>
 {
@@ -40,12 +40,12 @@ public sealed class RegisterCommandHandler(
             await securityEventLog.RecordAsync(SecurityEvent.Registered(registration.UserId));
         }
 
-        await TrySendAsync(request.Email, registration, cancellationToken);
+        await TryQueueAsync(request.Email, registration, cancellationToken);
 
         return Result.Success();
     }
 
-    private async Task TrySendAsync(
+    private async Task TryQueueAsync(
         string email,
         AccountRegistrationOutcome registration,
         CancellationToken cancellationToken)
@@ -58,12 +58,12 @@ public sealed class RegisterCommandHandler(
 
             if (message is not null)
             {
-                await emailSender.SendAsync(email, message.Subject, message.HtmlBody, cancellationToken);
+                backgroundEmails.Enqueue(email, message.Subject, message.HtmlBody);
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogError(exception, "Failed to send a registration email.");
+            logger.LogError(exception, "Failed to compose a registration email.");
         }
     }
 

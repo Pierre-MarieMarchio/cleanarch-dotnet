@@ -112,7 +112,7 @@ public sealed class PasswordManagementTests(ApiFixture fixture) : IntegrationTes
         forKnown.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         forUnknown.StatusCode.ShouldBe(forKnown.StatusCode);
 
-        RequireLastEmailTo(user.Email).Subject.ShouldBe("Reset your password");
+        (await RequireLastEmailToAsync(user.Email)).Subject.ShouldBe("Reset your password");
         Emails.LastTo("nobody-at-all@integration.test").ShouldBeNull();
 
         Fixture.Logs.Snapshot()
@@ -129,7 +129,7 @@ public sealed class PasswordManagementTests(ApiFixture fixture) : IntegrationTes
             $"{AuthRoute}/forgot-password", new RequestPasswordResetRequest(user.Email), TestToken);
         requested.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        var (email, token) = ReadEmailLink(RequireLastEmailTo(user.Email));
+        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
 
         using var reset = await client.PostAsJsonAsync(
             $"{AuthRoute}/reset-password",
@@ -163,7 +163,7 @@ public sealed class PasswordManagementTests(ApiFixture fixture) : IntegrationTes
             $"{AuthRoute}/forgot-password", new RequestPasswordResetRequest(user.Email), TestToken);
         forgot.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        var (email, token) = ReadEmailLink(RequireLastEmailTo(user.Email));
+        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
 
         using var wrongToken = await client.PostAsJsonAsync(
             $"{AuthRoute}/reset-password",

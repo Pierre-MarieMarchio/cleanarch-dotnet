@@ -332,10 +332,11 @@ It then creates the app as above; commit it. The edits, to make by hand where th
   ```
 
 - in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the
-  line:
+  lines:
 
   ```csharp
-              ["Jobs", "Localization", "Observability", "Outbound", "Security"],
+                  "Jobs", "Localization", "Observability", "Outbound", "Security",
+              ],
   ```
 
   add:

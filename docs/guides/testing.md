@@ -386,6 +386,9 @@ Async calls pass `TestContext.Current.CancellationToken`; NSubstitute placeholde
 <!--#if (localAuth)-->
 - A passkey ceremony needs an `Origin` header, which TestServer does not send; `PasskeyTestSupport`
   adds it.
+- An account mail leaves after the answer, so a test reads it with `RequireLastEmailToAsync`, which
+  waits for the queue to drain, and calls `Fixture.SettleMailAsync()` before asserting that no mail
+  left.
 <!--#endif-->
 - A unit-test project with no test exits with code 8; the domain and application projects ignore it
   only while they hold no test folder.

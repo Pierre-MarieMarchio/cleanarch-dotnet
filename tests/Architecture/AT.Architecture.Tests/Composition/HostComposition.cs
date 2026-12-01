@@ -25,6 +25,9 @@ using AppTemplate.Infrastructure.Persistence;
 using AppTemplate.Infrastructure.Storage;
 //#endif
 using AppTemplate.Presentation.Core;
+//#if (localAuth)
+using AppTemplate.Presentation.Core.Common.Email;
+//#endif
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -138,6 +141,7 @@ internal static class HostComposition
         services.AddPersistenceModule(configuration);
         //#if (localAuth)
         services.AddAuthModule(configuration);
+        services.AddBackgroundEmailSender();
         //#endif
         services.AddEmailModule(configuration);
         //#if (files)
@@ -178,6 +182,7 @@ internal static class HostComposition
         services.AddPersistenceModule(configuration);
         //#if (localAuth)
         services.AddAuthModule(configuration);
+        services.AddBackgroundEmailSender();
         //#endif
         services.AddEmailModule(configuration);
         //#if (files)
@@ -286,6 +291,7 @@ internal static class HostComposition
         /*#if (localAuth)*/
         services.AddPersistenceModule(configuration);
         services.AddAuthModule(configuration);
+        services.AddBackgroundEmailSender();
         /*#else
         services.AddEmailModule(configuration);
         #endif*/
