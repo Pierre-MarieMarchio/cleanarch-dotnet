@@ -25,9 +25,9 @@ internal sealed class BackgroundEmailSender : IBackgroundEmailSender
 
     internal ChannelReader<QueuedEmail> Reader => _channel.Reader;
 
-    public void Enqueue(string recipient, string subject, string htmlBody)
+    public void Enqueue(string recipient, EmailMessage message)
     {
-        if (!_channel.Writer.TryWrite(new QueuedEmail(recipient, subject, htmlBody)))
+        if (!_channel.Writer.TryWrite(new QueuedEmail(recipient, message)))
         {
             _logger.LogWarning("The email queue is full or closed, so a mail was dropped.");
         }
@@ -36,4 +36,4 @@ internal sealed class BackgroundEmailSender : IBackgroundEmailSender
     internal void Close() => _channel.Writer.TryComplete();
 }
 
-internal sealed record QueuedEmail(string Recipient, string Subject, string HtmlBody);
+internal sealed record QueuedEmail(string Recipient, EmailMessage Message);

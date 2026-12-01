@@ -40,7 +40,7 @@ public sealed class RequestPasswordResetCommandHandler(
         {
             var message = await emailFactory.CreatePasswordResetAsync(email, token, cancellationToken);
 
-            backgroundEmails.Enqueue(email, message.Subject, message.HtmlBody);
+            backgroundEmails.Enqueue(email, message);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

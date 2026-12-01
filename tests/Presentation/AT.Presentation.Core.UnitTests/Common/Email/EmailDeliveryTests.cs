@@ -13,6 +13,8 @@ public sealed class EmailDeliveryTests
 {
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(10);
 
+    private static readonly EmailMessage _mail = new("Subject", "<p>Body</p>", "Body");
+
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -77,6 +79,19 @@ public sealed class EmailDeliveryTests
         host.Logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Error);
     }
 
+    [Fact]
+    public async Task AQueuedMail_ReachesTheRelayWithItsHtmlAndItsTextParts()
+    {
+        var relay = new Relay();
+        await using var host = Host.With(relay);
+
+        host.Queue("someone@example.test");
+        await host.Delivery.StartAsync(TestToken);
+        await host.Delivery.StopAsync(TestToken);
+
+        relay.Messages.ShouldHaveSingleItem().ShouldBe(_mail);
+    }
+
     private sealed class Host(ServiceProvider services) : IAsyncDisposable
     {
         public EmailDelivery Delivery { get; } =
@@ -104,7 +119,7 @@ public sealed class EmailDeliveryTests
 
             foreach (string recipient in recipients)
             {
-                queue.Enqueue(recipient, "Subject", "<p>Body</p>");
+                queue.Enqueue(recipient, _mail);
             }
         }
 
@@ -124,12 +139,13 @@ public sealed class EmailDeliveryTests
 
         public List<string> Delivered { get; } = [];
 
+        public List<EmailMessage> Messages { get; } = [];
+
         public Task Reached => _reached.Task;
 
         public async Task SendAsync(
             string recipient,
-            string subject,
-            string htmlBody,
+            EmailMessage message,
             CancellationToken cancellationToken = default)
         {
             _reached.TrySetResult();
@@ -150,6 +166,7 @@ public sealed class EmailDeliveryTests
             }
 
             Delivered.Add(recipient);
+            Messages.Add(message);
         }
 
         public void Release() => _released.TrySetResult();

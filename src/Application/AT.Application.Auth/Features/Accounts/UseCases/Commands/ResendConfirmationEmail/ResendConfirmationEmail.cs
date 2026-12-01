@@ -40,7 +40,7 @@ public sealed class ResendConfirmationEmailCommandHandler(
         {
             var message = await emailFactory.CreateConfirmationAsync(email, token, cancellationToken);
 
-            backgroundEmails.Enqueue(email, message.Subject, message.HtmlBody);
+            backgroundEmails.Enqueue(email, message);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

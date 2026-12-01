@@ -17,16 +17,15 @@ internal sealed class MailKitEmailSender(IOptions<EmailOptions> email, IOptions<
 
     public async Task SendAsync(
         string recipient,
-        string subject,
-        string htmlBody,
+        EmailMessage message,
         CancellationToken cancellationToken = default)
     {
-        using var message = Compose(recipient, subject, htmlBody);
+        using var mime = Compose(recipient, message);
 
         try
         {
             await EnsureConnectedAsync(cancellationToken);
-            await _client.SendAsync(new SendRequest(message), cancellationToken);
+            await _client.SendAsync(new SendRequest(mime), cancellationToken);
         }
         catch
         {
@@ -49,17 +48,17 @@ internal sealed class MailKitEmailSender(IOptions<EmailOptions> email, IOptions<
 
     internal static SmtpClient NewClient() => new() { Timeout = (int)RelayTimeout.TotalMilliseconds };
 
-    private MimeMessage Compose(string recipient, string subject, string htmlBody)
+    private MimeMessage Compose(string recipient, EmailMessage message)
     {
         var sender = email.Value;
 
-        var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(sender.FromName, sender.FromAddress));
-        message.To.Add(MailboxAddress.Parse(recipient));
-        message.Subject = subject;
-        message.Body = new BodyBuilder { HtmlBody = htmlBody }.ToMessageBody();
+        var mime = new MimeMessage();
+        mime.From.Add(new MailboxAddress(sender.FromName, sender.FromAddress));
+        mime.To.Add(MailboxAddress.Parse(recipient));
+        mime.Subject = message.Subject;
+        mime.Body = new BodyBuilder { HtmlBody = message.HtmlBody, TextBody = message.TextBody }.ToMessageBody();
 
-        return message;
+        return mime;
     }
 
     private async Task EnsureConnectedAsync(CancellationToken cancellationToken)

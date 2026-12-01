@@ -84,9 +84,9 @@ internal sealed class RecordingEmailSender : IEmailSender
 {
     public List<string> Subjects { get; } = [];
 
-    public Task SendAsync(string recipient, string subject, string htmlBody, CancellationToken cancellationToken = default)
+    public Task SendAsync(string recipient, EmailMessage message, CancellationToken cancellationToken = default)
     {
-        Subjects.Add(subject);
+        Subjects.Add(message.Subject);
 
         return Task.CompletedTask;
     }

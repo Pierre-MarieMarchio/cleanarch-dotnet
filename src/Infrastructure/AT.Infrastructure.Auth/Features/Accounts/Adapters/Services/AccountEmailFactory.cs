@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Core.Common.Localization;
+using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Options;
 using AppTemplate.Infrastructure.Core.Common.Templating;
 using Microsoft.Extensions.Options;
@@ -28,7 +29,7 @@ internal sealed class AccountEmailFactory(
         typeof(AccountEmailFactory).Assembly,
         "AlreadyRegisteredEmailTemplate");
 
-    public Task<AccountEmail> CreateConfirmationAsync(
+    public Task<EmailMessage> CreateConfirmationAsync(
         string email,
         string token,
         CancellationToken cancellationToken = default)
@@ -40,7 +41,7 @@ internal sealed class AccountEmailFactory(
         return RenderAsync(_confirmationTemplate, "ConfirmationLink", page, email, token, cancellationToken);
     }
 
-    public Task<AccountEmail> CreatePasswordResetAsync(
+    public Task<EmailMessage> CreatePasswordResetAsync(
         string email,
         string token,
         CancellationToken cancellationToken = default)
@@ -52,7 +53,7 @@ internal sealed class AccountEmailFactory(
         return RenderAsync(_passwordResetTemplate, "ResetLink", page, email, token, cancellationToken);
     }
 
-    public Task<AccountEmail> CreateEmailChangeAsync(
+    public Task<EmailMessage> CreateEmailChangeAsync(
         string newEmail,
         string token,
         CancellationToken cancellationToken = default)
@@ -64,18 +65,16 @@ internal sealed class AccountEmailFactory(
         return RenderAsync(_emailChangeTemplate, "ConfirmationLink", page, newEmail, token, cancellationToken);
     }
 
-    public Task<AccountEmail> CreateAlreadyRegisteredAsync(string email, CancellationToken cancellationToken = default)
+    public Task<EmailMessage> CreateAlreadyRegisteredAsync(string email, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var rendered = _alreadyRegisteredTemplate.Render(
+        return Task.FromResult(_alreadyRegisteredTemplate.Render(
             currentLanguage.Tag,
-            new Dictionary<string, string>(StringComparer.Ordinal));
-
-        return Task.FromResult(new AccountEmail(rendered.Subject, rendered.Body));
+            new Dictionary<string, string>(StringComparer.Ordinal)));
     }
 
-    private Task<AccountEmail> RenderAsync(
+    private Task<EmailMessage> RenderAsync(
         EmailTemplate template,
         string linkPlaceholder,
         Uri page,
@@ -85,13 +84,11 @@ internal sealed class AccountEmailFactory(
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var rendered = template.Render(
+        return Task.FromResult(template.Render(
             currentLanguage.Tag,
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [linkPlaceholder] = EmailLinkFactory.Create(page, email, token),
-            });
-
-        return Task.FromResult(new AccountEmail(rendered.Subject, rendered.Body));
+            }));
     }
 }

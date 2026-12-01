@@ -28,6 +28,6 @@ internal sealed class EmailReminderNotifier(
                 ["DueAt"] = notification.DueAt.ToString("u", CultureInfo.InvariantCulture),
             });
 
-        await emailSender.SendAsync(notification.Recipient.Email, mail.Subject, mail.Body, cancellationToken);
+        await emailSender.SendAsync(notification.Recipient.Email, mail, cancellationToken);
     }
 }

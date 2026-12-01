@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using MimeKit;
 
 namespace AppTemplate.Infrastructure.Email.UnitTests.Fixtures;
 
@@ -13,6 +14,7 @@ internal sealed class SmtpRelayDouble : IAsyncDisposable
     private int _connections;
     private int _mails;
     private int _quits;
+    private string _lastMessage = string.Empty;
 
     private SmtpRelayDouble(bool closesAfterEachMail, bool dropsEveryConnectionAfterTheFirst)
     {
@@ -28,6 +30,9 @@ internal sealed class SmtpRelayDouble : IAsyncDisposable
     public int Mails => Volatile.Read(ref _mails);
 
     public int Quits => Volatile.Read(ref _quits);
+
+    public MimeMessage LastMessage() =>
+        MimeMessage.Load(new MemoryStream(Encoding.UTF8.GetBytes(Volatile.Read(ref _lastMessage))));
 
     public static SmtpRelayDouble Start(
         bool closesAfterEachMail = false,
@@ -119,8 +124,13 @@ internal sealed class SmtpRelayDouble : IAsyncDisposable
 
     private async Task ReadMessageAsync(StreamReader reader)
     {
+        var message = new StringBuilder();
+
         while (await reader.ReadLineAsync(_stopped.Token) is { } line && line != ".")
         {
+            message.Append(line.StartsWith("..", StringComparison.Ordinal) ? line[1..] : line).Append("\r\n");
         }
+
+        Volatile.Write(ref _lastMessage, message.ToString());
     }
 }

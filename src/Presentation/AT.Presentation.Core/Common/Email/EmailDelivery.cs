@@ -78,7 +78,7 @@ internal sealed class EmailDelivery(
         try
         {
             var sender = services.GetRequiredService<IEmailSender>();
-            await sender.SendAsync(mail.Recipient, mail.Subject, mail.HtmlBody, cancellationToken);
+            await sender.SendAsync(mail.Recipient, mail.Message, cancellationToken);
         }
         catch (Exception exception) when (!IsAbandonedAtShutdown(exception, cancellationToken))
         {

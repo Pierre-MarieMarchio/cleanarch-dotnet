@@ -20,7 +20,7 @@ public sealed class MailSettlement
         string subject = Guid.CreateVersion7().ToString("N");
         var arrived = _awaited.GetOrAdd(subject, _ => new(TaskCreationOptions.RunContinuationsAsynchronously));
 
-        mails.Enqueue(_marker, subject, string.Empty);
+        mails.Enqueue(_marker, new EmailMessage(subject, string.Empty, string.Empty));
 
         await arrived.Task.WaitAsync(_patience, cancellationToken);
         _awaited.TryRemove(subject, out _);
@@ -58,11 +58,10 @@ public sealed class MailSettlement
     {
         public Task SendAsync(
             string recipient,
-            string subject,
-            string htmlBody,
+            EmailMessage message,
             CancellationToken cancellationToken = default) =>
-            settlement.Receive(recipient, subject)
+            settlement.Receive(recipient, message.Subject)
                 ? Task.CompletedTask
-                : recorder.SendAsync(recipient, subject, htmlBody, cancellationToken);
+                : recorder.SendAsync(recipient, message, cancellationToken);
     }
 }

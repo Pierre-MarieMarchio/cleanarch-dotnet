@@ -30,8 +30,7 @@ internal sealed class PostmarkEmailSender(
 
     public async Task SendAsync(
         string recipient,
-        string subject,
-        string htmlBody,
+        EmailMessage message,
         CancellationToken cancellationToken = default)
     {
         var settings = email.Value;
@@ -43,8 +42,9 @@ internal sealed class PostmarkEmailSender(
         var payload = new OutboundMessage(
             from.ToString(),
             to.ToString(),
-            subject,
-            htmlBody,
+            message.Subject,
+            message.HtmlBody,
+            message.TextBody,
             options.MessageStream);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, _sendPath)
@@ -108,6 +108,7 @@ internal sealed class PostmarkEmailSender(
         string To,
         string Subject,
         string HtmlBody,
+        string TextBody,
         string MessageStream);
 
     private sealed record PostmarkRefusal(int ErrorCode, string? Message);

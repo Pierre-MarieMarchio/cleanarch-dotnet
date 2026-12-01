@@ -58,8 +58,7 @@ public sealed class RequestPasswordResetTests
 
         _emails.Received(1).Enqueue(
             "someone@example.com",
-            "Reset your password",
-            "<html>the body</html>");
+            new EmailMessage("Reset your password", "<html>the body</html>", "the text"));
     }
 
     [Fact]
@@ -108,6 +107,6 @@ public sealed class RequestPasswordResetTests
             .Returns("reset-token");
 
         _emailFactory.CreatePasswordResetAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new AccountEmail("Reset your password", "<html>the body</html>"));
+            .Returns(new EmailMessage("Reset your password", "<html>the body</html>", "the text"));
     }
 }

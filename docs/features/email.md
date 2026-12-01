@@ -85,6 +85,17 @@ A mail is one HTML template per language, `<Mail>EmailTemplate.<tag>.html`, embe
 module that sends it. Its subject is the template's `<title>`, so a subject and its body are
 always in the same language. English and French ship, and English is required for every mail.
 
+A placeholder is written `{{Key}}`, in the body or in the `<title>`. `EmailTemplate`
+(`src/Infrastructure/AT.Infrastructure.Core/Common/Templating/EmailTemplate.cs`) fills them in one
+pass: each value is read once, HTML-encoded in the body, kept on one line in the subject, and never
+read again, so a value that looks like a placeholder stays as typed. A placeholder given no value,
+a misspelled one among them, stops the render with an exception naming the mail and the key rather
+than send `{{Key}}`. The same render derives the text part from the filled HTML: the words without
+the markup, each link as `text (url)`. A mail travels as one `EmailMessage` that holds both parts,
+and every transport sends both, for a reader without HTML and for the spam filters that mark down
+a mail with no text part. `EmailTemplateTests` holds the rendering, and each transport's tests the
+two parts.
+
 | The language comes from | |
 |---|---|
 | <!--#if (api)--> |

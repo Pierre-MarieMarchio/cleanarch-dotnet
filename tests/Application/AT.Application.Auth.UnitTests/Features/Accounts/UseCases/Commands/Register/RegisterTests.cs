@@ -20,8 +20,8 @@ public sealed class RegisterTests
     private const string _password = "correct horse battery";
     private const string _token = "confirmation-token";
 
-    private static readonly AccountEmail _confirmation = new("Confirm your email address", "<html>confirm</html>");
-    private static readonly AccountEmail _notice = new("You already have an account", "<html>notice</html>");
+    private static readonly EmailMessage _confirmation = new("Confirm your email address", "<html>confirm</html>", "the text");
+    private static readonly EmailMessage _notice = new("You already have an account", "<html>notice</html>", "the text");
 
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly IEmailTokensService _emailTokens = Substitute.For<IEmailTokensService>();
@@ -67,7 +67,7 @@ public sealed class RegisterTests
 
         result.IsSuccess.ShouldBeTrue();
         await _securityEventLog.Received(1).RecordAsync(SecurityEvent.Registered(userId));
-        _emails.Received(1).Enqueue(_email, _confirmation.Subject, _confirmation.HtmlBody);
+        _emails.Received(1).Enqueue(_email, _confirmation);
         await _emailFactory.DidNotReceive().CreateAlreadyRegisteredAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -79,7 +79,7 @@ public sealed class RegisterTests
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
-        _emails.Received(1).Enqueue(_email, _notice.Subject, _notice.HtmlBody);
+        _emails.Received(1).Enqueue(_email, _notice);
         _emailTokens.ReceivedCalls().ShouldBeEmpty();
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
@@ -92,7 +92,7 @@ public sealed class RegisterTests
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
-        _emails.Received(1).Enqueue(_email, _confirmation.Subject, _confirmation.HtmlBody);
+        _emails.Received(1).Enqueue(_email, _confirmation);
         await _emailFactory.DidNotReceive().CreateAlreadyRegisteredAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
@@ -106,7 +106,7 @@ public sealed class RegisterTests
         await _useCase.Handle(AValidRequest(), TestToken);
 
         _emails.ReceivedCalls().Count().ShouldBe(1);
-        _emails.Received(1).Enqueue(_email, Arg.Any<string>(), Arg.Any<string>());
+        _emails.Received(1).Enqueue(_email, Arg.Any<EmailMessage>());
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public sealed class RegisterTests
             _accounts.RegisterAsync(_email, _password, Arg.Any<CancellationToken>());
             _emailTokens.IssueEmailConfirmationAsync(_email, Arg.Any<CancellationToken>());
             _emailFactory.CreateConfirmationAsync(_email, _token, Arg.Any<CancellationToken>());
-            _emails.Enqueue(_email, Arg.Any<string>(), Arg.Any<string>());
+            _emails.Enqueue(_email, Arg.Any<EmailMessage>());
         });
     }
 

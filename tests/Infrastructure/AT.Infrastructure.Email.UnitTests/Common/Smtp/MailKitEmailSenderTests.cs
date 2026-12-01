@@ -15,6 +15,8 @@ namespace AppTemplate.Infrastructure.Email.UnitTests.Common.Smtp;
 
 public sealed class MailKitEmailSenderTests
 {
+    private static readonly EmailMessage _mail = new("Subject", "<p>Body</p>", "Body");
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -23,7 +25,7 @@ public sealed class MailKitEmailSenderTests
         await using var sender = SenderWith(ValidSender());
 
         await Should.ThrowAsync<ParseException>(
-            () => sender.SendAsync(recipient, "Subject", "<p>Body</p>", TestContext.Current.CancellationToken));
+            () => sender.SendAsync(recipient, _mail, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -36,7 +38,7 @@ public sealed class MailKitEmailSenderTests
         await using var sender = SenderWith(ValidSender());
 
         await Should.ThrowAsync<ParseException>(
-            () => sender.SendAsync(recipient, "Subject", "<p>Body</p>", TestContext.Current.CancellationToken));
+            () => sender.SendAsync(recipient, _mail, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -48,11 +50,7 @@ public sealed class MailKitEmailSenderTests
         await using var sender = SenderWith(settings);
 
         await Should.ThrowAsync<ParseException>(
-            () => sender.SendAsync(
-                "someone@example.invalid",
-                "Subject",
-                "<p>Body</p>",
-                TestContext.Current.CancellationToken));
+            () => sender.SendAsync("someone@example.invalid", _mail, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -78,6 +76,19 @@ public sealed class MailKitEmailSenderTests
         relay.Mails.ShouldBe(2);
         relay.Connections.ShouldBe(1);
         relay.Quits.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task TheMailLeaves_WithItsHtmlPart_AndItsTextAlternative()
+    {
+        await using var relay = SmtpRelayDouble.Start();
+        await using var sender = SenderAgainst(relay);
+
+        await SendAsync(sender);
+
+        using var received = relay.LastMessage();
+        received.TextBody.ShouldBe(_mail.TextBody);
+        received.HtmlBody.ShouldBe(_mail.HtmlBody);
     }
 
     [Fact]
@@ -117,7 +128,7 @@ public sealed class MailKitEmailSenderTests
     }
 
     private static Task SendAsync(IEmailSender sender) =>
-        sender.SendAsync("someone@example.invalid", "Subject", "<p>Body</p>", TestContext.Current.CancellationToken);
+        sender.SendAsync("someone@example.invalid", _mail, TestContext.Current.CancellationToken);
 
     private static ServiceProvider ComposedAgainst(SmtpRelayDouble relay)
     {

@@ -2,5 +2,5 @@
 
 public interface IBackgroundEmailSender
 {
-    void Enqueue(string recipient, string subject, string htmlBody);
+    void Enqueue(string recipient, EmailMessage message);
 }

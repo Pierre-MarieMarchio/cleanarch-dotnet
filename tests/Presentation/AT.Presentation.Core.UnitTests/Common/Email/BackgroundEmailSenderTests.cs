@@ -1,4 +1,5 @@
-﻿using AppTemplate.Presentation.Core.Common.Email;
+﻿using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Presentation.Core.Common.Email;
 using AppTemplate.Presentation.Core.UnitTests.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Shouldly;
@@ -18,8 +19,8 @@ public sealed class BackgroundEmailSenderTests
 
         await Task.Run(() =>
         {
-            queue.Enqueue("first@example.test", "First", "<p>first</p>");
-            queue.Enqueue("second@example.test", "Second", "<p>second</p>");
+            queue.Enqueue("first@example.test", new EmailMessage("First", "<p>first</p>", "first"));
+            queue.Enqueue("second@example.test", new EmailMessage("Second", "<p>second</p>", "second"));
         }, TestContext.Current.CancellationToken).WaitAsync(_patience, TestContext.Current.CancellationToken);
 
         queue.Reader.TryRead(out var kept).ShouldBeTrue();

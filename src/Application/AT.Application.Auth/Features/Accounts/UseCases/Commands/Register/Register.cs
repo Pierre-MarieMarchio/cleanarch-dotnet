@@ -58,7 +58,7 @@ public sealed class RegisterCommandHandler(
 
             if (message is not null)
             {
-                backgroundEmails.Enqueue(email, message.Subject, message.HtmlBody);
+                backgroundEmails.Enqueue(email, message);
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -67,7 +67,7 @@ public sealed class RegisterCommandHandler(
         }
     }
 
-    private async Task<AccountEmail?> CreateConfirmationAsync(string email, CancellationToken cancellationToken)
+    private async Task<EmailMessage?> CreateConfirmationAsync(string email, CancellationToken cancellationToken)
     {
         string? token = await emailTokens.IssueEmailConfirmationAsync(email, cancellationToken);
 

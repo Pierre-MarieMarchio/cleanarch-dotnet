@@ -97,8 +97,7 @@ public sealed class AccountMailDeliveryTests(ApiFixture fixture) : IntegrationTe
 
         public async Task SendAsync(
             string recipient,
-            string subject,
-            string htmlBody,
+            EmailMessage message,
             CancellationToken cancellationToken = default)
         {
             _reached.TrySetResult();

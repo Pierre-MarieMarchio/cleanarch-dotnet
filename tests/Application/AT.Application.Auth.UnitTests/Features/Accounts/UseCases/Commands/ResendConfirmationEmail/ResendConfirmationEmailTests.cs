@@ -60,8 +60,7 @@ public sealed class ResendConfirmationEmailTests
 
         _emails.Received(1).Enqueue(
             "someone@example.com",
-            "Confirm your email address",
-            "<html>the body</html>");
+            new EmailMessage("Confirm your email address", "<html>the body</html>", "the text"));
     }
 
     [Fact]
@@ -116,6 +115,6 @@ public sealed class ResendConfirmationEmailTests
                 Arg.Any<string>(),
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>())
-            .Returns(new AccountEmail("Confirm your email address", "<html>the body</html>"));
+            .Returns(new EmailMessage("Confirm your email address", "<html>the body</html>", "the text"));
     }
 }

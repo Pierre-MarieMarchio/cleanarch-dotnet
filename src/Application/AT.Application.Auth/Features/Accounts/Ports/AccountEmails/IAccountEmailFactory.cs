@@ -1,21 +1,23 @@
-﻿namespace AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
+﻿using AppTemplate.Application.Core.Common.Ports;
+
+namespace AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 
 public interface IAccountEmailFactory
 {
-    Task<AccountEmail> CreateConfirmationAsync(
+    Task<EmailMessage> CreateConfirmationAsync(
         string email,
         string token,
         CancellationToken cancellationToken = default);
 
-    Task<AccountEmail> CreatePasswordResetAsync(
+    Task<EmailMessage> CreatePasswordResetAsync(
         string email,
         string token,
         CancellationToken cancellationToken = default);
 
-    Task<AccountEmail> CreateEmailChangeAsync(
+    Task<EmailMessage> CreateEmailChangeAsync(
         string newEmail,
         string token,
         CancellationToken cancellationToken = default);
 
-    Task<AccountEmail> CreateAlreadyRegisteredAsync(string email, CancellationToken cancellationToken = default);
+    Task<EmailMessage> CreateAlreadyRegisteredAsync(string email, CancellationToken cancellationToken = default);
 }

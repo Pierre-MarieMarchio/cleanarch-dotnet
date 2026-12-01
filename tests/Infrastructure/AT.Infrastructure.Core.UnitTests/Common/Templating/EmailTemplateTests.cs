@@ -14,6 +14,8 @@ public sealed class EmailTemplateTests
 
     private readonly EmailTemplate _sut = new(_resources, "TestEmailTemplate");
 
+    private readonly EmailTemplate _greeting = new(_resources, "GreetingEmailTemplate");
+
     [Fact]
     public void TheAvailableLanguages_AreTheOnesWithATemplate() =>
         _sut.AvailableCultures.Order(StringComparer.Ordinal).ShouldBe(["en", "fr"]);
@@ -32,8 +34,8 @@ public sealed class EmailTemplateTests
         var french = _sut.Render("fr", _placeholders);
 
         french.Subject.ShouldBe("Sujet de test");
-        french.Body.ShouldContain("corps français");
-        french.Body.ShouldNotContain(
+        french.HtmlBody.ShouldContain("corps français");
+        french.HtmlBody.ShouldNotContain(
             "English body",
             Case.Sensitive,
             "a French subject over an English body is the defect this arrangement exists to prevent");
@@ -68,22 +70,78 @@ public sealed class EmailTemplateTests
                 ["UserName"] = "<script>alert(1)</script>",
             });
 
-        mail.Body.ShouldNotContain("<script>");
-        mail.Body.ShouldContain("&lt;script&gt;");
+        mail.HtmlBody.ShouldNotContain("<script>");
+        mail.HtmlBody.ShouldContain("&lt;script&gt;");
     }
 
     [Fact]
-    public void TheSubject_TakesNoSubstitution()
+    public void AValueThatLooksLikeAPlaceholder_IsRenderedLiterally()
     {
-        var mail = _sut.Render(
-            "en",
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["UserName"] = "Ada\r\nBcc: victim@example.test",
-            });
+        var mail = _greeting.Render("en", Greeting(userName: "{{Link}}"));
 
-        mail.Subject.ShouldBe("Test subject");
-        mail.Subject.ShouldNotContain("Bcc");
+        mail.HtmlBody.ShouldContain(
+            "<h2>Hello {{Link}}</h2>",
+            Case.Sensitive,
+            "a value is never read again, so what a user typed cannot pull in another value");
+    }
+
+    [Fact]
+    public void APlaceholderGivenNoValue_FailsNamingTheTemplateAndTheKey()
+    {
+        var exception = Should.Throw<InvalidOperationException>(
+            () => _sut.Render("en", new Dictionary<string, string>(StringComparer.Ordinal)));
+
+        exception.Message.ShouldContain("TestEmailTemplate");
+        exception.Message.ShouldContain("{{UserName}}");
+    }
+
+    [Fact]
+    public void APlaceholderInTheTitle_IsFilledInTheSubject() =>
+        _greeting.Render("en", Greeting(userName: "Ada & Grace")).Subject.ShouldBe("Hello Ada & Grace");
+
+    [Fact]
+    public void AnEntityAValueHolds_IsNotDecodedInTheSubject() =>
+        _greeting.Render("en", Greeting(userName: "Ada &amp; Grace")).Subject.ShouldBe(
+            "Hello Ada &amp; Grace",
+            "the subject takes a value as it was given, so what a user typed is not read as markup");
+
+    [Fact]
+    public void AValueInTheSubject_StaysOnOneLine()
+    {
+        var mail = _greeting.Render("en", Greeting(userName: "Ada\r\nBcc: victim@example.test"));
+
+        mail.Subject.ShouldBe(
+            "Hello Ada Bcc: victim@example.test",
+            "a line break in the subject would let a value write a header of its own");
+    }
+
+    [Fact]
+    public void TheTextPart_KeepsTheWordsAndEachLinkWithItsAddress()
+    {
+        var mail = _greeting.Render("en", Greeting(userName: "Ada", link: "https://example.test/lists?id=1&page=2"));
+
+        mail.TextBody.ShouldBe(
+            "Hello Ada\n\nYour list is ready.\n\nOpen it (https://example.test/lists?id=1&page=2)");
+    }
+
+    [Fact]
+    public void TheTextPart_DecodesAnEntityOnce()
+    {
+        var mail = _greeting.Render("en", Greeting(userName: "Ada &amp; Grace"));
+
+        mail.TextBody.ShouldStartWith(
+            "Hello Ada &amp; Grace\n",
+            Case.Sensitive,
+            "the text part undoes the encoding the HTML part added, and nothing the user typed");
+    }
+
+    [Fact]
+    public void TheTextPart_LeavesOutWhatTheHeadHolds()
+    {
+        var mail = _greeting.Render("en", Greeting(userName: "Ada"));
+
+        mail.TextBody.ShouldStartWith("Hello Ada\n", Case.Sensitive, "the title is the subject, not a line of the body");
+        mail.TextBody.ShouldNotContain("color", Case.Insensitive);
     }
 
     [Fact]
@@ -108,4 +166,7 @@ public sealed class EmailTemplateTests
     [Fact]
     public void ItRefusesABlankName() =>
         Should.Throw<ArgumentException>(() => new EmailTemplate(_resources, "  "));
+
+    private static Dictionary<string, string> Greeting(string userName, string link = "https://example.test/") =>
+        new(StringComparer.Ordinal) { ["UserName"] = userName, ["Link"] = link };
 }
