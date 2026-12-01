@@ -232,5 +232,6 @@ public sealed class ReclaimOrphanedContentTests
         _queries,
         _checkpoint,
         _lease,
-        NullLogger<ReclaimOrphanedContentCommandHandler>.Instance);
+        NullLogger<ReclaimOrphanedContentCommandHandler>.Instance,
+        FilesSettings.Default().AsOptions());
 }

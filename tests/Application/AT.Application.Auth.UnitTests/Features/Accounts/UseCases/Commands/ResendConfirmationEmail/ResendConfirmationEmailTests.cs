@@ -53,10 +53,7 @@ public sealed class ResendConfirmationEmailTests
 
         result.IsSuccess.ShouldBeTrue();
 
-        await _emailFactory.Received(1).CreateConfirmationAsync(
-            "someone@example.com",
-            "confirmation-token",
-            Arg.Any<CancellationToken>());
+        _emailFactory.Received(1).CreateConfirmation("someone@example.com", "confirmation-token");
 
         await _emailSender.Received(1).SendAsync(
             "someone@example.com",
@@ -134,10 +131,7 @@ public sealed class ResendConfirmationEmailTests
         _emailTokens.IssueEmailConfirmationAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns("confirmation-token");
 
-        _emailFactory.CreateConfirmationAsync(
-                Arg.Any<string>(),
-                Arg.Any<string>(),
-                Arg.Any<CancellationToken>())
+        _emailFactory.CreateConfirmation(Arg.Any<string>(), Arg.Any<string>())
             .Returns(new AccountEmail("Confirm your email address", "<html>the body</html>"));
     }
 }

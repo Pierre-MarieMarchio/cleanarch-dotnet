@@ -75,7 +75,7 @@ public sealed class RequestEmailChangeTests
     public async Task AnAvailableAddress_IsSentAConfirmationLink()
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.Issued("the-token"));
-        _emailFactory.CreateEmailChangeAsync("new@example.com", "the-token", Arg.Any<CancellationToken>())
+        _emailFactory.CreateEmailChange("new@example.com", "the-token")
             .Returns(new AccountEmail("Confirm your new email address", "<html>the body</html>"));
 
         var result = await UseCase().Handle(ARequest(), TestToken);
@@ -93,7 +93,7 @@ public sealed class RequestEmailChangeTests
     public async Task AnAlreadyTakenAddress_IsSentTheNotice_AndStillSucceeds()
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.AddressAlreadyRegistered);
-        _emailFactory.CreateAlreadyRegisteredAsync("new@example.com", Arg.Any<CancellationToken>())
+        _emailFactory.CreateAlreadyRegistered("new@example.com")
             .Returns(new AccountEmail("You already have an account", "<html>notice</html>"));
 
         var result = await UseCase().Handle(ARequest(), TestToken);
@@ -104,22 +104,19 @@ public sealed class RequestEmailChangeTests
             "You already have an account",
             "<html>notice</html>",
             Arg.Any<CancellationToken>());
-        await _emailFactory.DidNotReceive().CreateEmailChangeAsync(
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            Arg.Any<CancellationToken>());
+        _emailFactory.DidNotReceive().CreateEmailChange(Arg.Any<string>(), Arg.Any<string>());
     }
 
     [Fact]
     public async Task AFreeAddressAndATakenOne_AreAnsweredIdentically()
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.Issued("the-token"));
-        _emailFactory.CreateEmailChangeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _emailFactory.CreateEmailChange(Arg.Any<string>(), Arg.Any<string>())
             .Returns(new AccountEmail("Confirm your new email address", "<html>the body</html>"));
         var forFree = await UseCase().Handle(ARequest(), TestToken);
 
         GivenTheOutcomeIs(EmailChangeRequestOutcome.AddressAlreadyRegistered);
-        _emailFactory.CreateAlreadyRegisteredAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _emailFactory.CreateAlreadyRegistered(Arg.Any<string>())
             .Returns(new AccountEmail("You already have an account", "<html>notice</html>"));
         var forTaken = await UseCase().Handle(ARequest(), TestToken);
 
@@ -132,7 +129,7 @@ public sealed class RequestEmailChangeTests
     public async Task AFailedNotice_StillSucceeds()
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.AddressAlreadyRegistered);
-        _emailFactory.CreateAlreadyRegisteredAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _emailFactory.CreateAlreadyRegistered(Arg.Any<string>())
             .Returns(new AccountEmail("You already have an account", "<html>notice</html>"));
         _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("The relay is unreachable."));
@@ -146,7 +143,7 @@ public sealed class RequestEmailChangeTests
     public async Task AnUnreachableRelay_StillSucceeds()
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.Issued("the-token"));
-        _emailFactory.CreateEmailChangeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _emailFactory.CreateEmailChange(Arg.Any<string>(), Arg.Any<string>())
             .Returns(new AccountEmail("Confirm your new email address", "<html>the body</html>"));
         _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("The relay is unreachable."));
@@ -160,7 +157,7 @@ public sealed class RequestEmailChangeTests
     public async Task ACancelledDelivery_Propagates()
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.Issued("the-token"));
-        _emailFactory.CreateEmailChangeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _emailFactory.CreateEmailChange(Arg.Any<string>(), Arg.Any<string>())
             .Returns(new AccountEmail("Confirm your new email address", "<html>the body</html>"));
         _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new OperationCanceledException());

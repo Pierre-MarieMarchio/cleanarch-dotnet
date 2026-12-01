@@ -53,7 +53,7 @@ public sealed class RegisterCommandHandler(
         try
         {
             var message = registration is { Status: AccountRegistrationStatus.AlreadyRegistered, EmailConfirmed: true }
-                ? await emailFactory.CreateAlreadyRegisteredAsync(email, cancellationToken)
+                ? emailFactory.CreateAlreadyRegistered(email)
                 : await CreateConfirmationAsync(email, cancellationToken);
 
             if (message is not null)
@@ -71,6 +71,6 @@ public sealed class RegisterCommandHandler(
     {
         string? token = await emailTokens.IssueEmailConfirmationAsync(email, cancellationToken);
 
-        return token is null ? null : await emailFactory.CreateConfirmationAsync(email, token, cancellationToken);
+        return token is null ? null : emailFactory.CreateConfirmation(email, token);
     }
 }

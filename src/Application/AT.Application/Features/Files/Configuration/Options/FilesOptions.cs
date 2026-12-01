@@ -12,6 +12,8 @@ public sealed class FilesOptions
 
     public long ApiUploadMaxBytes { get; set; } = DefaultApiUploadMaxBytes;
 
+    public OrphanSweepOptions OrphanSweep { get; } = new();
+
     public Dictionary<string, FileCategoryOptions> Categories { get; } = new(StringComparer.Ordinal);
 
     public FileCategoryOptions? Find(FileCategory category)
@@ -28,6 +30,10 @@ internal sealed class FilesOptionsValidator : IValidateOptions<FilesOptions>
 
     internal const long MaxApiUploadMaxBytes = 30L * 1024 * 1024;
 
+    internal const int MaxOrphanSweepPageSize = 1000;
+
+    internal const int MaxOrphanSweepPagesPerPass = 10_000;
+
     public ValidateOptionsResult Validate(string? name, FilesOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -40,6 +46,17 @@ internal sealed class FilesOptionsValidator : IValidateOptions<FilesOptions>
             failures.Add(
                 $"'{section}:ApiUploadMaxBytes' must be between {MinApiUploadMaxBytes} and " +
                 $"{MaxApiUploadMaxBytes} bytes.");
+        }
+
+        if (options.OrphanSweep.PageSize is < 1 or > MaxOrphanSweepPageSize)
+        {
+            failures.Add($"'{section}:OrphanSweep:PageSize' must be between 1 and {MaxOrphanSweepPageSize}.");
+        }
+
+        if (options.OrphanSweep.MaxPagesPerPass is < 1 or > MaxOrphanSweepPagesPerPass)
+        {
+            failures.Add(
+                $"'{section}:OrphanSweep:MaxPagesPerPass' must be between 1 and {MaxOrphanSweepPagesPerPass}.");
         }
 
         if (options.Categories.Count == 0)

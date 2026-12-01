@@ -248,6 +248,13 @@ the same places as `Api` (`SignIn__ClientId`, `--SignIn:ClientId=<id>`); the API
 | `Categories:<name>:Quota:MaxBytes` | long | `10737418240` | Per owner, pending files at their declared size. |
 | `Categories:<name>:Quota:MaxPendingUploads` | int | `20` | Per owner. |
 
+### `Files:OrphanSweep`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `PageSize` | int | `500` | 1–1000. Keys listed from the store per page by the orphan sweep. |
+| `MaxPagesPerPass` | int | `500` | 1–10000. Pages one `ReclaimOrphanedContent` pass walks before it saves its place and stops; the next pass resumes there. |
+
 ### `Files:Storage`
 
 | Key | Type | Default | Notes |

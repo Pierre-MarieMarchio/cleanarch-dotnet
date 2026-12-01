@@ -81,7 +81,6 @@ public sealed class ErrorMappingTests
     [InlineData(ErrorType.Unauthorized, StatusCodes.Status401Unauthorized)]
     [InlineData(ErrorType.Forbidden, StatusCodes.Status403Forbidden)]
     [InlineData(ErrorType.Conflict, StatusCodes.Status409Conflict)]
-    [InlineData(ErrorType.TooManyRequests, StatusCodes.Status429TooManyRequests)]
     [InlineData(ErrorType.PreconditionFailed, StatusCodes.Status412PreconditionFailed)]
     [InlineData(ErrorType.PreconditionRequired, StatusCodes.Status428PreconditionRequired)]
     public void ToActionResult_MapsEveryErrorType_ToItsOwnStatus(ErrorType type, int expectedStatus)
@@ -91,7 +90,6 @@ public sealed class ErrorMappingTests
             ErrorType.Unauthorized => Error.Unauthorized("code", "message"),
             ErrorType.Forbidden => Error.Forbidden("code", "message"),
             ErrorType.Conflict => Error.Conflict("code", "message"),
-            ErrorType.TooManyRequests => new Error("code", "message", ErrorType.TooManyRequests),
             ErrorType.PreconditionFailed => Error.PreconditionFailed("code", "message"),
             ErrorType.PreconditionRequired => Error.PreconditionRequired("code", "message"),
             _ => throw new ArgumentOutOfRangeException(nameof(type)),

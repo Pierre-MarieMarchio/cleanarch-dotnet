@@ -109,6 +109,26 @@ public sealed class FilesOptionsValidatorTests
     public void AnApiUploadCeilingOutOfRange_IsRefused(long bytes) =>
         Refused(options => options.ApiUploadMaxBytes = bytes, "ApiUploadMaxBytes");
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(FilesOptionsValidator.MaxOrphanSweepPageSize + 1)]
+    public void AnOrphanSweepPageSizeOutOfRange_IsRefused(int size) =>
+        Refused(options => options.OrphanSweep.PageSize = size, "OrphanSweep:PageSize");
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(FilesOptionsValidator.MaxOrphanSweepPagesPerPass + 1)]
+    public void AnOrphanSweepPageCountOutOfRange_IsRefused(int pages) =>
+        Refused(options => options.OrphanSweep.MaxPagesPerPass = pages, "OrphanSweep:MaxPagesPerPass");
+
+    [Fact]
+    public void TheDefaultOrphanSweepBudget_IsFiveHundredPagesOfFiveHundredKeys()
+    {
+        var budget = new FilesOptions().OrphanSweep;
+
+        (budget.PageSize, budget.MaxPagesPerPass).ShouldBe((500, 500));
+    }
+
     [Fact]
     public void TheDefaultApiUploadCeiling_IsTenMebibytes() =>
         new FilesOptions().ApiUploadMaxBytes.ShouldBe(10L * 1024 * 1024);

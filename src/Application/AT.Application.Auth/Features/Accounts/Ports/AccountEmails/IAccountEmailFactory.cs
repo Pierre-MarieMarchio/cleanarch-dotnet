@@ -2,20 +2,11 @@
 
 public interface IAccountEmailFactory
 {
-    Task<AccountEmail> CreateConfirmationAsync(
-        string email,
-        string token,
-        CancellationToken cancellationToken = default);
+    AccountEmail CreateConfirmation(string email, string token);
 
-    Task<AccountEmail> CreatePasswordResetAsync(
-        string email,
-        string token,
-        CancellationToken cancellationToken = default);
+    AccountEmail CreatePasswordReset(string email, string token);
 
-    Task<AccountEmail> CreateEmailChangeAsync(
-        string newEmail,
-        string token,
-        CancellationToken cancellationToken = default);
+    AccountEmail CreateEmailChange(string newEmail, string token);
 
-    Task<AccountEmail> CreateAlreadyRegisteredAsync(string email, CancellationToken cancellationToken = default);
+    AccountEmail CreateAlreadyRegistered(string email);
 }

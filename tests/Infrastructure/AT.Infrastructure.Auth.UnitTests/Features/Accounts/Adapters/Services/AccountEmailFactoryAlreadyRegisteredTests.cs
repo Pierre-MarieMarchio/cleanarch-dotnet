@@ -8,20 +8,18 @@ namespace AppTemplate.Infrastructure.Auth.UnitTests.Features.Accounts.Adapters.S
 
 public sealed class AccountEmailFactoryAlreadyRegisteredTests
 {
-    private static CancellationToken TestToken => TestContext.Current.CancellationToken;
-
     [Fact]
-    public async Task CreateAlreadyRegistered_TakesItsSubjectFromTheTemplate()
+    public void CreateAlreadyRegistered_TakesItsSubjectFromTheTemplate()
     {
-        var message = await CreateFactory().CreateAlreadyRegisteredAsync("someone@identity.test", TestToken);
+        var message = CreateFactory().CreateAlreadyRegistered("someone@identity.test");
 
         message.Subject.ShouldBe("You already have an account");
     }
 
     [Fact]
-    public async Task CreateAlreadyRegistered_CarriesNoLinkAndNoUnfilledPlaceholder()
+    public void CreateAlreadyRegistered_CarriesNoLinkAndNoUnfilledPlaceholder()
     {
-        var message = await CreateFactory().CreateAlreadyRegisteredAsync("someone@identity.test", TestToken);
+        var message = CreateFactory().CreateAlreadyRegistered("someone@identity.test");
 
         message.HtmlBody.ShouldNotContain("href", Case.Insensitive);
         message.HtmlBody.ShouldNotContain("{{");
