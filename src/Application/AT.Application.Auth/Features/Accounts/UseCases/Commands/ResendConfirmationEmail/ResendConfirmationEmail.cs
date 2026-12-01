@@ -38,7 +38,7 @@ public sealed class ResendConfirmationEmailCommandHandler(
     {
         try
         {
-            var message = await emailFactory.CreateConfirmationAsync(email, token, cancellationToken);
+            var message = emailFactory.CreateConfirmation(email, token);
 
             await emailSender.SendAsync(email, message.Subject, message.HtmlBody, cancellationToken);
         }

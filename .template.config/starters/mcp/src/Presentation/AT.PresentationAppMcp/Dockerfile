@@ -44,22 +44,18 @@ RUN dotnet publish "src/Presentation/AT.PresentationAppMcp/AppTemplate.Presentat
         -p:UseAppHost=false \
         -o /app/publish
 
-# For a smaller surface, use aspnet:10.0.13-noble-chiseled and drop the HEALTHCHECK, which needs alpine's wget.
+# For a smaller surface, use the noble-chiseled variant of this aspnet image and drop the HEALTHCHECK, which needs alpine's wget.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24@sha256:21c3f9798416cba4c0576a947c286231cb71ea2884896cb968253f5c9668f930 AS final
 
 ARG TARGETARCH
 ARG TARGETPLATFORM
 
 LABEL org.opencontainers.image.title="AppTemplate.PresentationAppMcp" \
-      org.opencontainers.image.description="Clean Architecture .NET template — MCP server" \
-      org.opencontainers.image.licenses="MIT" \
       io.apptemplate.target-platform="${TARGETPLATFORM}" \
       io.apptemplate.target-arch="${TARGETARCH}"
 
 # HTTP only, TLS terminating upstream; ASPNETCORE_URLS stays unset, as it would override a port set from outside.
-ENV ASPNETCORE_HTTP_PORTS=8080 \
-    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
-    DOTNET_NOLOGO=1
+ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 
 WORKDIR /app

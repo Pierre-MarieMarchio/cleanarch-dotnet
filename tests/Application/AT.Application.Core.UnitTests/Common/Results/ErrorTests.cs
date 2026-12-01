@@ -112,7 +112,6 @@ public sealed class ErrorTests
             ErrorType.Unauthorized,
             ErrorType.Forbidden,
             ErrorType.Conflict,
-            ErrorType.TooManyRequests,
             ErrorType.PreconditionFailed,
             ErrorType.PreconditionRequired,
         ]);

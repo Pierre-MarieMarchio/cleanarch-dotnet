@@ -38,7 +38,7 @@ public sealed class RequestPasswordResetCommandHandler(
     {
         try
         {
-            var message = await emailFactory.CreatePasswordResetAsync(email, token, cancellationToken);
+            var message = emailFactory.CreatePasswordReset(email, token);
 
             await emailSender.SendAsync(email, message.Subject, message.HtmlBody, cancellationToken);
         }

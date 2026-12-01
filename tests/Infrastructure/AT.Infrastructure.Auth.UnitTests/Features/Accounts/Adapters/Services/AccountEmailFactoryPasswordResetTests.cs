@@ -10,40 +10,29 @@ public sealed class AccountEmailFactoryPasswordResetTests
 {
     private const string _resetPage = "https://localhost:5001/reset-password";
 
-    private static CancellationToken TestToken => TestContext.Current.CancellationToken;
-
     [Fact]
-    public async Task CreatePasswordReset_EncodesAnAddressContainingMarkup()
+    public void CreatePasswordReset_EncodesAnAddressContainingMarkup()
     {
         const string hostile = "<a href=\"https://evil.test\">click me</a>@identity.test";
 
-        var message = await CreateFactory().CreatePasswordResetAsync(
-            hostile,
-            "reset-token",
-            TestToken);
+        var message = CreateFactory().CreatePasswordReset(hostile, "reset-token");
 
         message.HtmlBody.ShouldNotContain("<a href=\"https://evil.test\"");
     }
 
     [Fact]
-    public async Task CreatePasswordReset_PutsTheTokenInTheLinkFragment()
+    public void CreatePasswordReset_PutsTheTokenInTheLinkFragment()
     {
-        var message = await CreateFactory().CreatePasswordResetAsync(
-            "someone@identity.test",
-            "a+token/with=reserved characters",
-            TestToken);
+        var message = CreateFactory().CreatePasswordReset("someone@identity.test", "a+token/with=reserved characters");
 
         message.HtmlBody.ShouldContain($"{_resetPage}#email=someone%40identity.test&amp;token=");
         message.HtmlBody.ShouldNotContain("a+token/with=reserved characters");
     }
 
     [Fact]
-    public async Task CreatePasswordReset_TakesItsSubjectFromTheTemplate()
+    public void CreatePasswordReset_TakesItsSubjectFromTheTemplate()
     {
-        var message = await CreateFactory().CreatePasswordResetAsync(
-            "someone@identity.test",
-            "reset-token",
-            TestToken);
+        var message = CreateFactory().CreatePasswordReset("someone@identity.test", "reset-token");
 
         message.Subject.ShouldBe("Reset your password");
     }

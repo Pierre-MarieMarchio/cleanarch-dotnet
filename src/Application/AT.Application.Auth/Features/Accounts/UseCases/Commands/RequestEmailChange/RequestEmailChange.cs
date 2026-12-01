@@ -56,8 +56,8 @@ public sealed class RequestEmailChangeCommandHandler(
         try
         {
             var message = issued.Token is { } token
-                ? await emailFactory.CreateEmailChangeAsync(newEmail, token, cancellationToken)
-                : await emailFactory.CreateAlreadyRegisteredAsync(newEmail, cancellationToken);
+                ? emailFactory.CreateEmailChange(newEmail, token)
+                : emailFactory.CreateAlreadyRegistered(newEmail);
 
             await emailSender.SendAsync(newEmail, message.Subject, message.HtmlBody, cancellationToken);
         }

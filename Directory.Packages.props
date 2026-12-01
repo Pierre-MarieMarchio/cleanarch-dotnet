@@ -45,7 +45,7 @@
   </ItemGroup>
   <!--#endif-->
 
-  <!-- Its own 10.9.x band; Polly comes transitively, at the version this package chose. -->
+  <!-- Versioned apart from the Microsoft.* 10.0.x runtime packages; Polly comes transitively, at the version this package chose. -->
   <ItemGroup Label="Outbound HTTP">
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
   </ItemGroup>
@@ -93,7 +93,7 @@
   </ItemGroup>
 
   <!--#endif-->
-  <!-- One 1.18.x band. -->
+  <!-- Every OpenTelemetry package moves together. -->
   <ItemGroup Label="OpenTelemetry">
     <!--#if (postgreSql)-->
     <!-- Npgsql.OpenTelemetry follows the EF provider's version. -->

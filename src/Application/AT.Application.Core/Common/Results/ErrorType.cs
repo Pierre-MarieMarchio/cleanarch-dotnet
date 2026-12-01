@@ -12,8 +12,6 @@ public enum ErrorType
 
     Conflict,
 
-    TooManyRequests,
-
     PreconditionFailed,
 
     PreconditionRequired,
