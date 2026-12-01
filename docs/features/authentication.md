@@ -105,19 +105,36 @@ every request, which this project does not make.
 
 An authenticator app (TOTP), on ASP.NET Core Identity's own primitives. `two-factor/setup`
 provisions a key, `two-factor/confirm` arms it and returns ten single-use recovery codes, shown
-once; arming and disarming both require the current password. With the factor armed, `login`
-answers `twoFactorRequired`, and `login/two-factor` exchanges the challenge and a code for the
-tokens. A challenge lives five minutes and dies after five wrong codes: that count, not the
-lockout, bounds guessing.
+once. Arming requires the current password, so an account that signs in only through an external
+provider never arms one; disarming re-authenticates like every sensitive operation below. With the
+factor armed, `login` answers `twoFactorRequired`, and `login/two-factor` exchanges the challenge
+and a code for the tokens. A challenge lives five minutes and dies after five wrong codes: that
+count, not the lockout, bounds guessing.
+
+### Re-authentication
+
+A signed-in caller proves again who they are before an operation that would let a stolen session
+keep or take the account. `ReAuthenticationPolicy` decides, the same way for each of them: the
+current password, plus a two-factor or recovery code when the second factor is armed; for an
+account without a password, a sign-in under five minutes old, read from `auth_time`, which a
+refresh does not renew. A missing or wrong proof answers `400` naming `currentPassword` or
+`twoFactorCode`; a sign-in too old answers `403` `auth.account.reAuthenticationRequired`, and the
+client signs in again.
+
+The policy guards deleting the account, changing its email address, disarming the second factor,
+and registering or removing a passkey. A new operation of that kind calls the policy rather than
+checking a proof of its own. Changing the address and disarming the factor also check the password
+in the account store, so an account without a password changes neither.
+`ReAuthenticationPolicyTests` holds the rule; `RecentSignInTests` refreshes an old session of an
+account without a password and is refused a passkey, its removal and the deletion.
 
 ### Passkeys
 
 WebAuthn on ASP.NET Core Identity. Registering takes two calls (`passkeys/register/options`, then
-`passkeys/register`) and re-authenticates the caller: the current password, or, for an account
-without one, a sign-in under five minutes old, read from `auth_time`. Signing in takes two anonymous
-calls (`passkeys/sign-in/options`, then `passkeys/sign-in`). A user-verified passkey is a whole
-sign-in, so it never asks for the second factor. The ceremony state travels to the client sealed,
-lives five minutes and is spent once.
+`passkeys/register`) and [re-authenticates](#re-authentication) the caller. Signing in takes two
+anonymous calls (`passkeys/sign-in/options`, then `passkeys/sign-in`). A user-verified passkey is a
+whole sign-in, so it never asks for the second factor. The ceremony state travels to the client
+sealed, lives five minutes and is spent once.
 
 Identity keeps the state between the two calls in a cookie, and this API sets no cookie for sign-in
 and keeps no session between calls, so the client carries it: a time-limited data protector seals
@@ -130,8 +147,9 @@ does not verify.
 
 The ceremonies require user verification, which no setting relaxes, so possession and the user
 check happen together: the two factors a password and a code provide. Registering a passkey ends no
-session, and re-authenticating first keeps a stolen session from registering its thief's passkey;
-removing one counts as a password change, rotating the stamp and ending every other session.
+session, and re-authenticating first keeps a stolen session, even one refreshed for hours, from
+registering its thief's passkey. Removing one re-authenticates too, and counts as a password change,
+rotating the stamp and ending every other session.
 `PasskeyCeremonyStateTests` refuses tampered, foreign, wrong-kind and spent states with a verifier
 that accepts everything, so only the state can be what refuses; `CompletePasskeySignInTests` holds
 the sign-in rule.
@@ -142,7 +160,7 @@ the sign-in rule.
 An access key stands for its owner where a token cannot be refreshed: at this project's MCP server,
 whose clients keep one credential for weeks. `POST /api/v1/auth/access-keys`
 creates one from a name, its scopes (`read`, `write` or both) and an optional expiry, and
-re-authenticates the caller as registering a passkey does. The response carries the key, `ak_` and
+[re-authenticates](#re-authentication) the caller. The response carries the key, `ak_` and
 43 characters, once: only its SHA-256 hash is stored. `GET /api/v1/auth/access-keys` lists the
 live keys with their first characters and when each was last used, to the minute;
 `DELETE /api/v1/auth/access-keys/{accessKeyId}` revokes one. An account holds at most 25 live keys;

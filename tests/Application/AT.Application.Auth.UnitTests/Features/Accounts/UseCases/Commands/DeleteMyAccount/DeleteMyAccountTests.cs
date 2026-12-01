@@ -1,13 +1,10 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
 using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteMyAccount;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
 using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
-using AppTemplate.Application.Core.Common.Validation;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -16,14 +13,10 @@ namespace AppTemplate.Application.Auth.UnitTests.Features.Accounts.UseCases.Comm
 
 public sealed class DeleteMyAccountTests
 {
-    private static readonly TimeSpan _window = DeleteMyAccountCommandHandler.RecentAuthenticationWindow;
-
     private static readonly Guid _callerId = Guid.CreateVersion7();
     private static readonly DateTimeOffset _now = TheClock.DefaultInstant;
 
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
-    private readonly IReAuthenticationService _reAuthentication = Substitute.For<IReAuthenticationService>();
-    private readonly ICurrentSession _currentSession = Substitute.For<ICurrentSession>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
     private readonly IDomainEventPublisher _domainEvents = Substitute.For<IDomainEventPublisher>();
     private readonly TimeProvider _timeProvider = TheClock.Start();
@@ -42,129 +35,22 @@ public sealed class DeleteMyAccountTests
     }
 
     [Fact]
-    public async Task AnAccountThatNoLongerExists_IsRefused()
+    public async Task ARefusedProof_DeletesNothing()
     {
-        _accounts.FindProfileAsync(_callerId, Arg.Any<CancellationToken>()).Returns((UserProfile?)null);
-
-        var result = await UseCase().Handle(new DeleteMyAccountCommand(null, null), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe("auth.required");
-        _reAuthentication.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task AnAccountWithAPassword_ButNoPasswordPresented_IsRefusedNamingTheField()
-    {
-        GivenTheProfile(hasPassword: true, twoFactorEnabled: false);
-
-        var result = await UseCase().Handle(new DeleteMyAccountCommand(null, null), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe(ValidationError.Code);
-        result.Error.Details!.Keys.ShouldBe(["currentPassword"]);
-        _reAuthentication.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task AnAccountWithAPassword_AndTheWrongPassword_IsRefused()
-    {
-        GivenTheProfile(hasPassword: true, twoFactorEnabled: false);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "not it", Arg.Any<CancellationToken>()).Returns(false);
-
         var result = await UseCase().Handle(new DeleteMyAccountCommand("not it", null), TestToken);
 
-        result.IsFailure.ShouldBeTrue();
         result.Error!.Details!.Keys.ShouldBe(["currentPassword"]);
         await _accounts.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task AnAccountWithTwoFactor_ButNoCodePresented_IsRefusedNamingTheField()
-    {
-        GivenTheProfile(hasPassword: false, twoFactorEnabled: true);
-
-        var result = await UseCase().Handle(new DeleteMyAccountCommand(null, null), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Details!.Keys.ShouldBe(["twoFactorCode"]);
-    }
-
-    [Fact]
-    public async Task AnAccountWithTwoFactor_AndAnInvalidCode_IsRefused()
-    {
-        GivenTheProfile(hasPassword: false, twoFactorEnabled: true);
-        _reAuthentication.VerifyTwoFactorCodeAsync(_callerId, "000000", Arg.Any<CancellationToken>()).Returns(false);
-
-        var result = await UseCase().Handle(new DeleteMyAccountCommand(null, "000000"), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Details!.Keys.ShouldBe(["twoFactorCode"]);
-        await _accounts.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task AProoflessAccount_SignedInBeforeTheWindow_IsAskedToSignInAgain()
-    {
-        GivenTheProfile(hasPassword: false, twoFactorEnabled: false);
-        _currentSession.AuthenticatedAt.Returns(_now - _window - TimeSpan.FromSeconds(1));
-
-        var result = await UseCase().Handle(new DeleteMyAccountCommand(null, null), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe("auth.account.reAuthenticationRequired");
-        await _accounts.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task AProoflessAccount_WithNoSignInTime_IsAskedToSignInAgain()
-    {
-        GivenTheProfile(hasPassword: false, twoFactorEnabled: false);
-        _currentSession.AuthenticatedAt.Returns((DateTimeOffset?)null);
-
-        var result = await UseCase().Handle(new DeleteMyAccountCommand(null, null), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe("auth.account.reAuthenticationRequired");
-    }
-
-    [Fact]
-    public async Task AProoflessAccount_SignedInWithinTheWindow_Succeeds()
-    {
-        GivenTheProfile(hasPassword: false, twoFactorEnabled: false);
-        _currentSession.AuthenticatedAt.Returns(_now - _window + TimeSpan.FromSeconds(1));
-        _accounts.DeleteAsync(_callerId, Arg.Any<CancellationToken>())
-            .Returns(AccountDeletionOutcome.Deleted);
-
-        var result = await UseCase().Handle(new DeleteMyAccountCommand(null, null), TestToken);
-
-        result.IsSuccess.ShouldBeTrue();
-    }
-
-    [Fact]
-    public async Task AnArmedAccount_WithPasswordAndCodeVerified_Succeeds()
-    {
-        GivenTheProfile(hasPassword: true, twoFactorEnabled: true);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "the password", Arg.Any<CancellationToken>()).Returns(true);
-        _reAuthentication.VerifyTwoFactorCodeAsync(_callerId, "123456", Arg.Any<CancellationToken>()).Returns(true);
-        _accounts.DeleteAsync(_callerId, Arg.Any<CancellationToken>())
-            .Returns(AccountDeletionOutcome.Deleted);
-
-        var result = await UseCase().Handle(new DeleteMyAccountCommand("the password", "123456"), TestToken);
-
-        result.IsSuccess.ShouldBeTrue();
-        _currentSession.ReceivedCalls().ShouldBeEmpty();
+        _domainEvents.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
     public async Task ADeletionThatFindsNoAccount_IsRefusedAsUnauthenticated()
     {
-        GivenTheProfile(hasPassword: true, twoFactorEnabled: false);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "the password", Arg.Any<CancellationToken>()).Returns(true);
         _accounts.DeleteAsync(_callerId, Arg.Any<CancellationToken>())
             .Returns(AccountDeletionOutcome.NoSuchAccount);
 
-        var result = await UseCase().Handle(new DeleteMyAccountCommand("the password", null), TestToken);
+        var result = await UseCase().Handle(AProvedRequest(), TestToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Error!.Code.ShouldBe("auth.required");
@@ -173,12 +59,10 @@ public sealed class DeleteMyAccountTests
     [Fact]
     public async Task AStoreRefusal_IsReportedAndPublishesNothing()
     {
-        GivenTheProfile(hasPassword: true, twoFactorEnabled: false);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "the password", Arg.Any<CancellationToken>()).Returns(true);
         _accounts.DeleteAsync(_callerId, Arg.Any<CancellationToken>())
             .Returns(AccountDeletionOutcome.Rejected);
 
-        var result = await UseCase().Handle(new DeleteMyAccountCommand("the password", null), TestToken);
+        var result = await UseCase().Handle(AProvedRequest(), TestToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Error!.Code.ShouldBe("auth.account.deletionRejected");
@@ -189,12 +73,10 @@ public sealed class DeleteMyAccountTests
     [Fact]
     public async Task ASuccessfulDeletion_RecordsTheFactAndPublishesIt()
     {
-        GivenTheProfile(hasPassword: true, twoFactorEnabled: false);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "the password", Arg.Any<CancellationToken>()).Returns(true);
         _accounts.DeleteAsync(_callerId, Arg.Any<CancellationToken>())
             .Returns(AccountDeletionOutcome.Deleted);
 
-        await UseCase().Handle(new DeleteMyAccountCommand("the password", null), TestToken);
+        await UseCase().Handle(AProvedRequest(), TestToken);
 
         await _securityEventLog.Received(1).RecordAsync(SecurityEvent.AccountSelfDeleted(_callerId));
         await _domainEvents.Received(1).PublishAsync(
@@ -206,12 +88,10 @@ public sealed class DeleteMyAccountTests
     [Fact]
     public async Task TheFactIsPublished_OnlyAfterTheDeletionCommitted()
     {
-        GivenTheProfile(hasPassword: true, twoFactorEnabled: false);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "the password", Arg.Any<CancellationToken>()).Returns(true);
         _accounts.DeleteAsync(_callerId, Arg.Any<CancellationToken>())
             .Returns(AccountDeletionOutcome.Deleted);
 
-        await UseCase().Handle(new DeleteMyAccountCommand("the password", null), TestToken);
+        await UseCase().Handle(AProvedRequest(), TestToken);
 
         Received.InOrder(async () =>
         {
@@ -220,21 +100,11 @@ public sealed class DeleteMyAccountTests
         });
     }
 
-    private void GivenTheProfile(bool hasPassword, bool twoFactorEnabled) =>
-        _accounts.FindProfileAsync(_callerId, Arg.Any<CancellationToken>())
-            .Returns(new UserProfile(
-                _callerId,
-                "someone@example.com",
-                EmailConfirmed: true,
-                [],
-                DateTimeOffset.UtcNow,
-                twoFactorEnabled,
-                hasPassword));
+    private static DeleteMyAccountCommand AProvedRequest() => new(TheReAuthenticationPolicy.Password, null);
 
     private ValidatedHandler<DeleteMyAccountCommand, Result> UseCaseFor(ICurrentUser currentUser) =>
         new(new DeleteMyAccountCommandHandler(_accounts,
-            _reAuthentication,
-            _currentSession,
+            TheReAuthenticationPolicy.OverAPasswordAccount(_callerId, _accounts),
             _securityEventLog,
             _domainEvents,
             currentUser,

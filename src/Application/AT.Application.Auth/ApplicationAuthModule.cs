@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
 using AppTemplate.Application.Core;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,8 @@ public static class ApplicationAuthModule
         services.AddValidatorsFromAssemblyContaining<LoginCommandValidator>(
             lifetime: ServiceLifetime.Scoped,
             includeInternalTypes: true);
+
+        services.AddScoped<ReAuthenticationPolicy>();
 
         return services.AddUseCasePipeline();
     }

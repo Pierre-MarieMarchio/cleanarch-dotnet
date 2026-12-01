@@ -1,13 +1,8 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
-using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteMyAccount;
-using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
+﻿using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.Passkeys.UseCases.Commands.CompletePasskeyRegistration;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
 using AppTemplate.Application.Core.Common.Results;
-using AppTemplate.Application.Core.Common.Validation;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -16,17 +11,11 @@ namespace AppTemplate.Application.Auth.UnitTests.Features.Passkeys.UseCases.Comm
 
 public sealed class CompletePasskeyRegistrationTests
 {
-    private static readonly TimeSpan _window = DeleteMyAccountCommandHandler.RecentAuthenticationWindow;
-
     private static readonly Guid _callerId = Guid.CreateVersion7();
     private static readonly DateTimeOffset _now = TheClock.DefaultInstant;
 
     private readonly IPasskeyService _passkeys = Substitute.For<IPasskeyService>();
-    private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
-    private readonly IReAuthenticationService _reAuthentication = Substitute.For<IReAuthenticationService>();
-    private readonly ICurrentSession _currentSession = Substitute.For<ICurrentSession>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
-    private readonly TimeProvider _timeProvider = TheClock.Start();
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
@@ -44,7 +33,7 @@ public sealed class CompletePasskeyRegistrationTests
     public async Task ABlankCredential_NeverReachesThePasskeyPort()
     {
         var result = await UseCase().Handle(
-            new CompletePasskeyRegistrationCommand("", "the-state", null, "the password"), TestToken);
+            new CompletePasskeyRegistrationCommand("", "the-state", null, TheReAuthenticationPolicy.Password, null), TestToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Error!.Type.ShouldBe(ErrorType.Validation);
@@ -52,79 +41,12 @@ public sealed class CompletePasskeyRegistrationTests
     }
 
     [Fact]
-    public async Task AnAccountThatNoLongerExists_IsRefused()
-    {
-        _accounts.FindProfileAsync(_callerId, Arg.Any<CancellationToken>()).Returns((UserProfile?)null);
-
-        var result = await UseCase().Handle(ARequest(), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe("auth.required");
-        _passkeys.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task AnAccountWithAPassword_ButNoPasswordPresented_IsRefusedNamingTheField()
-    {
-        GivenTheProfile(hasPassword: true);
-
-        var result = await UseCase().Handle(
-            new CompletePasskeyRegistrationCommand("the-credential", "the-state", null, null), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe(ValidationError.Code);
-        result.Error.Details!.Keys.ShouldBe(["currentPassword"]);
-        _passkeys.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task AnAccountWithAPassword_AndTheWrongPassword_IsRefused()
-    {
-        GivenTheProfile(hasPassword: true);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "not it", Arg.Any<CancellationToken>()).Returns(false);
-
-        var result = await UseCase().Handle(
-            new CompletePasskeyRegistrationCommand("the-credential", "the-state", null, "not it"), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Details!.Keys.ShouldBe(["currentPassword"]);
-        _passkeys.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task AProoflessAccount_SignedInBeforeTheWindow_IsAskedToSignInAgain()
-    {
-        GivenTheProfile(hasPassword: false);
-        _currentSession.AuthenticatedAt.Returns(_now - _window - TimeSpan.FromSeconds(1));
-
-        var result = await UseCase().Handle(ARequest(), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe("auth.account.reAuthenticationRequired");
-        _passkeys.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task AProoflessAccount_WithNoSignInTime_IsAskedToSignInAgain()
-    {
-        GivenTheProfile(hasPassword: false);
-        _currentSession.AuthenticatedAt.Returns((DateTimeOffset?)null);
-
-        var result = await UseCase().Handle(ARequest(), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe("auth.account.reAuthenticationRequired");
-    }
-
-    [Fact]
     public async Task ARefusedProof_NeverReachesThePasskeyPort()
     {
-        GivenTheProfile(hasPassword: true);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "not it", Arg.Any<CancellationToken>()).Returns(false);
+        var result = await UseCase().Handle(
+            new CompletePasskeyRegistrationCommand("the-credential", "the-state", null, "not it", null), TestToken);
 
-        await UseCase().Handle(
-            new CompletePasskeyRegistrationCommand("the-credential", "the-state", null, "not it"), TestToken);
-
+        result.Error!.Details!.Keys.ShouldBe(["currentPassword"]);
         await _passkeys.DidNotReceiveWithAnyArgs().CompleteRegistrationAsync(
             default, "", "", null, cancellationToken: Arg.Any<CancellationToken>());
     }
@@ -132,8 +54,6 @@ public sealed class CompletePasskeyRegistrationTests
     [Fact]
     public async Task ACeremonyThatDoesNotVerify_IsRefused_AndRecordsNothing()
     {
-        GivenTheProfile(hasPassword: true);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "the password", Arg.Any<CancellationToken>()).Returns(true);
         _passkeys.CompleteRegistrationAsync(_callerId, "the-credential", "the-state", null, Arg.Any<CancellationToken>())
             .Returns(PasskeyRegistrationOutcome.InvalidCeremony());
 
@@ -147,8 +67,6 @@ public sealed class CompletePasskeyRegistrationTests
     [Fact]
     public async Task ARegistrationThatFindsNoAccount_IsRefusedAsUnauthenticated()
     {
-        GivenTheProfile(hasPassword: true);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "the password", Arg.Any<CancellationToken>()).Returns(true);
         _passkeys.CompleteRegistrationAsync(_callerId, "the-credential", "the-state", null, Arg.Any<CancellationToken>())
             .Returns(PasskeyRegistrationOutcome.NoSuchAccount());
 
@@ -162,8 +80,6 @@ public sealed class CompletePasskeyRegistrationTests
     [Fact]
     public async Task AStoreRefusal_IsReported_AndRecordsNothing()
     {
-        GivenTheProfile(hasPassword: true);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "the password", Arg.Any<CancellationToken>()).Returns(true);
         _passkeys.CompleteRegistrationAsync(_callerId, "the-credential", "the-state", null, Arg.Any<CancellationToken>())
             .Returns(PasskeyRegistrationOutcome.StoreRejected());
 
@@ -177,8 +93,6 @@ public sealed class CompletePasskeyRegistrationTests
     [Fact]
     public async Task AVerifiedCeremonyOnAPasswordAccount_ReturnsTheCredentialAndRecordsTheFact()
     {
-        GivenTheProfile(hasPassword: true);
-        _reAuthentication.VerifyPasswordAsync(_callerId, "the password", Arg.Any<CancellationToken>()).Returns(true);
         var stored = new PasskeyCredential([1, 2, 3], "YubiKey 5", _now);
         _passkeys.CompleteRegistrationAsync(_callerId, "the-credential", "the-state", null, Arg.Any<CancellationToken>())
             .Returns(PasskeyRegistrationOutcome.Registered(stored));
@@ -191,37 +105,14 @@ public sealed class CompletePasskeyRegistrationTests
             Arg.Is<SecurityEvent>(e => e.Kind == SecurityEventKind.PasskeyRegistered && e.UserId == _callerId));
     }
 
-    [Fact]
-    public async Task AProoflessAccountSignedInWithinTheWindow_CanRegisterWithoutAPassword()
-    {
-        GivenTheProfile(hasPassword: false);
-        _currentSession.AuthenticatedAt.Returns(_now - _window + TimeSpan.FromSeconds(1));
-        var stored = new PasskeyCredential([1, 2, 3], null, _now);
-        _passkeys.CompleteRegistrationAsync(_callerId, "the-credential", "the-state", null, Arg.Any<CancellationToken>())
-            .Returns(PasskeyRegistrationOutcome.Registered(stored));
-
-        var result = await UseCase().Handle(ARequest(), TestToken);
-
-        result.IsSuccess.ShouldBeTrue();
-        _reAuthentication.ReceivedCalls().ShouldBeEmpty();
-    }
-
     private static CompletePasskeyRegistrationCommand ARequest() =>
-        new("the-credential", "the-state", null, "the password");
-
-    private void GivenTheProfile(bool hasPassword) =>
-        _accounts.FindProfileAsync(_callerId, Arg.Any<CancellationToken>())
-            .Returns(new UserProfile(
-                _callerId, "a@example.org", true, [], _now, TwoFactorEnabled: false, HasPassword: hasPassword));
+        new("the-credential", "the-state", null, TheReAuthenticationPolicy.Password, null);
 
     private ValidatedHandler<CompletePasskeyRegistrationCommand, Result<PasskeyCredential>> UseCase() => UseCaseFor(StubCurrentUser.WithId(_callerId));
 
     private ValidatedHandler<CompletePasskeyRegistrationCommand, Result<PasskeyCredential>> UseCaseFor(StubCurrentUser caller) =>
         new(new CompletePasskeyRegistrationCommandHandler(_passkeys,
-            _accounts,
-            _reAuthentication,
-            _currentSession,
-            _timeProvider,
+            TheReAuthenticationPolicy.OverAPasswordAccount(_callerId),
             _securityEventLog,
             caller).Handle, new CompletePasskeyRegistrationCommandValidator());
 }

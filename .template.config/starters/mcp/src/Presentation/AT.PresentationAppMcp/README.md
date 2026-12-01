@@ -240,27 +240,15 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 - in `docs/reference/api.md`, after the line:
 
   ```markdown
-  | DELETE | `/passkeys/{credentialId}` | 204 | Removes one; ends every other session. |
+  | POST | `/passkeys/{credentialId}/remove` † | 204 | Re-authenticates; removes one, ends every other session. |
   ```
 
   add:
 
   ```markdown
-  | POST | `/access-keys` † | 201 | A name, `read` and/or `write` scopes, an optional `expiresAt` and the current password; the only response that carries the key. |
+  | POST | `/access-keys` † | 201 | A name, `read` and/or `write` scopes and an optional `expiresAt`; re-authenticates; the only response that carries the key. |
   | GET | `/access-keys` | 200 | The caller's live access keys, newest first, without their secrets. |
   | DELETE | `/access-keys/{accessKeyId}` | 204 | Revokes one of the caller's access keys. |
-  ```
-
-- in `docs/reference/api.md`, replace the line:
-
-  ```markdown
-  | `auth.account.reAuthenticationRequired` | 403 | Deleting the account or registering a passkey needs a proof, or a sign-in under five minutes old |
-  ```
-
-  with:
-
-  ```markdown
-  | `auth.account.reAuthenticationRequired` | 403 | Deleting the account, registering a passkey or creating an access key needs a proof, or a sign-in under five minutes old |
   ```
 
 - in `docs/reference/api.md`, after the line:
@@ -291,7 +279,7 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   An access key stands for its owner where a token cannot be refreshed: at this project's MCP server,
   whose clients keep one credential for weeks. `POST /api/v1/auth/access-keys`
   creates one from a name, its scopes (`read`, `write` or both) and an optional expiry, and
-  re-authenticates the caller as registering a passkey does. The response carries the key, `ak_` and
+  [re-authenticates](#re-authentication) the caller. The response carries the key, `ak_` and
   43 characters, once: only its SHA-256 hash is stored. `GET /api/v1/auth/access-keys` lists the
   live keys with their first characters and when each was last used, to the minute;
   `DELETE /api/v1/auth/access-keys/{accessKeyId}` revokes one. An account holds at most 25 live keys;

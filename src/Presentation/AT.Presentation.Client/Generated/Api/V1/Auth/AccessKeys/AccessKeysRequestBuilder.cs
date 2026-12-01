@@ -81,7 +81,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.AccessKeys
         /// Creates an access key for a host whose callers cannot refresh a token, re-authenticating thecaller; the response carries the key, once. This API never accepts one as a credential.
         /// </summary>
         /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.CreatedAccessKeyResponse"/></returns>
-        /// <param name="body">A name, the scopes, an optional expiry and the current password for a new access key.</param>
+        /// <param name="body">A name, the scopes, an optional expiry and the proof of a recent sign-in for a new access key.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails">When receiving a 400 status code</exception>
@@ -139,7 +139,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.AccessKeys
         /// Creates an access key for a host whose callers cannot refresh a token, re-authenticating thecaller; the response carries the key, once. This API never accepts one as a credential.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
-        /// <param name="body">A name, the scopes, an optional expiry and the current password for a new access key.</param>
+        /// <param name="body">A name, the scopes, an optional expiry and the proof of a recent sign-in for a new access key.</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable

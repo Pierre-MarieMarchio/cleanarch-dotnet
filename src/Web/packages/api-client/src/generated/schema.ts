@@ -1103,6 +1103,15 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
                 /** @description Payload Too Large */
                 413: {
                     headers: {
@@ -2423,7 +2432,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/passkeys/{credentialId}": {
+    "/api/v1/auth/passkeys/{credentialId}/remove": {
         parameters: {
             query?: never;
             header?: never;
@@ -2432,9 +2441,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
-        /** Removes one of the caller's passkeys by the id the passkey list names. */
-        delete: {
+        /**
+         * Removes one of the caller's passkeys by the id the passkey list names, with the proof of a
+         *     recent sign-in.
+         */
+        post: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -2443,7 +2454,13 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/*+json": components["schemas"]["RemovePasskeyRequest"];
+                    "application/json": components["schemas"]["RemovePasskeyRequest"];
+                    "text/json": components["schemas"]["RemovePasskeyRequest"];
+                };
+            };
             responses: {
                 /** @description No Content */
                 204: {
@@ -2452,8 +2469,26 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
                 /** @description Unauthorized */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2508,6 +2543,7 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2524,7 +2560,7 @@ export interface paths {
         put?: never;
         /**
          * Completes a passkey registration with the created credential, its state, an optional label
-         *     and the current password.
+         *     and the proof of a recent sign-in.
          */
         post: {
             parameters: {
@@ -3591,6 +3627,15 @@ export interface paths {
                 };
                 /** @description Unauthorized */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7969,18 +8014,20 @@ export interface components {
             newPassword: string;
         };
         /**
-         * @description The created credential, the state its options came with, an optional label and the current
-         *     password.
+         * @description The created credential, the state its options came with, an optional label and the proof of a
+         *     recent sign-in.
          */
         CompletePasskeyRegistrationRequest: {
             /** @description The JSON-serialised result of `navigator.credentials.create()`. */
             credential: string;
-            /** @description The account's password. */
+            /** @description The account's password, when it has one. */
             currentPassword: null | string;
             /** @description An optional label for the credential, shown in the passkey list. */
             name: null | string;
             /** @description The opaque state string the registration options returned. */
             registrationState: string;
+            /** @description A two-factor or recovery code, when the account has armed the second factor. */
+            twoFactorCode: null | string;
         };
         /** @description The new address and the token mailed to it, sent in the body as ConfirmEmailRequest is. */
         ConfirmEmailChangeRequest: {
@@ -8001,9 +8048,9 @@ export interface components {
             /** @description Shown once and never retrievable again. */
             recoveryCodes: string[];
         };
-        /** @description A name, the scopes, an optional expiry and the current password for a new access key. */
+        /** @description A name, the scopes, an optional expiry and the proof of a recent sign-in for a new access key. */
         CreateAccessKeyRequest: {
-            /** @description The account's password. */
+            /** @description The account's password, when it has one. */
             currentPassword: null | string;
             /**
              * Format: date-time
@@ -8014,6 +8061,8 @@ export interface components {
             name: string;
             /** @description What the key may do: `read`, `write`, or both. */
             scopes: string[];
+            /** @description A two-factor or recovery code, when the account has armed the second factor. */
+            twoFactorCode: null | string;
         };
         /** @description A new access key, with its secret: the only response that ever carries it. */
         CreatedAccessKeyResponse: {
@@ -8071,9 +8120,12 @@ export interface components {
             currentPassword: null | string;
             twoFactorCode: null | string;
         };
-        /** @description Carries no identity: the account is the authenticated caller's own. */
+        /** @description The proof of a recent sign-in; carries no identity: the account is the authenticated caller's own. */
         DisableTwoFactorRequest: {
-            currentPassword: string;
+            /** @description The account's password. */
+            currentPassword: null | string;
+            /** @description A two-factor or recovery code. */
+            twoFactorCode: null | string;
         };
         /** @description A provider sign-in's answer, with the branches, `status` tag and names of LoginResponse. */
         ExternalLoginResponse: components["schemas"]["ExternalLoginResponseAuthenticated"] | components["schemas"]["ExternalLoginResponseTwoFactorRequired"];
@@ -8324,6 +8376,13 @@ export interface components {
             /** @description Ordered by due date. */
             reminders: components["schemas"]["ReminderResponse"][];
         };
+        /** @description The proof of a recent sign-in that removing one of the caller's passkeys demands. */
+        RemovePasskeyRequest: {
+            /** @description The account's password, when it has one. */
+            currentPassword: null | string;
+            /** @description A two-factor or recovery code, when the account has armed the second factor. */
+            twoFactorCode: null | string;
+        };
         /** @description Carries no list id: that travels in the route. */
         RenameTodoListRequest: {
             name: string;
@@ -8338,10 +8397,14 @@ export interface components {
             /** @description The complete set the item should end up with; an empty list clears them all. */
             tags: string[];
         };
-        /** @description The new address and the current password of the authenticated caller's own account. */
+        /** @description The new address and the proof of a recent sign-in of the authenticated caller's own account. */
         RequestEmailChangeRequest: {
-            currentPassword: string;
+            /** @description The account's password, when it has one. */
+            currentPassword: null | string;
+            /** @description The address to move the account to. */
             newEmail: string;
+            /** @description A two-factor or recovery code, when the account has armed the second factor. */
+            twoFactorCode: null | string;
         };
         RequestPasswordResetRequest: {
             email: string;

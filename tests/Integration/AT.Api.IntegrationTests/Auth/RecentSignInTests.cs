@@ -35,7 +35,8 @@ public sealed class RecentSignInTests(ApiFixture fixture) : IntegrationTestBase(
 
         Clock.Advance(TimeSpan.FromMinutes(4));
         tokens = await SessionTestSupport.RefreshAsync(client, tokens.RefreshToken, TestToken);
-        using (var withinTheWindow = await RegisterPasskeyAsync(client))
+        using var registered = new SoftwareAuthenticator();
+        using (var withinTheWindow = await RegisterPasskeyAsync(client, registered))
         {
             withinTheWindow.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
@@ -43,18 +44,25 @@ public sealed class RecentSignInTests(ApiFixture fixture) : IntegrationTestBase(
         Clock.Advance(TimeSpan.FromMinutes(2));
         await SessionTestSupport.RefreshAsync(client, tokens.RefreshToken, TestToken);
 
-        await SessionTestSupport.ShouldAskToSignInAgainAsync(await RegisterPasskeyAsync(client), TestToken);
+        using var another = new SoftwareAuthenticator();
+        await SessionTestSupport.ShouldAskToSignInAgainAsync(await RegisterPasskeyAsync(client, another), TestToken);
+        await SessionTestSupport.ShouldAskToSignInAgainAsync(
+            await PasskeyTestSupport.RemoveAsync(
+                client, registered.CredentialIdBase64Url, currentPassword: null, TestToken),
+            TestToken);
         await SessionTestSupport.ShouldAskToSignInAgainAsync(
             await client.PostAsJsonAsync(
                 $"{AuthRoute}/delete-account",
                 new DeleteMyAccountRequest(CurrentPassword: null, TwoFactorCode: null),
                 TestToken),
             TestToken);
+        (await PasskeyTestSupport.ListAsync(client, TestToken)).ShouldHaveSingleItem();
     }
 
-    private static async Task<HttpResponseMessage> RegisterPasskeyAsync(HttpClient client)
+    private static async Task<HttpResponseMessage> RegisterPasskeyAsync(
+        HttpClient client,
+        SoftwareAuthenticator authenticator)
     {
-        using var authenticator = new SoftwareAuthenticator();
         var options = await PasskeyTestSupport.BeginRegistrationAsync(client, TestToken);
 
         return await PasskeyTestSupport.PostRegistrationAsync(

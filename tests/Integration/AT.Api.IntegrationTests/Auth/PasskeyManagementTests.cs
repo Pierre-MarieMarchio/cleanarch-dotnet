@@ -21,7 +21,7 @@ public sealed class PasskeyManagementTests(ApiFixture fixture) : IntegrationTest
         using var authenticator = new SoftwareAuthenticator();
         await PasskeyTestSupport.RegisterAsync(client, authenticator, user.Password, TestToken);
 
-        using var removed = await RemoveAsync(client, authenticator.CredentialIdBase64Url);
+        using var removed = await RemoveAsync(client, authenticator.CredentialIdBase64Url, user.Password);
         removed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         await TwoFactorTestSupport.RefreshAuthorizationAsync(client, session.Tokens.RefreshToken, TestToken);
@@ -59,7 +59,7 @@ public sealed class PasskeyManagementTests(ApiFixture fixture) : IntegrationTest
             _ => "not*base64url",
         };
 
-        using var response = await RemoveAsync(client, id);
+        using var response = await RemoveAsync(client, id, user.Password);
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await ApiJson.ReadProblemAsync(response, TestToken)).Code.ShouldBe(_notFound);
 
@@ -75,14 +75,14 @@ public sealed class PasskeyManagementTests(ApiFixture fixture) : IntegrationTest
         using var authenticator = new SoftwareAuthenticator();
         await PasskeyTestSupport.RegisterAsync(client, authenticator, user.Password, TestToken);
 
-        using (var first = await RemoveAsync(client, authenticator.CredentialIdBase64Url))
+        using (var first = await RemoveAsync(client, authenticator.CredentialIdBase64Url, user.Password))
         {
             first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         }
 
         await TwoFactorTestSupport.RefreshAuthorizationAsync(client, session.Tokens.RefreshToken, TestToken);
 
-        using var second = await RemoveAsync(client, authenticator.CredentialIdBase64Url);
+        using var second = await RemoveAsync(client, authenticator.CredentialIdBase64Url, user.Password);
         second.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await ApiJson.ReadProblemAsync(second, TestToken)).Code.ShouldBe(_notFound);
     }
@@ -97,7 +97,7 @@ public sealed class PasskeyManagementTests(ApiFixture fixture) : IntegrationTest
         var device = CreateClient();
         var signedIn = await PasskeyTestSupport.SignInAsync(device, authenticator, TestToken);
 
-        using var removed = await RemoveAsync(client, authenticator.CredentialIdBase64Url);
+        using var removed = await RemoveAsync(client, authenticator.CredentialIdBase64Url, user.Password);
         removed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         device.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", signedIn.Tokens.AccessToken);
@@ -140,6 +140,6 @@ public sealed class PasskeyManagementTests(ApiFixture fixture) : IntegrationTest
         refused.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    private static Task<HttpResponseMessage> RemoveAsync(HttpClient client, string credentialId) =>
-        client.DeleteAsync(new Uri($"{AuthRoute}/passkeys/{credentialId}", UriKind.Relative), TestToken);
+    private static Task<HttpResponseMessage> RemoveAsync(HttpClient client, string credentialId, string password) =>
+        PasskeyTestSupport.RemoveAsync(client, credentialId, password, TestToken);
 }

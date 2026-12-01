@@ -10,10 +10,14 @@ using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.Passkeys.UseCases.Commands.RemovePasskey;
 
-public sealed record RemovePasskeyCommand(byte[] CredentialId) : ICommand<Result>;
+public sealed record RemovePasskeyCommand(
+    byte[] CredentialId,
+    string? CurrentPassword,
+    string? TwoFactorCode) : ICommand<Result>;
 
 public sealed class RemovePasskeyCommandHandler(
     IPasskeyService passkeys,
+    ReAuthenticationPolicy reAuthentication,
     ISessionTokensService sessionTokens,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser,
@@ -30,17 +34,30 @@ public sealed class RemovePasskeyCommandHandler(
             return callerId;
         }
 
-        if (!await passkeys.RemoveAsync(callerId.Value.Value, request.CredentialId, cancellationToken))
+        var userId = callerId.Value.Value;
+
+        var proof = await reAuthentication.VerifyAsync(
+            userId,
+            request.CurrentPassword,
+            request.TwoFactorCode,
+            cancellationToken);
+
+        return proof.IsFailure ? proof : await RemoveAsync(userId, request.CredentialId, cancellationToken);
+    }
+
+    private async Task<Result> RemoveAsync(Guid userId, byte[] credentialId, CancellationToken cancellationToken)
+    {
+        if (!await passkeys.RemoveAsync(userId, credentialId, cancellationToken))
         {
             return Result.Failure(PasskeysErrors.NoSuchPasskey);
         }
 
-        await securityEventLog.RecordAsync(SecurityEvent.PasskeyRemoved(callerId.Value.Value));
+        await securityEventLog.RecordAsync(SecurityEvent.PasskeyRemoved(userId));
 
         await CredentialInvalidationPolicy.InvalidateOtherSessionsAsync(
             sessionTokens,
             securityEventLog,
-            callerId.Value.Value,
+            userId,
             currentSession.SessionId,
             cancellationToken);
 

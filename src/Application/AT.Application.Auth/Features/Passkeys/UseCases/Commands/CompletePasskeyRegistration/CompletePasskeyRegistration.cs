@@ -1,11 +1,7 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
-using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteMyAccount;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Passkeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
@@ -16,14 +12,12 @@ public sealed record CompletePasskeyRegistrationCommand(
     string Credential,
     string RegistrationState,
     string? Name,
-    string? CurrentPassword) : ICommand<Result<PasskeyCredential>>;
+    string? CurrentPassword,
+    string? TwoFactorCode) : ICommand<Result<PasskeyCredential>>;
 
 public sealed class CompletePasskeyRegistrationCommandHandler(
     IPasskeyService passkeys,
-    IAccountsService accounts,
-    IReAuthenticationService reAuthentication,
-    ICurrentSession currentSession,
-    TimeProvider timeProvider,
+    ReAuthenticationPolicy reAuthentication,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser) : ICommandHandler<CompletePasskeyRegistrationCommand, Result<PasskeyCredential>>
 {
@@ -41,29 +35,16 @@ public sealed class CompletePasskeyRegistrationCommandHandler(
         }
 
         var userId = callerId.Value.Value;
-        var profile = await accounts.FindProfileAsync(userId, cancellationToken);
 
-        if (profile is null)
-        {
-            return Result.Failure<PasskeyCredential>(CommonErrors.NotAuthenticated);
-        }
+        var proof = await reAuthentication.VerifyAsync(
+            userId,
+            request.CurrentPassword,
+            request.TwoFactorCode,
+            cancellationToken);
 
-        if (profile.HasPassword)
+        if (proof.IsFailure)
         {
-            if (request.CurrentPassword is null)
-            {
-                return Result.Failure<PasskeyCredential>(AccountsErrors.MissingCurrentPassword);
-            }
-
-            if (!await reAuthentication.VerifyPasswordAsync(userId, request.CurrentPassword, cancellationToken))
-            {
-                return Result.Failure<PasskeyCredential>(AccountsErrors.IncorrectCurrentPassword);
-            }
-        }
-        else if (currentSession.AuthenticatedAt is not { } authenticatedAt
-            || timeProvider.GetUtcNow() - authenticatedAt > DeleteMyAccountCommandHandler.RecentAuthenticationWindow)
-        {
-            return Result.Failure<PasskeyCredential>(AccountsErrors.ReAuthenticationRequired);
+            return proof.To<PasskeyCredential>();
         }
 
         var registration = await passkeys.CompleteRegistrationAsync(

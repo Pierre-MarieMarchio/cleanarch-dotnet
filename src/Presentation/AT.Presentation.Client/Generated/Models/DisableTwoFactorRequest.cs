@@ -8,20 +8,28 @@ using System;
 namespace AppTemplate.Presentation.Client.Generated.Models
 {
     /// <summary>
-    /// Carries no identity: the account is the authenticated caller&apos;s own.
+    /// The proof of a recent sign-in; carries no identity: the account is the authenticated caller&apos;s own.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class DisableTwoFactorRequest : IAdditionalDataHolder, IParsable
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
-        /// <summary>The currentPassword property</summary>
+        /// <summary>The account&apos;s password.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? CurrentPassword { get; set; }
 #nullable restore
 #else
         public string CurrentPassword { get; set; }
+#endif
+        /// <summary>A two-factor or recovery code.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? TwoFactorCode { get; set; }
+#nullable restore
+#else
+        public string TwoFactorCode { get; set; }
 #endif
         /// <summary>
         /// Instantiates a new <see cref="global::AppTemplate.Presentation.Client.Generated.Models.DisableTwoFactorRequest"/> and sets the default values.
@@ -49,6 +57,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "currentPassword", n => { CurrentPassword = n.GetStringValue(); } },
+                { "twoFactorCode", n => { TwoFactorCode = n.GetStringValue(); } },
             };
         }
         /// <summary>
@@ -59,6 +68,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("currentPassword", CurrentPassword);
+            writer.WriteStringValue("twoFactorCode", TwoFactorCode);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

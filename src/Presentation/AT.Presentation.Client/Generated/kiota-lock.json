@@ -1,8 +1,8 @@
 {
-  "descriptionHash": "23DE33A120FCD382056F04C3CC7DB4F6DC4E220C0CCF3ADABDC452DBD57DB0AD3B45EDC2FFCA700F146044AD12CB828FA8BF08CC8D59B3B62EA1673E46BA6339",
+  "descriptionHash": "05CEC42EA36BF1E78F544EDCCFBE4B3A2754C22E168C6E576A4797DBA5CE918505EE83D54C7D6E1D0D2957411A06456B46E63D443AD0DBF1BD83288092FE8128",
   "descriptionLocation": "../../../../tests/Integration/AT.Api.IntegrationTests/OpenApi/v1.json",
   "lockFileVersion": "1.0.0",
-  "kiotaVersion": "1.38.0",
+  "kiotaVersion": "1.39.0",
   "clientClassName": "ApiClient",
   "typeAccessModifier": "Public",
   "clientNamespaceName": "AppTemplate.Presentation.Client.Generated",

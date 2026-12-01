@@ -54,7 +54,7 @@ answers `204` whether or not the address exists. A confirmation token lives one 
 | Ask for a reset | `POST /api/v1/auth/forgot-password` | the address; `204` whether or not it exists | nothing |
 | Reset | `POST /api/v1/auth/reset-password` | address, token, new password | every session |
 | Change the password | `POST /api/v1/auth/change-password` | current and new password | every other session |
-| Ask to change the address | `POST /api/v1/auth/change-email` | current password, new address | nothing |
+| Ask to change the address | `POST /api/v1/auth/change-email` | new address; [re-authenticates](authentication.md#re-authentication) | nothing |
 | Confirm the new address | `POST /api/v1/auth/confirm-email-change` | new address, token; authenticated | nothing |
 
 Each mailed token has its own provider and lifespan: one hour for a reset
@@ -119,9 +119,10 @@ its role assignments. No security log is kept in this mode: the provider's own l
 ## Deleting an account
 
 <!--#if (localAuth)-->
-A holder deletes their own account with `POST /api/v1/auth/delete-account`, which demands proof on
-the way out: the current password when the account has one, a two-factor code when the factor is
-armed, otherwise a sign-in less than five minutes old, which a refresh does not renew (`403`
+A holder deletes their own account with `POST /api/v1/auth/delete-account`, which
+[re-authenticates](authentication.md#re-authentication) the caller on the way out: the current
+password, a two-factor code when the factor is armed, and for an account without a password a
+sign-in under five minutes old, which a refresh does not renew (`403`
 `auth.account.reAuthenticationRequired` when the sign-in is older). An administrator deletes any
 other account with `DELETE /api/v1/auth/accounts/{userId}`. Either way the account and its sessions
 go at once.
