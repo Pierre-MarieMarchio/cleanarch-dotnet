@@ -1,16 +1,25 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Model.Errors;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.TwoFactor.UseCases.Commands.ConfirmTwoFactorSetup;
 
-public sealed record ConfirmTwoFactorSetupCommand(string CurrentPassword, string Code) : ICommand<Result<ConfirmTwoFactorSetupOutcome>>;
+public sealed record ConfirmTwoFactorSetupCommand(string CurrentPassword, string Code) : ICommand<Result<ConfirmTwoFactorSetupOutcome>>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(CurrentPassword), RedactedMembers.Mark),
+            (nameof(Code), RedactedMembers.Mark));
+}
 
 public sealed class ConfirmTwoFactorSetupCommandHandler(
     ITwoFactorService twoFactor,

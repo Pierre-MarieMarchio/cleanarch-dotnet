@@ -79,6 +79,7 @@ integration suite grows too slow to run on every change.
 | A message its validator refuses never reaches its handler | unit; architecture for "every message" and "every validator" | `UseCasePipelineTests`; `ContainerCompositionTests`, `ValidatorTargetTests` |
 | Request and configuration validation | unit; architecture for "every section has a validator" | the validator tests, boundary rows only; `ConfigurationSurfaceTests` |
 | Layers, folders, closed lists, composition | architecture | `tests/Architecture/AT.Architecture.Tests`, `ContainerCompositionTests` among them |
+| A record prints a secret into a log | architecture | `SecretPrintingTests` |
 | <!--#if (aspire)--> |
 | The app host drifts from the Compose files, or its stack does not start | architecture for the services, images, host settings and web ports; integration for the start | `LocalStackParityTests`; `LocalStackTests`, which `test --no-integration` builds and does not run, with the suites that need Docker |
 | <!--#endif--> |

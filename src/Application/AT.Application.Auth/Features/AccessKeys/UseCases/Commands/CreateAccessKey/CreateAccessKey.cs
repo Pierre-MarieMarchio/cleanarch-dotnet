@@ -1,10 +1,12 @@
-﻿using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 using Microsoft.Extensions.Options;
@@ -16,7 +18,17 @@ public sealed record CreateAccessKeyCommand(
     IReadOnlyList<string> Scopes,
     DateTimeOffset? ExpiresAt,
     string? CurrentPassword,
-    string? TwoFactorCode) : ICommand<Result<CreateAccessKeyOutcome>>;
+    string? TwoFactorCode) : ICommand<Result<CreateAccessKeyOutcome>>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Name), Name),
+            (nameof(Scopes), Scopes),
+            (nameof(ExpiresAt), ExpiresAt),
+            (nameof(CurrentPassword), RedactedMembers.Mark),
+            (nameof(TwoFactorCode), RedactedMembers.Mark));
+}
 
 public sealed class CreateAccessKeyCommandHandler(
     IAccessKeysService accessKeys,

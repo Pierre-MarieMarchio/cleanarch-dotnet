@@ -1,16 +1,25 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.ChangePassword;
 
-public sealed record ChangePasswordCommand(string CurrentPassword, string NewPassword) : ICommand<Result>;
+public sealed record ChangePasswordCommand(string CurrentPassword, string NewPassword) : ICommand<Result>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(CurrentPassword), RedactedMembers.Mark),
+            (nameof(NewPassword), RedactedMembers.Mark));
+}
 
 public sealed class ChangePasswordCommandHandler(
     IAccountsService accounts,

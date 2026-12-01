@@ -153,7 +153,7 @@ public sealed class LayoutConventionTests
 
         ["src/Application/AT.Application.Core"] =
             ["Collections", "Concurrency", "Events", "Idempotency", "Localization", "Policies",
-             "Ports", "Results", "UseCases", "Validation"],
+             "Ports", "Redaction", "Results", "UseCases", "Validation"],
 
         /*#if (tagging)*/
         ["src/Application/AT.Application"] = ["Tagging"],

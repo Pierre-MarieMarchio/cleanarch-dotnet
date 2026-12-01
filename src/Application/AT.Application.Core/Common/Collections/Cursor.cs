@@ -1,7 +1,9 @@
 ﻿using System.Buffers.Text;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AppTemplate.Application.Core.Common.Policies;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 
 namespace AppTemplate.Application.Core.Common.Collections;
@@ -140,6 +142,14 @@ public sealed record Cursor
 
         return Result.Success(new Cursor(field.Name, direction, payload.K, id));
     }
+
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Field), Field),
+            (nameof(Direction), Direction),
+            (nameof(Key), RedactedMembers.Mark),
+            (nameof(Id), Id));
 
     private sealed record CursorPayload(
         [property: JsonPropertyName("f")] string F,

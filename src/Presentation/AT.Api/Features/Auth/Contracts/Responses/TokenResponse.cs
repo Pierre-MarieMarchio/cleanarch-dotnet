@@ -1,5 +1,7 @@
-﻿//#if (browserSessions)
+﻿using System.Text;
+//#if (browserSessions)
 using System.Text.Json.Serialization;
+using AppTemplate.Application.Core.Common.Redaction;
 
 //#endif
 namespace AppTemplate.Api.Features.Auth.Contracts.Responses;
@@ -13,4 +15,13 @@ public sealed record TokenResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     //#endif
     string RefreshToken,
-    DateTimeOffset RefreshTokenExpiresAt);
+    DateTimeOffset RefreshTokenExpiresAt)
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(AccessToken), RedactedMembers.Mark),
+            (nameof(AccessTokenExpiresAt), AccessTokenExpiresAt),
+            (nameof(RefreshToken), RedactedMembers.Mark),
+            (nameof(RefreshTokenExpiresAt), RefreshTokenExpiresAt));
+}

@@ -1,4 +1,7 @@
-﻿namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
+﻿using System.Text;
+using AppTemplate.Application.Core.Common.Redaction;
+
+namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 
 /// <summary>
 /// The created credential, the state its options came with, an optional label and the proof of a
@@ -14,4 +17,14 @@ public sealed record CompletePasskeyRegistrationRequest(
     string RegistrationState,
     string? Name,
     string? CurrentPassword,
-    string? TwoFactorCode);
+    string? TwoFactorCode)
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Credential), Credential),
+            (nameof(RegistrationState), RegistrationState),
+            (nameof(Name), Name),
+            (nameof(CurrentPassword), RedactedMembers.Mark),
+            (nameof(TwoFactorCode), RedactedMembers.Mark));
+}

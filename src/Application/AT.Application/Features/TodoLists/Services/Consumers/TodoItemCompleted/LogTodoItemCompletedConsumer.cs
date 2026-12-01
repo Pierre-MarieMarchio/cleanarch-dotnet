@@ -16,9 +16,8 @@ internal sealed class LogTodoItemCompletedConsumer(ILogger<LogTodoItemCompletedC
         if (logger.IsEnabled(LogLevel.Information))
         {
             logger.LogInformation(
-                "Item {TodoItemId} ({Title}) on list {TodoListId} was completed at {OccurredOn}.",
+                "Item {TodoItemId} on list {TodoListId} was completed at {OccurredOn}.",
                 domainEvent.TodoItemId,
-                domainEvent.Title,
                 domainEvent.TodoListId,
                 domainEvent.OccurredOn);
         }

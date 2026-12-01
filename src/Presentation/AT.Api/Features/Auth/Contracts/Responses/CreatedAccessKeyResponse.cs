@@ -1,4 +1,7 @@
-﻿namespace AppTemplate.Api.Features.Auth.Contracts.Responses;
+﻿using System.Text;
+using AppTemplate.Application.Core.Common.Redaction;
+
+namespace AppTemplate.Api.Features.Auth.Contracts.Responses;
 
 /// <summary>A new access key, with its secret: the only response that ever carries it.</summary>
 /// <param name="Id">The key's id: what the revoke route takes.</param>
@@ -15,4 +18,16 @@ public sealed record CreatedAccessKeyResponse(
     IReadOnlyList<string> Scopes,
     DateTimeOffset CreatedAt,
     DateTimeOffset ExpiresAt,
-    string Key);
+    string Key)
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Id), Id),
+            (nameof(Name), Name),
+            (nameof(Prefix), Prefix),
+            (nameof(Scopes), Scopes),
+            (nameof(CreatedAt), CreatedAt),
+            (nameof(ExpiresAt), ExpiresAt),
+            (nameof(Key), RedactedMembers.Mark));
+}

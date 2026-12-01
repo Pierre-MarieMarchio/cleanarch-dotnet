@@ -80,7 +80,7 @@ src/Domain/
                                         Features/<F>/{Model/{Entities,Events,ValueObjects},Repositories}
 src/Application/
   AT.Application.Core                   Common/{Collections,Concurrency,Events,Idempotency,Localization,
-                                                Policies,Ports,Results,UseCases,Validation}
+                                                Policies,Ports,Redaction,Results,UseCases,Validation}
                                         Features/<F>/UseCases/Commands/<Operation>
 <!--#if (tagging)-->
   AT.Application                        Common/{Tagging}
