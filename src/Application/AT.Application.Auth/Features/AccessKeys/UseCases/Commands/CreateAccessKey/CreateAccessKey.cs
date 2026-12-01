@@ -6,6 +6,7 @@ using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
 using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteMyAccount;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
@@ -22,7 +23,7 @@ public sealed class CreateAccessKeyCommandHandler(
     IAccessKeysService accessKeys,
     IAccountsService accounts,
     IReAuthenticationService reAuthentication,
-    ICurrentAccessToken currentAccessToken,
+    ICurrentSession currentSession,
     TimeProvider timeProvider,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser) : ICommandHandler<CreateAccessKeyCommand, Result<CreateAccessKeyOutcome>>
@@ -103,8 +104,8 @@ public sealed class CreateAccessKeyCommandHandler(
                 : Result.Failure(AccountsErrors.IncorrectCurrentPassword);
         }
 
-        return currentAccessToken.IssuedAt is { } issuedAt
-            && timeProvider.GetUtcNow() - issuedAt <= DeleteMyAccountCommandHandler.RecentAuthenticationWindow
+        return currentSession.AuthenticatedAt is { } authenticatedAt
+            && timeProvider.GetUtcNow() - authenticatedAt <= DeleteMyAccountCommandHandler.RecentAuthenticationWindow
                 ? Result.Success()
                 : Result.Failure(AccountsErrors.ReAuthenticationRequired);
     }

@@ -123,6 +123,7 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
         return new(
             new AccessTokenIssuer(
                 directory,
+                request.GetRequiredService<IRefreshTokenFamilyTable>(),
                 new OptionsWrapper<JwtOptions>(new JwtOptions()),
                 request.GetRequiredService<TimeProvider>()),
             request.GetRequiredService<IRefreshTokenTable>(),

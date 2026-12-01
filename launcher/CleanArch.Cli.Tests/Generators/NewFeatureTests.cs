@@ -317,12 +317,12 @@ public sealed partial class NewFeatureTests
 
                 private static void AddHostSuppliedAdapters(IServiceCollection services)
                 {
-                    services.AddScoped<ICurrentAccessToken, ArchitectureTestCurrentAccessToken>();
+                    services.AddScoped<IAuditActor, ArchitectureTestAuditActor>();
                 }
 
                 private static void AddBackgroundOnlyAdapters(IServiceCollection services)
                 {
-                    services.AddScoped<ICurrentAccessToken, ArchitectureTestCurrentAccessToken>();
+                    services.AddScoped<IAuditActor, ArchitectureTestBackgroundAuditActor>();
                 }
             }
 
@@ -1933,16 +1933,16 @@ public sealed partial class NewFeatureTests
 
     private static readonly (string Group, string Digest)[] _withoutFieldsDigests =
     [
-        ("record, owner, delete", "b860dc741ae8f667d2040d0686142da8c28ea71dc8b6fa5ed3dd63bfc1b987db"),
-        ("record, owner, anonymise", "8dbd64277e79397cc5c084c354bc5d4568367b0b9951986c96c9a70f3a45258b"),
-        ("record, shared", "3a26619389868cebe08e151b72675d7f45f5b7c5c9851d43a808fe2e7ef1b06f"),
-        ("aggregate, owner, delete", "150a5d77fd92d09a89ae41cbd13d4df2af073370fcbfac295ac328dbe3dcd811"),
-        ("aggregate, owner, anonymise", "9992e4a0010c695fe8588f41fd79a44cf7e8484821fb6d09aab0955b950b5a28"),
-        ("aggregate, shared", "9343f27f9e22ac7579782649be81df902eee11e54975d9e58c11b5d898569ba3"),
-        ("record, owner, delete, the project's first owner feature", "4095d814b7d646e7c05f7e47247299571bb465ff42fcca2739784172cc02a376"),
-        ("record, owner, delete, on SQL Server", "b860dc741ae8f667d2040d0686142da8c28ea71dc8b6fa5ed3dd63bfc1b987db"),
-        ("record, owner, delete, on SQLite", "1d75957a68e4f69951cf2ded9b270e4c0a99618925d6c7bfe8c8d78bdf1e063c"),
-        ("record, owner, delete, without the API", "b70a62dddf7894ba656f379ec52db25138a2c9141d81f07146e345bdc28ed5ba"),
+        ("record, owner, delete", "116b51af9b3725fdfb37438622b72e26c6c8fce276accd63447a4c0db8f587ad"),
+        ("record, owner, anonymise", "e714ae7b6cf6aae19c8ece54e5308d693660c1d102f5649e700ce537804e1255"),
+        ("record, shared", "2b652657dfbe5ddcec03db33b2852cde9eb6fce3eb8ef94c6ec486b6db1dd4bc"),
+        ("aggregate, owner, delete", "3dfb4e8691d87bfa1234c7442f0c3765cce113b3205a16653536bd1b6998b2d8"),
+        ("aggregate, owner, anonymise", "e4043ea5ff2e165fb1d6a45333585effc7ff20adb38c59068a252ce488da1421"),
+        ("aggregate, shared", "220ff9c6eaa765bc954887924e5b399a467a12a0e5f58f43a0b9655bd25e4b9e"),
+        ("record, owner, delete, the project's first owner feature", "9c94ee032a9a7bade1487c579c026beca9916231be9b9997489a9bcf580d438a"),
+        ("record, owner, delete, on SQL Server", "116b51af9b3725fdfb37438622b72e26c6c8fce276accd63447a4c0db8f587ad"),
+        ("record, owner, delete, on SQLite", "b333345b3b663f656b86d1a4697bae90a341f67fbc515c5628685226386a5016"),
+        ("record, owner, delete, without the API", "2bd9b4f73779563c4f77067f715d66a75a976249de96d693a2af230898de492a"),
     ];
 
     private static void InstantCases(string scratch, Action<bool, string> expect)

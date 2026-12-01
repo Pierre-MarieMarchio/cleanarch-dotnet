@@ -73,7 +73,6 @@ public sealed class PortConventionTests
         /*#if (localAuth)*/
         /*#else
         "ICurrentUser",
-        "ICurrentAccessToken",
         "IEmailSender",
         #endif*/
         /*#if (accounts)*/

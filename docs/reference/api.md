@@ -54,7 +54,7 @@ Under `/api/v1/auth`; † marks the routes under `RateLimiting:AuthenticationPer
 | POST | `/change-password` † | 204 | Current and new password; ends every other session. |
 | POST | `/change-email` † | 204 | Current password and new address; mails the new address. |
 | POST | `/confirm-email-change` † | 204 | `newEmail` and `token` from the mailed link. |
-| POST | `/delete-account` † | 204 | Re-authenticates: password, two-factor code, or an access token under five minutes old. |
+| POST | `/delete-account` † | 204 | Re-authenticates: password, two-factor code, or a sign-in under five minutes old. |
 | POST | `/two-factor/setup` † | 200 | Provisions a key; rotates the security stamp, so sign in again before confirming. |
 | POST | `/two-factor/confirm` † | 200 | Current password and a code; arms the factor, returns ten recovery codes, ends every other session. |
 | POST | `/two-factor/disable` † | 204 | Current password; ends every other session. |
@@ -206,10 +206,10 @@ carries once one does.
 | `auth.passkeySignIn.invalid` | 401 | Any passkey sign-in refusal |
 | `auth.confirmEmail.invalid`, `auth.resetPassword.invalid`, `auth.changeEmail.invalid` | 400 | The token is unknown, spent or expired |
 | <!--#if (accessKeys)--> |
-| `auth.account.reAuthenticationRequired` | 403 | Deleting the account, registering a passkey or creating an access key needs a proof, or an access token under five minutes old |
+| `auth.account.reAuthenticationRequired` | 403 | Deleting the account, registering a passkey or creating an access key needs a proof, or a sign-in under five minutes old |
 | <!--#endif--> |
 | <!--#if (!accessKeys)--> |
-| `auth.account.reAuthenticationRequired` | 403 | Deleting the account or registering a passkey needs a proof, or an access token under five minutes old |
+| `auth.account.reAuthenticationRequired` | 403 | Deleting the account or registering a passkey needs a proof, or a sign-in under five minutes old |
 | <!--#endif--> |
 | `auth.account.notFound` | 404 | An administration action naming no account |
 | `auth.session.notFound` | 404 | A session that is not the caller's |

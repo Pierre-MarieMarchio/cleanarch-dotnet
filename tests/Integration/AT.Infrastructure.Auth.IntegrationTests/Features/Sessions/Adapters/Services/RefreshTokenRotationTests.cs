@@ -179,6 +179,42 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
             "exactly one successor: the retry neither lost the one it staged nor inserted it twice.");
     }
 
+    [Fact]
+    public async Task AnAccessToken_IsIssuedOnlyForASessionTheAccountItselfStarted()
+    {
+        var owner = await fixture.CreateUserAsync(TestToken);
+        var stranger = await fixture.CreateUserAsync(TestToken);
+        var session = await IssueAsync(owner.Id);
+
+        (await IssueAccessTokenAsync(owner, session.SessionId)).Value.ShouldNotBeNullOrEmpty();
+
+        await Should.ThrowAsync<InvalidOperationException>(() => IssueAccessTokenAsync(stranger, session.SessionId));
+        await Should.ThrowAsync<InvalidOperationException>(() => IssueAccessTokenAsync(owner, Guid.CreateVersion7()));
+    }
+
+    private async Task<IssuedAccessToken> IssueAccessTokenAsync(AppUser user, Guid sessionId)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+
+        var directory = Substitute.For<IAppUserDirectory>();
+        directory.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        directory.GenerateClaimsAsync(user, Arg.Any<CancellationToken>()).Returns([]);
+
+        var options = new JwtOptions
+        {
+            Key = "integration-tests-signing-key-0123456789abcdef",
+            Issuer = "https://localhost/app-template",
+            Audience = "app-template-api",
+        };
+
+        return await new AccessTokenIssuer(
+                directory,
+                scope.ServiceProvider.GetRequiredService<IRefreshTokenFamilyTable>(),
+                new OptionsWrapper<JwtOptions>(options),
+                scope.ServiceProvider.GetRequiredService<TimeProvider>())
+            .IssueAsync(user.Id, sessionId, TestToken);
+    }
+
     private async Task<IssuedRefreshToken> IssueAsync(Guid userId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
@@ -235,6 +271,7 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
         new(
             new AccessTokenIssuer(
                 directory,
+                scoped.GetRequiredService<IRefreshTokenFamilyTable>(),
                 new OptionsWrapper<JwtOptions>(new JwtOptions()),
                 scoped.GetRequiredService<TimeProvider>()),
             scoped.GetRequiredService<IRefreshTokenTable>(),

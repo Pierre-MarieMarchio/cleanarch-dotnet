@@ -121,8 +121,8 @@ its role assignments. No security log is kept in this mode: the provider's own l
 <!--#if (localAuth)-->
 A holder deletes their own account with `POST /api/v1/auth/delete-account`, which demands proof on
 the way out: the current password when the account has one, a two-factor code when the factor is
-armed, otherwise an access token issued less than five minutes ago (`403`
-`auth.account.reAuthenticationRequired` when the token is older). An administrator deletes any
+armed, otherwise a sign-in less than five minutes old, which a refresh does not renew (`403`
+`auth.account.reAuthenticationRequired` when the sign-in is older). An administrator deletes any
 other account with `DELETE /api/v1/auth/accounts/{userId}`. Either way the account and its sessions
 go at once.
 <!--#endif-->

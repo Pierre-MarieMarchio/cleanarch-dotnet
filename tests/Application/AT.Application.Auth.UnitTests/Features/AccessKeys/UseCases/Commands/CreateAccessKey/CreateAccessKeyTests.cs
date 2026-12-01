@@ -5,8 +5,8 @@ using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
 using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteMyAccount;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
-using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Application.Core.Common.Validation;
 using NSubstitute;
@@ -29,7 +29,7 @@ public sealed class CreateAccessKeyTests
     private readonly IAccessKeysService _accessKeys = Substitute.For<IAccessKeysService>();
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly IReAuthenticationService _reAuthentication = Substitute.For<IReAuthenticationService>();
-    private readonly ICurrentAccessToken _currentAccessToken = Substitute.For<ICurrentAccessToken>();
+    private readonly ICurrentSession _currentSession = Substitute.For<ICurrentSession>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
@@ -96,11 +96,11 @@ public sealed class CreateAccessKeyTests
     }
 
     [Fact]
-    public async Task AnAccountWithAPassword_AndTheWrongPassword_IsRefused_EvenWithAFreshToken()
+    public async Task AnAccountWithAPassword_AndTheWrongPassword_IsRefused_EvenSignedInJustNow()
     {
         GivenTheProfile(hasPassword: true);
         GivenThePasswordIs(_password);
-        _currentAccessToken.IssuedAt.Returns(_now);
+        _currentSession.AuthenticatedAt.Returns(_now);
 
         var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["read"], null, "not it"), TestToken);
 
@@ -111,10 +111,10 @@ public sealed class CreateAccessKeyTests
     }
 
     [Fact]
-    public async Task AProoflessAccount_WithAStaleAccessToken_IsAskedToSignInAgain()
+    public async Task AProoflessAccount_SignedInBeforeTheWindow_IsAskedToSignInAgain()
     {
         GivenTheProfile(hasPassword: false);
-        _currentAccessToken.IssuedAt.Returns(_now - _window - TimeSpan.FromSeconds(1));
+        _currentSession.AuthenticatedAt.Returns(_now - _window - TimeSpan.FromSeconds(1));
 
         var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["read"], null, null), TestToken);
 
@@ -124,10 +124,10 @@ public sealed class CreateAccessKeyTests
     }
 
     [Fact]
-    public async Task AProoflessAccount_WithNoIssuedAtClaim_IsAskedToSignInAgain()
+    public async Task AProoflessAccount_WithNoSignInTime_IsAskedToSignInAgain()
     {
         GivenTheProfile(hasPassword: false);
-        _currentAccessToken.IssuedAt.Returns((DateTimeOffset?)null);
+        _currentSession.AuthenticatedAt.Returns((DateTimeOffset?)null);
 
         var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["read"], null, null), TestToken);
 
@@ -137,10 +137,10 @@ public sealed class CreateAccessKeyTests
     }
 
     [Fact]
-    public async Task AProoflessAccount_WithAFreshToken_CreatesAKeyWithoutAPassword()
+    public async Task AProoflessAccount_SignedInWithinTheWindow_CreatesAKeyWithoutAPassword()
     {
         GivenTheProfile(hasPassword: false);
-        _currentAccessToken.IssuedAt.Returns(_now - _window + TimeSpan.FromSeconds(1));
+        _currentSession.AuthenticatedAt.Returns(_now - _window + TimeSpan.FromSeconds(1));
         GivenTheAccountHolds(0);
         GivenTheKeyIsIssued();
 
@@ -243,7 +243,7 @@ public sealed class CreateAccessKeyTests
         new(new CreateAccessKeyCommandHandler(_accessKeys,
             _accounts,
             _reAuthentication,
-            _currentAccessToken,
+            _currentSession,
             TheClock.Start(),
             _securityEventLog,
             caller).Handle, new CreateAccessKeyCommandValidator());

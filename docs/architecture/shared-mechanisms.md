@@ -114,6 +114,3 @@ with no author rather than failing.
 A job opens each pass with `CreateBackgroundScope()`, which marks the scope so both ports answer the
 background way. `EveryBackgroundService_OpensItsScopeAsABackgroundScope` holds it. A process with no
 requests at all composes `AddNoCallerIdentity()` from `AppTemplate.Presentation.Core`.
-
-`ICurrentAccessToken` tells a use case when the presented access token was issued, for an operation
-that demands a recent sign-in.
