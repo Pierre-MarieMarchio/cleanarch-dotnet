@@ -80,6 +80,17 @@ public sealed class RenovateConfigurationTests
     }
 
     [Fact]
+    public void Renovate_UpdatesTheBaseImagesOfEveryDockerfile()
+    {
+        using var config = Parse(File.ReadAllText(ConfigurationFile));
+        var dockerfiles = ProjectDockerfiles.Relative();
+
+        dockerfiles.ShouldNotBeEmpty("A host builds from a Dockerfile; a search that finds none is broken.");
+        dockerfiles.Where(file => !Effective(config.RootElement, new RenovateDependency("dockerfile", "probe/image", file)).Enabled).ShouldBeEmpty(
+            "Renovate proposes no base image update for these Dockerfiles: add the folder of each to the dockerfile matchFileNames of .gitlab/renovate.jsonc.");
+    }
+
+    [Fact]
     public void TheMatchers_AreSensitive()
     {
         using var config = JsonDocument.Parse(

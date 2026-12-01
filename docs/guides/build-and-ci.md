@@ -484,6 +484,19 @@ No bot proposes a newer Node.js: a patch, a minor or a major is taken by hand, a
 `src/Web/.node-version`, `engines.node`, `@types/node` and every `FROM node:` move together, or
 `NodeVersionTests` fails.
 <!--#endif-->
+<!--#if (githubHost)-->
+
+Dependabot updates the base images of every Dockerfile the project holds: the `docker` ecosystem
+of `.github/dependabot.yml` names the folder of each, and no folder without one, which
+`DockerfileUpdateTests` holds, so a host added later with its own Dockerfile fails the gate until its
+folder joins the list.
+<!--#endif-->
+<!--#if (gitlabHost)-->
+
+Renovate updates the base images of every Dockerfile the project holds: the `dockerfile` rule of
+`.gitlab/renovate.jsonc` enables the folder of each, which `RenovateConfigurationTests` holds, so a
+host added later with its own Dockerfile fails the gate until its folder joins the list.
+<!--#endif-->
 <!--#if (gitlabHost)-->
 
 ### Turning Renovate on
