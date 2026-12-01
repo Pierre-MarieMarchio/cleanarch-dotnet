@@ -358,7 +358,7 @@ in `.env`. The API never reads it.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `DefaultCulture` | string | `en` | A culture tag: the language of a mail when no request names one. |
+| `DefaultCulture` | string | `en` | A language tag: the language of a mail when no request names one, and of every mail a job sends. Read by every host. |
 
 <!--#if (localAuth)-->
 ### `EmailConfirmation`

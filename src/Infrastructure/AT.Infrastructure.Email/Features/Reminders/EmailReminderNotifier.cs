@@ -6,7 +6,9 @@ using AppTemplate.Infrastructure.Core.Common.Templating;
 
 namespace AppTemplate.Infrastructure.Email.Features.Reminders;
 
-internal sealed class EmailReminderNotifier(IEmailSender emailSender) : IReminderNotifier
+internal sealed class EmailReminderNotifier(
+    IEmailSender emailSender,
+    ICurrentLanguage currentLanguage) : IReminderNotifier
 {
     private static readonly EmailTemplate _template = new(
         typeof(EmailReminderNotifier).Assembly,
@@ -19,7 +21,7 @@ internal sealed class EmailReminderNotifier(IEmailSender emailSender) : IReminde
         ArgumentNullException.ThrowIfNull(notification);
 
         var mail = _template.Render(
-            CurrentLanguage.Current,
+            currentLanguage.Tag,
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["RecipientName"] = notification.Recipient.Name,

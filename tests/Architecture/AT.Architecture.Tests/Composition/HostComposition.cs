@@ -24,6 +24,7 @@ using AppTemplate.Infrastructure.Persistence;
 //#if (files)
 using AppTemplate.Infrastructure.Storage;
 //#endif
+using AppTemplate.Presentation.Core;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -346,6 +347,7 @@ internal static class HostComposition
         services.AddSingleton(configuration);
         services.AddSingleton<IHostEnvironment>(new ArchitectureTestHostEnvironment());
         services.AddLogging();
+        services.AddLocalizationOptions();
         services.AddMediator(options =>
         {
             options.ServiceLifetime = ServiceLifetime.Scoped;

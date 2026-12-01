@@ -8,6 +8,7 @@ using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 //#if (files)
 using AppTemplate.Infrastructure.Storage;
 //#endif
+using AppTemplate.Presentation.Core;
 using AppTemplate.Presentation.Core.Common.Observability;
 using AppTemplate.Presentation.Core.Common.Outbound;
 using AppTemplate.PresentationAppMcp.Common.Hosting;
@@ -64,6 +65,7 @@ builder.Services.AddNotes();
 builder.Services.AddCacheStore();
 builder.Services.AddPersistenceModule(builder.Configuration);
 builder.Services.AddEmailModule(builder.Configuration);
+builder.Services.AddLocalizationOptions();
 //#if (files)
 builder.Services.AddStorageModule(builder.Configuration);
 //#endif

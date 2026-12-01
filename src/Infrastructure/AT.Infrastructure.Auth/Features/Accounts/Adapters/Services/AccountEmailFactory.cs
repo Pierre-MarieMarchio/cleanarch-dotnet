@@ -9,7 +9,8 @@ namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
 internal sealed class AccountEmailFactory(
     IOptions<EmailConfirmationOptions> confirmationOptions,
     IOptions<PasswordResetOptions> passwordResetOptions,
-    IOptions<EmailChangeOptions> emailChangeOptions) : IAccountEmailFactory
+    IOptions<EmailChangeOptions> emailChangeOptions,
+    ICurrentLanguage currentLanguage) : IAccountEmailFactory
 {
     private static readonly EmailTemplate _confirmationTemplate = new(
         typeof(AccountEmailFactory).Assembly,
@@ -68,13 +69,13 @@ internal sealed class AccountEmailFactory(
         cancellationToken.ThrowIfCancellationRequested();
 
         var rendered = _alreadyRegisteredTemplate.Render(
-            CurrentLanguage.Current,
+            currentLanguage.Tag,
             new Dictionary<string, string>(StringComparer.Ordinal));
 
         return Task.FromResult(new AccountEmail(rendered.Subject, rendered.Body));
     }
 
-    private static Task<AccountEmail> RenderAsync(
+    private Task<AccountEmail> RenderAsync(
         EmailTemplate template,
         string linkPlaceholder,
         Uri page,
@@ -85,7 +86,7 @@ internal sealed class AccountEmailFactory(
         cancellationToken.ThrowIfCancellationRequested();
 
         var rendered = template.Render(
-            CurrentLanguage.Current,
+            currentLanguage.Tag,
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [linkPlaceholder] = EmailLinkFactory.Create(page, email, token),

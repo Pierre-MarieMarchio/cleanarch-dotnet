@@ -2033,6 +2033,12 @@
           ]
         },
         {
+          "condition": "(!(reminders || localAuth))",
+          "exclude": [
+            "tests/Presentation/AT.Api.UnitTests/Common/Localization/MailLanguageTests.cs"
+          ]
+        },
+        {
           "condition": "(!(reminders || files))",
           "exclude": [
             "src/Domain/AT.Domain.Core/Common/Retries/**",

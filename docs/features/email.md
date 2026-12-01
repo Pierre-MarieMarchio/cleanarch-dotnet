@@ -39,13 +39,20 @@ always in the same language. English and French ship, and English is required fo
 
 | The language comes from | |
 |---|---|
-| A request | its `Accept-Language`: the well-formed tag with the highest `q` |
-| A request naming none | `Localization:DefaultCulture` |
-| A background job | `Localization:DefaultCulture`, always |
+| <!--#if (api)--> |
+| A request to the API | its `Accept-Language`: the well-formed tag with the highest `q` |
+| A request to the API naming none | `Localization:DefaultCulture` |
+| <!--#endif--> |
+| A background job, in any host | `Localization:DefaultCulture`, always |
 | A language with no template | its parent (`fr-CA` reaches `fr`), then English |
 
-The language is a BCP-47 tag in `CurrentLanguage`, not a `CultureInfo`: this project builds with
-invariant globalization, so it chooses the text and nothing else.
+A mail asks `ICurrentLanguage` for its language, a BCP-47 tag rather than a `CultureInfo`: this
+project builds with invariant globalization, so the tag chooses the text and nothing else. Outside
+a request, every host answers with `Localization:DefaultCulture`.
+<!--#if (api)-->
+The API answers from the request's header while it serves one, as
+[the request pipeline](../architecture/request-pipeline.md#language-of-the-answer) says.
+<!--#endif-->
 
 Adding a language is adding one template per mail, in the folders below; there is no list to
 update. An embedded `*.fr.html` needs `WithCulture="false"` in its `.csproj`, already set for these
