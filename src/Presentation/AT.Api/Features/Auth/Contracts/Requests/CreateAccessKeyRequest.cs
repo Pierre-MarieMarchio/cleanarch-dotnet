@@ -1,4 +1,7 @@
-﻿namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
+﻿using System.Text;
+using AppTemplate.Application.Core.Common.Redaction;
+
+namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 
 /// <summary>A name, the scopes, an optional expiry and the proof of a recent sign-in for a new access key.</summary>
 /// <param name="Name">A label for the key, shown in the access key list.</param>
@@ -11,4 +14,14 @@ public sealed record CreateAccessKeyRequest(
     IReadOnlyList<string> Scopes,
     DateTimeOffset? ExpiresAt,
     string? CurrentPassword,
-    string? TwoFactorCode);
+    string? TwoFactorCode)
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Name), Name),
+            (nameof(Scopes), Scopes),
+            (nameof(ExpiresAt), ExpiresAt),
+            (nameof(CurrentPassword), RedactedMembers.Mark),
+            (nameof(TwoFactorCode), RedactedMembers.Mark));
+}

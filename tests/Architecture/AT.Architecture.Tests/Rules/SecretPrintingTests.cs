@@ -1,0 +1,109 @@
+﻿using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using AppTemplate.Application.Core.Common.Results;
+using AppTemplate.Architecture.Tests.Fixtures;
+using Shouldly;
+using Xunit;
+
+namespace AppTemplate.Architecture.Tests.Rules;
+
+public sealed class SecretPrintingTests
+{
+    private const BindingFlags _printed = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+
+    private const BindingFlags _declared = _printed | BindingFlags.NonPublic;
+
+    private static readonly Regex _secretName = new(
+        "^(.*Password|.*Token|.*Code|.*Codes|Key|SharedKey|IdToken)$",
+        RegexOptions.None,
+        TimeSpan.FromSeconds(5));
+
+    private static readonly Dictionary<string, string> _namedLikeASecretButPublic = new(StringComparer.Ordinal)
+    {
+        [$"{typeof(Error).FullName}.{nameof(Error.Code)}"] =
+            "a stable error code from the error-code table, never a value the caller supplied",
+    };
+
+    [Fact]
+    public void ARecordThatCarriesASecret_PrintsItsMembersItself()
+    {
+        var records = RecordsOfTheApplicationAndPresentationLayers();
+
+        records.ShouldNotBeEmpty("No record was found in the application or presentation layers, so this rule reads nothing.");
+
+        records
+            .Where(record => SecretMembersOf(record).Any() && !DeclaresItsOwnPrintMembers(record))
+            .Select(record => $"{record.FullName}: {string.Join(", ", SecretMembersOf(record))}")
+            .Order(StringComparer.Ordinal)
+            .ShouldBeEmpty(
+                "A record's generated ToString prints every member, so the first log line that " +
+                "interpolates one of these writes its secret out. Override PrintMembers in each type " +
+                "named here, printing each secret member as its name and the redaction mark of " +
+                "AppTemplate.Application.Core.Common.Redaction.RedactedMembers.");
+    }
+
+    [Fact]
+    public void TheSecretRule_IsSensitive_AndTellsAGeneratedPrintMembersFromAWrittenOne()
+    {
+        SecretMembersOf(typeof(GeneratedPrinting)).ShouldBe(["Password", "RefreshToken", "TwoFactorCode", "RecoveryCodes", "Key"]);
+        SecretMembersOf(typeof(Error)).ShouldBeEmpty();
+        DeclaresItsOwnPrintMembers(typeof(GeneratedPrinting)).ShouldBeFalse();
+        DeclaresItsOwnPrintMembers(typeof(WrittenPrinting)).ShouldBeTrue();
+        DeclaresItsOwnPrintMembers(typeof(WrittenOverride)).ShouldBeTrue();
+    }
+
+    private static List<Type> RecordsOfTheApplicationAndPresentationLayers() =>
+        [.. ArchitectureAssemblies.ApplicationLayer
+            .Concat(ArchitectureAssemblies.PresentationLayer)
+            .SelectMany(assembly => assembly.GetTypes().Where(type => IsInItsProjectsNamespace(type, assembly)))
+            .Where(type => PrintMembersOf(type) is not null)];
+
+    private static bool IsInItsProjectsNamespace(Type type, Assembly assembly) =>
+        type.Namespace?.StartsWith(ArchitectureAssemblies.NamespaceOf(assembly), StringComparison.Ordinal) == true;
+
+    private static IEnumerable<string> SecretMembersOf(Type record) =>
+        record.GetProperties(_printed)
+            .Select(property => (property.Name, Type: property.PropertyType))
+            .Concat(record.GetFields(_printed).Select(field => (field.Name, Type: field.FieldType)))
+            .Where(member => !member.Type.IsValueType && _secretName.IsMatch(member.Name))
+            .Where(member => !_namedLikeASecretButPublic.ContainsKey($"{record.FullName}.{member.Name}"))
+            .Select(member => member.Name);
+
+    private static bool DeclaresItsOwnPrintMembers(Type record) =>
+        PrintMembersOf(record)?.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false) == false;
+
+    private static MethodInfo? PrintMembersOf(Type type) =>
+        type.GetMethod("PrintMembers", _declared, [typeof(StringBuilder)]);
+
+    private sealed record GeneratedPrinting(
+        string Email,
+        bool HasPassword,
+        string Password,
+        string RefreshToken,
+        string? TwoFactorCode,
+        IReadOnlyList<string> RecoveryCodes,
+        string Key,
+        string KeyPrefix);
+
+    private sealed record WrittenPrinting(string Password)
+    {
+        private bool PrintMembers(StringBuilder builder)
+        {
+            builder.Append(nameof(Password));
+            return true;
+        }
+    }
+
+    private abstract record GeneratedBase;
+
+    private sealed record WrittenOverride(string ChallengeToken) : GeneratedBase
+    {
+        protected override bool PrintMembers(StringBuilder builder)
+        {
+            builder.Append(nameof(ChallengeToken));
+            return true;
+        }
+    }
+}

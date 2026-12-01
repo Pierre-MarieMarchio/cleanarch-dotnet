@@ -1,4 +1,6 @@
-﻿using AppTemplate.Application.Core.Common.Results;
+﻿using System.Text;
+using AppTemplate.Application.Core.Common.Redaction;
+using AppTemplate.Application.Core.Common.Results;
 
 namespace AppTemplate.Application.Core.Common.Idempotency;
 
@@ -44,4 +46,12 @@ public sealed record IdempotencyKey
 
         return Result.Success(new IdempotencyKey(userId, key, endpoint, fingerprint));
     }
+
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(UserId), UserId),
+            (nameof(Key), RedactedMembers.Mark),
+            (nameof(Endpoint), Endpoint),
+            (nameof(Fingerprint), Fingerprint));
 }

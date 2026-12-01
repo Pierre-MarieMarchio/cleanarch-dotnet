@@ -1,17 +1,26 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 using Microsoft.Extensions.Logging;
 
 namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.ConfirmEmailChange;
 
-public sealed record ConfirmEmailChangeCommand(string NewEmail, string Token) : ICommand<Result>;
+public sealed record ConfirmEmailChangeCommand(string NewEmail, string Token) : ICommand<Result>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(NewEmail), NewEmail),
+            (nameof(Token), RedactedMembers.Mark));
+}
 
 public sealed class ConfirmEmailChangeCommandHandler(
     IEmailTokensService emailTokens,

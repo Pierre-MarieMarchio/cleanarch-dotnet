@@ -1,13 +1,21 @@
-﻿using AppTemplate.Application.Auth.Features.AccessKeys.Model.Errors;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.AccessKeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeyGrants;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.AccessKeys.UseCases.Commands.AuthenticateAccessKey;
 
-public sealed record AuthenticateAccessKeyCommand(string Key) : ICommand<Result<AccessKeyCaller>>;
+public sealed record AuthenticateAccessKeyCommand(string Key) : ICommand<Result<AccessKeyCaller>>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Key), RedactedMembers.Mark));
+}
 
 public sealed class AuthenticateAccessKeyCommandHandler(
     IAccessKeyGrants grants,

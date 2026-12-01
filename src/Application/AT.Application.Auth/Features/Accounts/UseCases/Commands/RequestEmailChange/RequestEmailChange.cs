@@ -1,7 +1,9 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 using Microsoft.Extensions.Logging;
@@ -11,7 +13,15 @@ namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.Reque
 public sealed record RequestEmailChangeCommand(
     string? CurrentPassword,
     string NewEmail,
-    string? TwoFactorCode) : ICommand<Result>;
+    string? TwoFactorCode) : ICommand<Result>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(CurrentPassword), RedactedMembers.Mark),
+            (nameof(NewEmail), NewEmail),
+            (nameof(TwoFactorCode), RedactedMembers.Mark));
+}
 
 public sealed class RequestEmailChangeCommandHandler(
     IEmailTokensService emailTokens,

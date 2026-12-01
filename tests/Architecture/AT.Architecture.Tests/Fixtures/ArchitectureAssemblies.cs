@@ -101,6 +101,10 @@ internal static class ArchitectureAssemblies
     private static readonly Lazy<IReadOnlyList<Assembly>> _domainLayer =
         new(() => LayerAssemblies("Domain"));
 
+    private static readonly Lazy<IReadOnlyList<Assembly>> _presentationLayer =
+        new(() => LayerAssemblies("Presentation", project =>
+            ProjectReferenceGraph.ArchitectureTestReferences.Contains(project.Name)));
+
     internal static Assembly Domain => _domain.Value;
 
     internal static Assembly DomainCore => _domainCore.Value;
@@ -134,6 +138,8 @@ internal static class ArchitectureAssemblies
     internal static IReadOnlyList<Assembly> ApplicationLayer => _applicationLayer.Value;
 
     internal static IReadOnlyList<Assembly> DomainLayer => _domainLayer.Value;
+
+    internal static IReadOnlyList<Assembly> PresentationLayer => _presentationLayer.Value;
 
     internal static string NamespaceOf(Assembly assembly) =>
         assembly.GetName().Name

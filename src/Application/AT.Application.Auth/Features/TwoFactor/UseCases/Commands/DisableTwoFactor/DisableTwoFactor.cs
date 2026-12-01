@@ -1,16 +1,25 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Model.Errors;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.TwoFactor.UseCases.Commands.DisableTwoFactor;
 
-public sealed record DisableTwoFactorCommand(string? CurrentPassword, string? TwoFactorCode) : ICommand<Result>;
+public sealed record DisableTwoFactorCommand(string? CurrentPassword, string? TwoFactorCode) : ICommand<Result>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(CurrentPassword), RedactedMembers.Mark),
+            (nameof(TwoFactorCode), RedactedMembers.Mark));
+}
 
 public sealed class DisableTwoFactorCommandHandler(
     ITwoFactorService twoFactor,

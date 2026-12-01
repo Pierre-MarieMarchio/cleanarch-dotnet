@@ -1,4 +1,6 @@
-﻿using System.Text.Json.Serialization;
+﻿using System.Text;
+using System.Text.Json.Serialization;
+using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Api.Features.Auth.Contracts.Responses;
 
@@ -21,5 +23,11 @@ public abstract record LoginResponse
     /// <param name="ChallengeToken">
     /// Identifies the pending sign-in for <c>POST /auth/login/two-factor</c>.
     /// </param>
-    public sealed record TwoFactorRequired(string ChallengeToken) : LoginResponse;
+    public sealed record TwoFactorRequired(string ChallengeToken) : LoginResponse
+    {
+        protected override bool PrintMembers(StringBuilder builder) =>
+            RedactedMembers.Print(
+                builder,
+                (nameof(ChallengeToken), RedactedMembers.Mark));
+    }
 }

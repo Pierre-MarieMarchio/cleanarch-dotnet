@@ -1,8 +1,10 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Passkeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 
@@ -13,7 +15,17 @@ public sealed record CompletePasskeyRegistrationCommand(
     string RegistrationState,
     string? Name,
     string? CurrentPassword,
-    string? TwoFactorCode) : ICommand<Result<PasskeyCredential>>;
+    string? TwoFactorCode) : ICommand<Result<PasskeyCredential>>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Credential), Credential),
+            (nameof(RegistrationState), RegistrationState),
+            (nameof(Name), Name),
+            (nameof(CurrentPassword), RedactedMembers.Mark),
+            (nameof(TwoFactorCode), RedactedMembers.Mark));
+}
 
 public sealed class CompletePasskeyRegistrationCommandHandler(
     IPasskeyService passkeys,

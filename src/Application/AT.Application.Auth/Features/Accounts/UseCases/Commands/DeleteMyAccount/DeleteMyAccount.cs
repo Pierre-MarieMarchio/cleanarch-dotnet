@@ -1,16 +1,25 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Domain.Core.Common.Primitives;
 using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteMyAccount;
 
-public sealed record DeleteMyAccountCommand(string? CurrentPassword, string? TwoFactorCode) : ICommand<Result>;
+public sealed record DeleteMyAccountCommand(string? CurrentPassword, string? TwoFactorCode) : ICommand<Result>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(CurrentPassword), RedactedMembers.Mark),
+            (nameof(TwoFactorCode), RedactedMembers.Mark));
+}
 
 public sealed class DeleteMyAccountCommandHandler(
     IAccountsService accounts,

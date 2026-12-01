@@ -342,7 +342,10 @@ The main window signs its user in at your OpenID Connect provider, the one the A
 answer on a loopback port it opens for that one sign-in, the redirect RFC 8252 gives a native app.
 It holds the tokens in memory, so a restart signs out, and as the client's `IAccessTokenSource` it
 puts the access token on every call, refreshed a minute before it expires when the provider issued
-a refresh token. The window shows the name the identity token carries; the API, which has no
+a refresh token. The record that holds them prints each token as `[redacted]`, as
+[the logging rule](observability.md#what-never-reaches-a-log) asks, with no test to hold it:
+`SecretPrintingTests` reads the projects the architecture tests reference, and this app is not one.
+The window shows the name the identity token carries; the API, which has no
 `/me` route under an external provider, is not asked. Signing out forgets the tokens and leaves the
 session at the provider open. The README beside the app says how to register it at the provider: a
 public client, the redirect URI `http://127.0.0.1/` on any port, and the API's audience in the
