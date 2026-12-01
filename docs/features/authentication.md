@@ -56,6 +56,17 @@ The access token is a JWT signed with HS256, valid 15 minutes by default, its is
 and algorithm always checked with 30 seconds of clock skew. Each request also checks the account's
 security stamp, so a password change or a lockout takes effect before the token expires.
 
+The token carries `stamp_fingerprint`, a SHA-256 hash of the stamp in base64url, never the stamp
+itself: whoever reads a token, a script injected in the page for instance, learns nothing that
+Identity derives codes from. The stamp is 160 random bits, so its hash cannot be reversed, and a key
+would only hide it from someone who already holds the stamp, at the price of a secret to rotate.
+`SecurityStampVerifier` compares the hash of the current stamp in constant time; a token issued
+before a rotation, or for an account since deleted, is refused. The module registers only the token
+providers it uses: data protection for the email confirmation, the authenticator, and its own
+`PasswordResetTokenProvider` and `EmailChangeTokenProvider`. Identity's Email and Phone providers,
+whose codes derive from the stamp, are not registered: a feature that mails a code registers the one
+it needs.
+
 The refresh token is an opaque 32-byte random value, of which only a SHA-256 hash is stored.
 `POST /api/v1/auth/refresh` consumes it and returns a new pair. Presenting a token that was already
 consumed is treated as theft: every session of the account is revoked.

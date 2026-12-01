@@ -1,8 +1,7 @@
 ﻿using System.Security.Claims;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -85,9 +84,9 @@ internal sealed class ConfigureJwtBearerOptions(IOptions<JwtOptions> jwtOptions)
                     return;
                 }
 
-                if (identity.FindFirst("AspNet.Identity.SecurityStamp") is null)
+                if (identity.FindFirst(SecurityStampVerifier.FingerprintClaimType) is null)
                 {
-                    context.Fail("This token carries no security stamp.");
+                    context.Fail("This token carries no security stamp fingerprint.");
                     return;
                 }
 
@@ -97,10 +96,9 @@ internal sealed class ConfigureJwtBearerOptions(IOptions<JwtOptions> jwtOptions)
                     return;
                 }
 
-                var signInManager = context.HttpContext.RequestServices
-                    .GetRequiredService<SignInManager<AppUser>>();
+                var stampVerifier = context.HttpContext.RequestServices.GetRequiredService<SecurityStampVerifier>();
 
-                if (await signInManager.ValidateSecurityStampAsync(context.Principal) is null)
+                if (!await stampVerifier.IsCurrentAsync(context.Principal))
                 {
                     context.Fail("This token's security stamp is no longer valid.");
                 }
