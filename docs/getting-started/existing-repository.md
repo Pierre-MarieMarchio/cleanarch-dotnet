@@ -91,15 +91,15 @@ Two facts decide the subdirectory shape:
 
 <!--#endif-->
 <!--#if (githubCi)-->
-4. Merge `.github/dependabot.yml` into the host's, at the git root, each `directory` prefixed with
-   the subdirectory. Dependabot reads that one file only.
+4. Merge `.github/dependabot.yml` into the host's, at the git root, each `directory` and each
+   entry of `directories` prefixed with the subdirectory. Dependabot reads that one file only.
 
 5. Keep Compose in the subdirectory. Its build contexts are relative to the compose file, so nothing
    needs re-pointing; copy `.env.example` to `.env` beside it.
 <!--#endif-->
 <!--#if (githubHost && !ci)-->
-3. Merge `.github/dependabot.yml` into the host's, at the git root, each `directory` prefixed with
-   the subdirectory. Dependabot reads that one file only.
+3. Merge `.github/dependabot.yml` into the host's, at the git root, each `directory` and each
+   entry of `directories` prefixed with the subdirectory. Dependabot reads that one file only.
 
 4. Keep Compose in the subdirectory. Its build contexts are relative to the compose file, so nothing
    needs re-pointing; copy `.env.example` to `.env` beside it.

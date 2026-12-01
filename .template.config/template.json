@@ -2056,6 +2056,7 @@
           "condition": "(!githubHost)",
           "exclude": [
             ".github/**",
+            "tests/Architecture/AT.Architecture.Tests/Rules/DockerfileUpdateTests.cs",
             "tests/Architecture/AT.Architecture.Tests/Rules/IssueFormTests.cs",
             "tests/Architecture/AT.Architecture.Tests/Rules/PullRequestTemplateTests.cs"
           ]

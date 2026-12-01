@@ -38,8 +38,8 @@ A project generated without an MCP server takes it later, at the project root:
 dotnet new cleanarch-presentation -n Mcp --framework mcp --project-name AppTemplate
 ```
 
-Pass the project's `--auth`, `--examples`, `--files`, `--database`, `--agent-files` and `--has-api` too
-when they are not the defaults: the project's files are written for them.
+Pass the project's `--auth`, `--examples`, `--files`, `--database`, `--code-host`, `--agent-files` and
+`--has-api` too when they are not the defaults: the project's files are written for them.
 
 It writes this folder, its tests, `docs/features/presentation.md` and its decision.
 <!--#if (localAuth)-->
@@ -324,6 +324,35 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   !src/Presentation/AT.PresentationAppMcp/appsettings.json
   ```
 
+<!--#if (githubHost)-->
+- in `.github/dependabot.yml`, after the line:
+
+  ```yaml
+      directories:
+  ```
+
+  add:
+
+  ```yaml
+        - /src/Presentation/AT.PresentationAppMcp
+  ```
+
+<!--#endif-->
+<!--#if (gitlabHost)-->
+- in `.gitlab/renovate.jsonc`, after the lines:
+
+  ```jsonc
+        "matchManagers": ["dockerfile"],
+        "matchFileNames": [
+  ```
+
+  add:
+
+  ```jsonc
+          "src/Presentation/AT.PresentationAppMcp/*",
+  ```
+
+<!--#endif-->
 - in `.env.example`, before the line:
 
   ```bash
