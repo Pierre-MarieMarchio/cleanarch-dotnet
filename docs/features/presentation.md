@@ -244,7 +244,8 @@ Compose mounts on a volume.
 <!--#endif-->
 <!--#if (localAuth)-->
 The keys that protect its cookie and its forms are the identity module's key ring, in the database
-the API shares with it.
+the API shares with it: the portal carries the API's `DataProtection` values, as
+[the key ring at rest](../guides/deployment.md#the-key-ring-at-rest) says.
 <!--#endif-->
 The [configuration reference](../reference/configuration.md) has each row. In Compose the portal
 answers on `127.0.0.1`, on the port `PRESENTATION_PORTAL_HOST_PORT` sets in `.env`.

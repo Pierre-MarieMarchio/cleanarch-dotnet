@@ -152,6 +152,20 @@ The Default column is what a deployment gets. `appsettings.Development.json` on 
 | `AdminEmail` | string | `""` | Required when enabled. |
 | `AdminPassword` | string | `""` | **Required when enabled, secret.** No default. |
 
+### `DataProtection`
+
+Read by every host that composes the identity module; they share one key ring in the database and
+carry the same values. Unset, the keys are stored in clear, as
+[Deployment](../guides/deployment.md#the-key-ring-at-rest) says. A file that is absent, does not
+open with its password or holds no RSA private key stops the host at start and names the key.
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `CertificatePath` | string | `""` | An absolute path to a PKCS#12 (`.pfx`) file holding a certificate and its RSA private key, which encrypts every new key of the ring. Past its expiry date it still encrypts, and the host logs a warning at start. |
+| `CertificatePassword` | string | — | **Secret.** The file's password; blank for a file without one. Requires `CertificatePath`. |
+| `PreviousCertificatePath` | string | `""` | The certificate `CertificatePath` replaced; it only decrypts the keys it protected. Requires `CertificatePath`. |
+| `PreviousCertificatePassword` | string | — | **Secret.** That file's password. Requires `PreviousCertificatePath`. |
+
 <!--#endif-->
 <!--#if (externalAuth)-->
 ## External authentication

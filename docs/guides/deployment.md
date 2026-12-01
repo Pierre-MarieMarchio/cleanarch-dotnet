@@ -71,6 +71,7 @@ each of their values trades safety for a start that needs nothing. A deployment 
 | the public development signing key, which the hosts refuse outside Development | a key of your own from the secret store; [rotating the signing key](rotating-the-signing-key.md) replaces it later |
 | passwords of 8 characters with no class required, a lockout of 1 minute after 10 failures, access tokens of 60 minutes, `JWT_REQUIRE_HTTPS_METADATA=false` | the defaults of [the configuration reference](../reference/configuration.md#identity-and-tokens), which `.env.example` overrides |
 | mailed links that open `http://localhost:8080`; the hosts refuse an `http` link outside Development | the `https` pages of your own front end |
+| a Data Protection key ring stored in clear in the database | keys encrypted with a certificate of your own, as [the key ring at rest](#the-key-ring-at-rest) says |
 | <!--#endif--> |
 | <!--#if (files)--> |
 | an object store with a fixed access key, reached without TLS (`STORAGE_ALLOW_INSECURE_TRANSPORT=true`, which the hosts refuse outside Development) | a bucket reached over TLS, with an instance role and no key in the configuration |
@@ -283,10 +284,57 @@ nothing trusted, which ASP.NET Core would read as trusting everyone.
 | Instances | run one: the leases are in process and the file has one writer |
 | <!--#endif--> |
 | <!--#if (localAuth)--> |
-| Mailed tokens | the Data Protection key ring is persisted with the identity tables, so every instance reads the same keys |
+| Mailed tokens | the Data Protection key ring is persisted with the identity tables, so every instance reads the same keys; each carries the same certificate, as [the key ring at rest](#the-key-ring-at-rest) says |
 <!--#endif-->
 
 [Background jobs](../features/background-jobs.md#several-instances) covers the leases.
+<!--#if (localAuth)-->
+
+## The key ring at rest
+
+The Data Protection key ring signs the password-reset, email-confirmation and email-change tokens
+and the passkey ceremony states. It lives in the `DataProtectionKeys` table, and every host that
+composes the identity module reads and writes it. Without `DataProtection:CertificatePath`, each key
+is stored in clear, and ASP.NET Core logs `No XML encryptor configured` as it creates one: whoever
+reads that table, from a backup or a read-only account, forges those tokens for any account until
+the key expires, 90 days after its creation.
+
+With it, every new key is encrypted with the certificate's RSA key, and the table holds only an
+`encryptedSecret`. Every host that composes the module, the worker among them, carries the same
+`DataProtection` values: a host without the certificate writes its keys in clear and cannot read
+the others'.
+
+1. Make a certificate for this use alone, self-signed is enough, as a PKCS#12 file with its private
+   RSA key. From a PEM pair:
+   `openssl pkcs12 -export -in <certificate>.pem -inkey <key>.pem -out <file>.pfx`.
+2. Mount the file in each container from the platform's secret store, never in the image, and set
+   `DataProtection__CertificatePath` to its absolute path and `DataProtection__CertificatePassword`
+   from the secret store.
+3. Start the hosts. A file that is absent, does not open with its password or holds no RSA private
+   key stops each of them at start, naming the key.
+
+The keys written in clear before stay readable, and stay in clear until they expire. Deleting their
+rows, then restarting the hosts, makes them create an encrypted one, at the price of the mailed
+tokens and passkey ceremonies still in flight.
+
+The certificate's expiry date does not weaken the encryption: past it, the hosts still start and log
+a warning that names the key and the date. To replace the certificate, set the new one in
+`CertificatePath` and the one it replaces in `PreviousCertificatePath` and
+`PreviousCertificatePassword`, which only decrypts. A change of certificate creates no key: the key
+in use stays the default until it expires, so keep the previous certificate for 90 days, until
+every key it protected has expired. Remove it then.
+
+### A cloud key service
+
+A key held in Azure Key Vault or AWS KMS replaces the certificate file; this project ships neither.
+In `AddDataProtection` of the identity module, replace `ProtectKeysWithCertificate` with the
+vendor's call: `ProtectKeysWithAzureKeyVault` from `Azure.Extensions.AspNetCore.DataProtection.Keys`,
+or, for AWS KMS, an `IXmlEncryptor` of your own or from a community package, set as
+`KeyManagementOptions.XmlEncryptor` through `AddKeyManagementOptions`. Pin the package as
+[a secrets vault](#a-secrets-vault) says, give the hosts the key's address in the configuration and
+their identity from the platform, and keep decrypting with the certificate,
+`UnprotectKeysWithAnyCertificate`, until the keys it protected have expired.
+<!--#endif-->
 
 ## Shutting down
 
