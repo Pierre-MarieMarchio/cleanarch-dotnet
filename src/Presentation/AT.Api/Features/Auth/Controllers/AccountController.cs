@@ -58,13 +58,14 @@ public sealed class AccountController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
     [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     public async Task<ActionResult> RequestEmailChange(
         [FromBody] RequestEmailChangeRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var command = new RequestEmailChangeCommand(request.CurrentPassword, request.NewEmail);
+        var command = new RequestEmailChangeCommand(request.CurrentPassword, request.NewEmail, request.TwoFactorCode);
 
         return NoContentOrProblem(await sender.Send(command, cancellationToken));
     }

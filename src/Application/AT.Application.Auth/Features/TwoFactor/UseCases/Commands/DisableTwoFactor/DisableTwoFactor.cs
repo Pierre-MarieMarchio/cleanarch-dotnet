@@ -11,10 +11,11 @@ using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.TwoFactor.UseCases.Commands.DisableTwoFactor;
 
-public sealed record DisableTwoFactorCommand(string CurrentPassword) : ICommand<Result>;
+public sealed record DisableTwoFactorCommand(string? CurrentPassword, string? TwoFactorCode) : ICommand<Result>;
 
 public sealed class DisableTwoFactorCommandHandler(
     ITwoFactorService twoFactor,
+    ReAuthenticationPolicy reAuthentication,
     ISessionTokensService sessionTokens,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser,
@@ -24,14 +25,27 @@ public sealed class DisableTwoFactorCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var userId = currentUser.RequireUserId();
+        var callerId = currentUser.RequireUserId();
 
-        if (userId.IsFailure)
+        if (callerId.IsFailure)
         {
-            return userId;
+            return callerId;
         }
 
-        var disabled = await twoFactor.DisableAsync(userId.Value.Value, request.CurrentPassword, cancellationToken);
+        var userId = callerId.Value.Value;
+
+        var proof = await reAuthentication.VerifyAsync(
+            userId,
+            request.CurrentPassword,
+            request.TwoFactorCode,
+            cancellationToken);
+
+        return proof.IsFailure ? proof : await DisableAsync(userId, request.CurrentPassword, cancellationToken);
+    }
+
+    private async Task<Result> DisableAsync(Guid userId, string? currentPassword, CancellationToken cancellationToken)
+    {
+        var disabled = await twoFactor.DisableAsync(userId, currentPassword ?? string.Empty, cancellationToken);
 
         if (disabled is TwoFactorDisableStatus.NoSuchAccount)
         {
@@ -48,12 +62,12 @@ public sealed class DisableTwoFactorCommandHandler(
             return Result.Failure(TwoFactorErrors.TwoFactorDisableRejected);
         }
 
-        await securityEventLog.RecordAsync(SecurityEvent.TwoFactorDisabled(userId.Value.Value));
+        await securityEventLog.RecordAsync(SecurityEvent.TwoFactorDisabled(userId));
 
         await CredentialInvalidationPolicy.InvalidateOtherSessionsAsync(
             sessionTokens,
             securityEventLog,
-            userId.Value.Value,
+            userId,
             currentSession.SessionId,
             cancellationToken);
 

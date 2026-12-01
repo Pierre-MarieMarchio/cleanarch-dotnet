@@ -11,12 +11,12 @@ public sealed class CompletePasskeyRegistrationCommandValidatorTests
     [Fact]
     public void AWellFormedRequest_IsAccepted() =>
         _validator.Validate(new CompletePasskeyRegistrationCommand(
-            "{\"id\":\"a-credential\"}", "the-state", "YubiKey 5", "the password")).IsValid.ShouldBeTrue();
+            "{\"id\":\"a-credential\"}", "the-state", "YubiKey 5", "the password", null)).IsValid.ShouldBeTrue();
 
     [Fact]
     public void NoPasswordAtAll_IsAccepted() =>
         _validator.Validate(new CompletePasskeyRegistrationCommand(
-            "{\"id\":\"a-credential\"}", "the-state", null, null)).IsValid.ShouldBeTrue();
+            "{\"id\":\"a-credential\"}", "the-state", null, null, null)).IsValid.ShouldBeTrue();
 
     [Theory]
     [InlineData("", "the-state")]
@@ -24,7 +24,7 @@ public sealed class CompletePasskeyRegistrationCommandValidatorTests
     public void ABlankCredential_IsRejected(string credential, string registrationState)
     {
         var result = _validator.Validate(new CompletePasskeyRegistrationCommand(
-            credential, registrationState, null, "the password"));
+            credential, registrationState, null, "the password", null));
 
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(failure => failure.PropertyName == "Credential");
@@ -36,7 +36,7 @@ public sealed class CompletePasskeyRegistrationCommandValidatorTests
     public void ABlankRegistrationState_IsRejected(string credential, string registrationState)
     {
         var result = _validator.Validate(new CompletePasskeyRegistrationCommand(
-            credential, registrationState, null, "the password"));
+            credential, registrationState, null, "the password", null));
 
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(failure => failure.PropertyName == "RegistrationState");
@@ -46,7 +46,7 @@ public sealed class CompletePasskeyRegistrationCommandValidatorTests
     public void ANameLongerThanTheBound_IsRejected()
     {
         var result = _validator.Validate(new CompletePasskeyRegistrationCommand(
-            "{\"id\":\"a-credential\"}", "the-state", new string('x', 129), "the password"));
+            "{\"id\":\"a-credential\"}", "the-state", new string('x', 129), "the password", null));
 
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(failure => failure.PropertyName == "Name");
@@ -56,9 +56,19 @@ public sealed class CompletePasskeyRegistrationCommandValidatorTests
     public void APasswordLongerThanTheBound_IsRejected()
     {
         var result = _validator.Validate(new CompletePasskeyRegistrationCommand(
-            "{\"id\":\"a-credential\"}", "the-state", null, new string('x', 1025)));
+            "{\"id\":\"a-credential\"}", "the-state", null, new string('x', 1025), null));
 
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(failure => failure.PropertyName == "CurrentPassword");
+    }
+
+    [Fact]
+    public void ATwoFactorCodeLongerThanTheBound_IsRejected()
+    {
+        var result = _validator.Validate(new CompletePasskeyRegistrationCommand(
+            "{\"id\":\"a-credential\"}", "the-state", null, "the password", new string('x', 129)));
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(failure => failure.PropertyName == "TwoFactorCode");
     }
 }

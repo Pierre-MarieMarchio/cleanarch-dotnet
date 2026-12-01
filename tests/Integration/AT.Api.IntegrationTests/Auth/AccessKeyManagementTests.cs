@@ -24,7 +24,7 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
     {
         var (client, user, _) = await SignInAsync();
 
-        using var created = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, user.Password));
+        using var created = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, user.Password, null));
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         created.Headers.CacheControl!.NoStore.ShouldBeTrue();
         created.Headers.Location!.ToString().ShouldEndWith(_accessKeysRoute);
@@ -51,7 +51,7 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
 
         using var created = await CreateAsync(
             client,
-            new CreateAccessKeyRequest("CI", _read, expiresAt.ToOffset(TimeSpan.FromHours(2)), user.Password));
+            new CreateAccessKeyRequest("CI", _read, expiresAt.ToOffset(TimeSpan.FromHours(2)), user.Password, null));
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var key = await ApiJson.ReadAsync<CreatedAccessKeyResponse>(created, TestToken);
@@ -68,20 +68,20 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
     {
         var (client, user, _) = await SignInAsync();
 
-        using (var wrong = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, "not it")))
+        using (var wrong = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, "not it", null)))
         {
             wrong.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
             (await ApiJson.ReadProblemAsync(wrong, TestToken)).Body.ShouldContain("currentPassword");
         }
 
-        using (var missing = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, null)))
+        using (var missing = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, null, null)))
         {
             missing.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         }
 
         (await ListAsync(client)).ShouldBeEmpty();
 
-        using var right = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, user.Password));
+        using var right = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, user.Password, null));
         right.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
@@ -95,7 +95,7 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
 
         Clock.Advance(TimeSpan.FromMinutes(4));
         tokens = await SessionTestSupport.RefreshAsync(client, tokens.RefreshToken, TestToken);
-        using (var withinTheWindow = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, null)))
+        using (var withinTheWindow = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, null, null)))
         {
             withinTheWindow.StatusCode.ShouldBe(HttpStatusCode.Created);
         }
@@ -104,7 +104,7 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
         await SessionTestSupport.RefreshAsync(client, tokens.RefreshToken, TestToken);
 
         await SessionTestSupport.ShouldAskToSignInAgainAsync(
-            await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, null)),
+            await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, null, null)),
             TestToken);
     }
 
@@ -114,13 +114,13 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
         var (client, user, _) = await SignInAsync();
 
         using (var past = await CreateAsync(
-            client, new CreateAccessKeyRequest("CI", _read, Clock.GetUtcNow().AddMinutes(-1), user.Password)))
+            client, new CreateAccessKeyRequest("CI", _read, Clock.GetUtcNow().AddMinutes(-1), user.Password, null)))
         {
             past.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
             (await ApiJson.ReadProblemAsync(past, TestToken)).Body.ShouldContain("expiresAt");
         }
 
-        using (var admin = await CreateAsync(client, new CreateAccessKeyRequest("CI", ["admin"], null, user.Password)))
+        using (var admin = await CreateAsync(client, new CreateAccessKeyRequest("CI", ["admin"], null, user.Password, null)))
         {
             admin.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         }
@@ -133,7 +133,7 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
     {
         var anonymous = CreateClient();
 
-        using var created = await CreateAsync(anonymous, new CreateAccessKeyRequest("CI", _read, null, "whatever"));
+        using var created = await CreateAsync(anonymous, new CreateAccessKeyRequest("CI", _read, null, "whatever", null));
         using var listed = await anonymous.GetAsync(new Uri(_accessKeysRoute, UriKind.Relative), TestToken);
         using var revoked = await RevokeAsync(anonymous, Guid.CreateVersion7());
 
@@ -220,7 +220,7 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
 
     private static async Task<CreatedAccessKeyResponse> CreateKeyAsync(HttpClient client, string password)
     {
-        using var created = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, password));
+        using var created = await CreateAsync(client, new CreateAccessKeyRequest("CI", _read, null, password, null));
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         return await ApiJson.ReadAsync<CreatedAccessKeyResponse>(created, TestToken);

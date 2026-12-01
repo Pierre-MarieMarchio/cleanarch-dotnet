@@ -1,8 +1,7 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
@@ -15,15 +14,12 @@ public sealed record DeleteMyAccountCommand(string? CurrentPassword, string? Two
 
 public sealed class DeleteMyAccountCommandHandler(
     IAccountsService accounts,
-    IReAuthenticationService reAuthentication,
-    ICurrentSession currentSession,
+    ReAuthenticationPolicy reAuthentication,
     ISecurityEventLog securityEventLog,
     IDomainEventPublisher domainEvents,
     ICurrentUser currentUser,
     TimeProvider timeProvider) : ICommandHandler<DeleteMyAccountCommand, Result>
 {
-    public static readonly TimeSpan RecentAuthenticationWindow = TimeSpan.FromMinutes(5);
-
     public async ValueTask<Result> Handle(DeleteMyAccountCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -37,76 +33,14 @@ public sealed class DeleteMyAccountCommandHandler(
 
         var userId = callerId.Value.Value;
 
-        var profile = await accounts.FindProfileAsync(userId, cancellationToken);
+        var proof = await reAuthentication.VerifyAsync(
+            userId,
+            request.CurrentPassword,
+            request.TwoFactorCode,
+            cancellationToken);
 
-        if (profile is null)
-        {
-            return Result.Failure(CommonErrors.NotAuthenticated);
-        }
-
-        var proof = await ReAuthenticateAsync(userId, profile, request, cancellationToken);
-
-        if (proof.IsFailure)
-        {
-            return proof;
-        }
-
-        return await DeleteAsync(userId, cancellationToken);
+        return proof.IsFailure ? proof : await DeleteAsync(userId, cancellationToken);
     }
-
-    private async Task<Result> ReAuthenticateAsync(
-        Guid userId,
-        UserProfile profile,
-        DeleteMyAccountCommand request,
-        CancellationToken cancellationToken)
-    {
-        if (!profile.HasPassword && !profile.TwoFactorEnabled)
-        {
-            return SignedInRecently() ? Result.Success() : Result.Failure(AccountsErrors.ReAuthenticationRequired);
-        }
-
-        if (profile.HasPassword)
-        {
-            var password = await VerifyPasswordAsync(userId, request.CurrentPassword, cancellationToken);
-
-            if (password.IsFailure)
-            {
-                return password;
-            }
-        }
-
-        return profile.TwoFactorEnabled
-            ? await VerifyTwoFactorCodeAsync(userId, request.TwoFactorCode, cancellationToken)
-            : Result.Success();
-    }
-
-    private async Task<Result> VerifyPasswordAsync(Guid userId, string? password, CancellationToken cancellationToken)
-    {
-        if (password is null)
-        {
-            return Result.Failure(AccountsErrors.MissingCurrentPassword);
-        }
-
-        return await reAuthentication.VerifyPasswordAsync(userId, password, cancellationToken)
-            ? Result.Success()
-            : Result.Failure(AccountsErrors.IncorrectCurrentPassword);
-    }
-
-    private async Task<Result> VerifyTwoFactorCodeAsync(Guid userId, string? code, CancellationToken cancellationToken)
-    {
-        if (code is null)
-        {
-            return Result.Failure(AccountsErrors.MissingTwoFactorCode);
-        }
-
-        return await reAuthentication.VerifyTwoFactorCodeAsync(userId, code, cancellationToken)
-            ? Result.Success()
-            : Result.Failure(AccountsErrors.InvalidTwoFactorConfirmationCode);
-    }
-
-    private bool SignedInRecently() =>
-        currentSession.AuthenticatedAt is { } authenticatedAt
-        && timeProvider.GetUtcNow() - authenticatedAt <= RecentAuthenticationWindow;
 
     private async Task<Result> DeleteAsync(Guid userId, CancellationToken cancellationToken)
     {

@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Core.Common.Ports;
@@ -8,10 +9,14 @@ using Microsoft.Extensions.Logging;
 
 namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.RequestEmailChange;
 
-public sealed record RequestEmailChangeCommand(string CurrentPassword, string NewEmail) : ICommand<Result>;
+public sealed record RequestEmailChangeCommand(
+    string? CurrentPassword,
+    string NewEmail,
+    string? TwoFactorCode) : ICommand<Result>;
 
 public sealed class RequestEmailChangeCommandHandler(
     IEmailTokensService emailTokens,
+    ReAuthenticationPolicy reAuthentication,
     IAccountEmailFactory emailFactory,
     IEmailSender emailSender,
     ICurrentUser currentUser,
@@ -23,16 +28,32 @@ public sealed class RequestEmailChangeCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var userId = currentUser.RequireUserId();
+        var callerId = currentUser.RequireUserId();
 
-        if (userId.IsFailure)
+        if (callerId.IsFailure)
         {
-            return userId;
+            return callerId;
         }
 
-        var issued = await emailTokens.IssueEmailChangeAsync(
-            userId.Value.Value,
+        var userId = callerId.Value.Value;
+
+        var proof = await reAuthentication.VerifyAsync(
+            userId,
             request.CurrentPassword,
+            request.TwoFactorCode,
+            cancellationToken);
+
+        return proof.IsFailure ? proof : await IssueAsync(userId, request, cancellationToken);
+    }
+
+    private async Task<Result> IssueAsync(
+        Guid userId,
+        RequestEmailChangeCommand request,
+        CancellationToken cancellationToken)
+    {
+        var issued = await emailTokens.IssueEmailChangeAsync(
+            userId,
+            request.CurrentPassword ?? string.Empty,
             request.NewEmail,
             cancellationToken);
 

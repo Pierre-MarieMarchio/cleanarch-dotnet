@@ -32,13 +32,13 @@ public sealed class DisableTwoFactorTests
     }
 
     [Fact]
-    public async Task ABlankPassword_NeverReachesTheTwoFactorPort()
+    public async Task ARefusedProof_DisarmsNothing_AndEndsNoSession()
     {
-        var result = await UseCase().Handle(new DisableTwoFactorCommand(""), TestToken);
+        var result = await UseCase().Handle(new DisableTwoFactorCommand("not it", "123456"), TestToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Type.ShouldBe(ErrorType.Validation);
+        result.Error!.Details!.Keys.ShouldBe(["currentPassword"]);
         _twoFactor.ReceivedCalls().ShouldBeEmpty();
+        _sessionTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class DisableTwoFactorTests
             Arg.Any<CancellationToken>());
     }
 
-    private static DisableTwoFactorCommand ARequest() => new("correct horse battery");
+    private static DisableTwoFactorCommand ARequest() => new(TheReAuthenticationPolicy.Password, null);
 
     private void GivenTheOutcomeIs(TwoFactorDisableStatus disable) =>
         _twoFactor.DisableAsync(_callerId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(disable);
@@ -145,7 +145,13 @@ public sealed class DisableTwoFactorTests
     private readonly StubCurrentSession _currentSession = StubCurrentSession.InSession(Guid.CreateVersion7());
 
     private ValidatedHandler<DisableTwoFactorCommand, Result> UseCaseFor(ICurrentUser currentUser, StubCurrentSession currentSession) =>
-        new(new DisableTwoFactorCommandHandler(_twoFactor, _sessionTokens, _securityEventLog, currentUser, currentSession).Handle, new DisableTwoFactorCommandValidator());
+        new(new DisableTwoFactorCommandHandler(
+            _twoFactor,
+            TheReAuthenticationPolicy.OverAPasswordAccount(_callerId),
+            _sessionTokens,
+            _securityEventLog,
+            currentUser,
+            currentSession).Handle, new DisableTwoFactorCommandValidator());
 
     private ValidatedHandler<DisableTwoFactorCommand, Result> UseCase() => UseCaseFor(StubCurrentUser.WithId(_callerId), _currentSession);
 }

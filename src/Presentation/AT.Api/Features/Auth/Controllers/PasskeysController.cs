@@ -48,7 +48,7 @@ public sealed class PasskeysController(
 
     /// <summary>
     /// Completes a passkey registration with the created credential, its state, an optional label
-    /// and the current password.
+    /// and the proof of a recent sign-in.
     /// </summary>
     [HttpPost("passkeys/register")]
     [Authorize]
@@ -67,7 +67,8 @@ public sealed class PasskeysController(
             request.Credential,
             request.RegistrationState,
             request.Name,
-            request.CurrentPassword);
+            request.CurrentPassword,
+            request.TwoFactorCode);
 
         return OkOrProblem(AuthResponseMapping.ToPasskeyResponse(
             await sender.Send(command, cancellationToken)));
@@ -82,14 +83,25 @@ public sealed class PasskeysController(
         OkOrProblem(AuthResponseMapping.ToPasskeysResponse(
             await sender.Send(new ListPasskeysQuery(), cancellationToken)));
 
-    /// <summary>Removes one of the caller's passkeys by the id the passkey list names.</summary>
-    [HttpDelete("passkeys/{credentialId}")]
+    /// <summary>
+    /// Removes one of the caller's passkeys by the id the passkey list names, with the proof of a
+    /// recent sign-in.
+    /// </summary>
+    [HttpPost("passkeys/{credentialId}/remove")]
     [Authorize]
+    [EnableRateLimiting(RateLimitingExtensions.Authentication)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
     [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    public async Task<ActionResult> RemovePasskey(string credentialId, CancellationToken cancellationToken)
+    public async Task<ActionResult> RemovePasskey(
+        string credentialId,
+        [FromBody] RemovePasskeyRequest request,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
         byte[] credentialIdBytes;
 
         try
@@ -101,7 +113,7 @@ public sealed class PasskeysController(
             return NoContentOrProblem(Result.Failure(PasskeysErrors.NoSuchPasskey));
         }
 
-        var command = new RemovePasskeyCommand(credentialIdBytes);
+        var command = new RemovePasskeyCommand(credentialIdBytes, request.CurrentPassword, request.TwoFactorCode);
 
         return NoContentOrProblem(await sender.Send(command, cancellationToken));
     }

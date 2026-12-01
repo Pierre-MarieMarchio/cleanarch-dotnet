@@ -40,10 +40,10 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.Passkeys.Registe
         {
         }
         /// <summary>
-        /// Completes a passkey registration with the created credential, its state, an optional labeland the current password.
+        /// Completes a passkey registration with the created credential, its state, an optional labeland the proof of a recent sign-in.
         /// </summary>
         /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.PasskeyResponse"/></returns>
-        /// <param name="body">The created credential, the state its options came with, an optional label and the currentpassword.</param>
+        /// <param name="body">The created credential, the state its options came with, an optional label and the proof of arecent sign-in.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails">When receiving a 400 status code</exception>
@@ -77,10 +77,10 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.Passkeys.Registe
             return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.PasskeyResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.PasskeyResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Completes a passkey registration with the created credential, its state, an optional labeland the current password.
+        /// Completes a passkey registration with the created credential, its state, an optional labeland the proof of a recent sign-in.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
-        /// <param name="body">The created credential, the state its options came with, an optional label and the currentpassword.</param>
+        /// <param name="body">The created credential, the state its options came with, an optional label and the proof of arecent sign-in.</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable

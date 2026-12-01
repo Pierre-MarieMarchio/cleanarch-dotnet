@@ -10,12 +10,12 @@ public sealed class RemovePasskeyCommandValidatorTests
 
     [Fact]
     public void AWellFormedRequest_IsAccepted() =>
-        _validator.Validate(new RemovePasskeyCommand([1, 2, 3])).IsValid.ShouldBeTrue();
+        _validator.Validate(new RemovePasskeyCommand([1, 2, 3], null, null)).IsValid.ShouldBeTrue();
 
     [Fact]
     public void AnEmptyCredentialId_IsRejected()
     {
-        var result = _validator.Validate(new RemovePasskeyCommand([]));
+        var result = _validator.Validate(new RemovePasskeyCommand([], null, null));
 
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(failure => failure.PropertyName == "CredentialId");

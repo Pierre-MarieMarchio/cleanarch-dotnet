@@ -36,11 +36,12 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.TwoFactor.Disabl
         /// <summary>
         /// Turns two-factor sign-in back off.
         /// </summary>
-        /// <param name="body">Carries no identity: the account is the authenticated caller&apos;s own.</param>
+        /// <param name="body">The proof of a recent sign-in; carries no identity: the account is the authenticated caller&apos;s own.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails">When receiving a 400 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 401 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 403 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 413 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 415 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 429 status code</exception>
@@ -60,6 +61,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.TwoFactor.Disabl
             {
                 { "400", global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails.CreateFromDiscriminatorValue },
                 { "401", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "403", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "413", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "415", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "429", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
@@ -71,7 +73,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.TwoFactor.Disabl
         /// Turns two-factor sign-in back off.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
-        /// <param name="body">Carries no identity: the account is the authenticated caller&apos;s own.</param>
+        /// <param name="body">The proof of a recent sign-in; carries no identity: the account is the authenticated caller&apos;s own.</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable

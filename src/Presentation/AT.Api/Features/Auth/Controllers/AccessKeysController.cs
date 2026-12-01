@@ -42,7 +42,8 @@ public sealed class AccessKeysController(
             request.Name,
             request.Scopes,
             request.ExpiresAt,
-            request.CurrentPassword);
+            request.CurrentPassword,
+            request.TwoFactorCode);
 
         return CreatedOrProblem(
             AccessKeyResponseMapping.ToCreatedAccessKeyResponse(await sender.Send(command, cancellationToken)),

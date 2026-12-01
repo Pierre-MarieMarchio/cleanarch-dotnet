@@ -6807,6 +6807,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -7208,7 +7218,7 @@
         "tags": [
           "Passkeys"
         ],
-        "summary": "Completes a passkey registration with the created credential, its state, an optional label\nand the current password.",
+        "summary": "Completes a passkey registration with the created credential, its state, an optional label\nand the proof of a recent sign-in.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -7403,12 +7413,12 @@
         }
       }
     },
-    "/api/v1/auth/passkeys/{credentialId}": {
-      "delete": {
+    "/api/v1/auth/passkeys/{credentialId}/remove": {
+      "post": {
         "tags": [
           "Passkeys"
         ],
-        "summary": "Removes one of the caller's passkeys by the id the passkey list names.",
+        "summary": "Removes one of the caller's passkeys by the id the passkey list names, with the proof of a\nrecent sign-in.",
         "parameters": [
           {
             "name": "credentialId",
@@ -7419,6 +7429,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemovePasskeyRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemovePasskeyRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemovePasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "413": {
             "description": "Payload Too Large",
@@ -7463,8 +7493,28 @@
           "204": {
             "description": "No Content"
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9525,6 +9575,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -9709,7 +9769,8 @@
           "credential",
           "registrationState",
           "name",
-          "currentPassword"
+          "currentPassword",
+          "twoFactorCode"
         ],
         "type": "object",
         "properties": {
@@ -9733,10 +9794,17 @@
               "null",
               "string"
             ],
-            "description": "The account's password."
+            "description": "The account's password, when it has one."
+          },
+          "twoFactorCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A two-factor or recovery code, when the account has armed the second factor."
           }
         },
-        "description": "The created credential, the state its options came with, an optional label and the current\npassword."
+        "description": "The created credential, the state its options came with, an optional label and the proof of a\nrecent sign-in."
       },
       "ConfirmEmailChangeRequest": {
         "required": [
@@ -9806,7 +9874,8 @@
           "name",
           "scopes",
           "expiresAt",
-          "currentPassword"
+          "currentPassword",
+          "twoFactorCode"
         ],
         "type": "object",
         "properties": {
@@ -9834,10 +9903,17 @@
               "null",
               "string"
             ],
-            "description": "The account's password."
+            "description": "The account's password, when it has one."
+          },
+          "twoFactorCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A two-factor or recovery code, when the account has armed the second factor."
           }
         },
-        "description": "A name, the scopes, an optional expiry and the current password for a new access key."
+        "description": "A name, the scopes, an optional expiry and the proof of a recent sign-in for a new access key."
       },
       "CreateNoteRequest": {
         "required": [
@@ -9982,15 +10058,27 @@
       },
       "DisableTwoFactorRequest": {
         "required": [
-          "currentPassword"
+          "currentPassword",
+          "twoFactorCode"
         ],
         "type": "object",
         "properties": {
           "currentPassword": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The account's password."
+          },
+          "twoFactorCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A two-factor or recovery code."
           }
         },
-        "description": "Carries no identity: the account is the authenticated caller's own."
+        "description": "The proof of a recent sign-in; carries no identity: the account is the authenticated caller's own."
       },
       "ExternalLoginResponse": {
         "required": [
@@ -10829,6 +10917,30 @@
         },
         "description": "Every reminder scheduled for one item."
       },
+      "RemovePasskeyRequest": {
+        "required": [
+          "currentPassword",
+          "twoFactorCode"
+        ],
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The account's password, when it has one."
+          },
+          "twoFactorCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A two-factor or recovery code, when the account has armed the second factor."
+          }
+        },
+        "description": "The proof of a recent sign-in that removing one of the caller's passkeys demands."
+      },
       "RenameTodoListRequest": {
         "required": [
           "name"
@@ -10876,18 +10988,31 @@
       "RequestEmailChangeRequest": {
         "required": [
           "currentPassword",
-          "newEmail"
+          "newEmail",
+          "twoFactorCode"
         ],
         "type": "object",
         "properties": {
           "currentPassword": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The account's password, when it has one."
           },
           "newEmail": {
-            "type": "string"
+            "type": "string",
+            "description": "The address to move the account to."
+          },
+          "twoFactorCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A two-factor or recovery code, when the account has armed the second factor."
           }
         },
-        "description": "The new address and the current password of the authenticated caller's own account."
+        "description": "The new address and the proof of a recent sign-in of the authenticated caller's own account."
       },
       "RequestPasswordResetRequest": {
         "required": [

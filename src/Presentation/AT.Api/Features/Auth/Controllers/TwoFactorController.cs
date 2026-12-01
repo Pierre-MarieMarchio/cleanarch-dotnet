@@ -62,13 +62,14 @@ public sealed class TwoFactorController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
     [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     public async Task<ActionResult> DisableTwoFactor(
         [FromBody] DisableTwoFactorRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var command = new DisableTwoFactorCommand(request.CurrentPassword);
+        var command = new DisableTwoFactorCommand(request.CurrentPassword, request.TwoFactorCode);
 
         return NoContentOrProblem(await sender.Send(command, cancellationToken));
     }
