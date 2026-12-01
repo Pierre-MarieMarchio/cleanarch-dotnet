@@ -21,15 +21,15 @@ public sealed class ProblemDetailsNormaliserTests
     }
 
     [Fact]
-    public void Normalise_NeverOverwritesAnAlreadyPresentTraceId()
+    public void Normalise_ReplacesATraceIdTheFrameworkWrote_WithTheOneTheRequestLogWrites()
     {
         var httpContext = HttpContextFactory.Create();
         var problem = new ProblemDetails { Status = StatusCodes.Status404NotFound };
-        problem.Extensions["traceId"] = "caller-supplied";
+        problem.Extensions["traceId"] = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
 
         ProblemDetailsNormaliser.Normalise(problem, httpContext);
 
-        problem.Extensions["traceId"].ShouldBe("caller-supplied");
+        problem.Extensions["traceId"].ShouldBe(httpContext.TraceIdentifier);
     }
 
     [Fact]

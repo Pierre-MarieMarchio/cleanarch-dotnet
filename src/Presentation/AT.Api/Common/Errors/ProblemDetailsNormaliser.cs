@@ -19,7 +19,7 @@ internal static class ProblemDetailsNormaliser
             problem.Extensions["code"] = codeValue;
         }
 
-        problem.Extensions.TryAdd("traceId", context.TraceIdentifier);
+        problem.Extensions["traceId"] = context.TraceIdentifier;
 
         if (string.IsNullOrEmpty(problem.Type))
         {
