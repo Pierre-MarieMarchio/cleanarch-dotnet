@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
+using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Core.Common.Results;
 
@@ -9,6 +10,7 @@ namespace AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 public sealed class ReAuthenticationPolicy(
     IAccountsService accounts,
     IReAuthenticationService reAuthentication,
+    ISecurityEventLog securityEventLog,
     ICurrentSession currentSession,
     TimeProvider timeProvider)
 {
@@ -67,8 +69,20 @@ public sealed class ReAuthenticationPolicy(
             return Result.Failure(AccountsErrors.MissingTwoFactorCode);
         }
 
-        return await reAuthentication.VerifyTwoFactorCodeAsync(userId, code, cancellationToken)
-            ? Result.Success()
-            : Result.Failure(AccountsErrors.InvalidTwoFactorConfirmationCode);
+        var status = await reAuthentication.VerifyTwoFactorCodeAsync(userId, code, cancellationToken);
+
+        return status switch
+        {
+            ReAuthenticationStatus.Verified => Result.Success(),
+            ReAuthenticationStatus.LockedOut => await LockedOutAsync(userId),
+            _ => Result.Failure(AccountsErrors.InvalidTwoFactorConfirmationCode),
+        };
+    }
+
+    private async Task<Result> LockedOutAsync(Guid userId)
+    {
+        await securityEventLog.RecordAsync(SecurityEvent.AccountLockedOut(userId));
+
+        return Result.Failure(AccountsErrors.AccountLockedOut);
     }
 }

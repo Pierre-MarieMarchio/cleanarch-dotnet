@@ -26,6 +26,7 @@ public sealed class TwoFactorServiceEnrollmentTests
             typeof(IUserTwoFactorRecoveryCodeStore<AppUser>),
             typeof(IUserSecurityStampStore<AppUser>),
             typeof(IUserPasswordStore<AppUser>),
+            typeof(IUserAuthenticationTokenStore<AppUser>),
         ],
         []);
 
@@ -470,7 +471,14 @@ public sealed class TwoFactorServiceEnrollmentTests
 
         var options = new OptionsWrapper<TwoFactorOptions>(new TwoFactorOptions { RecoveryCodeCount = recoveryCodeCount });
 
-        return new TwoFactorService(userManager, _directory, new FakeTimeProvider(), options);
+        var clock = new FakeTimeProvider();
+
+        return new TwoFactorService(
+            userManager,
+            _directory,
+            new SecondFactorVerifier(userManager, _directory, clock),
+            clock,
+            options);
     }
 
     private sealed class ConfigurableHasher : IPasswordHasher<AppUser>

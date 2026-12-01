@@ -91,7 +91,7 @@ The Default column is what a deployment gets. `appsettings.Development.json` on 
 | `PasswordRequireLowercase` | bool | `true` | |
 | `PasswordRequireUppercase` | bool | `true` | |
 | `PasswordRequireNonAlphanumeric` | bool | `true` | |
-| `LockoutEnabled` | bool | `true` | What bounds password guessing. |
+| `LockoutEnabled` | bool | `true` | What bounds guessing a password or a second-factor code. |
 | `LockoutMaxFailedAccessAttempts` | int | `5` | 1–20. |
 | `LockoutDurationInMinutes` | int | `15` | At least 1. |
 | `RequireConfirmedEmail` | bool | `true` | `false` is refused. |
@@ -103,7 +103,6 @@ The Default column is what a deployment gets. `appsettings.Development.json` on 
 |---|---|---|---|
 | `ChallengeLifetime` | timespan | `00:05:00` | 1–30 minutes. |
 | `RecoveryCodeCount` | int | `10` | 1–20. |
-| `MaxChallengeAttempts` | int | `5` | 1–20. Wrong codes one challenge tolerates: the only bound on guessing a code. |
 | `Issuer` | string | `AppTemplate` | Not blank. The label an authenticator app shows. |
 
 ### `Passkey`

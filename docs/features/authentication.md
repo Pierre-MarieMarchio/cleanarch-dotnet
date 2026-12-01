@@ -108,8 +108,19 @@ provisions a key, `two-factor/confirm` arms it and returns ten single-use recove
 once. Arming requires the current password, so an account that signs in only through an external
 provider never arms one; disarming re-authenticates like every sensitive operation below. With the
 factor armed, `login` answers `twoFactorRequired`, and `login/two-factor` exchanges the challenge
-and a code for the tokens. A challenge lives five minutes and dies after five wrong codes: that
-count, not the lockout, bounds guessing.
+and a code for the tokens. A challenge lives five minutes. A wrong code counts against Identity's
+lockout, the counter a wrong password feeds, so `Identity:LockoutMaxFailedAccessAttempts` failures
+of either kind lock the account for `Identity:LockoutDurationInMinutes`, and a right code clears
+the count. A locked account is refused before its code is read, so an automatic lockout never
+replaces an administrator's lock; `login/two-factor` refuses it like any other challenge. As with
+the password, the count follows each answer, so a few codes checked in one race can pass the
+threshold before the lock is written. A count that loses the race to Identity's concurrency stamp
+is read again and retried, three times at most; a code whose count loses every time is refused
+without being counted, which `SecondFactorVerifierTests` holds. A code is accepted once, as RFC 6238
+§5.2 asks: the account keeps a hash of each authenticator code it accepted, arming the factor
+included, until Identity's window of two 30-second steps either side has closed on it, and refuses
+it while it is kept. A code never presented stays acceptable while the window holds it, even one
+older than a code already accepted.
 
 ### Re-authentication
 
@@ -119,7 +130,10 @@ current password, plus a two-factor or recovery code when the second factor is a
 account without a password, a sign-in under five minutes old, read from `auth_time`, which a
 refresh does not renew. A missing or wrong proof answers `400` naming `currentPassword` or
 `twoFactorCode`; a sign-in too old answers `403` `auth.account.reAuthenticationRequired`, and the
-client signs in again.
+client signs in again. A wrong code counts against the lockout as it does at sign-in, and a locked
+account answers `403` `auth.account.lockedOut`, recorded as `AccountLockedOut`. A stolen session
+can therefore lock its holder out on purpose: the refresh checks the lockout, so the thief loses
+the session, and the holder waits out `Identity:LockoutDurationInMinutes`.
 
 The policy guards deleting the account, changing its email address, disarming the second factor,
 and registering or removing a passkey. A new operation of that kind calls the policy rather than
@@ -127,6 +141,8 @@ checking a proof of its own. Changing the address and disarming the factor also 
 in the account store, so an account without a password changes neither.
 `ReAuthenticationPolicyTests` holds the rule; `RecentSignInTests` refreshes an old session of an
 account without a password and is refused a passkey, its removal and the deletion.
+`TwoFactorReplayTests` replays a spent code at sign-in and in re-authentication, and
+`TwoFactorLockoutTests` locks an account by its codes, one at a time and in parallel.
 
 ### Passkeys
 

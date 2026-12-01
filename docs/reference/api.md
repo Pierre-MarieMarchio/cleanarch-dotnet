@@ -203,11 +203,12 @@ carries once one does.
 | <!--#endif--> |
 | <!--#if (localAuth)--> |
 | `auth.login.invalidCredentials` | 401 | One answer for an unknown address, a wrong password, an unconfirmed address and a lockout |
-| `auth.login.invalidTwoFactorChallenge` | 401 | The challenge is unknown, spent, expired or out of attempts |
+| `auth.login.invalidTwoFactorChallenge` | 401 | The challenge is unknown, spent or expired, the code wrong or already spent, or the account locked out |
 | `auth.refreshToken.invalid` | 401 | Unknown, expired, revoked or replayed; in cookie mode, no cookie |
 | `auth.externalSignIn.refused` | 401 | An unknown provider or a token that did not verify |
 | `auth.passkeySignIn.invalid` | 401 | Any passkey sign-in refusal |
 | `auth.confirmEmail.invalid`, `auth.resetPassword.invalid`, `auth.changeEmail.invalid` | 400 | The token is unknown, spent or expired |
+| `auth.account.lockedOut` | 403 | A route that re-authenticates, called by an account locked out by its failures or by an administrator |
 | `auth.account.reAuthenticationRequired` | 403 | A route that re-authenticates, called by an account without a password whose sign-in is over five minutes old |
 | `auth.account.notFound` | 404 | An administration action naming no account |
 | `auth.session.notFound` | 404 | A session that is not the caller's |

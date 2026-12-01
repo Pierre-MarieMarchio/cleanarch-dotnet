@@ -74,6 +74,10 @@ public static class AccountsErrors
         "auth.account.reAuthenticationRequired",
         "Sign in again and retry within five minutes.");
 
+    public static Error AccountLockedOut { get; } = Error.Forbidden(
+        "auth.account.lockedOut",
+        "The account is locked out after too many failed attempts. Retry once the lockout ends.");
+
     public static Error MissingCurrentPassword { get; } = ValidationError.ForField(
         "currentPassword",
         "The current password is required.");

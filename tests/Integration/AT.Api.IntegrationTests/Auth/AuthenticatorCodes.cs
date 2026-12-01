@@ -18,6 +18,10 @@ internal static class AuthenticatorCodes
 
     public static string CurrentCodeFor(string base32SharedKey) => CodeAt(base32SharedKey, CurrentTimestep());
 
+    public static string PreviousCodeFor(string base32SharedKey) => CodeAt(base32SharedKey, CurrentTimestep() - 1);
+
+    public static string NextCodeFor(string base32SharedKey) => CodeAt(base32SharedKey, CurrentTimestep() + 1);
+
     public static string WrongCodeFor(string base32SharedKey)
     {
         ulong now = CurrentTimestep();

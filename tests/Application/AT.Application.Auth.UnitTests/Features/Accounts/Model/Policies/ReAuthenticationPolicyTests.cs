@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
+using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
 using AppTemplate.Application.Core.Common.Results;
@@ -22,6 +23,7 @@ public sealed class ReAuthenticationPolicyTests
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly IReAuthenticationService _reAuthentication = Substitute.For<IReAuthenticationService>();
     private readonly ICurrentSession _currentSession = Substitute.For<ICurrentSession>();
+    private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
@@ -99,6 +101,19 @@ public sealed class ReAuthenticationPolicyTests
     }
 
     [Fact]
+    public async Task AnArmedAccount_LockedOutByItsCodes_IsRefusedWithAnErrorOfItsOwn_AndTheLockoutIsRecorded()
+    {
+        GivenTheProfile(hasPassword: true, twoFactorEnabled: true);
+        _reAuthentication.VerifyTwoFactorCodeAsync(_userId, _code, Arg.Any<CancellationToken>())
+            .Returns(ReAuthenticationStatus.LockedOut);
+
+        var result = await Policy().VerifyAsync(_userId, _password, _code, TestToken);
+
+        result.Error!.Code.ShouldBe("auth.account.lockedOut");
+        await _securityEventLog.Received(1).RecordAsync(SecurityEvent.AccountLockedOut(_userId));
+    }
+
+    [Fact]
     public async Task APasswordlessAccount_SignedInWithinTheWindow_IsReAuthenticatedWithoutAProof()
     {
         GivenTheProfile(hasPassword: false, twoFactorEnabled: false);
@@ -138,9 +153,10 @@ public sealed class ReAuthenticationPolicyTests
                 hasPassword));
 
         _reAuthentication.VerifyPasswordAsync(_userId, _password, Arg.Any<CancellationToken>()).Returns(true);
-        _reAuthentication.VerifyTwoFactorCodeAsync(_userId, _code, Arg.Any<CancellationToken>()).Returns(true);
+        _reAuthentication.VerifyTwoFactorCodeAsync(_userId, _code, Arg.Any<CancellationToken>())
+            .Returns(ReAuthenticationStatus.Verified);
     }
 
     private ReAuthenticationPolicy Policy() =>
-        new(_accounts, _reAuthentication, _currentSession, TheClock.Start());
+        new(_accounts, _reAuthentication, _securityEventLog, _currentSession, TheClock.Start());
 }
