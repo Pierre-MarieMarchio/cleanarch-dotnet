@@ -26,9 +26,9 @@ public class Result : IFailable<Result>
 
     public static Result Success() => new(true, null);
 
-    public static Result Failure(Error failure) => new(false, failure);
-
     public static Result<TValue> Success<TValue>(TValue value) => Result<TValue>.Success(value);
+
+    public static Result Failure(Error failure) => new(false, failure);
 
     public static Result<TValue> Failure<TValue>(Error error) => Result<TValue>.Failure(error);
 

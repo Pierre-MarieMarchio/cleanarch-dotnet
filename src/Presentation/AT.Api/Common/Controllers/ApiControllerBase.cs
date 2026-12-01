@@ -21,8 +21,6 @@ public abstract class ApiControllerBase : ControllerBase
         return result.IsSuccess ? Serialised(result.Value) : result.Error!.ToActionResult(HttpContext);
     }
 
-    private static OkObjectResult Serialised<TValue>(TValue value) => new(value) { DeclaredType = typeof(TValue) };
-
     protected ActionResult<TValue> OkOrProblem<TValue>(Result<Versioned<TValue>> result) where TValue : notnull
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -98,14 +96,6 @@ public abstract class ApiControllerBase : ControllerBase
         return Located(routeName, routeValues(result.Value.Value), result.Value.Value);
     }
 
-    private CreatedAtRouteResult Located<TValue>(string routeName, object routeValues, TValue value)
-    {
-        var created = CreatedAtRoute(routeName, routeValues, value);
-        created.DeclaredType = typeof(TValue);
-
-        return created;
-    }
-
     protected ActionResult? ReadPrecondition(out VersionPrecondition? precondition, out bool requiresExistence)
     {
         var ifMatch = IfMatchPrecondition.Read(Request);
@@ -142,4 +132,14 @@ public abstract class ApiControllerBase : ControllerBase
     private bool IfMatchIsRequired() =>
         HttpContext.RequestServices.GetRequiredService<IOptions<ConcurrencyOptions>>().Value.IfMatch
             == IfMatchRequirement.Required;
+
+    private static OkObjectResult Serialised<TValue>(TValue value) => new(value) { DeclaredType = typeof(TValue) };
+
+    private CreatedAtRouteResult Located<TValue>(string routeName, object routeValues, TValue value)
+    {
+        var created = CreatedAtRoute(routeName, routeValues, value);
+        created.DeclaredType = typeof(TValue);
+
+        return created;
+    }
 }
