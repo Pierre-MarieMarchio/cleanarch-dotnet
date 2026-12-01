@@ -1882,13 +1882,10 @@
             "tests/Integration/AT.Api.IntegrationTests/Auth/**",
             "tests/Integration/AT.Api.IntegrationTests/Security/AccountLockoutTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/AdministratorPolicyTests.cs",
-            "tests/Integration/AT.Api.IntegrationTests/Security/AuthenticationProblemDetailsTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/LoginUniformityTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/PasswordPolicyTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/RateLimitingTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/RefreshTokenTests.cs",
-            "tests/Integration/AT.Api.IntegrationTests/Security/RequestLogRedactionTests.cs",
-            "tests/Architecture/AT.Architecture.Tests/Rules/EmailTemplateCoverageTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/SecurityStampRotationTests.cs",
             "src/Presentation/AT.Api/Features/Reminders/Composition/AccountReminderRecipientDirectory.cs",
             "tests/Presentation/AT.Api.UnitTests/Features/Reminders/Composition/AccountReminderRecipientDirectoryTests.cs",
@@ -1898,6 +1895,12 @@
             "tests/EndToEnd/AT.EndToEnd.Tests/Mailbox.cs",
             "tests/EndToEnd/AT.EndToEnd.Tests/Poll.cs",
             "tests/EndToEnd/AT.EndToEnd.Tests/SessionTests.cs"
+          ]
+        },
+        {
+          "condition": "(!localAuth && !reminders)",
+          "exclude": [
+            "tests/Architecture/AT.Architecture.Tests/Rules/EmailTemplateCoverageTests.cs"
           ]
         },
         {
@@ -1956,6 +1959,7 @@
           "condition": "(publicApi)",
           "exclude": [
             "tests/Integration/AT.Api.IntegrationTests/Security/DefaultDenyAuthorizationTests.cs",
+            "tests/Integration/AT.Api.IntegrationTests/Security/AuthenticationProblemDetailsTests.cs",
             "src/Application/AT.Application.Core/Common/Events/UserAccountDeleted.cs",
             "src/Presentation/AT.Api/Common/OpenApi/OpenApiDiscriminatorTransformer.cs",
             "src/Presentation/AT.Api/Common/OpenApi/OpenApiSecurityTransformer.cs",
@@ -1991,15 +1995,11 @@
             "docs/features/todo-lists.md",
             "tests/Integration/AT.Api.IntegrationTests/TodoLists/**",
             "tests/Application/AT.Application.UnitTests/TestDoubles/ATodoList.cs",
-            "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Common/Saving/Auditing/AuditingSaveChangesInterceptorTests.cs",
-            "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Common/Saving/DomainEvents/DomainEventDispatchSaveChangesInterceptorTests.cs",
             "tests/Presentation/AT.Api.UnitTests/Composition/ContextScopedSavingTests.cs",
             "tests/Presentation/AT.Api.UnitTests/Composition/TodoListOwnerQueryTests.cs",
-            "tests/Integration/AT.Api.IntegrationTests/Caching/CacheHeaderTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Http/RequestBodySizeLimitTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Idempotency/IdempotencyTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Saving/ContextScopedSavingTests.cs",
-            "tests/Integration/AT.Api.IntegrationTests/Security/FrameworkProblemDetailsTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/OwnershipIsolationTests.cs"
           ]
         },

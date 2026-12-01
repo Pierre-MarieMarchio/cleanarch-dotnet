@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
-namespace AppTemplate.Infrastructure.Persistence.UnitTests.Common.Saving.DomainEvents;
+namespace AppTemplate.Infrastructure.Core.UnitTests.Common.Saving.DomainEvents;
 
 internal static class ASaveChangesEvent
 {

@@ -50,10 +50,10 @@ invariant globalization, so it chooses the text and nothing else.
 Adding a language is adding one template per mail, in the folders below; there is no list to
 update. An embedded `*.fr.html` needs `WithCulture="false"` in its `.csproj`, already set for these
 folders, or MSBuild compiles it into a satellite assembly.
-<!--#if (localAuth)-->
+<!--#if (localAuth || reminders)-->
 `EmailTemplateCoverageTests` refuses a language that one mail has and another lacks, and two
-languages of one mail sharing a subject. It reads the folders it names, and refuses a folder of
-mail templates under `src` that it does not name until the folder joins its list.
+languages of one mail sharing a subject. It finds the mails by walking `src` for
+`*EmailTemplate.*.html`, so a new mail or a new folder of mails is checked with no list to update.
 <!--#endif-->
 
 ## The mails

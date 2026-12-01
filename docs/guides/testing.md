@@ -358,6 +358,7 @@ restore it, and check the failure named what you meant.
 | A configuration test writes down the budget it asserts | the outbound HTTP policy tests |
 | A value read from outside the repository is anchored to the type name | configuration section names |
 | A presentation project grants its internals to its own unit tests only | one `InternalsVisibleTo` each |
+| A part removed takes its facts with it, never a test file whose other facts still hold | the fact that needs the part goes, the facts beside it stay |
 | <!--#if (localAuth)--> |
 | Anonymous routes are tested for sameness, not only refusal | `LoginUniformityTests` |
 | A credential change is proved by replaying the token in circulation | `SecurityStampRotationTests` |

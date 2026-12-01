@@ -11,10 +11,8 @@ public sealed class PackageBoundaryTests
     {
         var sdkProjects = ProjectReferenceGraph.SdkProjects.ToList();
 
-        if (sdkProjects.Count == 0)
-        {
-            Assert.Skip("No project under src/ declares IsSdkProject, so there is no SDK project to hold to this rule.");
-        }
+        sdkProjects.ShouldNotBeEmpty(
+            "No project under src/ declares IsSdkProject, while the core projects of every layer do, so this rule is reading the wrong tree.");
 
         var offences = OutwardReferences(sdkProjects, ProjectReferenceGraph.IsSdkProject, Describe);
 

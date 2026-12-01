@@ -1,14 +1,11 @@
-﻿using AppTemplate.Infrastructure.Core.Common.Contexts;
-using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
-using AppTemplate.Infrastructure.Persistence.Common.Contexts;
-using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Models;
+﻿using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Infrastructure.Persistence.UnitTests.Common.Saving.Auditing;
+namespace AppTemplate.Infrastructure.Core.UnitTests.Common.Saving.Auditing;
 
 public sealed class AuditingSaveChangesInterceptorTests
 {
@@ -19,8 +16,8 @@ public sealed class AuditingSaveChangesInterceptorTests
     [Fact]
     public void AnActorNamingNobody_StampsTheRowWithoutAUser()
     {
-        using var context = AContext();
-        var record = new TodoListRecord { Id = Guid.NewGuid(), OwnerId = _userId, Name = "Groceries" };
+        using var context = new ProbeContext();
+        var record = new ProbeRecord();
         context.Add(record);
 
         Save(context, new StubAuditActor(null));
@@ -32,8 +29,8 @@ public sealed class AuditingSaveChangesInterceptorTests
     [Fact]
     public void AnActorNamingAUser_StampsThatUser()
     {
-        using var context = AContext();
-        var record = new TodoListRecord { Id = Guid.NewGuid(), OwnerId = _userId, Name = "Groceries" };
+        using var context = new ProbeContext();
+        var record = new ProbeRecord();
         context.Add(record);
 
         Save(context, new StubAuditActor(_userId));
@@ -44,8 +41,8 @@ public sealed class AuditingSaveChangesInterceptorTests
     [Fact]
     public void AModifiedRow_TakesTheLastModifiedStampAndKeepsItsCreatedOne()
     {
-        using var context = AContext();
-        var record = new TodoListRecord { Id = Guid.NewGuid(), OwnerId = _userId, Name = "Groceries" };
+        using var context = new ProbeContext();
+        var record = new ProbeRecord();
         context.Attach(record);
         context.Entry(record).State = EntityState.Modified;
 
@@ -59,9 +56,9 @@ public sealed class AuditingSaveChangesInterceptorTests
     [Fact]
     public void TheInterceptor_ReadsTheActorExactlyOncePerSave_AndNothingElse()
     {
-        using var context = AContext();
-        context.Add(new TodoListRecord { Id = Guid.NewGuid(), OwnerId = _userId, Name = "Groceries" });
-        context.Add(new TodoListRecord { Id = Guid.NewGuid(), OwnerId = _userId, Name = "Hardware" });
+        using var context = new ProbeContext();
+        context.Add(new ProbeRecord());
+        context.Add(new ProbeRecord());
 
         var actor = new StubAuditActor(null);
 
@@ -70,17 +67,12 @@ public sealed class AuditingSaveChangesInterceptorTests
         actor.Reads.ShouldBe(1, "the stamp is one question per save, not one per row");
     }
 
-    private static void Save(AppDbContext context, IAuditActor actor)
+    private static void Save(DbContext context, IAuditActor actor)
     {
         var interceptor = new AuditingSaveChangesInterceptor(actor, new FakeTimeProvider(_now));
 
         interceptor.SavingChanges(new DbContextEventData(null!, null!, context), default);
     }
-
-    private static AppDbContext AContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseDatabase(DatabaseProvider.DesignTimeConnectionString)
-            .Options);
 
     private sealed class StubAuditActor(Guid? userId) : IAuditActor
     {

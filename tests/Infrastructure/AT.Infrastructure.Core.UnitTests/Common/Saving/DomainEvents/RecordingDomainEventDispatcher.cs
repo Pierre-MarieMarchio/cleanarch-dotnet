@@ -1,7 +1,7 @@
 ﻿using AppTemplate.Domain.Core.Common.Events;
 using AppTemplate.Infrastructure.Core.Common.Saving.DomainEvents;
 
-namespace AppTemplate.Infrastructure.Persistence.UnitTests.Common.Saving.DomainEvents;
+namespace AppTemplate.Infrastructure.Core.UnitTests.Common.Saving.DomainEvents;
 
 internal sealed class RecordingDomainEventDispatcher : IDomainEventDispatcher
 {

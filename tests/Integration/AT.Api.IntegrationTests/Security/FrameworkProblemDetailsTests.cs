@@ -12,13 +12,13 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
     [Fact]
     public async Task ABodyThatIsNotJson_IsAProblemDocumentWithACode()
     {
-        var (client, _, _) = await SignInAsync();
+        var client = CreateProbeClient();
 
         using var content = new StringContent("{ not json", Encoding.UTF8);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
         using var response = await client.PostAsync(
-            new Uri(TodoListsRoute, UriKind.Relative),
+            new Uri(ProbesController.Route, UriKind.Relative),
             content,
             TestToken);
 
@@ -29,10 +29,10 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
     [Fact]
     public async Task ARouteSegmentFailingItsConstraint_IsAProblemDocumentWithACode()
     {
-        var (client, _, _) = await SignInAsync();
+        var client = await AProbeClientPastTheFallbackPolicyAsync();
 
         using var response = await client.GetAsync(
-            new Uri($"{TodoListsRoute}/not-a-guid", UriKind.Relative),
+            new Uri($"{ProbesController.Route}/not-a-guid", UriKind.Relative),
             TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -42,11 +42,11 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
     [Fact]
     public async Task AVerbNoActionAccepts_IsAProblemDocumentWithACode()
     {
-        var (client, _, _) = await SignInAsync();
+        var client = await AProbeClientPastTheFallbackPolicyAsync();
 
         using var request = new HttpRequestMessage(
             HttpMethod.Patch,
-            new Uri(TodoListsRoute, UriKind.Relative));
+            new Uri(ProbesController.Route, UriKind.Relative));
 
         using var response = await client.SendAsync(request, TestToken);
 
@@ -57,13 +57,13 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
     [Fact]
     public async Task AMediaTypeNothingReads_IsAProblemDocumentWithACode()
     {
-        var (client, _, _) = await SignInAsync();
+        var client = CreateProbeClient();
 
-        using var content = new StringContent("name=Groceries", Encoding.UTF8);
+        using var content = new StringContent("title=Probe", Encoding.UTF8);
         content.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
 
         using var response = await client.PostAsync(
-            new Uri(TodoListsRoute, UriKind.Relative),
+            new Uri(ProbesController.Route, UriKind.Relative),
             content,
             TestToken);
 
@@ -74,18 +74,32 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
     [Fact]
     public async Task AnErrorTheApplicationAuthored_KeepsItsOwnCode()
     {
-        var (client, _, _) = await SignInAsync();
+        var client = CreateProbeClient();
 
         using var response = await client.GetAsync(
-            new Uri($"{TodoListsRoute}/{Guid.NewGuid()}", UriKind.Relative),
+            new Uri($"{ProbesController.Route}/{Guid.NewGuid()}", UriKind.Relative),
             TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         var problem = await ApiJson.ReadProblemAsync(response, TestToken);
 
-        problem.Code.ShouldBe("todoList.notFound", problem.Body);
+        problem.Code.ShouldBe(ProbesController.NotFoundCode, problem.Body);
     }
+
+    /*#if (publicApi)
+    private Task<HttpClient> AProbeClientPastTheFallbackPolicyAsync() => Task.FromResult(CreateProbeClient());
+    #else*/
+    private async Task<HttpClient> AProbeClientPastTheFallbackPolicyAsync()
+    {
+        var client = CreateProbeClient();
+        var (_, _, session) = await SignInAsync();
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Tokens.AccessToken);
+
+        return client;
+    }
+    /*#endif*/
 
     private static async Task AssertCarriesACodeAsync(HttpResponseMessage response)
     {

@@ -1,18 +1,12 @@
 ﻿using AppTemplate.Domain.Core.Common.Events;
-using AppTemplate.Domain.Features.TodoLists.Model.Entities;
-using AppTemplate.Domain.Features.TodoLists.Model.Events;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Core.Common.Saving.DomainEvents;
-using AppTemplate.Infrastructure.Persistence.Common.Contexts;
-using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Mapping;
-using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Tracking;
-using AppTemplate.Infrastructure.Persistence.UnitTests.Features.TodoLists;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Infrastructure.Persistence.UnitTests.Common.Saving.DomainEvents;
+namespace AppTemplate.Infrastructure.Core.UnitTests.Common.Saving.DomainEvents;
 
 public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
 {
@@ -20,13 +14,10 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
 
     private static readonly DateTimeOffset _now = new(2026, 6, 7, 8, 9, 10, TimeSpan.Zero);
 
-    private readonly TodoListMapper _mapper = new();
-    private readonly TodoListTracker _tracker;
+    private readonly ProbeTracker _tracker = new();
     private readonly RecordingLogger<DomainEventDispatchSaveChangesInterceptor> _logger = new();
 
-    private readonly AppDbContext _context = AnAppDbContext();
-
-    public DomainEventDispatchSaveChangesInterceptorTests() => _tracker = new TodoListTracker(_mapper);
+    private readonly ProbeContext _context = new();
 
     public void Dispose() => _context.Dispose();
 
@@ -36,11 +27,11 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
         var dispatcher = new RecordingDomainEventDispatcher();
         var interceptor = AnInterceptor(dispatcher);
 
-        Track(ANewList("Groceries"));
+        Track(Probe.Create(_now));
 
         await SaveSucceedsAsync(interceptor);
 
-        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<TodoListCreatedDomainEvent>();
+        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<ProbeCreated>();
 
         await SaveSucceedsAsync(interceptor);
 
@@ -53,7 +44,7 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
         var dispatcher = new RecordingDomainEventDispatcher();
         var interceptor = AnInterceptor(dispatcher);
 
-        Track(ANewList("Groceries"));
+        Track(Probe.Create(_now));
 
         await SaveFailsAsync(interceptor);
 
@@ -61,7 +52,7 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
 
         await SaveSucceedsAsync(interceptor);
 
-        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<TodoListCreatedDomainEvent>();
+        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<ProbeCreated>();
 
         await SaveSucceedsAsync(interceptor);
 
@@ -76,7 +67,7 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
         var dispatcher = new RecordingDomainEventDispatcher();
         var interceptor = AnInterceptor(dispatcher);
 
-        Track(ANewList("Groceries"));
+        Track(Probe.Create(_now));
 
         var refusal = Should.Throw<InvalidOperationException>(
             () => interceptor.SavingChanges(ASaveChangesEvent.Saving(_context), default));
@@ -86,7 +77,7 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
 
         await SaveSucceedsAsync(interceptor);
 
-        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<TodoListCreatedDomainEvent>();
+        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<ProbeCreated>();
     }
 
     [Fact]
@@ -94,19 +85,18 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
     {
         var failure = new InvalidOperationException("the consumer could not reach the mail relay");
         var dispatcher = new RecordingDomainEventDispatcher(
-            domainEvent => domainEvent is TodoListCreatedDomainEvent ? failure : null);
+            domainEvent => domainEvent is ProbeCreated ? failure : null);
         var interceptor = AnInterceptor(dispatcher);
 
-        var aggregate = ANewList("Groceries");
-        var itemId = aggregate.AddItem("Buy milk", description: null);
-        aggregate.CompleteItem(itemId, _now);
-        Track(aggregate);
+        var probe = Probe.Create(_now);
+        probe.Touch(_now);
+        Track(probe);
 
         int rowsAffected = await SaveSucceedsAsync(interceptor, rowsAffected: 7);
 
         rowsAffected.ShouldBe(7, "a publish failure is not a commit failure");
 
-        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<TodoItemCompletedDomainEvent>();
+        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<ProbeTouched>();
     }
 
     [Fact]
@@ -115,14 +105,14 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
         var failure = new InvalidOperationException("the consumer could not reach the mail relay");
         var interceptor = AnInterceptor(new RecordingDomainEventDispatcher(_ => failure));
 
-        Track(ANewList("Groceries"));
+        Track(Probe.Create(_now));
 
         await SaveSucceedsAsync(interceptor);
 
         var reported = _logger.Entries.ShouldHaveSingleItem();
         reported.Level.ShouldBe(LogLevel.Error);
         reported.Exception.ShouldBeSameAs(failure);
-        reported.Message.ShouldContain(nameof(TodoListCreatedDomainEvent));
+        reported.Message.ShouldContain(nameof(ProbeCreated));
     }
 
     [Fact]
@@ -136,7 +126,7 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
             return new InvalidOperationException("still failing");
         }));
 
-        Track(ANewList("Groceries"));
+        Track(Probe.Create(_now));
 
         await SaveSucceedsAsync(interceptor);
         await SaveSucceedsAsync(interceptor);
@@ -150,18 +140,18 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
         var dispatcher = new RecordingDomainEventDispatcher();
         var interceptor = AnInterceptor(dispatcher);
 
-        Track(ANewList("Groceries"));
+        Track(Probe.Create(_now));
 
-        await using (var other = AnAppDbContext())
+        await using (var other = new ProbeContext())
         {
             await SaveSucceedsAsync(interceptor, other);
         }
 
-        dispatcher.Dispatched.ShouldBeEmpty("that commit did not write the list");
+        dispatcher.Dispatched.ShouldBeEmpty("that commit did not write the probe");
 
         await SaveSucceedsAsync(interceptor);
 
-        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<TodoListCreatedDomainEvent>();
+        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<ProbeCreated>();
     }
 
     [Fact]
@@ -170,7 +160,7 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
         var dispatcher = new RecordingDomainEventDispatcher();
         var interceptor = AnInterceptor(dispatcher);
 
-        Track(ANewList("Groceries"));
+        Track(Probe.Create(_now));
 
         await using (var unrelated = new UnrelatedContext(
             new DbContextOptionsBuilder<UnrelatedContext>().UseDatabase(_neverOpened).Options))
@@ -191,14 +181,14 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
         var dispatcher = new RecordingDomainEventDispatcher();
         var interceptor = AnInterceptor(dispatcher);
 
-        Track(ANewList("Groceries"));
+        Track(Probe.Create(_now));
 
         await interceptor.SavingChangesAsync(
             ASaveChangesEvent.Saving(_context),
             default,
             TestContext.Current.CancellationToken);
 
-        await using (var other = AnAppDbContext())
+        await using (var other = new ProbeContext())
         {
             await interceptor.SaveChangesFailedAsync(
                 ASaveChangesEvent.Failed(other, new InvalidOperationException("the claim lost its race")),
@@ -210,7 +200,7 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
             1,
             TestContext.Current.CancellationToken);
 
-        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<TodoListCreatedDomainEvent>();
+        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<ProbeCreated>();
     }
 
     private DomainEventDispatchSaveChangesInterceptor AnInterceptor(IDomainEventDispatcher dispatcher) =>
@@ -248,19 +238,13 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
             TestContext.Current.CancellationToken);
     }
 
-    private static TodoList ANewList(string name) =>
-        TodoList.Create(ATodoListAggregate.OwnerId, name, _now);
-
-    private void Track(TodoList aggregate)
+    private void Track(Probe probe)
     {
-        var record = _mapper.ToNewRecord(aggregate);
+        var record = new ProbeRecord { Id = probe.Id };
 
         _context.Add(record);
-        _tracker.Track(aggregate, record);
+        _tracker.Track(probe, record);
     }
-
-    private static AppDbContext AnAppDbContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseDatabase(_neverOpened).Options);
 
     private sealed class UnrelatedContext(DbContextOptions<UnrelatedContext> options) : DbContext(options);
 }

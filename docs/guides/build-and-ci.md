@@ -111,12 +111,12 @@ the first off itself: Sonar reports its findings as warnings for its quality gat
 targets file is read after the scanner's own, which define `SonarQubeTempPath`. A diagnostic is
 silenced only by a row of the table below, whatever the form: a `#pragma warning disable`, a
 `[SuppressMessage]`, a `#nullable disable`, a `<NoWarn>` or a `<WarningsNotAsErrors>`, a severity
-lowered to `none`, `silent` or `suggestion`, a `generated_code` section, a test's `Skip`, or a build
-told not to fail on its warnings. Anything else is fixed in the code. A diagnostic wrong for one file
-gets a section of `.editorconfig` naming that file, and its row here. `SilencedDiagnosticTests` finds
-each one in the tree and fails on one without its row, on a row that silences nothing, and on a
-section that names a file the tree does not hold. Inside a `generated_code` section, the code is the
-tool's and keeps the directives the tool writes.
+lowered to `none`, `silent` or `suggestion`, a `generated_code` section, a test's `Skip` or its
+`Assert.Skip`, or a build told not to fail on its warnings. Anything else is fixed in the code. A
+diagnostic wrong for one file gets a section of `.editorconfig` naming that file, and its row here.
+`SilencedDiagnosticTests` finds each one in the tree and fails on one without its row, on a row that
+silences nothing, and on a section that names a file the tree does not hold. Inside a
+`generated_code` section, the code is the tool's and keeps the directives the tool writes.
 
 | Diagnostic | Where | Why |
 |---|---|---|

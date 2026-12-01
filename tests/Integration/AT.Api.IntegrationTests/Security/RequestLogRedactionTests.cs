@@ -1,7 +1,11 @@
 ﻿using System.Net;
+//#if (localAuth)
 using System.Net.Http.Json;
+//#endif
 using System.Text.Json;
+//#if (localAuth)
 using AppTemplate.Api.Features.Auth.Contracts.Requests;
+//#endif
 using AppTemplate.Api.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
@@ -10,6 +14,11 @@ namespace AppTemplate.Api.IntegrationTests.Security;
 
 public sealed class RequestLogRedactionTests(ApiFixture fixture) : IntegrationTestBase(fixture)
 {
+    private const string _unservedRoute = "/api/v1/no-endpoint-serves-this";
+
+    private const string _credential = "redaction-probe-credential";
+    //#if (localAuth)
+
     [Fact]
     public async Task TheAuthenticationFlow_WritesNoCredentialToAnyLog()
     {
@@ -50,19 +59,21 @@ public sealed class RequestLogRedactionTests(ApiFixture fixture) : IntegrationTe
                 .ShouldBeEmpty($"A log entry carries the secret '{Abbreviate(secret)}'.");
         }
     }
+    //#endif
 
     [Fact]
     public async Task NoLogEntry_NamesTheAuthorizationHeaderOrACookie()
     {
-        var (client, _, _) = await SignInAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Get, _unservedRoute);
+        request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {_credential}");
+        request.Headers.TryAddWithoutValidation("Cookie", $"session={_credential}");
 
-        using var response = await client.GetAsync(new Uri(ProtectedRoute, UriKind.Relative), TestToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var response = await CreateClient().SendAsync(request, TestToken);
 
         var written = Fixture.Logs.Snapshot();
         written.ShouldNotBeEmpty();
 
-        foreach (string name in new[] { "Authorization", "Cookie", "Set-Cookie" })
+        foreach (string name in new[] { "Authorization", "Cookie", "Set-Cookie", _credential })
         {
             written.Where(record => record.Message.Contains(name, StringComparison.OrdinalIgnoreCase))
                 .ShouldBeEmpty($"A log entry mentions '{name}'.");
@@ -74,8 +85,8 @@ public sealed class RequestLogRedactionTests(ApiFixture fixture) : IntegrationTe
     {
         var client = CreateClient();
 
-        using var response = await client.GetAsync(new Uri(ProtectedRoute, UriKind.Relative), TestToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        using var response = await client.GetAsync(new Uri(_unservedRoute, UriKind.Relative), TestToken);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestToken));
 
@@ -101,7 +112,9 @@ public sealed class RequestLogRedactionTests(ApiFixture fixture) : IntegrationTe
             .Where(record => record.Message.Contains("/health", StringComparison.Ordinal))
             .ShouldBeEmpty();
     }
+    //#if (localAuth)
 
     private static string Abbreviate(string secret) =>
         secret.Length <= 8 ? secret : $"{secret[..4]}…{secret[^4..]}";
+    //#endif
 }

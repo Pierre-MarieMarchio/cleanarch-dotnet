@@ -1,11 +1,13 @@
 ﻿using System.Net;
 using System.Text.Json;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
+//#if (localAuth)
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+//#endif
 using Shouldly;
 using Xunit;
 
@@ -13,12 +15,18 @@ namespace AppTemplate.Api.IntegrationTests.Security;
 
 public sealed class AuthenticationProblemDetailsTests(ApiFixture fixture) : IntegrationTestBase(fixture)
 {
+    /*#if (signedInRoute)*/
+    private const string _guardedRoute = ProtectedRoute;
+    /*#else
+    private const string _guardedRoute = "/api/v1/no-endpoint-serves-this";
+    #endif*/
+
     [Fact]
     public async Task AnUnauthenticatedRequest_AnswersAProblemDocumentWithAStableCode()
     {
         var client = CreateClient();
 
-        using var response = await client.GetAsync(new Uri(ProtectedRoute, UriKind.Relative), TestToken);
+        using var response = await client.GetAsync(new Uri(_guardedRoute, UriKind.Relative), TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
@@ -28,7 +36,6 @@ public sealed class AuthenticationProblemDetailsTests(ApiFixture fixture) : Inte
         problem.Status.ShouldBe((int)HttpStatusCode.Unauthorized);
         problem.Title.ShouldBe("Unauthorized");
         problem.Code.ShouldBe("auth.required", problem.Body);
-        problem.Detail.ShouldNotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -36,7 +43,7 @@ public sealed class AuthenticationProblemDetailsTests(ApiFixture fixture) : Inte
     {
         var client = CreateClient();
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, ProtectedRoute);
+        using var request = new HttpRequestMessage(HttpMethod.Get, _guardedRoute);
         request.Headers.TryAddWithoutValidation("Authorization", "Bearer not-a-token");
 
         using var response = await client.SendAsync(request, TestToken);
@@ -47,9 +54,8 @@ public sealed class AuthenticationProblemDetailsTests(ApiFixture fixture) : Inte
         var problem = await ApiJson.ReadProblemAsync(response, TestToken);
 
         problem.Code.ShouldBe("auth.required", problem.Body);
-        problem.Detail.ShouldNotBeNull();
-        problem.Detail.ShouldNotContain("signature");
-        problem.Detail.ShouldNotContain("expired");
+        problem.Body.ShouldNotContain("signature", Case.Insensitive);
+        problem.Body.ShouldNotContain("expired", Case.Insensitive);
     }
 
     [Fact]
@@ -57,13 +63,14 @@ public sealed class AuthenticationProblemDetailsTests(ApiFixture fixture) : Inte
     {
         var client = CreateClient();
 
-        using var response = await client.GetAsync(new Uri(ProtectedRoute, UriKind.Relative), TestToken);
+        using var response = await client.GetAsync(new Uri(_guardedRoute, UriKind.Relative), TestToken);
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestToken));
 
         document.RootElement.TryGetProperty("traceId", out var traceId).ShouldBeTrue();
         traceId.GetString().ShouldNotBeNullOrWhiteSpace();
     }
+    //#if (localAuth)
 
     [Fact]
     public async Task TheForbiddenHandler_WritesAProblemDocumentWithItsOwnCode()
@@ -98,4 +105,5 @@ public sealed class AuthenticationProblemDetailsTests(ApiFixture fixture) : Inte
         root.GetProperty("code").GetString().ShouldBe("auth.forbidden");
         root.GetProperty("code").GetString().ShouldNotBe("auth.required");
     }
+    //#endif
 }

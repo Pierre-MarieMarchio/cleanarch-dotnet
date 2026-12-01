@@ -115,12 +115,13 @@ Two facts decide the subdirectory shape:
    mv services/api/.gitlab-ci.yml .gitlab-ci.yml
    ```
 
-   If the host has a `.gitlab-ci.yml` of its own, the last line moves this one to `.gitlab/ci/api.yml`
-   instead, and the host's includes it; its `local:` includes keep their paths:
+   If the host has a `.gitlab-ci.yml` of its own, the last line moves this one to
+   `.gitlab/ci/<project>.yml` instead, and the host's includes it; its `local:` includes keep their
+   paths:
 
    ```yaml
    include:
-     - local: .gitlab/ci/api.yml
+     - local: .gitlab/ci/<project>.yml
    ```
 
    A project runs one pipeline, so the host's then holds `stages:`, `workflow:` and GitLab's SAST and
