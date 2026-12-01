@@ -13,11 +13,14 @@ internal static class EmailTransports
 
     public const string Postmark = "Postmark";
 
+    public const string None = "None";
+
     private static readonly Dictionary<string, Action<IServiceCollection, IConfiguration>> _registrations =
         new(StringComparer.OrdinalIgnoreCase)
         {
             [Smtp] = AddSmtp,
             [Postmark] = AddPostmark,
+            [None] = AddNone,
         };
 
     public static void Add(IServiceCollection services, IConfiguration configuration)
@@ -43,6 +46,8 @@ internal static class EmailTransports
 
     private static void AddSmtp(IServiceCollection services, IConfiguration configuration)
     {
+        RequireASender(services);
+
         services.AddOptions<EmailSmtpOptions>()
             .Bind(configuration.GetSection(EmailSmtpOptions.SectionName))
             .ValidateOnStart();
@@ -53,6 +58,8 @@ internal static class EmailTransports
 
     private static void AddPostmark(IServiceCollection services, IConfiguration configuration)
     {
+        RequireASender(services);
+
         services.AddOptions<EmailPostmarkOptions>()
             .Bind(configuration.GetSection(EmailPostmarkOptions.SectionName))
             .ValidateOnStart();
@@ -64,6 +71,12 @@ internal static class EmailTransports
                 client.BaseAddress = SendEndpoint(
                     serviceProvider.GetRequiredService<IOptions<EmailPostmarkOptions>>().Value));
     }
+
+    private static void AddNone(IServiceCollection services, IConfiguration configuration) =>
+        services.AddSingleton<IEmailSender, NoTransportEmailSender>();
+
+    private static void RequireASender(IServiceCollection services) =>
+        services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();
 
     private static Uri SendEndpoint(EmailPostmarkOptions options) =>
         new(options.ApiBaseUrl.EndsWith('/') ? options.ApiBaseUrl : options.ApiBaseUrl + "/");

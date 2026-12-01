@@ -7,7 +7,6 @@ using AppTemplate.Infrastructure.Email.Features.Reminders;
 //#endif
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Email;
 
@@ -25,7 +24,6 @@ public static class EmailModule
         services.AddOptions<EmailOptions>()
             .Bind(configuration.GetSection(EmailOptions.SectionName))
             .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();
 
         EmailTransports.Add(services, configuration);
         //#if (reminders)

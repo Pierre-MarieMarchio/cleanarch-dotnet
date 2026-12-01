@@ -54,7 +54,7 @@ public sealed class EmailModuleTests
 
         refusal.Message.ShouldBe(
             $"'Email:Transport' is '{transport}', which names no transport this module implements. " +
-            "Use one of: 'Smtp', 'Postmark'.");
+            "Use one of: 'Smtp', 'Postmark', 'None'.");
     }
 
     [Theory]
@@ -67,6 +67,25 @@ public sealed class EmailModuleTests
         settings[retired] = string.Empty;
 
         Should.Throw<InvalidOperationException>(() => Compose(settings)).Message.ShouldContain(named);
+    }
+
+    [Fact]
+    public void AddEmailModule_StartsOnTheNoneTransportWithNeitherRelayNorSender()
+    {
+        var provider = Compose(new(StringComparer.Ordinal) { ["Email:Transport"] = EmailTransports.None });
+
+        Should.NotThrow(() => provider.GetRequiredService<IStartupValidator>().Validate());
+        SenderIn(provider).ShouldBeOfType<NoTransportEmailSender>();
+    }
+
+    [Fact]
+    public void AddEmailModule_RefusesToStartOnTheSmtpTransportWithNoRelay()
+    {
+        var settings = SmtpSettings();
+        settings.Remove("Email:Smtp:Host");
+
+        Should.Throw<OptionsValidationException>(() => Compose(settings).GetRequiredService<IStartupValidator>().Validate())
+            .Message.ShouldBe("'Email:Smtp:Host' is required.");
     }
 
     [Fact]

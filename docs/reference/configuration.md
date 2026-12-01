@@ -331,6 +331,7 @@ in `.env`. The API never reads it.
 |---|---|---|
 | `Smtp` (default) | MailKit over SMTP | `Email:Smtp` |
 | `Postmark` | Postmark's HTTP API | `Email:Postmark` |
+| `None` | none: start-up asks for no relay and no sender, and the first mail sent throws, naming `Email:Transport` | nothing |
 | any other | none: start-up stops, naming the transports there are | |
 
 ### `Email`
@@ -339,7 +340,7 @@ What every transport reads.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `FromAddress` | string | `""` | **Required.** A mailbox address. |
+| `FromAddress` | string | `""` | **Required** unless `Email:Transport` is `None`. A mailbox address. |
 | `FromName` | string | `""` | |
 
 ### `Email:Smtp`
