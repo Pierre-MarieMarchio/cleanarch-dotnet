@@ -22,7 +22,9 @@ chosen by `Email:Transport` at start-up:
 Pick `Postmark` where the host blocks outbound SMTP, as most do. `Email:FromAddress` and
 `Email:FromName` apply to both. An unknown transport stops start-up. SMTP refuses, against any
 host other than loopback, a mode that could send in clear, unless `Email:AllowInsecureTransport`
-says so explicitly.
+says so explicitly. Each SMTP operation (connecting, authenticating, sending) gets ten seconds, not
+MailKit's default two minutes, so a stalled relay fails the send instead of holding whoever waits
+for it; `MailKitEmailSenderTests` holds the bound.
 
 There is one transport and no fallback, and a failed send is not retried: sending is a `POST`, and
 the outbound policy retries safe verbs only.

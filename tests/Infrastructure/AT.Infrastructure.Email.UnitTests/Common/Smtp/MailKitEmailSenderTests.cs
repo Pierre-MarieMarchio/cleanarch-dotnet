@@ -49,6 +49,14 @@ public sealed class MailKitEmailSenderTests
                 TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public void AStalledRelay_HoldsEachOperationTenSecondsAtMost()
+    {
+        using var client = MailKitEmailSender.NewClient();
+
+        client.Timeout.ShouldBe(10_000);
+    }
+
     private static MailKitEmailSender SenderWith(EmailOptions settings) =>
         new(new OptionsWrapper<EmailOptions>(settings));
 

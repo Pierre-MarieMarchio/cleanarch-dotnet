@@ -8,6 +8,8 @@ namespace AppTemplate.Infrastructure.Email.Common.Smtp;
 
 internal sealed class MailKitEmailSender(IOptions<EmailOptions> options) : IEmailSender
 {
+    internal static readonly TimeSpan RelayTimeout = TimeSpan.FromSeconds(10);
+
     public async Task SendAsync(
         string recipient,
         string subject,
@@ -22,7 +24,7 @@ internal sealed class MailKitEmailSender(IOptions<EmailOptions> options) : IEmai
         message.Subject = subject;
         message.Body = new BodyBuilder { HtmlBody = htmlBody }.ToMessageBody();
 
-        using var client = new SmtpClient();
+        using var client = NewClient();
         await client.ConnectAsync(settings.Host, settings.Port, settings.Security, cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(settings.UserName))
@@ -33,4 +35,6 @@ internal sealed class MailKitEmailSender(IOptions<EmailOptions> options) : IEmai
         await client.SendAsync(new SendRequest(message), cancellationToken);
         await client.DisconnectAsync(quit: true, cancellationToken);
     }
+
+    internal static SmtpClient NewClient() => new() { Timeout = (int)RelayTimeout.TotalMilliseconds };
 }
