@@ -329,30 +329,44 @@ in `.env`. The API never reads it.
 
 | Value | Adapter | Reads |
 |---|---|---|
-| `Smtp` (default) | MailKit over SMTP | the SMTP keys of `Email` |
-| `Postmark` | Postmark's HTTP API | `Postmark` |
-| any other | none: start-up stops | |
+| `Smtp` (default) | MailKit over SMTP | `Email:Smtp` |
+| `Postmark` | Postmark's HTTP API | `Email:Postmark` |
+| any other | none: start-up stops, naming the transports there are | |
 
 ### `Email`
 
+What every transport reads.
+
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `Host` | string | `""` | **Required for `Smtp`.** |
+| `FromAddress` | string | `""` | **Required.** A mailbox address. |
+| `FromName` | string | `""` | |
+
+### `Email:Smtp`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `Host` | string | `""` | **Required** when `Email:Transport` is `Smtp`. |
 | `Port` | int | `587` | 1–65535. |
 | `Security` | enum | `StartTls` | `None`, `Auto`, `SslOnConnect`, `StartTls`, `StartTlsWhenAvailable`. Against a host other than loopback, `None`, `Auto` and `StartTlsWhenAvailable` need `AllowInsecureTransport`. |
 | `AllowInsecureTransport` | bool | `false` | Explicit opt-in to an unencrypted relay, such as Mailpit under Compose; `true` is refused outside Development. |
 | `UserName` | string | `null` | |
 | `Password` | string | `null` | Secret. |
-| `FromAddress` | string | `""` | **Required.** A mailbox address. |
-| `FromName` | string | `""` | |
 
-### `Postmark`
+### `Email:Postmark`
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `ServerToken` | string | `""` | **Secret.** Read when `Email:Transport` is `Postmark`. |
 | `ApiBaseUrl` | string | `https://api.postmarkapp.com/` | Absolute; plain `http` only against loopback. |
 | `MessageStream` | string | `outbound` | Not blank. |
+
+### Renamed mail keys
+
+A host that sets one of the old mail keys
+[upgrading](../guides/upgrading.md#a-project-that-sets-the-old-mail-keys) lists, in a file or in
+the environment, stops at start-up and names the key that replaces it, rather than reading nothing
+and sending nowhere.
 
 ### `Localization`
 

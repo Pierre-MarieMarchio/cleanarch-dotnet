@@ -322,12 +322,12 @@ internal sealed partial class LocalStack
         var smtp = _mailCatcher.GetEndpoint("smtp");
 
         project
-            .WithEnvironment("Email__Host", $"{smtp.Property(EndpointProperty.Host)}")
-            .WithEnvironment("Email__Port", $"{smtp.Property(EndpointProperty.Port)}")
-            .WithEnvironment("Email__Security", "None")
-            .WithEnvironment("Email__AllowInsecureTransport", "true")
-            .WithEnvironment("Email__UserName", string.Empty)
-            .WithEnvironment("Email__Password", _emailPassword)
+            .WithEnvironment("Email__Smtp__Host", $"{smtp.Property(EndpointProperty.Host)}")
+            .WithEnvironment("Email__Smtp__Port", $"{smtp.Property(EndpointProperty.Port)}")
+            .WithEnvironment("Email__Smtp__Security", "None")
+            .WithEnvironment("Email__Smtp__AllowInsecureTransport", "true")
+            .WithEnvironment("Email__Smtp__UserName", string.Empty)
+            .WithEnvironment("Email__Smtp__Password", _emailPassword)
             .WithEnvironment("Email__FromAddress", "no-reply@localhost")
             .WithEnvironment("Email__FromName", "AppTemplate (dev)");
         //#if (api)

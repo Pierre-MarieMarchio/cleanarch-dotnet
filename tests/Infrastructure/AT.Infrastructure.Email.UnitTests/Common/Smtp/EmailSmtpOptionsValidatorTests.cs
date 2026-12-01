@@ -7,7 +7,7 @@ using Xunit;
 
 namespace AppTemplate.Infrastructure.Email.UnitTests.Common.Smtp;
 
-public sealed class EmailOptionsValidatorTests
+public sealed class EmailSmtpOptionsValidatorTests
 {
     private static readonly SecureSocketOptions[] _downgradableModes =
     [
@@ -16,7 +16,7 @@ public sealed class EmailOptionsValidatorTests
         SecureSocketOptions.StartTlsWhenAvailable,
     ];
 
-    private static readonly EmailOptionsValidator _validator = new(TheEnvironment.Development);
+    private static readonly EmailSmtpOptionsValidator _validator = new(TheEnvironment.Development);
 
     public static TheoryData<SecureSocketOptions> DowngradableModes => [.. _downgradableModes];
 
@@ -88,10 +88,10 @@ public sealed class EmailOptionsValidatorTests
         options.Security = SecureSocketOptions.None;
         options.AllowInsecureTransport = true;
 
-        var result = new EmailOptionsValidator(TheEnvironment.Production).Validate(name: null, options);
+        var result = new EmailSmtpOptionsValidator(TheEnvironment.Production).Validate(name: null, options);
 
         result.Failed.ShouldBeTrue();
-        result.FailureMessage.ShouldContain($"'{EmailOptions.SectionName}:AllowInsecureTransport'");
+        result.FailureMessage.ShouldContain($"'{EmailSmtpOptions.SectionName}:AllowInsecureTransport'");
         result.FailureMessage.ShouldContain($"'{Environments.Production}'");
     }
 
@@ -153,127 +153,33 @@ public sealed class EmailOptionsValidatorTests
         failures.ShouldContain(failure => failure.Contains("plaintext", StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void Validate_RejectsABlankFromAddress(string fromAddress)
-    {
-        var options = Valid();
-        options.FromAddress = fromAddress;
-
-        RejectionMessageFor(options).ShouldContain("required");
-    }
-
-    [Theory]
-    [InlineData("no-reply@")]
-    [InlineData("@example.invalid")]
-    [InlineData("no-reply@one@two.invalid")]
-    [InlineData("no reply@example.invalid")]
-    public void Validate_RejectsAFromAddressThatIsNotAnAddress(string fromAddress)
-    {
-        var options = Valid();
-        options.FromAddress = fromAddress;
-
-        RejectionMessageFor(options).ShouldContain("not a valid email address");
-    }
-
-    [Fact]
-    public void Validate_AcceptsAFromAddressWithNoDomainBecauseTheParserReadsItAsAMailbox()
-    {
-        var options = Valid();
-        options.FromAddress = "no-reply";
-
-        _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
-    }
-
     [Fact]
     public void Validate_ReportsEveryFailureFromASinglePass()
     {
-        var options = new EmailOptions
+        var options = new EmailSmtpOptions
         {
             Host = "   ",
             Port = 0,
-            FromAddress = "@example.invalid",
             Security = SecureSocketOptions.None,
         };
 
         var failures = RejectionsFor(options);
 
-        failures.Count.ShouldBe(4);
+        failures.Count.ShouldBe(3);
         failures.ShouldContain(failure => failure.Contains("Host", StringComparison.Ordinal));
         failures.ShouldContain(failure => failure.Contains("Port", StringComparison.Ordinal));
-        failures.ShouldContain(failure => failure.Contains("FromAddress", StringComparison.Ordinal));
         failures.ShouldContain(failure => failure.Contains("plaintext", StringComparison.Ordinal));
     }
 
     [Fact]
     public void Validate_NamesTheConfigurationSectionInEveryFailure()
     {
-        var options = new EmailOptions { Host = "", Port = 0, FromAddress = "" };
+        var options = new EmailSmtpOptions { Host = "", Port = 0 };
 
-        RejectionsFor(options).ShouldAllBe(failure => failure.Contains("Email:", StringComparison.Ordinal));
+        RejectionsFor(options).ShouldAllBe(failure => failure.Contains("Email:Smtp:", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Validate_AsksForNoRelayWhenTheTransportIsNotSmtp()
-    {
-        var options = new EmailOptions
-        {
-            Transport = EmailOptions.PostmarkTransport,
-            FromAddress = "no-reply@example.invalid",
-            FromName = "AppTemplate",
-        };
-
-        _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Validate_StillRequiresAFromAddressWhenTheTransportIsNotSmtp()
-    {
-        var options = new EmailOptions { Transport = EmailOptions.PostmarkTransport, FromAddress = "" };
-
-        RejectionMessageFor(options).ShouldContain("FromAddress");
-    }
-
-    [Theory]
-    [InlineData("smtp")]
-    [InlineData("SMTP")]
-    public void Validate_RecognisesTheSmtpTransportWhateverItsCasing(string transport)
-    {
-        var options = Valid();
-        options.Transport = transport;
-        options.Host = "";
-
-        RejectionMessageFor(options).ShouldContain("Host");
-    }
-
-    [Theory]
-    [InlineData("Postmrak")]
-    [InlineData("SendGrid")]
-    [InlineData("")]
-    public void Validate_RejectsATransportItDoesNotRecognise(string transport)
-    {
-        var options = Valid();
-        options.Transport = transport;
-
-        string message = RejectionMessageFor(options);
-
-        message.ShouldContain("Transport");
-        message.ShouldContain(EmailOptions.SmtpTransport);
-        message.ShouldContain(EmailOptions.PostmarkTransport);
-    }
-
-    [Fact]
-    public void Validate_ReportsAnUnrecognisedTransportWithoutTheRelayFailuresItWouldCause()
-    {
-        var options = new EmailOptions { Transport = "SendGrid", FromAddress = "no-reply@example.invalid" };
-
-        var failures = RejectionsFor(options);
-
-        failures.ShouldHaveSingleItem().ShouldContain("Transport");
-    }
-
-    private static IReadOnlyList<string> RejectionsFor(EmailOptions options)
+    private static IReadOnlyList<string> RejectionsFor(EmailSmtpOptions options)
     {
         var result = _validator.Validate(name: null, options);
 
@@ -284,7 +190,7 @@ public sealed class EmailOptionsValidatorTests
         return [.. failures];
     }
 
-    private static string RejectionMessageFor(EmailOptions options)
+    private static string RejectionMessageFor(EmailSmtpOptions options)
     {
         var result = _validator.Validate(name: null, options);
 
@@ -295,12 +201,10 @@ public sealed class EmailOptionsValidatorTests
         return message;
     }
 
-    private static EmailOptions Valid() => new()
+    private static EmailSmtpOptions Valid() => new()
     {
         Host = "smtp.example.invalid",
         Port = 587,
-        FromAddress = "no-reply@example.invalid",
-        FromName = "AppTemplate",
         Security = SecureSocketOptions.StartTls,
     };
 }

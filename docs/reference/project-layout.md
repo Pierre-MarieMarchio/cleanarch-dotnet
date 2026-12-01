@@ -124,7 +124,7 @@ src/Infrastructure/
                                                       Rows/{Configurations,Models}}
                                         Migrations/
 <!--#endif-->
-  AT.Infrastructure.Email               Common/{Http,Smtp}       Features/<F>/, files side by side
+  AT.Infrastructure.Email               Common/{Http,Options,Smtp} Features/<F>/, files side by side
 <!--#if (files)-->
   AT.Infrastructure.Storage             Common/{Budgets,Factories,Options}
                                         Features/Files/{Access/Stores,

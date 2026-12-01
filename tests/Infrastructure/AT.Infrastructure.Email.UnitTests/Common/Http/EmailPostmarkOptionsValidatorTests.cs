@@ -4,9 +4,9 @@ using Xunit;
 
 namespace AppTemplate.Infrastructure.Email.UnitTests.Common.Http;
 
-public sealed class PostmarkOptionsValidatorTests
+public sealed class EmailPostmarkOptionsValidatorTests
 {
-    private static readonly PostmarkOptionsValidator _validator = new();
+    private static readonly EmailPostmarkOptionsValidator _validator = new();
 
     [Fact]
     public void Validate_AcceptsATokenAndTheProvidersOwnEndpoint() =>
@@ -74,7 +74,7 @@ public sealed class PostmarkOptionsValidatorTests
     [Fact]
     public void Validate_ReportsEveryFailureFromASinglePass()
     {
-        var options = new PostmarkOptions
+        var options = new EmailPostmarkOptions
         {
             ServerToken = "",
             MessageStream = "",
@@ -100,15 +100,15 @@ public sealed class PostmarkOptionsValidatorTests
     [Fact]
     public void Validate_NamesTheConfigurationSectionInEveryFailure()
     {
-        var options = new PostmarkOptions { ServerToken = "", MessageStream = "", ApiBaseUrl = "" };
+        var options = new EmailPostmarkOptions { ServerToken = "", MessageStream = "", ApiBaseUrl = "" };
 
         var result = _validator.Validate(name: null, options);
 
         result.Failures.ShouldNotBeNull()
-            .ShouldAllBe(failure => failure.Contains("Postmark:", StringComparison.Ordinal));
+            .ShouldAllBe(failure => failure.Contains("Email:Postmark:", StringComparison.Ordinal));
     }
 
-    private static string RejectionMessageFor(PostmarkOptions options)
+    private static string RejectionMessageFor(EmailPostmarkOptions options)
     {
         var result = _validator.Validate(name: null, options);
 
@@ -119,5 +119,5 @@ public sealed class PostmarkOptionsValidatorTests
         return message;
     }
 
-    private static PostmarkOptions Valid() => new() { ServerToken = "postmark-server-token-3f9c1a7e" };
+    private static EmailPostmarkOptions Valid() => new() { ServerToken = "postmark-server-token-3f9c1a7e" };
 }

@@ -84,11 +84,11 @@ internal static class HostComposition
             ["PasswordReset:ResetPasswordUrl"] = "https://localhost:5001/reset-password",
 
             //#endif
-            ["Email:Host"] = "smtp.example.invalid",
-            ["Email:Port"] = "587",
+            ["Email:Smtp:Host"] = "smtp.example.invalid",
+            ["Email:Smtp:Port"] = "587",
             ["Email:FromAddress"] = "no-reply@example.invalid",
             ["Email:FromName"] = "AppTemplate",
-            ["Email:Security"] = "StartTls",
+            ["Email:Smtp:Security"] = "StartTls",
             //#if (files)
 
             ["Files:Storage:S3:BucketName"] = "app-template-architecture-tests",

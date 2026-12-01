@@ -2,7 +2,7 @@
 using System.Text;
 using System.Text.Json;
 using AppTemplate.Infrastructure.Email.Common.Http;
-using AppTemplate.Infrastructure.Email.Common.Smtp;
+using AppTemplate.Infrastructure.Email.Common.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
@@ -93,7 +93,7 @@ public sealed class PostmarkEmailSenderTests : IDisposable
     public async Task SendAsync_ReadsTheServerTokenAgainForEveryMessage()
     {
         var postmark = ValidPostmark();
-        var sender = SenderWith(ValidEmail(), new OptionsWrapper<PostmarkOptions>(postmark));
+        var sender = SenderWith(ValidEmail(), new OptionsWrapper<EmailPostmarkOptions>(postmark));
 
         await sender.SendAsync("ada@example.invalid", "One", "<p>One</p>", TestToken);
 
@@ -172,10 +172,10 @@ public sealed class PostmarkEmailSenderTests : IDisposable
         string subject = "Subject",
         string htmlBody = "<p>Body</p>",
         EmailOptions? email = null) =>
-        SenderWith(email ?? ValidEmail(), new OptionsWrapper<PostmarkOptions>(ValidPostmark()))
+        SenderWith(email ?? ValidEmail(), new OptionsWrapper<EmailPostmarkOptions>(ValidPostmark()))
             .SendAsync(recipient, subject, htmlBody, TestToken);
 
-    private PostmarkEmailSender SenderWith(EmailOptions email, IOptions<PostmarkOptions> postmark) =>
+    private PostmarkEmailSender SenderWith(EmailOptions email, IOptions<EmailPostmarkOptions> postmark) =>
         new(_httpClient, postmark, new OptionsWrapper<EmailOptions>(email), _logger);
 
     private JsonElement Sent()
@@ -187,12 +187,11 @@ public sealed class PostmarkEmailSenderTests : IDisposable
 
     private static EmailOptions ValidEmail() => new()
     {
-        Transport = EmailOptions.PostmarkTransport,
         FromAddress = "no-reply@example.invalid",
         FromName = "AppTemplate",
     };
 
-    private static PostmarkOptions ValidPostmark() => new() { ServerToken = _serverToken };
+    private static EmailPostmarkOptions ValidPostmark() => new() { ServerToken = _serverToken };
 }
 
 internal sealed class RecordingLogger : ILogger<PostmarkEmailSender>

@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AppTemplate.Application.Core.Common.Ports;
-using AppTemplate.Infrastructure.Email.Common.Smtp;
+using AppTemplate.Infrastructure.Email.Common.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
@@ -12,7 +12,7 @@ namespace AppTemplate.Infrastructure.Email.Common.Http;
 
 internal sealed class PostmarkEmailSender(
     HttpClient httpClient,
-    IOptions<PostmarkOptions> postmark,
+    IOptions<EmailPostmarkOptions> postmark,
     IOptions<EmailOptions> email,
     ILogger<PostmarkEmailSender> logger) : IEmailSender
 {

@@ -16,15 +16,35 @@ chosen by `Email:Transport` at start-up:
 
 | `Email:Transport` | Adapter | Settings it reads |
 |---|---|---|
-| `Smtp` (default) | MailKit over SMTP | `Email:Host`, `Email:Port`, `Email:Security`, credentials |
-| `Postmark` | Postmark's HTTP API | `Postmark:ServerToken`, `Postmark:MessageStream` |
+| `Smtp` (default) | MailKit over SMTP | `Email:Smtp`: host, port, security, credentials |
+| `Postmark` | Postmark's HTTP API | `Email:Postmark`: server token, stream |
 
 Pick `Postmark` where the host blocks outbound SMTP, as most do. `Email:FromAddress` and
-`Email:FromName` apply to both. An unknown transport stops start-up. SMTP refuses, against any
-host other than loopback, a mode that could send in clear, unless `Email:AllowInsecureTransport`
+`Email:FromName` apply to both. Each transport is one entry of `EmailTransports`
+(`src/Infrastructure/AT.Infrastructure.Email/Common/Options/EmailTransports.cs`), which registers its
+adapter and its settings: a new transport is a new entry, and an unknown name stops start-up with
+one message naming the transports there are (`EmailModuleTests`). SMTP refuses, against any host
+other than loopback, a mode that could send in clear, unless `Email:Smtp:AllowInsecureTransport`
 says so explicitly, which only Development accepts. Each SMTP operation (connecting,
 authenticating, sending) gets ten seconds, not MailKit's default two minutes, so a stalled relay
 fails the send instead of holding whoever waits for it; `MailKitEmailSenderTests` holds the bound.
+
+The SMTP sender keeps one connection for the scope it lives in: it connects on the first mail,
+reuses the connection for the next ones and says `QUIT` when the scope ends, so whatever sends
+several mails in one scope pays for one connection. Closing never fails the scope: MailKit drops a
+connection whose relay no longer answers `QUIT`, and the sender closes as well from a scope
+disposed synchronously, which refuses a service that is only `IAsyncDisposable`.
+<!--#if (reminders)-->
+A reminders pass runs in one scope, so it opens one connection however many reminders fall due.
+<!--#endif-->
+<!--#if (localAuth)-->
+Each batch the account-mail queue drains shares one scope too, and one connection.
+<!--#endif-->
+
+A relay may close an idle connection. Before reusing one, the sender asks with `NOOP` and
+reconnects once if the relay has gone; the mail is not yet written, so it cannot leave twice. A
+reconnection that fails, like any failed send, fails as it would on a fresh connection, and the next
+mail starts on a new one. `MailKitEmailSenderTests` holds each of these against a relay double.
 
 There is one transport and no fallback, and a failed send is not retried: sending is a `POST`, and
 the outbound policy retries safe verbs only.
@@ -120,14 +140,15 @@ No mail ships with this project yet: a feature that sends one embeds its templat
 ## Mailpit locally
 
 Compose runs Mailpit as `mailpit`: every mail the API sends lands at <http://localhost:8025>,
-none leaves the machine. The API reaches it at `mailpit:1025` with `Email:Security` = `None` and
-`Email:AllowInsecureTransport` = `true`; on the host, `appsettings.Development.json` points at
+none leaves the machine. The API reaches it at `mailpit:1025` with `Email:Smtp:Security` = `None`
+and `Email:Smtp:AllowInsecureTransport` = `true`; on the host, `appsettings.Development.json` points at
 `localhost:1025`, where loopback needs no opt-in.
 
 ## Configure
 
 | Section | What it sets |
 |---|---|
-| [`Email`](../reference/configuration.md#email) | the transport, the SMTP server, the sender |
-| [`Postmark`](../reference/configuration.md#postmark) | the Postmark token, base URL and stream |
+| [`Email`](../reference/configuration.md#email) | the transport and the sender |
+| [`Email:Smtp`](../reference/configuration.md#emailsmtp) | the SMTP server |
+| [`Email:Postmark`](../reference/configuration.md#emailpostmark) | the Postmark token, base URL and stream |
 | [`Localization`](../reference/configuration.md#localization) | the default language |

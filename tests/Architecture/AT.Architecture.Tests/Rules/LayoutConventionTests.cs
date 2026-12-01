@@ -164,7 +164,7 @@ public sealed class LayoutConventionTests
             ["Caching", "Contexts", "Options", "Saving", "Templating"],
 
         ["src/Infrastructure/AT.Infrastructure.Email"] =
-            ["Http", "Smtp"],
+            ["Http", "Options", "Smtp"],
         ["src/Infrastructure/AT.Infrastructure.InMemory"] =
             ["Email"],
         //#if (localAuth)

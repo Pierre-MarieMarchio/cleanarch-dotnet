@@ -55,13 +55,13 @@ x-host-environment: &host-environment
   Files__Storage__S3__AccessKeyId: ${STORAGE_ACCESS_KEY_ID:-app-template-dev}
   Files__Storage__S3__SecretAccessKey: ${STORAGE_SECRET_ACCESS_KEY:-app-template-dev-secret}
   #endif
-  Email__Host: ${EMAIL_HOST:-mailpit}
-  Email__Port: ${EMAIL_PORT:-1025}
+  Email__Smtp__Host: ${EMAIL_HOST:-mailpit}
+  Email__Smtp__Port: ${EMAIL_PORT:-1025}
   # mailpit speaks no TLS: None with the explicit opt-in; a real relay takes StartTls or SslOnConnect.
-  Email__Security: ${EMAIL_SECURITY:-None}
-  Email__AllowInsecureTransport: ${EMAIL_ALLOW_INSECURE_TRANSPORT:-true}
-  Email__UserName: ${EMAIL_USERNAME:-}
-  Email__Password: ${EMAIL_PASSWORD:-}
+  Email__Smtp__Security: ${EMAIL_SECURITY:-None}
+  Email__Smtp__AllowInsecureTransport: ${EMAIL_ALLOW_INSECURE_TRANSPORT:-true}
+  Email__Smtp__UserName: ${EMAIL_USERNAME:-}
+  Email__Smtp__Password: ${EMAIL_PASSWORD:-}
   Email__FromAddress: ${EMAIL_FROM_ADDRESS:-no-reply@localhost}
   Email__FromName: ${EMAIL_FROM_NAME:-AppTemplate (dev)}
 

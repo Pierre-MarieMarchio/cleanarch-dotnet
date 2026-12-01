@@ -1619,7 +1619,9 @@ project and runs nothing from a package: no `dotnet new` post-action beyond prin
 accepted, and the parts' joins are not replayed, so a file a join edits reads as one to merge. An
 option is never mapped: one the two versions do not share, or a recorded value the target no longer
 offers, is the team's decision, and an item template's option renamed in the target is reported, not
-followed. It holds these things in step with the rest of this repository:
+followed. A setting an `appsettings` file of the older generation holds, that the newer one no longer
+does and that the project's file still sets, is named as a decision, its replacement left to the
+changelog. It holds these things in step with the rest of this repository:
 
 | What | Kept in step with |
 |---|---|
