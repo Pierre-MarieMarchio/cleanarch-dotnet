@@ -31,6 +31,9 @@ public sealed class LocalStackParityTests
     private static readonly Dictionary<string, string> _containerOnlySettings = new(StringComparer.Ordinal)
     {
         ["DataProtection__KeysDirectory"] = "a path in the container's volume; a host the app host runs in Development keeps its key ring in the user profile",
+        //#if (api)
+        ["ReverseProxy__KnownNetworks__0"] = "the backend network's subnet, which the web apps relay from; the app host runs the API as a process behind its own proxy, on the loopback, which it lists in KnownProxies",
+        //#endif
     };
 
     private static readonly Dictionary<string, string> _appHostOnlyVariables = new(StringComparer.Ordinal)
@@ -218,6 +221,27 @@ public sealed class LocalStackParityTests
             + "with the reason the stacks differ.");
     }
 
+    //#if (api)
+    [Fact]
+    public async Task TheAppHost_TrustsTheLoopback_ThroughWhichItsOwnProxyReachesTheApi()
+    {
+        var api = AppHostResources().OfType<DotnetProjectResource>().Single(resource => resource.Name == "api");
+
+        api.Annotations.OfType<EndpointAnnotation>().Single(endpoint => endpoint.Name == "http").IsProxied.ShouldBeTrue(
+            "The app host's proxy listens on the API's port and reaches the API from the loopback, which is why the API "
+            + "trusts the loopback alone; an endpoint that is not proxied takes the web apps' connections from elsewhere.");
+
+        var environment = await EnvironmentValuesOf(api);
+
+        environment.GetValueOrDefault("ReverseProxy__Enabled").ShouldBe("true");
+        string?[] trusted = [.. environment
+            .Where(variable => variable.Key.StartsWith("ReverseProxy__KnownProxies__", StringComparison.Ordinal))
+            .Select(variable => variable.Value as string)
+            .Order(StringComparer.Ordinal)];
+        trusted.ShouldBe(["127.0.0.1", "::1"], "The web apps relay to the API through the app host's proxy alone.");
+    }
+
+    //#endif
     [Fact]
     public async Task TheAppHost_GivesTheSigningKey_ToTheHostsThatIssueSessions_AndToNoOther()
     {
@@ -307,7 +331,10 @@ public sealed class LocalStackParityTests
         return [.. builder.Resources.Where(resource => resource is DotnetProjectResource or ContainerResource)];
     }
 
-    private static async Task<HashSet<string>> EnvironmentOf(IResource resource)
+    private static async Task<HashSet<string>> EnvironmentOf(IResource resource) =>
+        [.. (await EnvironmentValuesOf(resource)).Keys];
+
+    private static async Task<Dictionary<string, object>> EnvironmentValuesOf(IResource resource)
     {
         var context = new EnvironmentCallbackContext(
             new DistributedApplicationExecutionContext(DistributedApplicationOperation.Run),
@@ -319,7 +346,7 @@ public sealed class LocalStackParityTests
             await annotation.Callback(context);
         }
 
-        return [.. context.EnvironmentVariables.Keys];
+        return context.EnvironmentVariables;
     }
 
     private static string BuildOf(ContainerResource container) =>
