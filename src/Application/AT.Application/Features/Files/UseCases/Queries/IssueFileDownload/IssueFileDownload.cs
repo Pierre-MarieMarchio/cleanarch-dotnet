@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Application.Core.Common.Results;
+using AppTemplate.Application.Features.Files.Configuration.Options;
 using AppTemplate.Application.Features.Files.Model.Errors;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Application.Features.Files.Ports.FileDirectTransfer;
@@ -6,6 +7,7 @@ using AppTemplate.Application.Features.Files.Services;
 using AppTemplate.Domain.Features.Files.Model.ValueObjects;
 using Mediator;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Application.Features.Files.UseCases.Queries.IssueFileDownload;
 
@@ -15,10 +17,9 @@ public sealed class IssueFileDownloadQueryHandler(
     IStoredFileService files,
     IFileDirectTransfer transfer,
     IFileContentStore content,
+    IOptions<FilesOptions> options,
     ILogger<IssueFileDownloadQueryHandler> logger) : IQueryHandler<IssueFileDownloadQuery, Result<FileDownload>>
 {
-    private static readonly TimeSpan _downloadWindow = TimeSpan.FromMinutes(5);
-
     public async ValueTask<Result<FileDownload>> Handle(
         IssueFileDownloadQuery query,
         CancellationToken cancellationToken)
@@ -52,7 +53,7 @@ public sealed class IssueFileDownloadQueryHandler(
                 objectKey,
                 fileName,
                 mediaType,
-                _downloadWindow,
+                options.Value.DownloadWindow,
                 cancellationToken);
 
             return FileDownload.RedirectTo(grant, fileName, mediaType, storedFile.Size.Bytes);

@@ -13,6 +13,10 @@ public sealed class FilesOptions
 
     public long ApiUploadMaxBytes { get; set; } = DefaultApiUploadMaxBytes;
 
+    public TimeSpan UploadWindow { get; set; } = TimeSpan.FromMinutes(30);
+
+    public TimeSpan DownloadWindow { get; set; } = TimeSpan.FromMinutes(5);
+
     public OrphanSweepOptions OrphanSweep { get; } = new();
 
     public Dictionary<string, FileCategoryOptions> Categories { get; } = new(StringComparer.Ordinal);
@@ -35,6 +39,10 @@ internal sealed class FilesOptionsValidator : IValidateOptions<FilesOptions>
 
     internal const int MaxOrphanSweepPagesPerPass = 10_000;
 
+    internal static readonly TimeSpan MinWindow = TimeSpan.FromMinutes(1);
+
+    internal static readonly TimeSpan MaxWindow = TimeSpan.FromDays(1);
+
     public ValidateOptionsResult Validate(string? name, FilesOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -48,6 +56,9 @@ internal sealed class FilesOptionsValidator : IValidateOptions<FilesOptions>
                 $"'{section}:ApiUploadMaxBytes' must be between {MinApiUploadMaxBytes} and " +
                 $"{MaxApiUploadMaxBytes} bytes.");
         }
+
+        ValidateWindow($"{section}:UploadWindow", options.UploadWindow, failures);
+        ValidateWindow($"{section}:DownloadWindow", options.DownloadWindow, failures);
 
         if (options.OrphanSweep.PageSize is < 1 or > MaxOrphanSweepPageSize)
         {
@@ -71,6 +82,14 @@ internal sealed class FilesOptionsValidator : IValidateOptions<FilesOptions>
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static void ValidateWindow(string key, TimeSpan window, List<string> failures)
+    {
+        if (window < MinWindow || window > MaxWindow)
+        {
+            failures.Add($"'{key}' must be between {MinWindow} and {MaxWindow}.");
+        }
     }
 
     private static void ValidateCategory(

@@ -23,8 +23,6 @@ public sealed class RegisterFileCommandHandler(
     ICurrentUser currentUser,
     IOptions<FilesOptions> options) : ICommandHandler<RegisterFileCommand, Result<RegisterFileOutcome>>
 {
-    private static readonly TimeSpan _uploadWindow = TimeSpan.FromMinutes(30);
-
     public async ValueTask<Result<RegisterFileOutcome>> Handle(
         RegisterFileCommand command,
         CancellationToken cancellationToken)
@@ -73,7 +71,7 @@ public sealed class RegisterFileCommandHandler(
             storedFile.Size.Bytes,
 
             storedFile.Checksum.Value,
-            _uploadWindow,
+            options.Value.UploadWindow,
             cancellationToken);
 
         return new RegisterFileOutcome(storedFile.Id, grant);

@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Application.Features.Files.Configuration.Options;
+using AppTemplate.Infrastructure.Storage.Common.Options;
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
@@ -55,5 +56,34 @@ internal sealed class FilesCategoriesStorageValidator(IOptions<FilesStorageOptio
             .ToList();
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+}
+
+internal sealed class FilesGrantWindowsValidator(IOptions<FilesStorageS3Options> s3) : IValidateOptions<FilesOptions>
+{
+    public ValidateOptionsResult Validate(string? name, FilesOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        TimeSpan ceiling = s3.Value.MaxGrantLifetime;
+
+        string[] failures =
+        [
+            .. Refusal(nameof(FilesOptions.UploadWindow), options.UploadWindow, ceiling),
+            .. Refusal(nameof(FilesOptions.DownloadWindow), options.DownloadWindow, ceiling),
+        ];
+
+        return failures.Length == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static IEnumerable<string> Refusal(string key, TimeSpan window, TimeSpan ceiling)
+    {
+        if (window > ceiling)
+        {
+            yield return
+                $"'{FilesOptions.SectionName}:{key}' ({window}) exceeds " +
+                $"'{FilesStorageS3Options.SectionName}:MaxGrantLifetime' ({ceiling}), which would cut every " +
+                "grant short of it. Shorten the window or raise the ceiling.";
+        }
     }
 }

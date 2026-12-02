@@ -399,8 +399,10 @@ public sealed class RegisterFileTests
     }
 
     [Fact]
-    public async Task TheUploadWindow_IsBoundedAndShort()
+    public async Task TheUploadWindow_IsTheConfiguredOne()
     {
+        _files.UploadWindow = TimeSpan.FromMinutes(17);
+
         await UseCase().Handle(ACommand(), TestToken);
 
         await _transfer.Received(1).CreateUploadGrantAsync(
@@ -408,7 +410,7 @@ public sealed class RegisterFileTests
             Arg.Any<string>(),
             Arg.Any<long>(),
             Arg.Any<string>(),
-            Arg.Is<TimeSpan>(lifetime => lifetime > TimeSpan.Zero && lifetime <= TimeSpan.FromHours(1)),
+            TimeSpan.FromMinutes(17),
             Arg.Any<CancellationToken>());
     }
 

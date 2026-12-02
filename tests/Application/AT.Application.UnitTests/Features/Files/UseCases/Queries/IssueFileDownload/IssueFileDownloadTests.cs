@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
+using AppTemplate.Application.Features.Files.Configuration.Options;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Application.Features.Files.Ports.FileDirectTransfer;
 using AppTemplate.Application.Features.Files.Services;
@@ -27,6 +28,7 @@ public sealed class IssueFileDownloadTests
     private readonly IStoredFileRepository _repository = Substitute.For<IStoredFileRepository>();
     private readonly IFileDirectTransfer _transfer = Substitute.For<IFileDirectTransfer>();
     private readonly IFileContentStore _content = Substitute.For<IFileContentStore>();
+    private readonly FilesOptions _files = FilesSettings.Default();
 
     public IssueFileDownloadTests()
     {
@@ -212,8 +214,9 @@ public sealed class IssueFileDownloadTests
     }
 
     [Fact]
-    public async Task TheDownloadWindow_IsMeasuredInMinutes()
+    public async Task TheDownloadWindow_IsTheConfiguredOne()
     {
+        _files.DownloadWindow = TimeSpan.FromMinutes(7);
         var storedFile = GivenTheCallerOwnsAnAvailableFile();
 
         await UseCase().Handle(new IssueFileDownloadQuery(storedFile.Id), TestToken);
@@ -222,7 +225,7 @@ public sealed class IssueFileDownloadTests
             Arg.Any<string>(),
             Arg.Any<string>(),
             Arg.Any<string>(),
-            Arg.Is<TimeSpan>(lifetime => lifetime > TimeSpan.Zero && lifetime <= TimeSpan.FromMinutes(15)),
+            TimeSpan.FromMinutes(7),
             Arg.Any<CancellationToken>());
     }
 
@@ -263,8 +266,9 @@ public sealed class IssueFileDownloadTests
 
     private static UserId AnotherUser() => UserId.Create(Guid.CreateVersion7());
 
-    private ValidatedHandler<IssueFileDownloadQuery, Result<FileDownload>> UseCaseFor(ICurrentUser currentUser) => new(new IssueFileDownloadQueryHandler(new StoredFileService(_repository, currentUser, FilesSettings.Default().AsOptions()),
+    private ValidatedHandler<IssueFileDownloadQuery, Result<FileDownload>> UseCaseFor(ICurrentUser currentUser) => new(new IssueFileDownloadQueryHandler(new StoredFileService(_repository, currentUser, _files.AsOptions()),
         _transfer,
         _content,
+        _files.AsOptions(),
         NullLogger<IssueFileDownloadQueryHandler>.Instance).Handle, new IssueFileDownloadQueryValidator());
 }
