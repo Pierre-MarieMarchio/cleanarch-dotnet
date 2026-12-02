@@ -23,6 +23,8 @@ public sealed class ApiFixture : IAsyncLifetime
 
     public ApiFactory Factory => _factory ?? throw NotInitialised();
 
+    public string ConnectionString => _server.ConnectionString;
+
     public WebApplicationFactory<Program> ProbeHost => _probeHost ??= Factory.WithWebHostBuilder(
         builder => builder.ConfigureTestServices(
             services => services.AddControllers().ConfigureApplicationPartManager(

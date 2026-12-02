@@ -36,9 +36,10 @@ the work and the scope goes on without it, and a failed savepoint leaves them he
 hands them to the aggregate tracker, for the next save of the scope: that save writes nothing, the
 save inside the transaction having accepted its changes, and publishes them, which is right when
 only the commit's acknowledgement was lost and wrong when the commit truly failed, a known limit. A
-retry of the whole transaction therefore starts over from a fresh scope and replays all the work,
-which raises its own events while those handed back go with the old scope; emptying the change
-tracker alone leaves the aggregate trackers serving the aggregates they hold. Publishing awaits every
+retry of the whole transaction therefore starts over from a fresh scope, or from a change tracker
+and aggregate trackers all emptied, and replays all the work, which raises its own events while
+those handed back are dropped; emptying the change tracker alone leaves the aggregate trackers
+serving the aggregates they hold. Publishing awaits every
 consumer, so the business context refuses the synchronous `SaveChanges`, and a transaction holding
 events refuses the synchronous `Commit`, rather than block a thread on them.
 

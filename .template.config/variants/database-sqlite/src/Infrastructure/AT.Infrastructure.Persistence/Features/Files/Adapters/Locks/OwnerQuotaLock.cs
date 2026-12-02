@@ -2,7 +2,9 @@
 using AppTemplate.Application.Features.Files.Ports.OwnerQuotaLock;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.Files.Model.ValueObjects;
+using AppTemplate.Infrastructure.Core.Common.Contexts;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.Files.Adapters.Locks;
@@ -16,8 +18,8 @@ internal sealed class OwnerQuotaLock(string connectionString, ILogger<OwnerQuota
 
     private readonly string _database = Path.GetFullPath(new SqliteConnectionStringBuilder(connectionString).DataSource);
 
-    public OwnerQuotaLock(string connectionString, ILogger<OwnerQuotaLock> logger)
-        : this(connectionString, logger, WaitLimit)
+    public OwnerQuotaLock(IConfiguration configuration, ILogger<OwnerQuotaLock> logger)
+        : this(DefaultConnectionString.Require(configuration), logger, WaitLimit)
     {
     }
 

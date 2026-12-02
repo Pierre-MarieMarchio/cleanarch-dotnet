@@ -1756,6 +1756,7 @@
             "tests/Infrastructure/AT.Infrastructure.Auth.UnitTests/Fixtures/DatabaseFaults.cs",
             "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Features/Files/Adapters/Locks/OwnerQuotaLockTests.cs",
             "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/PersistenceModuleConnectionStringTests.cs",
+            "tests/Integration/AT.Api.IntegrationTests/Files/OwnerQuotaLockWaitLimitTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Infrastructure/DatabaseServer.cs",
             "tests/Integration/AT.Infrastructure.Auth.IntegrationTests/Fixtures/DatabaseServer.cs"
           ]
@@ -1770,6 +1771,8 @@
           "condition": "(sqlite)",
           "exclude": [
             "src/Infrastructure/AT.Infrastructure.Persistence/Common/Leases/AdvisoryLockKey.cs",
+            "tests/Integration/AT.Api.IntegrationTests/Files/OwnerQuotaLockTransactionTests.cs",
+            "tests/Integration/AT.Api.IntegrationTests/Infrastructure/LostCommitAcknowledgement.cs",
             "tests/Integration/AT.Infrastructure.Auth.IntegrationTests/Fixtures/ResourceReaperSwitch.cs"
           ]
         },

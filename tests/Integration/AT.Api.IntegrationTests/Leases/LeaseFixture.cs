@@ -2,8 +2,6 @@
 //#if (files)
 using AppTemplate.Application.Features.Files.Ports.OwnerQuotaLock;
 //#endif
-using AppTemplate.Infrastructure.Persistence;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit;
@@ -29,20 +27,12 @@ public sealed class LeaseFixture : IAsyncLifetime
     //#endif
     private ServiceProvider CreateHost()
     {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
+        var host = PersistenceHost.Create(
+            new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["ConnectionStrings:Default"] = _server.ConnectionString,
-            })
-            .Build();
-
-        var services = new ServiceCollection();
-
-        services.AddLogging(logging => logging.AddProvider(new CapturingLoggerProvider(Logs)));
-        services.AddSingleton<IConfiguration>(configuration);
-        services.AddPersistenceModule(configuration);
-
-        var host = services.BuildServiceProvider();
+            },
+            logging => logging.AddProvider(new CapturingLoggerProvider(Logs)));
         _hosts.Add(host);
 
         return host;

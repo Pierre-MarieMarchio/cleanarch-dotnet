@@ -62,9 +62,10 @@ and still publishes the events handed back. That is right when the commit happen
 acknowledgement was lost, and wrong when it truly failed; the interceptor cannot tell the two apart,
 a known limit. A retry of a failed commit therefore never saves again in the same scope: a retry
 starts over from a fresh scope and replays all the work, so the events handed back go with the old
-scope and the replay raises its own. Emptying the change tracker is not enough: the aggregate
+scope and the replay raises its own. Emptying the change tracker alone is not enough: the aggregate
 trackers keep serving the aggregates they hold, whose rows the context no longer tracks, and the
-replay writes nothing.
+replay writes nothing. Emptying it together with every aggregate tracker (`IAggregateFlusher.Clear`)
+is a fresh start too, and drops the events handed back.
 
 Publishing is awaited, so the business context refuses the synchronous `SaveChanges()`, and a
 transaction holding events refuses the synchronous `Commit()`.
