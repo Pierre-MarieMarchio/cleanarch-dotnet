@@ -12,6 +12,8 @@ internal sealed class S3FileContentStore(IAmazonS3 client, IOptions<FilesStorage
 {
     private const int _sha256DigestLength = 32;
 
+    private const string _missingKeyCode = "NoSuchKey";
+
     private static readonly HashSet<string> _contentMismatchCodes = new(StringComparer.Ordinal)
     {
         "BadDigest",
@@ -77,7 +79,7 @@ internal sealed class S3FileContentStore(IAmazonS3 client, IOptions<FilesStorage
 
             return response.ResponseStream;
         }
-        catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        catch (AmazonS3Exception exception) when (IsMissingKey(exception))
         {
             return null;
         }
@@ -107,7 +109,7 @@ internal sealed class S3FileContentStore(IAmazonS3 client, IOptions<FilesStorage
 
             return head[..read];
         }
-        catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        catch (AmazonS3Exception exception) when (IsMissingKey(exception))
         {
             return null;
         }
@@ -155,7 +157,7 @@ internal sealed class S3FileContentStore(IAmazonS3 client, IOptions<FilesStorage
                 new DeleteObjectRequest { BucketName = options.Value.BucketName, Key = objectKey },
                 budget.Token);
         }
-        catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        catch (AmazonS3Exception exception) when (IsMissingKey(exception))
         {
         }
     }
@@ -173,6 +175,9 @@ internal sealed class S3FileContentStore(IAmazonS3 client, IOptions<FilesStorage
 
         return Convert.ToBase64String(Convert.FromHexString(sha256Hex));
     }
+
+    private static bool IsMissingKey(AmazonS3Exception exception) =>
+        string.Equals(exception.ErrorCode, _missingKeyCode, StringComparison.Ordinal);
 
     private static string HexChecksumOf(GetObjectMetadataResponse metadata, string objectKey)
     {

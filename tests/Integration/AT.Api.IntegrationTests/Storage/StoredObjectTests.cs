@@ -1,7 +1,9 @@
 ﻿using System.Net;
 using System.Security.Cryptography;
+using Amazon.S3;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Infrastructure.Storage.UnitTests.Features.Files.Contracts;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
 
@@ -145,6 +147,19 @@ public sealed class StoredObjectTests(ObjectStoreFixture fixture) : FileContentS
         using var attempt = await fixture.FetchAsync(grant.Url, TestToken);
 
         attempt.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task ABucketThatDoesNotExist_IsAFailure_NotAnObjectThatIsGone()
+    {
+        using var misconfigured = fixture.ComposeOnBucket(ObjectStoreFixture.UniquePrefix("absent"));
+        using var scope = misconfigured.CreateScope();
+        var content = scope.ServiceProvider.GetRequiredService<IFileContentStore>();
+        string objectKey = ObjectStoreFixture.KeyUnder(ObjectStoreFixture.UniquePrefix("misconfigured"));
+
+        await Should.ThrowAsync<AmazonS3Exception>(() => content.OpenReadAsync(objectKey, TestToken));
+        await Should.ThrowAsync<AmazonS3Exception>(() => content.ReadHeadAsync(objectKey, 4, TestToken));
+        await Should.ThrowAsync<AmazonS3Exception>(() => content.DeleteAsync(objectKey, TestToken));
     }
 
     private async Task DepositAsync(string objectKey)

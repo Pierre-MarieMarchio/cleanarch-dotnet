@@ -134,13 +134,9 @@ public sealed class ObjectStoreFixture : IAsyncLifetime
 
     public string StoreEndpoint => Endpoint;
 
-    public ServiceProvider ComposePublishingAt(string publicEndpoint) =>
-        new ServiceCollection()
+    public ServiceProvider ComposePublishingAt(string publicEndpoint) => Compose(Configuration(publicEndpoint));
 
-            .AddLogging()
-            .AddSingleton(_development)
-            .AddStorageModule(Configuration(publicEndpoint))
-            .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+    public ServiceProvider ComposeOnBucket(string bucketName) => Compose(Configuration(bucketName: bucketName));
 
     public async ValueTask DisposeAsync()
     {
@@ -171,11 +167,19 @@ public sealed class ObjectStoreFixture : IAsyncLifetime
         content.Headers.TryAddWithoutValidation(name, value);
     }
 
-    private IConfiguration Configuration(string publicEndpoint = "") =>
+    private static ServiceProvider Compose(IConfiguration configuration) =>
+        new ServiceCollection()
+
+            .AddLogging()
+            .AddSingleton(_development)
+            .AddStorageModule(configuration)
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+
+    private IConfiguration Configuration(string publicEndpoint = "", string bucketName = _bucketName) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
-                [$"{FilesStorageS3Options.SectionName}:BucketName"] = _bucketName,
+                [$"{FilesStorageS3Options.SectionName}:BucketName"] = bucketName,
 
                 [$"{FilesStorageS3Options.SectionName}:Endpoint"] = Endpoint,
 

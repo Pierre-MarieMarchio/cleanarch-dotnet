@@ -57,6 +57,18 @@ public sealed class FileSystemFileContentStoreTests : FileContentStoreContract, 
     }
 
     [Fact]
+    public async Task AnAbsentRoot_IsAFailure_NotAnObjectThatIsGone()
+    {
+        _root.Dispose();
+        var store = FileSystemStore();
+
+        await Should.ThrowAsync<DirectoryNotFoundException>(() => store.OpenReadAsync(_objectKey, TestToken));
+        await Should.ThrowAsync<DirectoryNotFoundException>(() => store.ReadHeadAsync(_objectKey, 4, TestToken));
+        await Should.ThrowAsync<DirectoryNotFoundException>(() => store.DescribeAsync(_objectKey, TestToken));
+        await Should.ThrowAsync<DirectoryNotFoundException>(() => store.DeleteAsync(_objectKey, TestToken));
+    }
+
+    [Fact]
     public void ASiblingSharingTheRootsPrefix_IsOutsideIt() =>
         Should.Throw<ArgumentException>(() => FileSystemFileContentStore.PathFor(
             _root.Path,
