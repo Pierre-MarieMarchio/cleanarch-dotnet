@@ -88,6 +88,9 @@ updates:
           - Npgsql.*
           #endif
           - Scalar.*
+          #if (files)
+          - AWSSDK.*
+          #endif
 
       #if (postgreSql)
       # The OpenTelemetry 1.x band; Npgsql.OpenTelemetry stays with Npgsql.*.
@@ -207,12 +210,17 @@ updates:
         patterns:
           - openapi-fetch
           - openapi-typescript
+      # @types/node stays out: its major follows the Node line of .node-version, which NodeVersionTests holds.
       web-tooling:
         applies-to: version-updates
         patterns:
           - typescript
           - vitest
           - "@playwright/*"
+          - "@types/*"
+          - semver
+        exclude-patterns:
+          - "@types/node"
 
   #endif
   #if (templateMaintenance && anyWeb)

@@ -82,6 +82,9 @@
         "Npgsql.*",
         //#endif
         "Scalar.*",
+        //#if (files)
+        "AWSSDK.*",
+        //#endif
       ],
     },
     //#if (postgreSql)
@@ -212,6 +215,9 @@
         "typescript",
         "vitest",
         "@playwright/*",
+        "@types/*",
+        "semver",
+        "!@types/node",
       ],
     },
     // The web images' Node.js, src/Web/.node-version and @types/node move in one merge request within the major and in another across it, as NodeVersionTests holds them; the Node.js archive a pipeline job installs, and its checksum, are bumped by hand in it.

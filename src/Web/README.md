@@ -283,12 +283,17 @@ its `pnpm-lock.yaml`.
           patterns:
             - openapi-fetch
             - openapi-typescript
+        # @types/node stays out: its major follows the Node line of .node-version, which NodeVersionTests holds.
         web-tooling:
           applies-to: version-updates
           patterns:
             - typescript
             - vitest
             - "@playwright/*"
+            - "@types/*"
+            - semver
+          exclude-patterns:
+            - "@types/node"
 
   ```
 
@@ -386,6 +391,9 @@ its `pnpm-lock.yaml`.
           "typescript",
           "vitest",
           "@playwright/*",
+          "@types/*",
+          "semver",
+          "!@types/node",
         ],
       },
       // The web images' Node.js, src/Web/.node-version and @types/node move in one merge request within the major and in another across it, as NodeVersionTests holds them; the Node.js archive a pipeline job installs, and its checksum, are bumped by hand in it.
