@@ -21,7 +21,7 @@
         "@react-router/serve": null
       },
       "devDependencies": {
-        "vitest": "5.1.1"
+        "vitest": "5.1.2"
       }
     },
     "tsconfig.json": {
