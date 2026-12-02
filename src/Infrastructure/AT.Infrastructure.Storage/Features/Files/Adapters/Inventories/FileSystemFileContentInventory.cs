@@ -22,37 +22,64 @@ internal sealed class FileSystemFileContentInventory(
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
         cancellationToken.ThrowIfCancellationRequested();
 
-        string root = Path.GetFullPath(options.Value.RootPath);
-        string start = StartDirectory(root, prefix);
-        List<string> remaining = [];
+        var walk = new Walk(Path.GetFullPath(options.Value.RootPath), prefix, startAfter, cancellationToken);
+        List<string> keys = [.. KeysUnder(walk, StartDirectory(walk.Root, prefix)).Take(pageSize + 1)];
 
-        if (Directory.Exists(start))
+        bool truncated = keys.Count > pageSize;
+        List<string> page = truncated ? keys[..pageSize] : keys;
+
+        return Task.FromResult(PagedResult.Keyset(page, pageSize, truncated ? page[^1] : null));
+    }
+
+    private IEnumerable<string> KeysUnder(Walk walk, string directory)
+    {
+        foreach (var entry in EntriesInKeyOrder(walk, directory))
         {
-            foreach (string path in Directory.EnumerateFiles(start, "*", SearchOption.AllDirectories))
+            walk.CancellationToken.ThrowIfCancellationRequested();
+
+            if (entry.Info is DirectoryInfo)
             {
-                if (Path.GetFileName(path).StartsWith(FileSystemFileContentStore.TemporaryFilePrefix, StringComparison.Ordinal))
+                foreach (string key in KeysUnder(walk, entry.Info.FullName))
                 {
-                    DeleteIfStale(path);
-
-                    continue;
-                }
-
-                string key = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
-
-                if (key.StartsWith(prefix, StringComparison.Ordinal)
-                    && (startAfter is null || string.CompareOrdinal(key, startAfter) > 0))
-                {
-                    remaining.Add(key);
+                    yield return key;
                 }
             }
+            else
+            {
+                yield return entry.Key;
+            }
+        }
+    }
+
+    private IEnumerable<Entry> EntriesInKeyOrder(Walk walk, string directory)
+    {
+        if (!Directory.Exists(directory))
+        {
+            return [];
         }
 
-        remaining.Sort(StringComparer.Ordinal);
+        var children = new DirectoryInfo(directory).EnumerateFileSystemInfos().ToList();
 
-        List<string> page = [.. remaining.Take(pageSize)];
-        string? nextCursor = remaining.Count > page.Count ? page[^1] : null;
+        foreach (var temporary in children.Where(IsTemporaryFile))
+        {
+            DeleteIfStale(temporary.FullName);
+        }
 
-        return Task.FromResult(PagedResult.Keyset(page, pageSize, nextCursor));
+        return children
+            .Where(info => !IsTemporaryFile(info))
+            .Select(info => new Entry(KeyOf(walk.Root, info), info))
+            .Where(walk.Reaches)
+            .OrderBy(entry => entry.Key, StringComparer.Ordinal);
+    }
+
+    private static bool IsTemporaryFile(FileSystemInfo info) =>
+        info is FileInfo && info.Name.StartsWith(FileSystemFileContentStore.TemporaryFilePrefix, StringComparison.Ordinal);
+
+    private static string KeyOf(string root, FileSystemInfo info)
+    {
+        string key = Path.GetRelativePath(root, info.FullName).Replace(Path.DirectorySeparatorChar, '/');
+
+        return info is DirectoryInfo ? key + "/" : key;
     }
 
     private void DeleteIfStale(string path)
@@ -76,5 +103,24 @@ internal sealed class FileSystemFileContentInventory(
         return lastSeparator <= 0
             ? root
             : FileSystemFileContentStore.PathFor(root, prefix[..lastSeparator]);
+    }
+
+    private sealed record Entry(string Key, FileSystemInfo Info);
+
+    private sealed record Walk(string Root, string Prefix, string? StartAfter, CancellationToken CancellationToken)
+    {
+        internal bool Reaches(Entry entry) =>
+            entry.Info is DirectoryInfo ? MayHoldKeysToList(entry.Key) : Lists(entry.Key);
+
+        private bool Lists(string key) =>
+            key.StartsWith(Prefix, StringComparison.Ordinal) && IsAfterCursor(key);
+
+        private bool MayHoldKeysToList(string directoryKey) =>
+            (directoryKey.StartsWith(Prefix, StringComparison.Ordinal)
+                || Prefix.StartsWith(directoryKey, StringComparison.Ordinal))
+            && (StartAfter?.StartsWith(directoryKey, StringComparison.Ordinal) is true || IsAfterCursor(directoryKey));
+
+        private bool IsAfterCursor(string key) =>
+            StartAfter is null || string.CompareOrdinal(key, StartAfter) > 0;
     }
 }
