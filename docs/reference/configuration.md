@@ -65,6 +65,11 @@ The Default column is what a deployment gets. `appsettings.Development.json` on 
 
 ### `Jwt`
 
+Read only by the hosts that issue sessions, those that call `AddSessionTokens`
+([the hosts that hold the signing key](../features/authentication.md#the-hosts-that-hold-the-signing-key)).
+A host that checks a credential it did not issue, or only runs the jobs, holds no `Jwt` section in
+its settings, and its deployment no key.
+
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `Key` | string | `""` | **Required, secret.** HS256 key, 32 bytes at least. Outside Development, a key starting with `dev-only` is refused. |

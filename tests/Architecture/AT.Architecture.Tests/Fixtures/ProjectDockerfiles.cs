@@ -7,11 +7,11 @@ internal static class ProjectDockerfiles
     private static readonly string[] _skippedFolders = ["node_modules", "bin", "obj", "dist"];
 
     /*#if (templateMaintenance)*/
-    private static IEnumerable<string> ProjectRoots =>
+    internal static IEnumerable<string> ProjectRoots =>
         Directory.EnumerateDirectories(Path.Combine(ProjectReferenceGraph.RepositoryRoot, ".template.config", "starters"))
             .Prepend(ProjectReferenceGraph.RepositoryRoot);
     /*#else
-    private static IEnumerable<string> ProjectRoots => [ProjectReferenceGraph.RepositoryRoot];
+    internal static IEnumerable<string> ProjectRoots => [ProjectReferenceGraph.RepositoryRoot];
     #endif*/
 
     internal static List<string> Relative() =>

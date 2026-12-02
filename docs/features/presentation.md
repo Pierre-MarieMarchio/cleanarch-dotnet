@@ -518,7 +518,8 @@ which is required. The [configuration reference](../reference/configuration.md#m
 <!--#endif-->
 <!--#if (localAuth)-->
 It needs no section of its own: an access key is checked against the accounts' own database, under
-the lifetime bound `AccessKeys:MaximumLifetimeInDays` it shares with the API.
+the lifetime bound `AccessKeys:MaximumLifetimeInDays` it shares with the API. It issues no session,
+so it reads no `Jwt` section, and Compose and the app host give it no signing key.
 <!--#endif-->
 In Compose the server answers on `127.0.0.1`, on the port `PRESENTATION_MCP_HOST_PORT` sets in
 `.env`, at `/mcp`; `/health` and `/health/ready` answer anyone.

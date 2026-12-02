@@ -253,6 +253,14 @@ the command stops:
       restart: unless-stopped
       environment:
         <<: *host-environment
+  <!--#if (localAuth)-->
+        # Only a host that issues sessions holds the key that signs them.
+        Jwt__Key: ${JWT_KEY:?set JWT_KEY in .env (min 32 bytes; openssl rand -base64 48)}
+        Jwt__Issuer: ${JWT_ISSUER:?set JWT_ISSUER in .env}
+        Jwt__Audience: ${JWT_AUDIENCE:?set JWT_AUDIENCE in .env}
+        Jwt__RequireHttpsMetadata: ${JWT_REQUIRE_HTTPS_METADATA:-false}
+        Jwt__AccessTokenLifetimeInMinutes: ${JWT_ACCESS_TOKEN_LIFETIME_MINUTES:-60}
+  <!--#endif-->
   <!--#if (!localAuth)-->
         DataProtection__KeysDirectory: /data-protection-keys
   <!--#endif-->

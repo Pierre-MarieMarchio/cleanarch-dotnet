@@ -1,4 +1,7 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿//#if (localAuth)
+using Microsoft.Extensions.Configuration;
+//#endif
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 //#if (localAuth)
 using Microsoft.Extensions.Options;
@@ -46,18 +49,15 @@ public sealed class WorkerCompositionTests
 
     //#if (localAuth)
     [Fact]
-    public async Task TheWorker_StartsWithoutASigningKey_AndRefusesToIssueASession()
+    public async Task TheWorker_StartsFromSettingsWithoutASigningKey_AndRefusesToIssueASession()
     {
-        using var worker = WorkerHost.Build(new Dictionary<string, string?>
-        {
-            ["Jwt:Key"] = string.Empty,
-            ["Jwt:Issuer"] = string.Empty,
-            ["Jwt:Audience"] = string.Empty,
-        });
+        using var worker = WorkerHost.Build();
 
+        ShippedSettings(worker.Services.GetRequiredService<IHostEnvironment>()).GetSection(JwtOptions.SectionName).Exists().ShouldBeFalse(
+            "The worker runs the jobs and issues no session: a key that signs one, in its settings, would let " +
+            "whoever compromises it forge tokens for the API.");
         worker.Services.GetServices<IValidateOptions<JwtOptions>>().ShouldBeEmpty(
-            "The worker runs the jobs and issues no session: the key that signs one would let whoever " +
-            "compromises it forge tokens for the API.");
+            "The worker composes nothing that reads the Jwt section, so it starts without one.");
         Should.NotThrow(worker.Services.GetRequiredService<IStartupValidator>().Validate);
 
         await using var scope = worker.Services.GetRequiredService<IServiceScopeFactory>().CreateBackgroundScope();
@@ -115,6 +115,15 @@ public sealed class WorkerCompositionTests
         JobsOf(worker).ShouldBeEmpty();
     }
 
+    //#if (localAuth)
+    private static IConfiguration ShippedSettings(IHostEnvironment environment) =>
+        new ConfigurationBuilder()
+            .SetBasePath(environment.ContentRootPath)
+            .AddJsonFile("appsettings.json", optional: false, reloadOnChange: false)
+            .AddJsonFile($"appsettings.{environment.EnvironmentName}.json", optional: false, reloadOnChange: false)
+            .Build();
+
+    //#endif
     private static List<string> JobsOf(WorkerHost worker) =>
         [.. worker.Services.GetServices<IHostedService>()
             .Select(service => service.GetType())
