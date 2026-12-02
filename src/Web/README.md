@@ -283,12 +283,17 @@ its `pnpm-lock.yaml`.
           patterns:
             - openapi-fetch
             - openapi-typescript
+        # @types/node stays out: its major follows the Node line of .node-version, which NodeVersionTests holds.
         web-tooling:
           applies-to: version-updates
           patterns:
             - typescript
             - vitest
             - "@playwright/*"
+            - "@types/*"
+            - semver
+          exclude-patterns:
+            - "@types/node"
 
   ```
 
@@ -386,6 +391,9 @@ its `pnpm-lock.yaml`.
           "typescript",
           "vitest",
           "@playwright/*",
+          "@types/*",
+          "semver",
+          "!@types/node",
         ],
       },
       // The web images' Node.js, src/Web/.node-version and @types/node move in one merge request within the major and in another across it, as NodeVersionTests holds them; the Node.js archive a pipeline job installs, and its checksum, are bumped by hand in it.
@@ -845,6 +853,9 @@ its `pnpm-lock.yaml`.
   `NodeVersionTests` holds Node.js to one version: the `node` image of every web app's Dockerfile
   runs exactly the version in `src/Web/.node-version`, which CI and developers run, and `engines.node`
   in `src/Web/package.json` and every `@types/node` of the workspace name its major.
+  `src/Web/packages/api-client/test/pnpm-overrides.test.ts` reads the installed packages and fails,
+  naming the line of `src/Web/pnpm-workspace.yaml` to remove, once an override matches no installed
+  dependency or the `@redocly/openapi-core` patch serves nothing any more.
   <!--#if (githubCi)-->
   A patch or a minor arrives in Dependabot's pull request on the images, and
   `.github/workflows/web-node-version.yml` commits its version to `src/Web/.node-version` once CI fails
@@ -901,6 +912,9 @@ its `pnpm-lock.yaml`.
   The answer is the same too: raise the dependency, or pin a
   patched release under `overrides` in `src/Web/pnpm-workspace.yaml` with a comment saying when it can go;
   a package that cannot take the pinned release as it is gets a pnpm patch in `src/Web/patches/`.
+  An app its CLI creates brings its own dependencies into the workspace: one that asks again for a
+  release an override no longer pins fails `pnpm audit` in that project, and the answer is the same
+  override, put back.
   ```
 
 - in `docs/guides/deployment.md`, after the lines:
@@ -917,6 +931,23 @@ its `pnpm-lock.yaml`.
   server-rendered app runs on its own Node server, as one instance; [the web front end](../features/web-frontend.md#images-and-headers)
   describes them.
 
+  ```
+
+- in `docs/guides/deployment.md`, after the line:
+
+  ```markdown
+  | Cache | `HybridCache` is in process; a shared level is an `IDistributedCache` registration |
+  ```
+
+  add:
+
+  ```markdown
+  <!--#if (accounts)-->
+  | Web instances | run one of a server-rendered app: its sessions live in its memory; several would need a `store` they share and each browser kept on one instance, since each refreshes a session on its own ([the web front end](../features/web-frontend.md#signing-in)) |
+  <!--#endif-->
+  <!--#if (!accounts)-->
+  | Web instances | a web app keeps no session, and a server-rendered app is run as one instance |
+  <!--#endif-->
   ```
 
 - in `docs/guides/testing.md`, after the line:

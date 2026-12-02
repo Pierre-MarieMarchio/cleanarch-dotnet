@@ -6,12 +6,14 @@ import {
   checkProviderSettings,
   csrfRefusalCode,
   providerSessions,
+  providerTimeoutCode,
   providerUnreachableCode,
   signInFailedCode,
   signInStateInvalidCode,
   type ProviderSessionsOptions,
   type ProviderSettings,
   type ServerSessions,
+  type SessionStore,
 } from '../src/server.ts';
 
 interface Received {
@@ -50,6 +52,8 @@ let issuingRefreshTokens: boolean;
 let refusingRefresh: boolean;
 let offeringEndSession: boolean;
 let forgingNonce: boolean;
+let silentCalls: string[];
+let failingRefresh: boolean;
 
 beforeEach(() => {
   clock = Date.now();
@@ -61,6 +65,8 @@ beforeEach(() => {
   refusingRefresh = false;
   offeringEndSession = true;
   forgingNonce = false;
+  silentCalls = [];
+  failingRefresh = false;
 });
 
 afterEach(async () => {
@@ -113,7 +119,12 @@ function provider(): Promise<string> {
       request.on('end', () => {
         const path = request.url ?? '/';
         const form = new URLSearchParams(Buffer.concat(chunks).toString());
-        providerCalls.push(path === '/token' ? `/token ${form.get('grant_type') ?? ''}` : path);
+        const call = path === '/token' ? `/token ${form.get('grant_type') ?? ''}` : path;
+        providerCalls.push(call);
+
+        if (silentCalls.includes(call)) {
+          return;
+        }
 
         const answer = (status: number, value: unknown) => {
           response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -145,7 +156,9 @@ function provider(): Promise<string> {
           }
         } else if (path === '/token' && form.get('grant_type') === 'refresh_token') {
           setTimeout(() => {
-            if (refusingRefresh) {
+            if (failingRefresh) {
+              answer(503, { error: 'temporarily_unavailable' });
+            } else if (refusingRefresh) {
               answer(400, { error: 'invalid_grant' });
             } else {
               answer(200, tokens());
@@ -201,6 +214,24 @@ async function stack(options: ProviderSessionsOptions = {}): Promise<string> {
       ...options,
     }),
   );
+}
+
+function sharedStore(): { readonly store: SessionStore; readonly keys: () => string[] } {
+  const entries = new Map<string, string>();
+  const store: SessionStore = {
+    open: (id, value) => {
+      entries.set(id, value);
+      return Promise.resolve();
+    },
+    find: (id) => Promise.resolve(entries.get(id)),
+    end: (id) => {
+      const value = entries.get(id);
+      entries.delete(id);
+      return Promise.resolve(value);
+    },
+  };
+
+  return { store, keys: () => [...entries.keys()] };
 }
 
 function cookieOf(answer: Response, name: string): string {
@@ -411,6 +442,20 @@ describe('providerSessions', () => {
     expect(providerCalls.filter((call) => call === '/token refresh_token')).toHaveLength(1);
   });
 
+  it('keeps the session, and logs once, when the provider answers its refresh with a server error', async () => {
+    const logged: unknown[] = [];
+    const base = await stack({ onError: (error: unknown) => logged.push(error) });
+    const cookie = await signedIn(base);
+    clock += minute - 10_000;
+    failingRefresh = true;
+
+    const answer = await fetch(`${base}/api/v1/notes`, { headers: { Cookie: cookie } });
+
+    expect(await answer.json()).toEqual({ authorization: 'Bearer access-1' });
+    expect(answer.headers.getSetCookie()).toEqual([]);
+    expect(logged).toHaveLength(1);
+  });
+
   it('ends a session without a refresh token when its access token expires', async () => {
     issuingRefreshTokens = false;
     const base = await stack();
@@ -473,6 +518,72 @@ describe('providerSessions', () => {
     expect(unreachable.status).toBe(502);
     expect(await unreachable.json()).toMatchObject({ code: providerUnreachableCode });
     expect(reachedAgain.status).toBe(302);
+  });
+
+  it('answers 504 within its timeout, and logs once, when the provider does not answer the discovery or the code grant', async () => {
+    const logged: unknown[] = [];
+    const options = { timeout: 200, onError: (error: unknown) => logged.push(error) };
+    silentCalls = ['/.well-known/openid-configuration'];
+    const silentDiscovery = await startSignIn(await stack(options));
+    silentCalls = ['/token authorization_code'];
+    const base = await stack(options);
+    const { location, cookie } = await startSignIn(base);
+    const silentGrant = await fetch(`${base}${authorize(location)}`, { headers: { Cookie: cookie }, redirect: 'manual' });
+
+    for (const answer of [silentDiscovery.answer, silentGrant]) {
+      expect(answer.status).toBe(504);
+      expect(await answer.json()).toMatchObject({ status: 504, code: providerTimeoutCode });
+    }
+    expect(silentGrant.headers.getSetCookie()).toEqual([clearedSignIn]);
+    expect(logged).toHaveLength(2);
+  });
+
+  it('keeps the session, and logs once, when the provider does not answer its refresh in time', async () => {
+    const logged: unknown[] = [];
+    const base = await stack({ timeout: 200, onError: (error: unknown) => logged.push(error) });
+    const cookie = await signedIn(base);
+    clock += minute - 10_000;
+    silentCalls = ['/token refresh_token'];
+
+    const answer = await fetch(`${base}/api/v1/notes`, { headers: { Cookie: cookie } });
+
+    expect(await answer.json()).toEqual({ authorization: 'Bearer access-1' });
+    expect(answer.headers.getSetCookie()).toEqual([]);
+    expect(logged).toHaveLength(1);
+  });
+
+  it('opens and ends sessions and sign-ins in the store it is given, which another server reads', async () => {
+    const { store, keys } = sharedStore();
+    const reached = await provider();
+    const upstream = await api();
+    const options = { now: () => clock, onError: () => undefined, fetch: towards(reached), store };
+    const first = await site(providerSessions(upstream, settings, options));
+    const second = await site(providerSessions(upstream, settings, options));
+
+    const { location, cookie: signInCookie } = await startSignIn(first);
+    expect(keys()).toEqual([`sign-in:${signInCookie.split('=', 2)[1] ?? ''}`]);
+
+    const callback = await fetch(`${second}${authorize(location)}`, { headers: { Cookie: signInCookie }, redirect: 'manual' });
+    const cookie = cookieOf(callback, '__Host-session');
+    expect(keys()).toEqual([`session:${cookie.split('=', 2)[1] ?? ''}`]);
+    expect(await (await fetch(`${first}/api/v1/notes`, { headers: { Cookie: cookie } })).json()).toEqual({ authorization: 'Bearer access-1' });
+
+    await fetch(`${first}/session/sign-out`, { method: 'POST', headers: { Cookie: cookie, 'X-CSRF': '1' } });
+    expect(keys()).toEqual([]);
+  });
+
+  it('keeps every session through a flood of sign-ins started and never finished', { timeout: 30_000 }, async () => {
+    const base = await stack();
+    const cookie = await signedIn(base);
+    const started = () => fetch(`${base}/session/sign-in`, { redirect: 'manual' }).then((answer) => answer.text());
+
+    for (let count = 0; count < 10_000; count += 100) {
+      await Promise.all(Array.from({ length: 100 }, started));
+    }
+
+    const answer = await fetch(`${base}/api/v1/notes`, { headers: { Cookie: cookie } });
+
+    expect(await answer.json()).toEqual({ authorization: 'Bearer access-1' });
   });
 
   it("gives a page rendered for a signed-in browser the session's token, and none otherwise", async () => {

@@ -38,6 +38,31 @@ public sealed class ApiClientFactoryTests
         api.Sent.ShouldHaveSingleItem().Authorization.ShouldBe("Bearer external-token");
     }
 
+    [Theory]
+    [InlineData("https://elsewhere.test")]
+    [InlineData("http://api.test")]
+    [InlineData("https://api.test:8443")]
+    public async Task AnAccessTokenProvider_AuthorizesNoRequestToAnotherOrigin(string origin)
+    {
+        var api = new StubApi(_ => Task.FromResult(StubApi.Json(HttpStatusCode.OK, _purge)));
+        using var http = new HttpClient(api) { BaseAddress = new Uri("https://api.test/") };
+
+        await ApiClientFactory.Create(http, new FixedAccessToken("external-token"))
+            .Api.V1.Maintenance.IdempotencyKeys.Expired.WithUrl(origin + "/api/v1/maintenance/idempotency-keys/expired")
+            .DeleteAsync(cancellationToken: Cancellation);
+
+        api.Sent.ShouldHaveSingleItem().Authorization.ShouldBeNull();
+    }
+
+    [Fact]
+    public void AnAccessTokenProvider_IsRefused_WithAnHttpClientWithoutABaseAddress()
+    {
+        using var http = new HttpClient();
+
+        Should.Throw<ArgumentException>(() => ApiClientFactory.Create(http, new FixedAccessToken("external-token")))
+            .ParamName.ShouldBe("httpClient");
+    }
+
     private sealed class FixedAccessToken(string token) : IAccessTokenProvider
     {
         public AllowedHostsValidator AllowedHostsValidator { get; } = new(["api.test"]);

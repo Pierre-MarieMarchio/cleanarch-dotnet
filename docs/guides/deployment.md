@@ -274,6 +274,11 @@ nothing trusted, which ASP.NET Core would read as trusting everyone.
 | Rate limiting | each instance counts its own window, so the effective limit is the limit times the instances |
 | <!--#endif--> |
 | Cache | `HybridCache` is in process; a shared level is an `IDistributedCache` registration |
+| <!--#if (anyWeb && accounts)--> |
+| Web instances | run one of a server-rendered app: its sessions live in its memory; several would need a `store` they share and each browser kept on one instance, since each refreshes a session on its own ([the web front end](../features/web-frontend.md#signing-in)) |
+| <!--#elseif (anyWeb)--> |
+| Web instances | a web app keeps no session, and a server-rendered app is run as one instance |
+| <!--#endif--> |
 | <!--#if (postgreSql)--> |
 | Connection pool | keep instances × `Database:MaxPoolSize` under the server's `max_connections` |
 | <!--#endif--> |

@@ -270,11 +270,11 @@ beside the form's fields; `session.signOut()` ends the session and clears the co
 <!--#if (webServerRendering)-->
 
 This app's server keeps the session: `serverSessions` of `@app-template/api-client/server` holds
-both tokens in the server's memory, and the browser only the `__Host-session` cookie it sets
-(`HttpOnly`, `Secure`, `SameSite=Lax`). The page posts the sign-in routes through the relay, which
-keeps the tokens and answers without them, then calls the API with no token, the server adding it.
-`serverSessionMiddleware` sends the `X-CSRF: 1` header the server requires on a call that changes
-state:
+both tokens in the server's memory, or in the `store` it is given, and the browser only the
+`__Host-session` cookie it sets (`HttpOnly`, `Secure`, `SameSite=Lax`). The page posts the sign-in
+routes through the relay, which keeps the tokens and answers without them, then calls the API with
+no token, the server adding it. `serverSessionMiddleware` sends the `X-CSRF: 1` header the server
+requires on a call that changes state:
 
 ```ts
 import { createApiClient, serverSessionMiddleware, unwrap } from '@app-template/api-client';
@@ -338,12 +338,12 @@ The provider's origin then joins `connect-src` in the Content-Security-Policy of
 
 This app's server signs people in at the provider and keeps the session: `providerSessions` of
 `@app-template/api-client/server` runs the authorization code flow with PKCE as the provider's
-client, holds the provider's tokens in the server's memory, and gives the browser only the
-`__Host-session` cookie it sets (`HttpOnly`, `Secure`, `SameSite=Lax`). The page signs in by
-navigating to `/session/sign-in`, calls the API with no token, the server adding it, and signs out
-by posting to `/session/sign-out`, which answers where to send the browser next.
-`serverSessionMiddleware` sends the `X-CSRF: 1` header the server requires on a call that changes
-state:
+client, holds the provider's tokens in the server's memory, or in the `store` it is given, and
+gives the browser only the `__Host-session` cookie it sets (`HttpOnly`, `Secure`, `SameSite=Lax`).
+The page signs in by navigating to `/session/sign-in`, calls the API with no token, the server
+adding it, and signs out by posting to `/session/sign-out`, which answers where to send the browser
+next. `serverSessionMiddleware` sends the `X-CSRF: 1` header the server requires on a call that
+changes state:
 
 ```ts
 import { createApiClient, serverSessionMiddleware } from '@app-template/api-client';
@@ -367,7 +367,7 @@ the provider's session too; `/` otherwise, which leaves it open, so the next sig
 a password. The server refreshes the access token 30 seconds before it expires when the provider
 issued a refresh token, once for all the requests of a session; without one, the session ends with
 the access token. A session lasts twelve hours from its sign-in at most, and a restart of the server
-ends them all.
+ends them all, unless it is given a `store`.
 
 <!--#if (webAngular)-->
 A page rendered on the server calls the API from there, with the token of the browser's session:
@@ -402,7 +402,8 @@ server, the origin as `PUBLIC_ORIGIN`, and the server refuses to start until eac
 those that are not, through `checkProviderSettings`. The build and `pnpm dev` load the server
 without them, and a sign-in then fails until they are set. The server reads the provider's discovery
 document at the first sign-in, over `https` only, and answers `502` `session.providerUnreachable`
-while the provider cannot be reached.
+while the provider cannot be reached, `504` `session.providerTimeout` while it does not answer in
+time.
 <!--#endif-->
 <!--#else-->
 
