@@ -12,8 +12,12 @@ public static class ApiClientFactory
 
         IAuthenticationProvider authentication = accessTokens is null
             ? new AnonymousAuthenticationProvider()
-            : new BaseBearerTokenAuthenticationProvider(accessTokens);
+            : new BaseBearerTokenAuthenticationProvider(new ApiOriginAccessTokens(accessTokens, BaseAddressOf(httpClient)));
 
         return new ApiClient(new HttpClientRequestAdapter(authentication, httpClient: httpClient));
     }
+
+    private static Uri BaseAddressOf(HttpClient httpClient) =>
+        httpClient.BaseAddress
+        ?? throw new ArgumentException("An access token provider needs the HttpClient's BaseAddress: the token goes to that host alone.", nameof(httpClient));
 }

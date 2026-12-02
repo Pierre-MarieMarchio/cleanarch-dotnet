@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Text.Json;
 using AppTemplate.Presentation.Client.Common.Sessions;
 using AppTemplate.Presentation.Client.Generated.Models;
 using AppTemplate.Presentation.Client.UnitTests.TestSupport;
@@ -30,6 +31,51 @@ public sealed class ApiSessionTests
 
         api.SentTo(_probe).Single().Authorization.ShouldBe("Bearer a1");
         (await harness.RefreshTokens.ReadAsync(Cancellation)).ShouldBe("r1");
+    }
+
+    [Theory]
+    [InlineData("https://elsewhere.test")]
+    [InlineData("http://api.test")]
+    [InlineData("https://api.test:8443")]
+    public async Task ARequestToAnotherOrigin_CarriesNoAccessToken(string origin)
+    {
+        var api = new StubApi(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+        using var harness = new ClientHarness(api);
+        await harness.Session.SignedInAsync(new TokenResponse { AccessToken = "a1", RefreshToken = "r1" }, Cancellation);
+
+        using var response = await harness.Http.GetAsync(new Uri(origin + _probe), Cancellation);
+
+        api.SentTo(_probe).Single().Authorization.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task AnUnauthorizedAnswerFromAnotherOrigin_RefreshesNothing()
+    {
+        var api = new StubApi(request => Task.FromResult(request switch
+        {
+            { Path: _refresh } => StubApi.Json(HttpStatusCode.OK, StubApi.Tokens("a2", "r2")),
+            _ => StubApi.Problem(HttpStatusCode.Unauthorized, _unauthorized),
+        }));
+        using var harness = new ClientHarness(api);
+        await harness.Session.SignedInAsync(new TokenResponse { AccessToken = "a1", RefreshToken = "r1" }, Cancellation);
+
+        using var response = await harness.Http.GetAsync(new Uri("https://elsewhere.test" + _probe), Cancellation);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        api.SentTo(_refresh).ShouldBeEmpty();
+        harness.Session.AccessToken.ShouldBe("a1");
+    }
+
+    [Fact]
+    public void TheSessionPaths_AreTheOperationsOfTheApiReferenceThatAcceptTheModeHeader()
+    {
+        using var reference = JsonDocument.Parse(File.ReadAllText(ApiReferencePath()));
+
+        var accepting = reference.RootElement.GetProperty("paths").EnumerateObject()
+            .Where(path => path.Value.EnumerateObject().Any(operation => AcceptsTheModeHeader(operation.Value)))
+            .Select(path => path.Name);
+
+        accepting.ShouldBe(ApiSessionHandler.SessionPaths, ignoreOrder: true);
     }
 
     [Fact]
@@ -286,5 +332,31 @@ public sealed class ApiSessionTests
             harness.Session.SignedInAsync(new TokenResponse { AccessToken = string.Empty }, Cancellation));
 
         harness.Session.IsSignedIn.ShouldBeFalse();
+    }
+
+    private static bool AcceptsTheModeHeader(JsonElement operation) =>
+        operation.ValueKind is JsonValueKind.Object
+        && operation.TryGetProperty("parameters", out var parameters)
+        && parameters.EnumerateArray().Any(parameter =>
+            parameter.TryGetProperty("in", out var location) && location.GetString() == "header"
+            && string.Equals(parameter.GetProperty("name").GetString(), ApiSession.ModeHeader, StringComparison.OrdinalIgnoreCase));
+
+    private static string ApiReferencePath()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            string integration = Path.Combine(directory.FullName, "tests", "Integration");
+            string? folder = Directory.Exists(integration)
+                ? Directory.EnumerateDirectories(integration)
+                    .FirstOrDefault(candidate => File.Exists(Path.Combine(candidate, "AppTemplate.Api.IntegrationTests.csproj")))
+                : null;
+
+            if (folder is not null)
+            {
+                return Path.Combine(folder, "OpenApi", "v1.json");
+            }
+        }
+
+        throw new InvalidOperationException($"No folder of tests/Integration holds the API's integration tests above {AppContext.BaseDirectory}.");
     }
 }

@@ -1,14 +1,14 @@
 ﻿using System.Net.Http.Headers;
+using AppTemplate.Presentation.Client.Common.Composition;
 
 namespace AppTemplate.Presentation.Client.Common.Sessions;
 
-internal sealed class AccessTokenHandler(IAccessTokenSource accessTokens) : DelegatingHandler
+internal sealed class AccessTokenHandler(IAccessTokenSource accessTokens, Uri baseAddress) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        string? accessToken = await accessTokens.AccessTokenAsync(cancellationToken).ConfigureAwait(false);
-
-        if (accessToken is not null)
+        if (baseAddress.Serves(request.RequestUri)
+            && await accessTokens.AccessTokenAsync(cancellationToken).ConfigureAwait(false) is { } accessToken)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         }
