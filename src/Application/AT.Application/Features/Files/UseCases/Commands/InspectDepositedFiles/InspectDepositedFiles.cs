@@ -161,12 +161,12 @@ public sealed class InspectDepositedFilesCommandHandler(
 
     private (ContentDecision Verdict, FileScanOutcome? Scan) NothingStoredUnder(string objectKey)
     {
-        logger.LogWarning(
+        logger.LogError(
             "Nothing is stored under '{ObjectKey}', although a file's deposit was confirmed " +
-            "against it. It stays unavailable and is deferred.",
+            "against it. The file is quarantined and its row kept for an investigation.",
             objectKey);
 
-        return (ContentDecision.Retry, FileScanOutcome.Unavailable);
+        return (ContentDecision.Quarantine, null);
     }
 
     private void Apply(ContentDecision verdict, StoredFile storedFile, FileScanOutcome? scan, DateTimeOffset now)

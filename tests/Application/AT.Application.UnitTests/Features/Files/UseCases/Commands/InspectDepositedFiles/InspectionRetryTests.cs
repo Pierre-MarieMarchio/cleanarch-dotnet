@@ -31,12 +31,12 @@ public sealed class InspectionRetryTests
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ABatchOfFilesWhoseBytesAreMissing_DoesNotStarveALaterDeposit()
+    public async Task ABatchOfFilesTheStoreCannotRead_DoesNotStarveALaterDeposit()
     {
         for (int i = 0; i < _batchSize; i++)
         {
-            var missing = Seed(_start.AddSeconds(i));
-            _content.OpenReadAsync(missing.ObjectKey.Value, Arg.Any<CancellationToken>()).Returns((Stream?)null);
+            var unreadable = Seed(_start.AddSeconds(i));
+            GivenAnUnreadableStore(unreadable);
         }
 
         var later = Seed(_start.AddMinutes(1));
@@ -73,12 +73,12 @@ public sealed class InspectionRetryTests
     [Fact]
     public async Task AFileWithoutAVerdict_IsDeferredAndStaysDeposited()
     {
-        var missing = Seed(_start);
-        _content.OpenReadAsync(missing.ObjectKey.Value, Arg.Any<CancellationToken>()).Returns((Stream?)null);
+        var unreadable = Seed(_start);
+        GivenAnUnreadableStore(unreadable);
 
         await RunPassAsync(_start.AddMinutes(5));
 
-        var stored = _store.Committed(missing.Id);
+        var stored = _store.Committed(unreadable.Id);
         stored.State.ShouldBe(StoredFileState.Deposited);
         stored.InspectionAttempts.ShouldBe(1);
         stored.NextInspectionAt.ShouldBe(_start.AddMinutes(6));
@@ -87,17 +87,17 @@ public sealed class InspectionRetryTests
     [Fact]
     public async Task ADeferredFile_IsOfferedAgainOnceDue_WithADoubledWait()
     {
-        var missing = Seed(_start);
-        _content.OpenReadAsync(missing.ObjectKey.Value, Arg.Any<CancellationToken>()).Returns((Stream?)null);
+        var unreadable = Seed(_start);
+        GivenAnUnreadableStore(unreadable);
 
         await RunPassAsync(_start);
         await RunPassAsync(_start.AddSeconds(30));
 
-        _store.Committed(missing.Id).InspectionAttempts.ShouldBe(1);
+        _store.Committed(unreadable.Id).InspectionAttempts.ShouldBe(1);
 
         await RunPassAsync(_start.AddMinutes(1));
 
-        var stored = _store.Committed(missing.Id);
+        var stored = _store.Committed(unreadable.Id);
         stored.InspectionAttempts.ShouldBe(2);
         stored.NextInspectionAt.ShouldBe(_start.AddMinutes(3));
     }
@@ -105,23 +105,23 @@ public sealed class InspectionRetryTests
     [Fact]
     public async Task AFileThatKeepsFailing_IsOfferedAgainAtLeastHourly()
     {
-        var missing = Seed(_start);
-        _content.OpenReadAsync(missing.ObjectKey.Value, Arg.Any<CancellationToken>()).Returns((Stream?)null);
+        var unreadable = Seed(_start);
+        GivenAnUnreadableStore(unreadable);
         var now = _start;
         var wait = TimeSpan.Zero;
 
         for (int attempt = 0; attempt < 12; attempt++)
         {
             await RunPassAsync(now);
-            var next = _store.Committed(missing.Id).NextInspectionAt!.Value;
+            var next = _store.Committed(unreadable.Id).NextInspectionAt!.Value;
             wait = next - now;
             wait.ShouldBeLessThanOrEqualTo(TimeSpan.FromHours(1));
             now = next;
         }
 
         wait.ShouldBe(TimeSpan.FromHours(1));
-        _store.Committed(missing.Id).InspectionAttempts.ShouldBe(12);
-        _store.Committed(missing.Id).State.ShouldBe(StoredFileState.Deposited);
+        _store.Committed(unreadable.Id).InspectionAttempts.ShouldBe(12);
+        _store.Committed(unreadable.Id).State.ShouldBe(StoredFileState.Deposited);
     }
 
     [Fact]
@@ -177,6 +177,10 @@ public sealed class InspectionRetryTests
     private void GivenCleanContent(StoredFile storedFile) =>
         _content.OpenReadAsync(storedFile.ObjectKey.Value, Arg.Any<CancellationToken>())
             .Returns(_ => new MemoryStream(_png, writable: false));
+
+    private void GivenAnUnreadableStore(StoredFile storedFile) =>
+        _content.OpenReadAsync(storedFile.ObjectKey.Value, Arg.Any<CancellationToken>())
+            .Returns<Task<Stream?>>(_ => throw new IOException("connection reset"));
 
     private async Task<int> RunPassAsync(DateTimeOffset now)
     {

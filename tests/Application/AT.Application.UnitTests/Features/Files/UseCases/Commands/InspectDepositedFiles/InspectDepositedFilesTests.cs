@@ -116,16 +116,21 @@ public sealed class InspectDepositedFilesTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task AFileWhoseContentIsMissing_IsLeftForTheNextPass()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFileWhoseContentIsMissing_IsQuarantinedOnTheFirstPass(bool scans)
     {
+        _files.Categories[FilesSettings.Document].Scan = scans;
         var storedFile = GivenOneDepositedFile();
         _content.OpenReadAsync(storedFile.ObjectKey.Value, Arg.Any<CancellationToken>()).Returns((Stream?)null);
+        _content.ReadHeadAsync(storedFile.ObjectKey.Value, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns((byte[]?)null);
 
         var result = await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
-        result.Value.ShouldBe(0);
-        storedFile.State.ShouldBe(StoredFileState.Deposited);
+        result.Value.ShouldBe(1);
+        storedFile.State.ShouldBe(StoredFileState.Quarantined);
+        storedFile.InspectionAttempts.ShouldBe(0);
         await _scanner.DidNotReceive().ScanAsync(Arg.Any<string>(), Arg.Any<Stream>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
     }
 

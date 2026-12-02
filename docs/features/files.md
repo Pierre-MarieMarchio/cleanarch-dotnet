@@ -114,12 +114,18 @@ at most `Files:Scanning:MaxScannableBytes` (25 MiB), and a larger file cannot be
 quarantined: a category that scans must not accept more, and the app refuses to start when its
 `MaxSizeInBytes` exceeds that ceiling, naming both keys. The shipped `document` category takes
 50 MiB: scanning it means raising the ceiling, with the daemon's `StreamMaxLength`, or lowering the
-category's size. A file whose
-category left the configuration is scanned and verified all the same; with scanning off, nothing
-vouches for it and it is quarantined. A scanner that cannot be reached leaves the file `deposited`
-and retries later: no verdict is never a pass, and an answer the scanner sends that cannot be parsed
-is no verdict either. The refusal does not say which check tripped; the log does. The verdict is
-taken once, at inspection: a file already available stays so when these rules tighten.
+category's size. A file whose category left the configuration is scanned and verified all the same;
+with scanning off, nothing vouches for it and it is quarantined. A scanner that cannot be reached
+leaves the file `deposited` and retries later: no verdict is never a pass, and an answer the scanner
+sends that cannot be parsed is no verdict either. A deposited file with nothing under its key, its
+deposit confirmed against bytes that have since gone, is quarantined on its first pass, with an
+error log naming the key; its row stays for the investigation. Nothing under its key means S3
+answers `NoSuchKey`, or the file is absent under a `RootPath` that exists; a bucket the store does
+not know or a root that is not mounted is no verdict, so the file waits, and a deletion there fails
+rather than passing for done (`UnmountedRootInspectionTests`, `FileSystemFileContentStoreTests`,
+`StoredObjectTests`). Like any quarantined file, it counts against the owner's quota, a file and its
+size, until the owner deletes it. The refusal does not say which check tripped; the log does. The
+verdict is taken once, at inspection: a file already available stays so when these rules tighten.
 
 The type comes from the file's leading bytes, never from its extension or the declared type, which
 the caller controls. `StoredFileContentPolicy` decides from a table of signatures: a signature is
@@ -149,7 +155,9 @@ order, `InspectDepositedFilesTests` the head read.
 ## Quotas
 
 Each category bounds, per owner, the files kept (1 000), the bytes held (10 GiB) and the uploads
-waiting for their bytes (20); going over any is `409` `storedFile.quotaExceeded`. In `Strict` mode,
+waiting for their bytes (20); going over any is `409` `storedFile.quotaExceeded`. A file counts as
+kept from its deposit on, `deposited`, `available` and `quarantined` alike, so a quarantined file
+frees its place only when it is deleted. In `Strict` mode,
 the default, the check and the insert run under a lock on (owner, category); a registration that waits
 more than 10 seconds for it is `409` `storedFile.quotaBusy`.
 <!--#if (postgreSql)-->
@@ -173,7 +181,7 @@ lease, each with its own interval and switch under `Jobs:Files`:
 
 | Pass | Does | On failure |
 |---|---|---|
-| Inspection | moves `deposited` files to `available` or `quarantined` | commits each file alone; a file without a verdict waits one minute, doubling up to one hour (`RetryBackoff`), behind those that waited longer |
+| Inspection | moves `deposited` files to `available` or `quarantined` | commits each file alone; a file without a verdict, because the store or the scanner cannot be reached, waits one minute, doubling up to one hour (`RetryBackoff`), behind those that waited longer; a file whose bytes are gone is quarantined at once |
 | Abandoned registrations | removes `pending` rows whose bytes never came | idempotent: the next pass selects the same rows |
 | Orphaned content | deletes objects no row references, walking up to 250 000 keys per pass from a saved checkpoint | every object present when a walk starts is visited within a bounded number of passes, across restarts |
 

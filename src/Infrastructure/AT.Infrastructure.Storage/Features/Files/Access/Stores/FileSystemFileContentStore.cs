@@ -103,7 +103,7 @@ internal sealed class FileSystemFileContentStore(IOptions<FilesStorageFileSystem
         {
             File.Delete(PathFor(objectKey));
         }
-        catch (DirectoryNotFoundException)
+        catch (DirectoryNotFoundException) when (RootIsMounted)
         {
         }
 
@@ -168,7 +168,7 @@ internal sealed class FileSystemFileContentStore(IOptions<FilesStorageFileSystem
             && string.Equals(Convert.ToHexStringLower(hash.GetHashAndReset()), sha256Hex, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static FileStream? TryOpen(string path)
+    private FileStream? TryOpen(string path)
     {
         try
         {
@@ -180,13 +180,12 @@ internal sealed class FileSystemFileContentStore(IOptions<FilesStorageFileSystem
                 _bufferSize,
                 FileOptions.Asynchronous | FileOptions.SequentialScan);
         }
-        catch (FileNotFoundException)
-        {
-            return null;
-        }
-        catch (DirectoryNotFoundException)
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException
+            && RootIsMounted)
         {
             return null;
         }
     }
+
+    private bool RootIsMounted => Directory.Exists(options.Value.RootPath);
 }
