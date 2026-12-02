@@ -21,6 +21,23 @@ public sealed class FilesCategoriesValidatorTests
         ScanningValidator(enabled: true).Validate(null, Categories(scan: true)).Succeeded.ShouldBeTrue();
 
     [Fact]
+    public void TheShippedDocumentCategory_IsRefusedOnceItScans()
+    {
+        var result = ScanningValidator(enabled: true)
+            .Validate(null, Categories(scan: true, maxSizeInBytes: 50L * 1024 * 1024));
+
+        result.Failed.ShouldBeTrue();
+        result.FailureMessage.ShouldContain("Files:Categories:document:MaxSizeInBytes");
+        result.FailureMessage.ShouldContain("Files:Scanning:MaxScannableBytes");
+    }
+
+    [Fact]
+    public void AnUnscannedCategory_AboveTheScanningCeiling_IsAccepted() =>
+        ScanningValidator(enabled: true)
+            .Validate(null, Categories(scan: false, maxSizeInBytes: 50L * 1024 * 1024))
+            .Succeeded.ShouldBeTrue();
+
+    [Fact]
     public void AnUnscannedCategory_IsAcceptedWhileScanningIsDisabled() =>
         ScanningValidator(enabled: false).Validate(null, Categories(scan: false)).Succeeded.ShouldBeTrue();
 
@@ -52,9 +69,9 @@ public sealed class FilesCategoriesValidatorTests
     private static FilesCategoriesStorageValidator StorageValidator(string provider) =>
         new(Microsoft.Extensions.Options.Options.Create(new FilesStorageOptions { Provider = provider }));
 
-    private static FilesOptions Categories(bool scan = false, string[]? modes = null)
+    private static FilesOptions Categories(bool scan = false, string[]? modes = null, long maxSizeInBytes = 1024)
     {
-        var category = new FileCategoryOptions { MaxSizeInBytes = 1024, Scan = scan };
+        var category = new FileCategoryOptions { MaxSizeInBytes = maxSizeInBytes, Scan = scan };
         category.AllowedMediaTypes.Add("application/pdf");
         category.UploadModes.AddRange(modes ?? [FileCategoryOptions.DirectUploadMode]);
 

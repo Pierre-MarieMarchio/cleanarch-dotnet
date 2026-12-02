@@ -260,7 +260,7 @@ the same places as `Api` (`SignIn__ClientId`, `--SignIn:ClientId=<id>`); the API
 | `ApiUploadMaxBytes` | long | `10485760` | 1 KiB–30 MiB. Largest file uploaded through `POST /api/v1/files/uploads`. |
 | `Categories:<name>:AllowedMediaTypes` | string[] | — | At least one exact `type/subtype`. At least one category; `<name>` is a lower-case slug of 1–64 characters. |
 | `Categories:<name>:MaxSizeInBytes` | long | — | **Required.** 1 byte–5 GiB. |
-| `Categories:<name>:Scan` | bool | `false` | Refused while `Files:Scanning:Enabled` is false. |
+| `Categories:<name>:Scan` | bool | `false` | Refused while `Files:Scanning:Enabled` is false, and on a category whose `MaxSizeInBytes` exceeds `Files:Scanning:MaxScannableBytes`. |
 | `Categories:<name>:VerifySignature` | bool | `true` | Leading bytes must match the declared type. While `true`, every allowed type other than `text/*` must have a signature in `StoredFileContentPolicy`, or the app refuses to start. Markup is refused either way. |
 | `Categories:<name>:Visibility` | string | `Private` | `Private` or `Authenticated` (any signed-in caller reads an available file's content). |
 | `Categories:<name>:UploadModes` | string[] | — | At least one of `Direct` and `Api`. `Direct` alone is refused with the `FileSystem` provider. |
@@ -309,7 +309,7 @@ the same places as `Api` (`SignIn__ClientId`, `--SignIn:ClientId=<id>`); the API
 | `Enabled` | bool | `false` | `false` registers a scanner that finds nothing. |
 | `Host` | string | `""` | **Required when enabled.** The `clamd` daemon. |
 | `Port` | int | `3310` | |
-| `MaxScannableBytes` | long | `26214400` | At most the daemon's `StreamMaxLength`; larger content is refused. |
+| `MaxScannableBytes` | long | `26214400` | At least 1 MiB, at most the daemon's `StreamMaxLength`; larger content is refused. At least the `MaxSizeInBytes` of every category that scans, or the app refuses to start. |
 
 <!--#endif-->
 <!--#if (anyWeb && externalAuth)-->
