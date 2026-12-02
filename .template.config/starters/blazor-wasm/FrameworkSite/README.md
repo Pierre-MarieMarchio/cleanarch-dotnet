@@ -438,7 +438,12 @@ It then creates the app as above; commit it. The edits, to make by hand where th
 - in `docs/reference/project-layout.md`, after the lines:
 
   ```text
+  <!--#if (localAuth)-->
+    AT.Presentation.Core                  Common/{Email,Jobs,Localization,Observability,Outbound,
+                                                  Security}
+  <!--#else-->
     AT.Presentation.Core                  Common/{Jobs,Localization,Observability,Outbound,Security}
+  <!--#endif-->
                                           no Features/
   ```
 
