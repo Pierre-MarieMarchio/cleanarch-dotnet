@@ -13,7 +13,9 @@ internal static class BrowserSession
 
     public const string Name = "refresh_token";
 
-    public const string Path = "/api/v1/auth";
+    public const string VersionRouteValue = "version";
+
+    public static string PathFor(string version) => $"/api/v{version}/auth";
 
     public static bool IsRequested(string? mode) => string.Equals(mode, CookieMode, StringComparison.Ordinal);
 
@@ -86,8 +88,13 @@ internal static class BrowserSession
         HttpOnly = true,
         Secure = true,
         SameSite = SameSiteMode.Strict,
-        Path = request.PathBase.Add(new PathString(Path)).Value,
+        Path = request.PathBase.Add(new PathString(PathFor(VersionOf(request)))).Value,
         Expires = expires,
         IsEssential = true,
     };
+
+    private static string VersionOf(HttpRequest request) =>
+        request.RouteValues[VersionRouteValue] as string
+        ?? throw new InvalidOperationException(
+            $"The refresh token cookie is scoped to the API version, and this request has no '{VersionRouteValue}' route value.");
 }
