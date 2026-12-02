@@ -732,7 +732,7 @@ public sealed class RemoveFeatureTests
             adapter == "Auth"
                 ? "src/Presentation/A.Api/Features/Auth/Composition/AuthComposition.cs"
                 : "src/Presentation/A.Api/Features/ExternalIdentity/Composition/ExternalAuthenticationComposition.cs",
-            adapter == "Auth" ? "        services.AddAuthModule(configuration);\n" : "        services.AddExternalIdentityPersistence(configuration);\n");
+            adapter == "Auth" ? "        services.AddAccountsCore(configuration);\n        services.AddSessionTokens(configuration);\n" : "        services.AddExternalIdentityPersistence(configuration);\n");
         Commit(root);
 
         return root;

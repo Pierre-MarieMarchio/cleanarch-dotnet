@@ -121,11 +121,6 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
         directory.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
 
         return new(
-            new AccessTokenIssuer(
-                directory,
-                request.GetRequiredService<IRefreshTokenFamilyTable>(),
-                new OptionsWrapper<JwtOptions>(new JwtOptions()),
-                request.GetRequiredService<TimeProvider>()),
             request.GetRequiredService<IRefreshTokenTable>(),
             request.GetRequiredService<IRefreshTokenFamilyTable>(),
             directory,

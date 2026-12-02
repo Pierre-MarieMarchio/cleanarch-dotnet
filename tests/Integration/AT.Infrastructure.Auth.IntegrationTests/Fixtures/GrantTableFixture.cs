@@ -156,7 +156,7 @@ public sealed class GrantTableFixture : IAsyncLifetime
         services.AddLogging();
         services.AddSingleton<IAuditActor, AnonymousAuditActor>();
         services.AddSingleton(ProductionEnvironment());
-        services.AddAuthModule(configuration);
+        services.AddAccountsCore(configuration);
         adjust?.Invoke(services);
 
         return services.BuildServiceProvider();

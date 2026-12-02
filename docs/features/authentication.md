@@ -78,6 +78,18 @@ token already holds the secret and trying one or two HS256 keys costs nothing. A
 and a published key set are the shape to take once a party that holds no secret must validate the
 tokens; [rotating the signing key](../guides/rotating-the-signing-key.md) gives the steps.
 
+### The hosts that hold the signing key
+
+The identity module composes in two halves. `AddAccountsCore` brings Identity and its stores, the
+account services and their tables, the rotation, revocation and purge of refresh tokens, and the
+authentication services with no scheme, which Identity's sign-in manager reads in any host.
+`AddSessionTokens` brings the `Jwt` section, the access-token issuer and the bearer scheme. The API
+calls both, as does any host that signs a caller in; a host that only checks a credential it did not
+issue, or only runs the jobs, calls the first alone. Such a host needs no `Jwt:Key`, so whoever
+compromises it cannot forge a token for the API. The use cases that sign a caller in are registered
+there all the same, since Mediator registers every handler of the module, but the access-token issuer
+such a host resolves refuses, and its message names `AddSessionTokens`.
+
 ### Sessions
 
 One sign-in is one session: the family of refresh tokens that sign-in started. The access token

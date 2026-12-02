@@ -5,6 +5,7 @@ using AppTemplate.Application.Auth.Features.ExternalLogins.Model.Policies;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalIdentity;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalLogins;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
@@ -28,6 +29,7 @@ public sealed class SignInWithExternalProviderCommandHandler(
     IExternalLoginsService externalLogins,
     IAccountsService accounts,
     ISessionTokensService sessionTokens,
+    IAccessTokenIssuer accessTokens,
     ITwoFactorService twoFactor,
     ISecurityEventLog securityEventLog,
     ICurrentSession currentSession) : ICommandHandler<SignInWithExternalProviderCommand, Result<SignInWithExternalProviderOutcome>>
@@ -157,7 +159,7 @@ public sealed class SignInWithExternalProviderCommandHandler(
             account.UserId,
             currentSession.Client,
             cancellationToken);
-        var accessToken = await sessionTokens.IssueAccessTokenAsync(
+        var accessToken = await accessTokens.IssueAsync(
             account.UserId,
             refreshToken.SessionId,
             cancellationToken);

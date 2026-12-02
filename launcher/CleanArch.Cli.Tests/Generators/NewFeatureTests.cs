@@ -151,7 +151,7 @@ public sealed partial class NewFeatureTests
         else
         {
             Put(root, "src/Application/A.Application.Core/ApplicationCoreModule.cs", _coreModule);
-            Put(root, "src/Presentation/A.Api/Features/Auth/Composition/AuthComposition.cs", "        services.AddAuthModule(configuration);\n");
+            Put(root, "src/Presentation/A.Api/Features/Auth/Composition/AuthComposition.cs", "        services.AddAccountsCore(configuration);\n        services.AddSessionTokens(configuration);\n");
             Put(root, "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "        services.AddMaintenanceJobs(configuration);\n");
         }
 
@@ -671,7 +671,7 @@ public sealed partial class NewFeatureTests
             ("tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs", "        services.AddPurgeExpiredIdempotencyKeys();", "edit 5"),
             ("src/Application/A.Application.Core/ApplicationCoreModule.cs", "    public static IServiceCollection AddUseCasePipeline(this IServiceCollection services) => services;", "edit 7"),
             ("src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "        services.AddMaintenanceJobs(configuration);", "edit 9"),
-            ("src/Presentation/A.Api/Features/Auth/Composition/AuthComposition.cs", "        services.AddAuthModule(configuration);", "edit 10"),
+            ("src/Presentation/A.Api/Features/Auth/Composition/AuthComposition.cs", "        services.AddAccountsCore(configuration);", "edit 10"),
             ("tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs", "internal sealed class ArchitectureTestBackgroundAuditActor : IAuditActor", "edit 11"),
             ("docs/reference/api.md", "## Error codes", "the route section"),
         ];
@@ -1314,6 +1314,11 @@ public sealed partial class NewFeatureTests
             expect(Occurrences(bare, path, line) == count, $"The first owner feature did not leave '{line}' {count} time(s) in {path}.");
         }
 
+        expect(
+            File.ReadAllText(System.IO.Path.Combine(bare, "src/Presentation/A.Api/Features/Auth/Composition/AuthComposition.cs"))
+                .Contains("services.AddSessionTokens(configuration);\n\n        services.AddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();", StringComparison.Ordinal),
+            "The directory's registration was not placed after the session half, the last of the module's two calls.");
+
         int eleventh = first.Output.IndexOf(" 11. ", StringComparison.Ordinal);
         string hostEdit = eleventh < 0 ? string.Empty : first.Output[eleventh..];
 
@@ -1368,7 +1373,7 @@ public sealed partial class NewFeatureTests
         string portal = System.IO.Path.Combine(presented, "src/Presentation/A.Portal");
 
         Put(presented, "src/Presentation/A.Portal/Program.cs", "builder.Services.AddCookieSessions(builder.Configuration);\n\nbuilder.Services.AddCacheStore();\n");
-        Put(presented, "src/Presentation/A.Portal/Features/Auth/Composition/CookieSessionComposition.cs", "        services.AddAuthModule(configuration);\n");
+        Put(presented, "src/Presentation/A.Portal/Features/Auth/Composition/CookieSessionComposition.cs", "        services.AddAccountsCore(configuration);\n        services.AddSessionTokens(configuration);\n");
 
         var presentedTree = Snapshot(presented);
         var hosted = Invoke(presented, "Widgets", "Widget", "--access", "owner", "--deletion", "delete");
@@ -1413,7 +1418,7 @@ public sealed partial class NewFeatureTests
         Directory.Delete(System.IO.Path.Combine(working, "src/Presentation/A.Api/Features/BackgroundJobs"), recursive: true);
         Put(working, "src/Presentation/A.Worker/Program.cs", _hostProgram);
         Put(working, "src/Presentation/A.Worker/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "        services.AddMaintenanceJobs(configuration);\n");
-        Put(working, "src/Presentation/A.Worker/Features/Auth/Composition/WorkerAuthComposition.cs", "        services.AddAuthModule(configuration);\n");
+        Put(working, "src/Presentation/A.Worker/Features/Auth/Composition/WorkerAuthComposition.cs", "        services.AddAccountsCore(configuration);\n");
 
         var workingTree = Snapshot(working);
         var swept = Invoke(working, "Widgets", "Widget", "--access", "owner", "--deletion", "delete");
@@ -1961,7 +1966,7 @@ public sealed partial class NewFeatureTests
         ("aggregate, owner, delete", "ec8ca9bfd48d58c5c3c91713668237ae6fea24a5f5d4f13de1e98457e21b25a0"),
         ("aggregate, owner, anonymise", "84ff9d7e175e6f9cd526c9810b743f1bc68c0e541cea529a4f1a1dfaab1d5b0c"),
         ("aggregate, shared", "a4d3b48a795210fbcfd1c6185a6759011ad51c0407ad53b6e07cb13a14955f81"),
-        ("record, owner, delete, the project's first owner feature", "cfc463f469b9653be2ac1c210b1ec64a715282d36e3501dcad84c19ebe0da656"),
+        ("record, owner, delete, the project's first owner feature", "42514b17a5b9321be3ef79540fbbcb606431ebd169a4eafd1a97a5b44f2f79ca"),
         ("record, owner, delete, on SQL Server", "116b51af9b3725fdfb37438622b72e26c6c8fce276accd63447a4c0db8f587ad"),
         ("record, owner, delete, on SQLite", "b333345b3b663f656b86d1a4697bae90a341f67fbc515c5628685226386a5016"),
         ("record, owner, delete, without the API", "2bd9b4f73779563c4f77067f715d66a75a976249de96d693a2af230898de492a"),

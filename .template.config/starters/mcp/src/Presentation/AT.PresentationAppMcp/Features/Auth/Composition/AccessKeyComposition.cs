@@ -34,7 +34,7 @@ internal static class AccessKeyComposition
         services.AddScoped<ISecurityEventOriginProvider, HttpContextSecurityEventOriginProvider>();
         services.AddScoped<ICurrentSession, CurrentSession>();
 
-        services.AddAuthModule(configuration);
+        services.AddAccountsCore(configuration);
         services.AddBackgroundEmailSender();
         //#if (anyFeature)
 

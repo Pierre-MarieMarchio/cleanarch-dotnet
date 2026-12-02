@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
@@ -25,6 +26,7 @@ public sealed class VerifyTwoFactorCommandHandler(
     ITwoFactorService twoFactor,
     IAccountsService accounts,
     ISessionTokensService sessionTokens,
+    IAccessTokenIssuer accessTokens,
     ISecurityEventLog securityEventLog,
     ICurrentSession currentSession) : ICommandHandler<VerifyTwoFactorCommand, Result<LoginOutcome>>
 {
@@ -59,7 +61,7 @@ public sealed class VerifyTwoFactorCommandHandler(
             account.UserId,
             currentSession.Client,
             cancellationToken);
-        var accessToken = await sessionTokens.IssueAccessTokenAsync(
+        var accessToken = await accessTokens.IssueAsync(
             account.UserId,
             refreshToken.SessionId,
             cancellationToken);

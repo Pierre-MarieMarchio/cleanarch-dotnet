@@ -228,7 +228,9 @@ internal static class FeatureEdits
         string p = spec.Prefix;
         string jobsHost = JobsHost(root, p);
         string directory = adapter == "Auth" ? "AccountUserAccountDirectory" : "ExternalIdentityUserAccountDirectory";
-        string module = adapter == "Auth" ? "services.AddAuthModule(configuration);" : "services.AddExternalIdentityPersistence(configuration);";
+        string[] module = adapter == "Auth"
+            ? ["services.AddSessionTokens(configuration);", "services.AddAccountsCore(configuration);"]
+            : ["services.AddExternalIdentityPersistence(configuration);"];
 
         string core = $"{ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs";
         editor.Step = $"edit 7 ({core})";
@@ -259,7 +261,7 @@ internal static class FeatureEdits
             editor.Step = $"edit 10 ({hostComposition})";
             editor.Place(
                 hostComposition,
-                [module],
+                module,
                 before: false,
                 [string.Empty, $"        services.AddScoped<IUserAccountDirectory, {directory}>();"],
                 "services.AddScoped<IUserAccountDirectory, ");

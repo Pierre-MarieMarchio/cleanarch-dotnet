@@ -1,6 +1,6 @@
 ﻿using System.Globalization;
 using System.Security.Claims;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
@@ -14,7 +14,7 @@ internal sealed class AccessTokenIssuer(
     IAppUserDirectory directory,
     IRefreshTokenFamilyTable families,
     IOptions<JwtOptions> options,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider) : IAccessTokenIssuer
 {
     private readonly JsonWebTokenHandler _handler = new();
 

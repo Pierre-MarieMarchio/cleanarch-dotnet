@@ -2,6 +2,7 @@
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Model.Errors;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
@@ -23,6 +24,7 @@ public sealed record LoginCommand(string Email, string Password) : ICommand<Resu
 public sealed class LoginCommandHandler(
     IAccountsService accounts,
     ISessionTokensService sessionTokens,
+    IAccessTokenIssuer accessTokens,
     ITwoFactorService twoFactor,
     ISecurityEventLog securityEventLog,
     ICurrentSession currentSession) : ICommandHandler<LoginCommand, Result<LoginOutcome>>
@@ -63,7 +65,7 @@ public sealed class LoginCommandHandler(
             account.UserId,
             currentSession.Client,
             cancellationToken);
-        var accessToken = await sessionTokens.IssueAccessTokenAsync(
+        var accessToken = await accessTokens.IssueAsync(
             account.UserId,
             refreshToken.SessionId,
             cancellationToken);

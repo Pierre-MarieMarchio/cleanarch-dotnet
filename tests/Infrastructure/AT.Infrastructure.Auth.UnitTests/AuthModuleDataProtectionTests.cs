@@ -94,7 +94,7 @@ public sealed class AuthModuleDataProtectionTests(CertificateFolder certificates
 
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddAuthModule(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+        services.AddAccountsCore(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
         adjust?.Invoke(services);
 
         return services.BuildServiceProvider(validateScopes: true);

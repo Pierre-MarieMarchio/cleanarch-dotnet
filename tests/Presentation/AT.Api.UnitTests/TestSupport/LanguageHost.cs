@@ -40,7 +40,8 @@ internal sealed class LanguageHost : IAsyncDisposable
         services.AddRequestLanguage();
         services.AddEmailModule(configuration);
         //#if (localAuth)
-        services.AddAuthModule(configuration);
+        services.AddAccountsCore(configuration);
+        services.AddSessionTokens(configuration);
         //#endif
         services.AddSingleton<RecordingEmailSender>();
         services.AddSingleton<IEmailSender>(provider => provider.GetRequiredService<RecordingEmailSender>());

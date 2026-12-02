@@ -97,7 +97,8 @@ internal sealed partial class SqliteSavingHost : IAsyncDisposable
         //#endif
         services.AddPersistenceModule(Configuration());
         //#if (localAuth)
-        services.AddAuthModule(Configuration());
+        services.AddAccountsCore(Configuration());
+        services.AddSessionTokens(Configuration());
         //#endif
 
         services.AddSingleton(published);

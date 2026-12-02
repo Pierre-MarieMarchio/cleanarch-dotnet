@@ -20,7 +20,7 @@ internal static class WorkerAuthComposition
 
         services.AddAuthApplication();
 
-        services.AddAuthModule(configuration);
+        services.AddAccountsCore(configuration);
         services.AddBackgroundEmailSender();
         services.AddScoped<ICurrentSession, NoCallerCurrentSession>();
         services.AddAuthMaintenanceJobs(configuration);

@@ -13,7 +13,7 @@ namespace AppTemplate.Infrastructure.Auth.UnitTests;
 public sealed class AuthModuleTokenProviderTests
 {
     [Fact]
-    public void AddAuthModule_RegistersOnlyTheTokenProvidersTheModuleUses()
+    public void AddAccountsCore_RegistersOnlyTheTokenProvidersTheModuleUses()
     {
         using var provider = BuildProvider();
 
@@ -44,7 +44,7 @@ public sealed class AuthModuleTokenProviderTests
         services.AddLogging();
 
         return services
-            .AddAuthModule(new ConfigurationBuilder().AddInMemoryCollection(settings).Build())
+            .AddAccountsCore(new ConfigurationBuilder().AddInMemoryCollection(settings).Build())
             .BuildServiceProvider(validateScopes: true);
     }
 }
