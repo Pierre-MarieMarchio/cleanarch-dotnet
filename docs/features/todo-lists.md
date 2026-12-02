@@ -28,6 +28,12 @@ the domain:
 - an item carries at most 20 tags;
 - completing an item that is already completed is refused.
 
+These rules guard writes. Loading a list checks structure only: ids are set, each item belongs to the
+list and appears once. A list stored under a looser rule still loads: one above today's item cap
+loads and refuses a new item, and an item above today's tag cap loads and refuses a new tag.
+Removing a tag compares names trimmed and in lower case, without the length limit, so a stored tag
+written in capitals or longer than today's limit is removed by its name.
+
 A broken rule answers `409` `domain.invariantViolated` with the rule's own message. The repository
 loads a list with all its items and tags, a use case changes the aggregate and saves, and the rows live
 in the `todo` schema: `TodoLists`, `TodoItems` and `TodoItemTags`. Each operation is one use case in

@@ -27,5 +27,15 @@ public sealed record TodoListName
         return new TodoListName(trimmed);
     }
 
+    internal static TodoListName FromStored(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            throw new DomainException("A stored to-do list name cannot be empty.");
+        }
+
+        return new TodoListName(value);
+    }
+
     public override string ToString() => Value;
 }

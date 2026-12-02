@@ -48,7 +48,7 @@ public sealed class TagSetTests
 
         tags.Add(Tag.Create("urgent"));
 
-        Should.NotThrow(() => tags.Remove(Tag.Create("absent")));
+        Should.NotThrow(() => tags.Remove("absent"));
 
         tags.Tags.Select(tag => tag.Value).ShouldBe(["urgent"]);
     }

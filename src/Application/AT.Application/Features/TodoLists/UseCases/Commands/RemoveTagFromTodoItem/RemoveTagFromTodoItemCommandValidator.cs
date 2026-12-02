@@ -14,6 +14,6 @@ public sealed class RemoveTagFromTodoItemCommandValidator : AbstractValidator<Re
             .NotEmpty().WithMessage("An item id is required.");
 
         RuleFor(command => command.Tag)
-            .IsATag();
+            .NamesATag();
     }
 }

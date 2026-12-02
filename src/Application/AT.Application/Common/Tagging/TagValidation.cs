@@ -5,14 +5,16 @@ namespace AppTemplate.Application.Common.Tagging;
 
 public static class TagValidation
 {
-    public static IRuleBuilderOptions<T, string> IsATag<T>(this IRuleBuilder<T, string> rule)
+    public static IRuleBuilderOptions<T, string> IsATag<T>(this IRuleBuilder<T, string> rule) =>
+        rule.NamesATag()
+            .Must(tag => string.IsNullOrWhiteSpace(tag) || tag.Trim().Length <= Tag.MaxLength)
+            .WithMessage($"A tag cannot exceed {Tag.MaxLength} characters.");
+
+    public static IRuleBuilderOptions<T, string> NamesATag<T>(this IRuleBuilder<T, string> rule)
     {
         ArgumentNullException.ThrowIfNull(rule);
 
-        return rule
-            .NotEmpty().WithMessage("A tag cannot be blank.")
-            .Must(tag => string.IsNullOrWhiteSpace(tag) || tag.Trim().Length <= Tag.MaxLength)
-            .WithMessage($"A tag cannot exceed {Tag.MaxLength} characters.");
+        return rule.NotEmpty().WithMessage("A tag cannot be blank.");
     }
 
     public static IRuleBuilderOptions<T, IReadOnlyCollection<string>> IsATagSet<T>(

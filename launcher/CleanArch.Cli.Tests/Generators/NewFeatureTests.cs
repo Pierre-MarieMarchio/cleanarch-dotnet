@@ -5,6 +5,8 @@ using System.Text.RegularExpressions;
 using CleanArch.Cli.Generators.AddFeature;
 using CleanArch.Cli.Generators.Shared;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Xunit;
 using static CleanArch.Cli.Generators.AddFeature.FeatureEdits;
 using static CleanArch.Cli.Generators.AddFeature.FeatureGeneration;
@@ -1813,6 +1815,19 @@ public sealed partial class NewFeatureTests
         expect(Same(before, Snapshot(root)), "A --dry-run with --fields changed the tree.");
     }
 
+    private static string[] RequireCallsIn(string source, string method) =>
+        [.. CSharpSyntaxTree.ParseText(source).GetRoot().DescendantNodes()
+            .OfType<MethodDeclarationSyntax>()
+            .Where(declaration => declaration.Identifier.ValueText == method)
+            .SelectMany(declaration => declaration.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            .Select(invocation => invocation.Expression switch
+            {
+                MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
+                SimpleNameSyntax name => name.Identifier.ValueText,
+                _ => string.Empty,
+            })
+            .Where(name => name.StartsWith("Require", StringComparison.Ordinal))];
+
     private static void FieldEmissionCases(string scratch, Action<bool, string> expect)
     {
         string aggregateRoot = FieldTree(scratch);
@@ -1838,7 +1853,7 @@ public sealed partial class NewFeatureTests
                     "return value.ToUniversalTime();", "private static DateTimeOffset RequireStartsAt(DateTimeOffset value)", "Nickname = null;", "Title = AnonymisedText;",
                     "Summary = string.Empty;", "if (decimal.Round(value, BudgetScale) != value || Math.Abs(value) >= _budgetCeiling)",
                     "throw new DomainException(\"An invoice title is required.\");", "if (value == default)", "if (present <= TotalExclusiveMinimum)",
-                    "            paid,",
+                    "            paid,", "public static Invoice Rehydrate(",
                 ],
                 ["Name", "Description"]),
             (aggregateRoot, "src/Application/A.Application/Features/Invoices/UseCases/Commands/Create%A%/CreateInvoiceCommandValidator.cs".Replace("%A%", "Invoice", StringComparison.Ordinal),
@@ -1893,6 +1908,10 @@ public sealed partial class NewFeatureTests
                 expect(!text.Contains(fragment, StringComparison.Ordinal), $"{path} holds '{fragment}', which these fields do not ask for.");
             }
         }
+
+        string[] rehydrationChecks = RequireCallsIn(Read(aggregateRoot, "src/Domain/A.Domain/Features/Invoices/Model/Entities/Invoice.cs"), "Rehydrate");
+
+        expect(rehydrationChecks.Length == 0, $"The generated Rehydrate replays input rules on stored data: {string.Join(", ", rehydrationChecks)}");
 
         foreach (string root in new[] { aggregateRoot, recordRoot })
         {

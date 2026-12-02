@@ -37,11 +37,21 @@ public sealed class TagSet
         _tags.Add(tag);
     }
 
-    public void Remove(Tag tag)
+    internal void Load(IEnumerable<Tag> stored)
     {
-        ArgumentNullException.ThrowIfNull(tag);
+        ArgumentNullException.ThrowIfNull(stored);
 
-        _tags.Remove(tag);
+        foreach (var tag in stored.Where(tag => !_tags.Contains(tag)))
+        {
+            _tags.Add(tag);
+        }
+    }
+
+    public void Remove(string name)
+    {
+        string wanted = Tag.Normalise(name);
+
+        _tags.RemoveAll(held => held.IsNamed(wanted));
     }
 
     public void Replace(IEnumerable<Tag> wanted)

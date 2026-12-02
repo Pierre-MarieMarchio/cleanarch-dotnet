@@ -5,7 +5,9 @@ using AppTemplate.Application.Features.TodoLists.Model.Dtos;
 using AppTemplate.Application.Features.TodoLists.Services;
 using AppTemplate.Application.Features.TodoLists.UseCases.Commands.RemoveTagFromTodoItem;
 using AppTemplate.Application.UnitTests.TestDoubles;
+using AppTemplate.Domain.Common.Tagging;
 using AppTemplate.Domain.Core.Common.Primitives;
+using AppTemplate.Domain.Features.TodoLists.Model.Entities;
 using AppTemplate.Domain.Features.TodoLists.Repositories;
 using NSubstitute;
 using Shouldly;
@@ -73,6 +75,25 @@ public sealed class RemoveTagFromTodoItemTests
         result.IsSuccess.ShouldBeTrue();
         result.Value.Value.Tags.ShouldBeEmpty();
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ALoadedTagLongerThanTodaysLimit_IsRemovedByItsName()
+    {
+        string overlong = new('g', Tag.MaxLength + 1);
+        var itemId = Guid.CreateVersion7();
+        var listId = Guid.CreateVersion7();
+        var list = TodoList.Rehydrate(
+            listId,
+            _callerId,
+            "Groceries",
+            [TodoItem.Rehydrate(itemId, listId, "Buy milk", null, null, [overlong])]);
+        _repository.GetAsync(_callerId, listId, Arg.Any<CancellationToken>()).Returns(list);
+
+        var result = await UseCase().Handle(new RemoveTagFromTodoItemCommand(listId, itemId, overlong), TestToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Value.Tags.ShouldBeEmpty();
     }
 
     private ValidatedHandler<RemoveTagFromTodoItemCommand, Result<Versioned<TodoItemDto>>> UseCaseFor(ICurrentUser currentUser) =>
