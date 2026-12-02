@@ -16,6 +16,7 @@ public sealed class ErrorTests
         Error.Conflict("c", "m").Type.ShouldBe(ErrorType.Conflict);
         Error.PreconditionFailed("c", "m").Type.ShouldBe(ErrorType.PreconditionFailed);
         Error.PreconditionRequired("c", "m").Type.ShouldBe(ErrorType.PreconditionRequired);
+        Error.InsufficientUserAuthentication("c", "m", TimeSpan.FromMinutes(5)).Type.ShouldBe(ErrorType.Unauthorized);
     }
 
     [Fact]
@@ -35,13 +36,14 @@ public sealed class ErrorTests
     }
 
     [Fact]
-    public void Equality_DistinguishesTheCodeTheMessageAndTheType()
+    public void Equality_DistinguishesTheCodeTheMessageTheTypeAndTheAuthenticationAge()
     {
         var reference = Error.NotFound("a.b", "m");
 
         reference.ShouldNotBe(Error.NotFound("a.c", "m"));
         reference.ShouldNotBe(Error.NotFound("a.b", "other"));
         reference.ShouldNotBe(Error.Conflict("a.b", "m"));
+        Error.Unauthorized("a.b", "m").ShouldNotBe(Error.InsufficientUserAuthentication("a.b", "m", TimeSpan.FromMinutes(5)));
     }
 
     [Fact]

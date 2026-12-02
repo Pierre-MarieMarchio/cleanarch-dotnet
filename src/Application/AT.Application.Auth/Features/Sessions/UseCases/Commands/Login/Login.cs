@@ -1,15 +1,24 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Model.Errors;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
 
-public sealed record LoginCommand(string Email, string Password) : ICommand<Result<LoginOutcome>>;
+public sealed record LoginCommand(string Email, string Password) : ICommand<Result<LoginOutcome>>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Email), Email),
+            (nameof(Password), RedactedMembers.Mark));
+}
 
 public sealed class LoginCommandHandler(
     IAccountsService accounts,

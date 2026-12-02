@@ -30,7 +30,10 @@ This project authenticates nobody: every route answers any caller.
 <!--#if (localAuth)-->
 ### Authentication
 
-Under `/api/v1/auth`; † marks the routes under `RateLimiting:AuthenticationPermitLimit`.
+Under `/api/v1/auth`; † marks the routes under `RateLimiting:AuthenticationPermitLimit`. A route that
+[re-authenticates](../features/authentication.md#re-authentication) takes `currentPassword`, plus
+`twoFactorCode` when the second factor is armed; an account without a password needs a sign-in under
+five minutes old instead.
 
 | Method | Route | Success | Notes |
 |---|---|---|---|
@@ -51,19 +54,19 @@ Under `/api/v1/auth`; † marks the routes under `RateLimiting:AuthenticationPer
 | DELETE | `/sessions/{sessionId}` | 204 | Ends one of the caller's sessions. |
 | GET, HEAD | `/me` | 200 | The caller's profile and roles. |
 | GET | `/me/security-events` | 200 | The caller's security log, newest first, offset-paged. |
-| POST | `/change-password` † | 204 | Current and new password; ends every other session. |
-| POST | `/change-email` † | 204 | Current password and new address; mails the new address. |
+| POST | `/change-password` † | 204 | Current password, checked as a re-authentication would, and the new one; ends every other session. |
+| POST | `/change-email` † | 204 | The new address; re-authenticates; mails the new address. |
 | POST | `/confirm-email-change` † | 204 | `newEmail` and `token` from the mailed link. |
-| POST | `/delete-account` † | 204 | Re-authenticates: password, two-factor code, or an access token under five minutes old. |
+| POST | `/delete-account` † | 204 | Re-authenticates; the account and its sessions go at once. |
 | POST | `/two-factor/setup` † | 200 | Provisions a key; rotates the security stamp, so sign in again before confirming. |
-| POST | `/two-factor/confirm` † | 200 | Current password and a code; arms the factor, returns ten recovery codes, ends every other session. |
-| POST | `/two-factor/disable` † | 204 | Current password; ends every other session. |
+| POST | `/two-factor/confirm` † | 200 | Current password, checked as a re-authentication would, and a code; arms the factor, returns ten recovery codes, ends every other session. |
+| POST | `/two-factor/disable` † | 204 | Re-authenticates, the code included; ends every other session. |
 | POST | `/passkeys/register/options` † | 200 | Options for `navigator.credentials.create()` and the sealed `registrationState`. |
 | POST | `/passkeys/register` † | 200 | The credential, the state, an optional name; re-authenticates. |
 | GET | `/passkeys` | 200 | The caller's passkeys, newest first. |
-| DELETE | `/passkeys/{credentialId}` | 204 | Removes one; ends every other session. |
+| POST | `/passkeys/{credentialId}/remove` † | 204 | Re-authenticates; removes one, ends every other session. |
 | <!--#if (accessKeys)--> |
-| POST | `/access-keys` † | 201 | A name, `read` and/or `write` scopes, an optional `expiresAt` and the current password; the only response that carries the key. |
+| POST | `/access-keys` † | 201 | A name, `read` and/or `write` scopes and an `expiresAt` within `AccessKeys:MaximumLifetimeInDays`, that maximum when absent and `request.validationFailed` on `expiresAt` beyond it; re-authenticates; the only response that carries the key. |
 | GET | `/access-keys` | 200 | The caller's live access keys, newest first, without their secrets. |
 | DELETE | `/access-keys/{accessKeyId}` | 204 | Revokes one of the caller's access keys. |
 <!--#endif-->
@@ -200,17 +203,13 @@ carries once one does.
 | <!--#endif--> |
 | <!--#if (localAuth)--> |
 | `auth.login.invalidCredentials` | 401 | One answer for an unknown address, a wrong password, an unconfirmed address and a lockout |
-| `auth.login.invalidTwoFactorChallenge` | 401 | The challenge is unknown, spent, expired or out of attempts |
+| `auth.login.invalidTwoFactorChallenge` | 401 | The challenge is unknown, spent or expired, the code wrong or already spent, or the account locked out |
 | `auth.refreshToken.invalid` | 401 | Unknown, expired, revoked or replayed; in cookie mode, no cookie |
 | `auth.externalSignIn.refused` | 401 | An unknown provider or a token that did not verify |
 | `auth.passkeySignIn.invalid` | 401 | Any passkey sign-in refusal |
 | `auth.confirmEmail.invalid`, `auth.resetPassword.invalid`, `auth.changeEmail.invalid` | 400 | The token is unknown, spent or expired |
-| <!--#if (accessKeys)--> |
-| `auth.account.reAuthenticationRequired` | 403 | Deleting the account, registering a passkey or creating an access key needs a proof, or an access token under five minutes old |
-| <!--#endif--> |
-| <!--#if (!accessKeys)--> |
-| `auth.account.reAuthenticationRequired` | 403 | Deleting the account or registering a passkey needs a proof, or an access token under five minutes old |
-| <!--#endif--> |
+| `auth.account.lockedOut` | 403 | A route that re-authenticates, `two-factor/confirm` or `change-password`, called by an account locked out by its failures or by an administrator |
+| `auth.account.reAuthenticationRequired` | 401 | A route that re-authenticates, called by an account without a password whose sign-in is over five minutes old; it carries `WWW-Authenticate: Bearer error="insufficient_user_authentication", max_age=300`, which a new sign-in satisfies and a refresh does not |
 | `auth.account.notFound` | 404 | An administration action naming no account |
 | `auth.session.notFound` | 404 | A session that is not the caller's |
 | `auth.passkey.notFound` | 404 | A passkey that is not the caller's |

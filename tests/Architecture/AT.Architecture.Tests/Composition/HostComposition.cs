@@ -372,7 +372,6 @@ internal static class HostComposition
         //#if (reminders)
         services.AddScoped<IReminderRecipientDirectory, ArchitectureTestReminderRecipientDirectory>();
         //#endif
-        services.AddScoped<ICurrentAccessToken, ArchitectureTestCurrentAccessToken>();
         //#if (anyFeature)
         services.AddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();
         //#endif
@@ -388,7 +387,6 @@ internal static class HostComposition
         //#if (reminders)
         services.AddScoped<IReminderRecipientDirectory, ArchitectureTestReminderRecipientDirectory>();
         //#endif
-        services.AddScoped<ICurrentAccessToken, ArchitectureTestCurrentAccessToken>();
         //#if (anyFeature)
         services.AddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();
         //#endif
@@ -409,6 +407,8 @@ internal sealed class ArchitectureTestCurrentSession : ICurrentSession
 
     public Guid? SessionId => _sessionId;
 
+    public DateTimeOffset? AuthenticatedAt => null;
+
     public SessionClient Client => SessionClient.Unknown;
 }
 
@@ -416,6 +416,10 @@ internal sealed class ArchitectureTestBackgroundCurrentSession : ICurrentSession
 {
     public Guid? SessionId => throw new NotSupportedException(
         "A background scope has no current session. A use case that reads ICurrentSession.SessionId " +
+        "cannot run unmodified from there.");
+
+    public DateTimeOffset? AuthenticatedAt => throw new NotSupportedException(
+        "A background scope has no current session. A use case that reads ICurrentSession.AuthenticatedAt " +
         "cannot run unmodified from there.");
 
     public SessionClient Client => SessionClient.Unknown;
@@ -444,11 +448,6 @@ internal sealed class ArchitectureTestReminderRecipientDirectory : IReminderReci
         Task.FromResult<ReminderRecipient?>(null);
 }
 //#endif
-
-internal sealed class ArchitectureTestCurrentAccessToken : ICurrentAccessToken
-{
-    public DateTimeOffset? IssuedAt => null;
-}
 
 //#if (anyFeature)
 internal sealed class ArchitectureTestUserAccountDirectory : IUserAccountDirectory

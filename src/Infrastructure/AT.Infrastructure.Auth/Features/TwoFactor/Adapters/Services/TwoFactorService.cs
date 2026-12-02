@@ -15,6 +15,7 @@ namespace AppTemplate.Infrastructure.Auth.Features.TwoFactor.Adapters.Services;
 internal sealed class TwoFactorService(
     UserManager<AppUser> userManager,
     IAppUserDirectory directory,
+    SecondFactorVerifier secondFactor,
     TimeProvider timeProvider,
     IOptions<TwoFactorOptions> options) : ITwoFactorService
 {
@@ -58,11 +59,9 @@ internal sealed class TwoFactorService(
 
     public async Task<TwoFactorConfirmationOutcome> ConfirmSetupAsync(
         Guid userId,
-        string currentPassword,
         string code,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(currentPassword);
         ArgumentNullException.ThrowIfNull(code);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -78,19 +77,7 @@ internal sealed class TwoFactorService(
             return TwoFactorConfirmationOutcome.AlreadyEnabled;
         }
 
-        if (user.PasswordHash is not { } hash ||
-            userManager.PasswordHasher.VerifyHashedPassword(user, hash, currentPassword)
-                is PasswordVerificationResult.Failed)
-        {
-            return TwoFactorConfirmationOutcome.IncorrectPassword;
-        }
-
-        bool verified = await userManager.VerifyTwoFactorTokenAsync(
-            user,
-            TokenOptions.DefaultAuthenticatorProvider,
-            code);
-
-        if (!verified)
+        if (!await secondFactor.TrySpendAuthenticatorCodeAsync(user, code))
         {
             return TwoFactorConfirmationOutcome.InvalidCode;
         }
@@ -114,10 +101,7 @@ internal sealed class TwoFactorService(
         return TwoFactorConfirmationOutcome.Confirmed([.. recoveryCodes]);
     }
 
-    public async Task<TwoFactorDisableStatus> DisableAsync(
-        Guid userId,
-        string currentPassword,
-        CancellationToken cancellationToken = default)
+    public async Task<TwoFactorDisableStatus> DisableAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -126,12 +110,6 @@ internal sealed class TwoFactorService(
         if (user is null)
         {
             return TwoFactorDisableStatus.NoSuchAccount;
-        }
-
-        if (userManager.PasswordHasher.VerifyHashedPassword(
-                user, user.PasswordHash ?? string.Empty, currentPassword) == PasswordVerificationResult.Failed)
-        {
-            return TwoFactorDisableStatus.IncorrectPassword;
         }
 
         return await TurnOffAsync(userManager, user)
@@ -167,7 +145,7 @@ internal sealed class TwoFactorService(
             user,
             _loginProvider,
             _tokenName,
-            Encode(expiresAt, ComputeHash(secret), attempts: 0));
+            Encode(expiresAt, ComputeHash(secret)));
 
         return new IssuedTwoFactorChallenge($"{userId:N}.{secret}", expiresAt);
     }
@@ -181,72 +159,57 @@ internal sealed class TwoFactorService(
         ArgumentNullException.ThrowIfNull(code);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!TryParse(challengeToken, out var userId, out string presentedSecret))
-        {
-            return TwoFactorRedemptionOutcome.InvalidChallenge;
-        }
-
-        var user = await directory.FindByIdAsync(userId, cancellationToken);
+        var user = await FindChallengedUserAsync(challengeToken, cancellationToken);
 
         if (user is null)
         {
             return TwoFactorRedemptionOutcome.InvalidChallenge;
         }
 
-        string? stored = await userManager.GetAuthenticationTokenAsync(user, _loginProvider, _tokenName);
-
-        if (stored is null
-            || !TryDecode(stored, out var expiresAt, out byte[] expectedHash, out int attempts)
-            || timeProvider.GetUtcNow() >= expiresAt
-            || !CryptographicOperations.FixedTimeEquals(ComputeHash(presentedSecret), expectedHash))
-        {
-            return TwoFactorRedemptionOutcome.InvalidChallenge;
-        }
-
-        if (attempts >= options.Value.MaxChallengeAttempts)
-        {
-            await userManager.RemoveAuthenticationTokenAsync(user, _loginProvider, _tokenName);
-
-            return TwoFactorRedemptionOutcome.InvalidChallenge;
-        }
-
         var account = ToAccountIdentity(user);
 
-        bool fromAuthenticatorApp = await userManager.VerifyTwoFactorTokenAsync(
-            user,
-            TokenOptions.DefaultAuthenticatorProvider,
-            code);
-
-        if (fromAuthenticatorApp)
+        return await secondFactor.VerifyAsync(user, code) switch
         {
-            await userManager.RemoveAuthenticationTokenAsync(user, _loginProvider, _tokenName);
-            return TwoFactorRedemptionOutcome.Verified(account, usedRecoveryCode: false);
-        }
+            SecondFactorVerifier.Verdict.LockedOut => TwoFactorRedemptionOutcome.LockedOut(account),
+            SecondFactorVerifier.Verdict.Refused => TwoFactorRedemptionOutcome.InvalidCode(account),
+            var verdict => await ConsumeChallengeAsync(user, account, verdict),
+        };
+    }
 
-        var recovery = await userManager.RedeemTwoFactorRecoveryCodeAsync(user, code);
-
-        if (!recovery.Succeeded)
-        {
-            int spent = attempts + 1;
-
-            if (spent >= options.Value.MaxChallengeAttempts)
-            {
-                await userManager.RemoveAuthenticationTokenAsync(user, _loginProvider, _tokenName);
-            }
-            else
-            {
-                await userManager.SetAuthenticationTokenAsync(
-                    user,
-                    _loginProvider,
-                    _tokenName,
-                    Encode(expiresAt, expectedHash, spent));
-            }
-
-            return TwoFactorRedemptionOutcome.InvalidCode(account);
-        }
-
+    private async Task<TwoFactorRedemptionOutcome> ConsumeChallengeAsync(
+        AppUser user,
+        AccountIdentity account,
+        SecondFactorVerifier.Verdict verdict)
+    {
         await userManager.RemoveAuthenticationTokenAsync(user, _loginProvider, _tokenName);
-        return TwoFactorRedemptionOutcome.Verified(account, usedRecoveryCode: true);
+
+        return TwoFactorRedemptionOutcome.Verified(
+            account,
+            usedRecoveryCode: verdict is SecondFactorVerifier.Verdict.RecoveryCode);
+    }
+
+    private async Task<AppUser?> FindChallengedUserAsync(string challengeToken, CancellationToken cancellationToken)
+    {
+        if (!TryParse(challengeToken, out var userId, out string presentedSecret))
+        {
+            return null;
+        }
+
+        var user = await directory.FindByIdAsync(userId, cancellationToken);
+
+        if (user is null)
+        {
+            return null;
+        }
+
+        string? stored = await userManager.GetAuthenticationTokenAsync(user, _loginProvider, _tokenName);
+
+        return stored is not null
+            && TryDecode(stored, out var expiresAt, out byte[] expectedHash)
+            && timeProvider.GetUtcNow() < expiresAt
+            && CryptographicOperations.FixedTimeEquals(ComputeHash(presentedSecret), expectedHash)
+                ? user
+                : null;
     }
 
     private static AccountIdentity ToAccountIdentity(AppUser user) =>
@@ -268,30 +231,23 @@ internal sealed class TwoFactorService(
         return secret.Length > 0;
     }
 
-    private static string Encode(DateTimeOffset expiresAt, byte[] hash, int attempts) =>
+    private static string Encode(DateTimeOffset expiresAt, byte[] hash) =>
         string.Create(
             CultureInfo.InvariantCulture,
-            $"{expiresAt.ToUnixTimeSeconds()}:{Base64Url.EncodeToString(hash)}:{attempts}");
+            $"{expiresAt.ToUnixTimeSeconds()}:{Base64Url.EncodeToString(hash)}");
 
-    private static bool TryDecode(string stored, out DateTimeOffset expiresAt, out byte[] hash, out int attempts)
+    private static bool TryDecode(string stored, out DateTimeOffset expiresAt, out byte[] hash)
     {
         expiresAt = default;
         hash = [];
-        attempts = 0;
 
         string[] parts = stored.Split(':');
 
-        if (parts.Length is < 2 or > 3
+        if (parts.Length != 2
             || !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out long unixSeconds)
             || !Base64Url.IsValid(parts[1]))
         {
             return false;
-        }
-
-        if (parts.Length == 3
-            && !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out attempts))
-        {
-            attempts = int.MaxValue;
         }
 
         expiresAt = DateTimeOffset.FromUnixTimeSeconds(unixSeconds);

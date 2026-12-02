@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>L’adresse e-mail de votre compte a été modifiée</title>
+    <style>
+      * {
+        font-family: Arial, sans-serif;
+      }
+
+      body,
+      table {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        background-color: #f4f4f4;
+      }
+
+      .email-container {
+        padding: 20px;
+        background-color: #ffffff;
+        border-radius: 8px;
+        text-align: center;
+        box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
+      }
+
+      h2 {
+        color: #333;
+      }
+
+      p {
+        color: #555;
+        font-size: 16px;
+      }
+
+      .btn {
+        display: inline-block;
+        background: #0056b3;
+        color: #ffffff;
+        padding: 12px 20px;
+        text-decoration: none;
+        border-radius: 5px;
+        font-weight: bold;
+        margin-top: 20px;
+      }
+
+      .btn:hover {
+        background: #003d80;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="email-container">
+      <tr>
+        <td>
+          <h2>Bonjour</h2>
+          <p>
+            L’adresse e-mail de votre compte a été modifiée le {{ChangedAt}}. Cette
+            adresse ne permet plus de s’y connecter, et les e-mails du compte sont
+            désormais envoyés à la nouvelle.
+          </p>
+          <p>
+            Si vous êtes à l’origine de ce changement, vous n’avez rien à faire.
+          </p>
+          <p>
+            Sinon, quelqu’un d’autre a peut-être pris le contrôle de votre compte :
+            contactez sans attendre le support de ce service, en écrivant depuis cette
+            adresse, afin que le compte vous soit rendu.
+          </p>
+        </td>
+      </tr>
+    </div>
+  </body>
+</html>

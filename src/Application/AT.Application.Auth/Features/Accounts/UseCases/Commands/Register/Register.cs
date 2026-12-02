@@ -1,16 +1,25 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 using Microsoft.Extensions.Logging;
 
 namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.Register;
 
-public sealed record RegisterCommand(string Email, string Password) : ICommand<Result>;
+public sealed record RegisterCommand(string Email, string Password) : ICommand<Result>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Email), Email),
+            (nameof(Password), RedactedMembers.Mark));
+}
 
 public sealed class RegisterCommandHandler(
     IAccountsService accounts,

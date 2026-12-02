@@ -3,6 +3,7 @@ using System.Text;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Logout;
 using AppTemplate.Application.Core.Common.Results;
+using AppTemplate.PresentationAppPortal.Common.Security;
 using AppTemplate.PresentationAppPortal.Features.Auth.Composition;
 using Mediator;
 using Microsoft.AspNetCore.Authentication;
@@ -30,6 +31,7 @@ public sealed class CookieSessionTests
     private static readonly Guid _userId = Guid.CreateVersion7();
     private static readonly Guid _sessionId = Guid.CreateVersion7();
     private static readonly DateTimeOffset _refreshExpiry = new(2099, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _signedInAt = new(2026, 8, 3, 12, 0, 0, TimeSpan.Zero);
 
     private readonly IAuthenticationService _authentication = Substitute.For<IAuthenticationService>();
     private readonly ISender _sender = Substitute.For<ISender>();
@@ -52,6 +54,25 @@ public sealed class CookieSessionTests
                 properties.GetTokenValue(CookieSession.RefreshTokenName) == "refresh-token"
                 && properties.ExpiresUtc == _refreshExpiry
                 && properties.IsPersistent));
+    }
+
+    [Fact]
+    public async Task TheSignedInCookie_AnswersTheSignInTimeOfItsSession()
+    {
+        var context = Context();
+        ClaimsPrincipal? signedIn = null;
+        _authentication
+            .When(service => service.SignInAsync(
+                context,
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                Arg.Any<ClaimsPrincipal>(),
+                Arg.Any<AuthenticationProperties>()))
+            .Do(call => signedIn = call.ArgAt<ClaimsPrincipal>(2));
+
+        await SignIn().SignInAsync(context, Authenticated(_key));
+
+        var caller = new CallerPrincipal(new HttpContextAccessor()) { Principal = signedIn! };
+        new CurrentSession(caller, new HttpContextAccessor()).AuthenticatedAt.ShouldBe(_signedInAt);
     }
 
     [Fact]
@@ -115,6 +136,7 @@ public sealed class CookieSessionTests
             {
                 ["sub"] = _userId.ToString(),
                 ["sid"] = _sessionId.ToString(),
+                ["auth_time"] = _signedInAt.ToUnixTimeSeconds(),
                 ["role"] = "Administrator",
             },
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256),

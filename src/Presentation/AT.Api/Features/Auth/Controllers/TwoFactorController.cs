@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Api.Common.Caching;
 using AppTemplate.Api.Common.Controllers;
+using AppTemplate.Api.Common.Errors;
 using AppTemplate.Api.Common.Security;
 using AppTemplate.Api.Features.Auth.Contracts.Mapping;
 using AppTemplate.Api.Features.Auth.Contracts.Requests;
@@ -42,6 +43,7 @@ public sealed class TwoFactorController(
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ConfirmTwoFactorSetupResponse))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
     [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public async Task<ActionResult<ConfirmTwoFactorSetupResponse>> ConfirmTwoFactorSetup(
         [FromBody] ConfirmTwoFactorSetupRequest request,
@@ -61,14 +63,15 @@ public sealed class TwoFactorController(
     [EnableRateLimiting(RateLimitingExtensions.Authentication)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesInsufficientUserAuthentication]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     public async Task<ActionResult> DisableTwoFactor(
         [FromBody] DisableTwoFactorRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var command = new DisableTwoFactorCommand(request.CurrentPassword);
+        var command = new DisableTwoFactorCommand(request.CurrentPassword, request.TwoFactorCode);
 
         return NoContentOrProblem(await sender.Send(command, cancellationToken));
     }

@@ -20,4 +20,8 @@ public static class AccessKeysErrors
     public static Error ExpiryNotInTheFuture { get; } = ValidationError.ForField(
         "expiresAt",
         "The expiry must be in the future.");
+
+    public static Error ExpiryBeyondMaximum(int maximumLifetimeInDays) => ValidationError.ForField(
+        "expiresAt",
+        $"The expiry must be within {maximumLifetimeInDays} days.");
 }

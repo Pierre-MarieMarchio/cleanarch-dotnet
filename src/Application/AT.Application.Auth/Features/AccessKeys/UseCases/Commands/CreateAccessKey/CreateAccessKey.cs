@@ -1,14 +1,15 @@
-﻿using AppTemplate.Application.Auth.Features.AccessKeys.Model.Errors;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
+using AppTemplate.Application.Auth.Features.AccessKeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
-using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
-using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteMyAccount;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Application.Auth.Features.AccessKeys.UseCases.Commands.CreateAccessKey;
 
@@ -16,14 +17,24 @@ public sealed record CreateAccessKeyCommand(
     string Name,
     IReadOnlyList<string> Scopes,
     DateTimeOffset? ExpiresAt,
-    string? CurrentPassword) : ICommand<Result<CreateAccessKeyOutcome>>;
+    string? CurrentPassword,
+    string? TwoFactorCode) : ICommand<Result<CreateAccessKeyOutcome>>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Name), Name),
+            (nameof(Scopes), Scopes),
+            (nameof(ExpiresAt), ExpiresAt),
+            (nameof(CurrentPassword), RedactedMembers.Mark),
+            (nameof(TwoFactorCode), RedactedMembers.Mark));
+}
 
 public sealed class CreateAccessKeyCommandHandler(
     IAccessKeysService accessKeys,
-    IAccountsService accounts,
-    IReAuthenticationService reAuthentication,
-    ICurrentAccessToken currentAccessToken,
+    ReAuthenticationPolicy reAuthentication,
     TimeProvider timeProvider,
+    IOptions<AccessKeysOptions> options,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser) : ICommandHandler<CreateAccessKeyCommand, Result<CreateAccessKeyOutcome>>
 {
@@ -40,15 +51,19 @@ public sealed class CreateAccessKeyCommandHandler(
             return callerId.To<CreateAccessKeyOutcome>();
         }
 
-        var expiresAt = request.ExpiresAt?.ToUniversalTime();
+        var expiresAt = ExpiryOf(request.ExpiresAt);
 
-        if (expiresAt <= timeProvider.GetUtcNow())
+        if (expiresAt.IsFailure)
         {
-            return Result.Failure<CreateAccessKeyOutcome>(AccessKeysErrors.ExpiryNotInTheFuture);
+            return expiresAt.To<CreateAccessKeyOutcome>();
         }
 
         var userId = callerId.Value.Value;
-        var proof = await ReAuthenticateAsync(userId, request.CurrentPassword, cancellationToken);
+        var proof = await reAuthentication.VerifyAsync(
+            userId,
+            request.CurrentPassword,
+            request.TwoFactorCode,
+            cancellationToken);
 
         if (proof.IsFailure)
         {
@@ -64,7 +79,7 @@ public sealed class CreateAccessKeyCommandHandler(
             userId,
             request.Name,
             request.Scopes,
-            expiresAt,
+            expiresAt.Value,
             cancellationToken);
 
         await securityEventLog.RecordAsync(SecurityEvent.AccessKeyCreated(userId));
@@ -75,37 +90,27 @@ public sealed class CreateAccessKeyCommandHandler(
             issued.Prefix,
             request.Scopes,
             issued.CreatedAt,
-            expiresAt,
+            expiresAt.Value,
             issued.Key));
     }
 
-    private async Task<Result> ReAuthenticateAsync(
-        Guid userId,
-        string? currentPassword,
-        CancellationToken cancellationToken)
+    private Result<DateTimeOffset> ExpiryOf(DateTimeOffset? requested)
     {
-        var profile = await accounts.FindProfileAsync(userId, cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var latest = now + options.Value.MaximumLifetime;
 
-        if (profile is null)
+        if (requested?.ToUniversalTime() is not { } expiresAt)
         {
-            return Result.Failure(CommonErrors.NotAuthenticated);
+            return Result.Success(latest);
         }
 
-        if (profile.HasPassword)
+        if (expiresAt <= now)
         {
-            if (currentPassword is null)
-            {
-                return Result.Failure(AccountsErrors.MissingCurrentPassword);
-            }
-
-            return await reAuthentication.VerifyPasswordAsync(userId, currentPassword, cancellationToken)
-                ? Result.Success()
-                : Result.Failure(AccountsErrors.IncorrectCurrentPassword);
+            return Result.Failure<DateTimeOffset>(AccessKeysErrors.ExpiryNotInTheFuture);
         }
 
-        return currentAccessToken.IssuedAt is { } issuedAt
-            && timeProvider.GetUtcNow() - issuedAt <= DeleteMyAccountCommandHandler.RecentAuthenticationWindow
-                ? Result.Success()
-                : Result.Failure(AccountsErrors.ReAuthenticationRequired);
+        return expiresAt > latest
+            ? Result.Failure<DateTimeOffset>(AccessKeysErrors.ExpiryBeyondMaximum(options.Value.MaximumLifetimeInDays))
+            : Result.Success(expiresAt);
     }
 }

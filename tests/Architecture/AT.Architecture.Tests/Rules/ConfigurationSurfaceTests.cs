@@ -259,7 +259,7 @@ public sealed class ConfigurationSurfaceTests
 
         /*#if (localAuth)*/
         bound["TwoFactor"].Keys.ShouldBe(
-            ["ChallengeLifetime", "Issuer", "MaxChallengeAttempts", "RecoveryCodeCount"],
+            ["ChallengeLifetime", "Issuer", "RecoveryCodeCount"],
             ignoreOrder: true,
             "TwoFactor is the section this rule was written for: bound and validated with these keys, " +
             "each of which needs its row in docs/reference/configuration.md like any other.");

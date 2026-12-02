@@ -14,7 +14,6 @@ internal static class CallerIdentityExtensions
         services.AddScoped<OperationScope>();
 
         services.AddScoped<ICurrentUser, CurrentUser>();
-        services.AddScoped<ICurrentAccessToken, CurrentAccessToken>();
         services.AddScoped<IAuditActor, CurrentUserAuditActor>();
 
         return services;

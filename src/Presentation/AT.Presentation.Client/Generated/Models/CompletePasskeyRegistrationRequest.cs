@@ -8,7 +8,7 @@ using System;
 namespace AppTemplate.Presentation.Client.Generated.Models
 {
     /// <summary>
-    /// The created credential, the state its options came with, an optional label and the currentpassword.
+    /// The created credential, the state its options came with, an optional label and the proof of arecent sign-in.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class CompletePasskeyRegistrationRequest : IAdditionalDataHolder, IParsable
@@ -23,7 +23,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
 #else
         public string Credential { get; set; }
 #endif
-        /// <summary>The account&apos;s password.</summary>
+        /// <summary>The account&apos;s password, when it has one.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? CurrentPassword { get; set; }
@@ -46,6 +46,14 @@ namespace AppTemplate.Presentation.Client.Generated.Models
 #nullable restore
 #else
         public string RegistrationState { get; set; }
+#endif
+        /// <summary>A two-factor or recovery code, when the account has armed the second factor.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? TwoFactorCode { get; set; }
+#nullable restore
+#else
+        public string TwoFactorCode { get; set; }
 #endif
         /// <summary>
         /// Instantiates a new <see cref="global::AppTemplate.Presentation.Client.Generated.Models.CompletePasskeyRegistrationRequest"/> and sets the default values.
@@ -76,6 +84,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
                 { "currentPassword", n => { CurrentPassword = n.GetStringValue(); } },
                 { "name", n => { Name = n.GetStringValue(); } },
                 { "registrationState", n => { RegistrationState = n.GetStringValue(); } },
+                { "twoFactorCode", n => { TwoFactorCode = n.GetStringValue(); } },
             };
         }
         /// <summary>
@@ -89,6 +98,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
             writer.WriteStringValue("currentPassword", CurrentPassword);
             writer.WriteStringValue("name", Name);
             writer.WriteStringValue("registrationState", RegistrationState);
+            writer.WriteStringValue("twoFactorCode", TwoFactorCode);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

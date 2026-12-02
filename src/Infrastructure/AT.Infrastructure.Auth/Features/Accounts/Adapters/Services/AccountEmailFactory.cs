@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
+﻿using System.Globalization;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Options;
@@ -29,6 +30,10 @@ internal sealed class AccountEmailFactory(
         typeof(AccountEmailFactory).Assembly,
         "AlreadyRegisteredEmailTemplate");
 
+    private static readonly EmailTemplate _addressChangedTemplate = new(
+        typeof(AccountEmailFactory).Assembly,
+        "AddressChangedEmailTemplate");
+
     public EmailMessage CreateConfirmation(string email, string token)
     {
         var page = confirmationOptions.Value.ConfirmEmailUrl
@@ -58,6 +63,14 @@ internal sealed class AccountEmailFactory(
 
     public EmailMessage CreateAlreadyRegistered(string email) =>
         _alreadyRegisteredTemplate.Render(currentLanguage.Tag, new Dictionary<string, string>(StringComparer.Ordinal));
+
+    public EmailMessage CreateAddressChanged(DateTimeOffset changedAt) =>
+        _addressChangedTemplate.Render(
+            currentLanguage.Tag,
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["ChangedAt"] = changedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture),
+            });
 
     private EmailMessage Render(EmailTemplate template, string linkPlaceholder, Uri page, string email, string token) =>
         template.Render(

@@ -1,14 +1,11 @@
-﻿using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
+﻿using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
+using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 using AppTemplate.Application.Auth.Features.AccessKeys.UseCases.Commands.CreateAccessKey;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
-using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteMyAccount;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
-using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
-using AppTemplate.Application.Core.Common.Validation;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -17,19 +14,15 @@ namespace AppTemplate.Application.Auth.UnitTests.Features.AccessKeys.UseCases.Co
 
 public sealed class CreateAccessKeyTests
 {
-    private const string _password = "the password";
-
-    private static readonly TimeSpan _window = DeleteMyAccountCommandHandler.RecentAuthenticationWindow;
+    private const string _password = TheReAuthenticationPolicy.Password;
 
     private static readonly string[] _bothScopes = ["read", "write"];
 
     private static readonly Guid _callerId = Guid.CreateVersion7();
     private static readonly DateTimeOffset _now = TheClock.DefaultInstant;
+    private static readonly AccessKeysOptions _options = new() { MaximumLifetimeInDays = 30 };
 
     private readonly IAccessKeysService _accessKeys = Substitute.For<IAccessKeysService>();
-    private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
-    private readonly IReAuthenticationService _reAuthentication = Substitute.For<IReAuthenticationService>();
-    private readonly ICurrentAccessToken _currentAccessToken = Substitute.For<ICurrentAccessToken>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
@@ -47,7 +40,7 @@ public sealed class CreateAccessKeyTests
     [Fact]
     public async Task AnInvalidRequest_NeverReachesThePort()
     {
-        var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["admin"], null, _password), TestToken);
+        var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["admin"], null, _password, null), TestToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Error!.Type.ShouldBe(ErrorType.Validation);
@@ -59,11 +52,8 @@ public sealed class CreateAccessKeyTests
     [InlineData(-1)]
     public async Task AnExpiryNotInTheFuture_IsRefusedNamingTheField(int secondsFromNow)
     {
-        GivenTheProfile(hasPassword: true);
-        GivenThePasswordIs(_password);
-
         var result = await UseCase().Handle(
-            new CreateAccessKeyCommand("CI", ["read"], _now.AddSeconds(secondsFromNow), _password), TestToken);
+            new CreateAccessKeyCommand("CI", ["read"], _now.AddSeconds(secondsFromNow), _password, null), TestToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Error!.Details!.Keys.ShouldBe(["expiresAt"]);
@@ -71,90 +61,47 @@ public sealed class CreateAccessKeyTests
     }
 
     [Fact]
-    public async Task AnAccountThatNoLongerExists_IsRefused()
+    public async Task AnExpiryBeyondTheMaximumLifetime_IsRefusedNamingTheField()
     {
-        _accounts.FindProfileAsync(_callerId, Arg.Any<CancellationToken>()).Returns((UserProfile?)null);
+        var result = await UseCase().Handle(
+            new CreateAccessKeyCommand("CI", ["read"], _now + _options.MaximumLifetime + TimeSpan.FromSeconds(1), _password, null),
+            TestToken);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error!.Details!["expiresAt"].ShouldBe(["The expiry must be within 30 days."]);
+        _accessKeys.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AKeyAskedWithoutAnExpiry_ExpiresAtTheMaximumLifetime()
+    {
+        GivenTheAccountHolds(0);
+        GivenTheKeyIsIssued();
 
         var result = await UseCase().Handle(ARequest(), TestToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe("auth.required");
-        _accessKeys.ReceivedCalls().ShouldBeEmpty();
+        result.Value.ExpiresAt.ShouldBe(_now + _options.MaximumLifetime);
+        await _accessKeys.Received(1).IssueAsync(
+            _callerId,
+            Arg.Any<string>(),
+            Arg.Any<IReadOnlyList<string>>(),
+            _now + _options.MaximumLifetime,
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task AnAccountWithAPassword_ButNoPasswordPresented_IsRefusedNamingTheField()
+    public async Task ARefusedProof_IssuesNothing()
     {
-        GivenTheProfile(hasPassword: true);
+        var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["read"], null, "not it", null), TestToken);
 
-        var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["read"], null, null), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe(ValidationError.Code);
-        result.Error.Details!.Keys.ShouldBe(["currentPassword"]);
-        _accessKeys.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task AnAccountWithAPassword_AndTheWrongPassword_IsRefused_EvenWithAFreshToken()
-    {
-        GivenTheProfile(hasPassword: true);
-        GivenThePasswordIs(_password);
-        _currentAccessToken.IssuedAt.Returns(_now);
-
-        var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["read"], null, "not it"), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
         result.Error!.Details!.Keys.ShouldBe(["currentPassword"]);
         _accessKeys.ReceivedCalls().ShouldBeEmpty();
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
-    public async Task AProoflessAccount_WithAStaleAccessToken_IsAskedToSignInAgain()
-    {
-        GivenTheProfile(hasPassword: false);
-        _currentAccessToken.IssuedAt.Returns(_now - _window - TimeSpan.FromSeconds(1));
-
-        var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["read"], null, null), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe("auth.account.reAuthenticationRequired");
-        _accessKeys.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task AProoflessAccount_WithNoIssuedAtClaim_IsAskedToSignInAgain()
-    {
-        GivenTheProfile(hasPassword: false);
-        _currentAccessToken.IssuedAt.Returns((DateTimeOffset?)null);
-
-        var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["read"], null, null), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe("auth.account.reAuthenticationRequired");
-        _accessKeys.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task AProoflessAccount_WithAFreshToken_CreatesAKeyWithoutAPassword()
-    {
-        GivenTheProfile(hasPassword: false);
-        _currentAccessToken.IssuedAt.Returns(_now - _window + TimeSpan.FromSeconds(1));
-        GivenTheAccountHolds(0);
-        GivenTheKeyIsIssued();
-
-        var result = await UseCase().Handle(new CreateAccessKeyCommand("CI", ["read"], null, null), TestToken);
-
-        result.IsSuccess.ShouldBeTrue();
-        _reAuthentication.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
     public async Task AnAccountAtTheLimit_IsRefused_AndNothingIsIssued()
     {
-        GivenTheProfile(hasPassword: true);
-        GivenThePasswordIs(_password);
         GivenTheAccountHolds(AccessKeyPolicy.MaxActiveKeysPerAccount);
 
         var result = await UseCase().Handle(ARequest(), TestToken);
@@ -163,15 +110,13 @@ public sealed class CreateAccessKeyTests
         result.Error!.Code.ShouldBe("auth.accessKey.limitReached");
         result.Error.Type.ShouldBe(ErrorType.Conflict);
         await _accessKeys.DidNotReceiveWithAnyArgs().IssueAsync(
-            default, "", [], null, Arg.Any<CancellationToken>());
+            default, "", [], default, Arg.Any<CancellationToken>());
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
     public async Task AnAccountOneBelowTheLimit_GetsItsKey()
     {
-        GivenTheProfile(hasPassword: true);
-        GivenThePasswordIs(_password);
         GivenTheAccountHolds(AccessKeyPolicy.MaxActiveKeysPerAccount - 1);
         GivenTheKeyIsIssued();
 
@@ -183,14 +128,12 @@ public sealed class CreateAccessKeyTests
     [Fact]
     public async Task AProvedCaller_GetsTheKeyOnce_WithWhatItAskedFor_AndTheFactIsRecorded()
     {
-        GivenTheProfile(hasPassword: true);
-        GivenThePasswordIs(_password);
         GivenTheAccountHolds(0);
         var issued = GivenTheKeyIsIssued();
-        var expiresAt = _now.AddDays(30);
+        var expiresAt = _now + _options.MaximumLifetime;
 
         var result = await UseCase().Handle(
-            new CreateAccessKeyCommand("CI", _bothScopes, expiresAt, _password), TestToken);
+            new CreateAccessKeyCommand("CI", _bothScopes, expiresAt, _password, null), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(new CreateAccessKeyOutcome(
@@ -206,18 +149,7 @@ public sealed class CreateAccessKeyTests
             Arg.Is<SecurityEvent>(e => e.Kind == SecurityEventKind.AccessKeyCreated && e.UserId == _callerId));
     }
 
-    private static CreateAccessKeyCommand ARequest() => new("CI", ["read"], null, _password);
-
-    private void GivenTheProfile(bool hasPassword) =>
-        _accounts.FindProfileAsync(_callerId, Arg.Any<CancellationToken>())
-            .Returns(new UserProfile(
-                _callerId, "a@example.org", true, [], _now, TwoFactorEnabled: false, HasPassword: hasPassword));
-
-    private void GivenThePasswordIs(string password)
-    {
-        _reAuthentication.VerifyPasswordAsync(_callerId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
-        _reAuthentication.VerifyPasswordAsync(_callerId, password, Arg.Any<CancellationToken>()).Returns(true);
-    }
+    private static CreateAccessKeyCommand ARequest() => new("CI", ["read"], null, _password, null);
 
     private void GivenTheAccountHolds(int liveKeys) =>
         _accessKeys.CountLiveAsync(_callerId, Arg.Any<CancellationToken>()).Returns(liveKeys);
@@ -230,7 +162,7 @@ public sealed class CreateAccessKeyTests
                 _callerId,
                 Arg.Any<string>(),
                 Arg.Any<IReadOnlyList<string>>(),
-                Arg.Any<DateTimeOffset?>(),
+                Arg.Any<DateTimeOffset>(),
                 Arg.Any<CancellationToken>())
             .Returns(issued);
 
@@ -241,10 +173,9 @@ public sealed class CreateAccessKeyTests
 
     private ValidatedHandler<CreateAccessKeyCommand, Result<CreateAccessKeyOutcome>> UseCaseFor(StubCurrentUser caller) =>
         new(new CreateAccessKeyCommandHandler(_accessKeys,
-            _accounts,
-            _reAuthentication,
-            _currentAccessToken,
+            TheReAuthenticationPolicy.OverAPasswordAccount(_callerId),
             TheClock.Start(),
+            Options.Create(_options),
             _securityEventLog,
             caller).Handle, new CreateAccessKeyCommandValidator());
 }

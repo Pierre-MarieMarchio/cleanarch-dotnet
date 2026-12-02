@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Model.Errors;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Model.Policies;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalIdentity;
@@ -7,12 +8,20 @@ using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLo
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.ExternalLogins.UseCases.Commands.SignInWithExternalProvider;
 
-public sealed record SignInWithExternalProviderCommand(string Provider, string IdToken) : ICommand<Result<SignInWithExternalProviderOutcome>>;
+public sealed record SignInWithExternalProviderCommand(string Provider, string IdToken) : ICommand<Result<SignInWithExternalProviderOutcome>>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Provider), Provider),
+            (nameof(IdToken), RedactedMembers.Mark));
+}
 
 public sealed class SignInWithExternalProviderCommandHandler(
     IExternalIdentityVerifier verifier,

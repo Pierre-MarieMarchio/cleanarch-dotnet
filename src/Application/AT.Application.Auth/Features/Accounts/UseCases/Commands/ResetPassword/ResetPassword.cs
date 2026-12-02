@@ -1,18 +1,34 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+﻿using System.Text;
+//#if (accessKeys)
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
+//#endif
+using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.ResetPassword;
 
-public sealed record ResetPasswordCommand(string Email, string Token, string NewPassword) : ICommand<Result>;
+public sealed record ResetPasswordCommand(string Email, string Token, string NewPassword) : ICommand<Result>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Email), Email),
+            (nameof(Token), RedactedMembers.Mark),
+            (nameof(NewPassword), RedactedMembers.Mark));
+}
 
 public sealed class ResetPasswordCommandHandler(
     IEmailTokensService emailTokens,
     ISessionTokensService sessionTokens,
+    //#if (accessKeys)
+    IAccessKeysService accessKeys,
+    //#endif
     ISecurityEventLog securityEventLog) : ICommandHandler<ResetPasswordCommand, Result>
 {
     public async ValueTask<Result> Handle(ResetPasswordCommand request, CancellationToken cancellationToken)
@@ -38,6 +54,9 @@ public sealed class ResetPasswordCommandHandler(
         }
 
         await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, userId, cancellationToken);
+        //#if (accessKeys)
+        await accessKeys.RevokeAllAsync(userId, cancellationToken);
+        //#endif
 
         return Result.Success();
     }

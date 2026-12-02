@@ -36,11 +36,12 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.ChangeEmail
         /// <summary>
         /// Starts a change of the caller&apos;s email address by mailing a single-use token to the new one.
         /// </summary>
-        /// <param name="body">The new address and the current password of the authenticated caller&apos;s own account.</param>
+        /// <param name="body">The new address and the proof of a recent sign-in of the authenticated caller&apos;s own account.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails">When receiving a 400 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 401 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 403 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 413 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 415 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 429 status code</exception>
@@ -60,6 +61,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.ChangeEmail
             {
                 { "400", global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails.CreateFromDiscriminatorValue },
                 { "401", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "403", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "413", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "415", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "429", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
@@ -71,7 +73,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.ChangeEmail
         /// Starts a change of the caller&apos;s email address by mailing a single-use token to the new one.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
-        /// <param name="body">The new address and the current password of the authenticated caller&apos;s own account.</param>
+        /// <param name="body">The new address and the proof of a recent sign-in of the authenticated caller&apos;s own account.</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable

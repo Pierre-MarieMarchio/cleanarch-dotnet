@@ -40,7 +40,7 @@ namespace AppTemplate.Api.IntegrationTests.Infrastructure;
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     //#if (localAuth)
-    private const string _signingKey = "integration-tests-signing-key-0123456789abcdef0123456789abcdef";
+    internal const string SigningKey = "integration-tests-signing-key-0123456789abcdef0123456789abcdef";
 
     public const int LockoutMaxFailedAccessAttempts = 3;
 
@@ -128,7 +128,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             ["ConnectionStrings__" + DefaultConnectionString.Name] = connectionString,
 
             //#if (localAuth)
-            [$"{JwtOptions.SectionName}__Key"] = _signingKey,
+            [$"{JwtOptions.SectionName}__Key"] = SigningKey,
             [$"{JwtOptions.SectionName}__Issuer"] = "AppTemplate.Api.IntegrationTests",
             [$"{JwtOptions.SectionName}__Audience"] = "AppTemplate.Client.IntegrationTests",
             [$"{JwtOptions.SectionName}__RequireHttpsMetadata"] = "false",

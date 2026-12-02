@@ -57,6 +57,13 @@ Another user's resource is answered exactly as a missing one, `404`, never `403`
 confirm that the id exists.
 
 <!--#endif-->
+<!--#if (localAuth)-->
+A `401` asks the client to refresh its access token and retry, with one exception: a `401` whose
+`WWW-Authenticate` carries `error="insufficient_user_authentication"` (RFC 9470) asks for a new
+sign-in, since a refresh keeps the time of the old one. Only an operation that
+[re-authenticates](../features/authentication.md#re-authentication) answers it.
+
+<!--#endif-->
 [Request pipeline](request-pipeline.md#problem-details) lists the members every problem document
 carries, and [the API reference](../reference/api.md#error-codes) every code.
 

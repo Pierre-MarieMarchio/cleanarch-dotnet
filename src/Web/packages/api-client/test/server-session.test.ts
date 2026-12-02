@@ -12,6 +12,7 @@ interface Received {
 
 const minute = 60_000;
 const cookiePattern = /^__Host-session=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=\d+$/;
+const stepUpChallenge = 'Bearer error="insufficient_user_authentication", max_age=300';
 const servers: Server[] = [];
 
 let clock: number;
@@ -73,6 +74,9 @@ function api(): Promise<string> {
           }, 50);
         } else if (path === '/api/v1/auth/logout') {
           answer(204);
+        } else if (path === '/api/v1/auth/delete-account') {
+          response.writeHead(401, { 'Content-Type': 'application/problem+json', 'WWW-Authenticate': stepUpChallenge });
+          response.end(JSON.stringify({ status: 401, code: 'auth.account.reAuthenticationRequired' }));
         } else {
           answer(200, { authorization: request.headers.authorization ?? null });
         }
@@ -200,6 +204,17 @@ describe('serverSessions', () => {
 
     expect(await answer.json()).toEqual({ authorization: 'Bearer access-1' });
     expect(received.at(-1)?.headers.cookie).toBeUndefined();
+  });
+
+  it("relays a step-up 401 with the API's WWW-Authenticate, refreshing nothing", async () => {
+    const base = await stack();
+    const cookie = await signedIn(base);
+
+    const answer = await fetch(`${base}/api/v1/auth/delete-account`, { method: 'POST', headers: { Cookie: cookie, 'X-CSRF': '1' }, body: '{}' });
+
+    expect(answer.status).toBe(401);
+    expect(answer.headers.get('www-authenticate')).toBe(stepUpChallenge);
+    expect(received.filter((call) => call.path === '/api/v1/auth/refresh')).toHaveLength(0);
   });
 
   it('refuses a request that changes state without X-CSRF, before the API sees it', async () => {

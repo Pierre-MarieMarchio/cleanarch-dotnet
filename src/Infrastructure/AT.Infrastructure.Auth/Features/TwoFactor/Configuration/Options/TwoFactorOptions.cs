@@ -10,8 +10,6 @@ public sealed class TwoFactorOptions
 
     public int RecoveryCodeCount { get; set; } = 10;
 
-    public int MaxChallengeAttempts { get; set; } = 5;
-
     public string Issuer { get; set; } = "AppTemplate";
 }
 
@@ -34,13 +32,6 @@ internal sealed class TwoFactorOptionsValidator : IValidateOptions<TwoFactorOpti
         if (options.RecoveryCodeCount is < 1 or > 20)
         {
             failures.Add($"'{TwoFactorOptions.SectionName}:RecoveryCodeCount' must be between 1 and 20.");
-        }
-
-        if (options.MaxChallengeAttempts is < 1 or > 20)
-        {
-            failures.Add(
-                $"'{TwoFactorOptions.SectionName}:MaxChallengeAttempts' must be between 1 and 20. It is " +
-                "the only bound on guessing a code, so a large value is a decision rather than a default.");
         }
 
         if (string.IsNullOrWhiteSpace(options.Issuer))
