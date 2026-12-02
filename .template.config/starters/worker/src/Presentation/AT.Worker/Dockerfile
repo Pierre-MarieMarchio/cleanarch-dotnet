@@ -44,7 +44,11 @@ RUN dotnet publish "src/Presentation/AT.Worker/AppTemplate.Worker.csproj" \
         -p:UseAppHost=false \
         -o /app/publish
 
-# The API's runtime image: the identity module needs ASP.NET Core, and the two images share its layers.
+#if (localAuth)
+# The API's runtime image: the identity module it composes needs SignInManager, which ships only in ASP.NET Core.
+#else
+# The API's runtime image, so the two images share its layers.
+#endif
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24@sha256:21c3f9798416cba4c0576a947c286231cb71ea2884896cb968253f5c9668f930 AS final
 
 ARG TARGETARCH

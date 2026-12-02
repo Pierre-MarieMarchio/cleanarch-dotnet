@@ -17,9 +17,9 @@ public sealed class PortabilityTests
         {
             //#if (localAuth)
             ["AppTemplate.Infrastructure.Auth"] =
-                "its Microsoft.AspNetCore.Authentication.JwtBearer package is the bearer-token handler "
-                + "of the ASP.NET authentication pipeline, and carries the shared framework in its own "
-                + "nuspec",
+                "it signs callers in with SignInManager, for passwords, second factors and passkeys, "
+                + "and the shared framework it declares is the only home of that type, of the passkey "
+                + "handler and of IHttpContextAccessor",
             //#endif
         };
 

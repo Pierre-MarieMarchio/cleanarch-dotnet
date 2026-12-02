@@ -90,8 +90,10 @@ client or a second API host composes the same use cases without inheriting ASP.N
 `PortabilityTests` reads the project files and their reference closure and fails if the domain, the
 application, the infrastructure or this project reaches the ASP.NET Core shared framework.
 <!--#if (localAuth)-->
-The one exemption is `AppTemplate.Infrastructure.Auth`, whose JWT bearer handler carries the
-framework; the test names it with that reason and fails if the reason stops being true.
+The one exemption is `AppTemplate.Infrastructure.Auth`, which signs callers in with `SignInManager`
+for passwords, second factors and passkeys: that type, the passkey handler and `IHttpContextAccessor`
+ship only in the shared framework, which the project declares. The test names it with that reason and
+fails once the project no longer requires the framework.
 <!--#endif-->
 
 <!--#if (api)-->
