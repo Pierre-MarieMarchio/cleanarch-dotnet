@@ -7,6 +7,9 @@ internal static class ProjectLayout
     public static bool HoldsTheApi(LocatedProject project) =>
         project.File.Presentation?.Any(presentation => presentation.Framework == "api") == true;
 
+    public static bool HoldsAWebHost(LocatedProject project) =>
+        project.File.Presentation?.Any(presentation => presentation.Framework is "api" or "blazor-server" or "mcp") == true;
+
     public static bool HasWebApps(LocatedProject project) => project.File.Web?.Apps is { Count: > 0 };
 
     public static bool RendersAWebAppOnTheServer(LocatedProject project) =>

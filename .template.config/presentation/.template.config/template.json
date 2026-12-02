@@ -409,6 +409,13 @@
       "defaultValue": "true",
       "description": "The project holds src/Presentation/<initials>.Api, generated with --presentation api or brought by what calls it: a desktop client calls it, and the MCP server under local accounts takes the access keys it issues. The lines to add name the API only where the project has it."
     },
+    "hasHttp": {
+      "type": "parameter",
+      "displayName": "Project holds the Http folder of Presentation.Core",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "The project holds src/Presentation/<initials>.Presentation.Core/Http, generated with a host that serves HTTP (the API, a portal or an MCP server) or added with the first of them: a portal or an MCP server uses it, and the item template writes neither the folder nor its tests."
+    },
     "api": {
       "type": "computed",
       "value": "(hasApi)"
@@ -937,6 +944,30 @@
             "AT.Presentation.Client.UnitTests/TestSupport/StubAccessTokenSource.cs"
           ]
         }
+      ]
+    },
+    {
+      "source": "../../src/Presentation/",
+      "target": "./src/Presentation/",
+      "condition": "((presentationBlazorServer || presentationMcp) && !hasHttp)",
+      "include": [
+        "AT.Presentation.Core/Http/**"
+      ],
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**"
+      ]
+    },
+    {
+      "source": "../../tests/Presentation/",
+      "target": "./tests/Presentation/",
+      "condition": "((presentationBlazorServer || presentationMcp) && !hasHttp)",
+      "include": [
+        "AT.Presentation.Core.UnitTests/Http/**"
+      ],
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**"
       ]
     },
     {

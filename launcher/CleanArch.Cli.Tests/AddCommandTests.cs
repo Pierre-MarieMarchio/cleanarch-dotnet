@@ -133,6 +133,19 @@ public sealed class AddCommandTests : IDisposable
     }
 
     [Fact]
+    public void AddPresentation_ToAProjectWithoutAWebHost_AsksTheTemplateForTheHttpFolder()
+    {
+        using var project = new SampleProject(SampleProject.WorkerOnly);
+
+        Run(["add", "presentation", "--yes", "--name", "Portal", "--framework", "blazor-server"], project.Root).ShouldBe(CleanArchCommand.Succeeded);
+
+        Lines().ShouldContain(
+            line => line.Contains("cleanarch-presentation -n Portal --framework blazor-server ", StringComparison.Ordinal)
+                && line.Contains(" --has-http false", StringComparison.Ordinal),
+            "A project whose hosts serve no HTTP has no Http folder in Presentation.Core, which its first portal or MCP server brings.");
+    }
+
+    [Fact]
     public void AddPresentation_RunsTheTemplate_ThenJoinsAndScaffolds()
     {
         using var project = new SampleProject(SampleProject.Api);

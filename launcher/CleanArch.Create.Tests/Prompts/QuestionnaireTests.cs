@@ -125,7 +125,7 @@ public sealed class QuestionnaireTests
         var console = new TestConsole();
         console.Profile.Width = Terminal.UnwrappedWidth;
         var questionnaire = new Questionnaire(console, interactive: false, yes: false);
-        var given = new Dictionary<string, string> { ["project-name"] = "Acme.Shop", ["auth"] = "none", ["examples"] = "none", ["files"] = "false", ["database"] = "postgresql", ["has-client"] = "false", ["has-api"] = "false", ["code-host"] = "github", ["ci"] = "true" };
+        var given = new Dictionary<string, string> { ["project-name"] = "Acme.Shop", ["auth"] = "none", ["examples"] = "none", ["files"] = "false", ["database"] = "postgresql", ["has-client"] = "false", ["has-api"] = "false", ["has-http"] = "true", ["code-host"] = "github", ["ci"] = "true" };
 
         Dictionary<string, string> answers = questionnaire.Answer(presentation, given, _nothing, new Dictionary<string, Condition>());
 

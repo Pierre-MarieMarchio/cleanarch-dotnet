@@ -109,6 +109,15 @@ internal sealed class SampleProject : IDisposable
         }
         """;
 
+    public const string WorkerOnly = """
+        {
+          "template": { "package": "CleanArch.WebApi.Templates", "version": "1.2.3" },
+          "name": "Acme.Shop",
+          "options": { "auth": "local" },
+          "presentation": [ { "name": "Worker", "framework": "worker" } ]
+        }
+        """;
+
     public static string Named(string name) => $$"""
         {
           "template": { "package": "CleanArch.WebApi.Templates", "version": "1.2.3" },

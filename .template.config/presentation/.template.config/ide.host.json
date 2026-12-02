@@ -62,6 +62,13 @@
       "isVisible": true
     },
     {
+      "id": "hasHttp",
+      "name": {
+        "text": "Project holds the Http folder of Presentation.Core"
+      },
+      "isVisible": true
+    },
+    {
       "id": "codeHost",
       "name": {
         "text": "Project generated with --code-host"
