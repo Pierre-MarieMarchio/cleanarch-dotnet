@@ -5,7 +5,7 @@ internal static class CacheHeaderExtensions
     private const string _readDefault = "private, no-cache";
     private const string _noStore = "no-store";
 
-    private const string _varyValue = "Authorization, Origin";
+    private static readonly string[] _varyTokens = ["Authorization", "Origin"];
 
     public static WebApplication UseApiCacheHeaders(this WebApplication app)
     {
@@ -33,10 +33,7 @@ internal static class CacheHeaderExtensions
                         }
                     }
 
-                    if (response.Headers.Vary.Count == 0)
-                    {
-                        response.Headers.Vary = _varyValue;
-                    }
+                    AddVaryTokens(response.Headers);
 
                     return Task.CompletedTask;
                 },
@@ -46,6 +43,23 @@ internal static class CacheHeaderExtensions
         });
 
         return app;
+    }
+
+    private static void AddVaryTokens(IHeaderDictionary headers)
+    {
+        var present = headers.Vary
+            .SelectMany(static value => (value ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (present.Contains("*"))
+        {
+            return;
+        }
+
+        foreach (string token in _varyTokens.Where(token => !present.Contains(token)))
+        {
+            headers.Append("Vary", token);
+        }
     }
 
     private static bool IsRead(string method) => HttpMethods.IsGet(method) || HttpMethods.IsHead(method);

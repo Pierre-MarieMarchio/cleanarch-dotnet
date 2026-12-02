@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Shouldly;
 using Xunit;
 
@@ -71,6 +72,27 @@ public sealed class CacheHeaderTests(ApiFixture fixture) : IntegrationTestBase(f
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         response.Headers.Contains("Cache-Control").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task TheVaryHeader_KeepsAuthorizationBesideTheOriginCorsWrites()
+    {
+        const string allowed = "https://first.integration.test";
+        using var host = Fixture.ProbeHost.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration(
+            (_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Cors:AllowedOrigins:0"] = allowed,
+                ["Cors:AllowedOrigins:1"] = "https://second.integration.test",
+            })));
+        using var client = host.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, _list);
+        request.Headers.TryAddWithoutValidation("Origin", allowed);
+
+        using var response = await client.SendAsync(request, TestToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Headers.Vary.ShouldBe(["Origin", "Authorization"], ignoreOrder: true);
     }
 
     private static async Task<string> ReadETagAsync(HttpClient client)
