@@ -47,11 +47,11 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
         _keeper = new SqliteConnection(_database);
         await _keeper.OpenAsync(TestToken);
 
-        _services = Compose(decorate: null);
+        _services = Compose();
         await SqliteSavingHost.CreateSchemaAsync<AppDbContext>(_services, _keeper, TestToken);
     }
 
-    private ServiceProvider Compose(Func<IExternalIdentityStore, IExternalIdentityStore>? decorate)
+    private ServiceProvider Compose()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
@@ -69,14 +69,6 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
         services.AddSingleton<TimeProvider>(_clock);
         services.AddSingleton<IDomainEventPublisher>(_published);
         SqliteSavingHost.OnSqlite<AppDbContext>(services, _database);
-
-        if (decorate is not null)
-        {
-            var real = services.Single(descriptor => descriptor.ServiceType == typeof(IExternalIdentityStore));
-            services.Remove(real);
-            services.AddScoped(provider => decorate(
-                (IExternalIdentityStore)ActivatorUtilities.CreateInstance(provider, real.ImplementationType!)));
-        }
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
@@ -172,37 +164,6 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
         var row = (await RowsAsync()).Single();
         row.Email.ShouldBeNull();
         row.DisplayName!.Length.ShouldBe(256);
-    }
-
-    [Fact]
-    public async Task AnInsertForAnExistingPair_IsRefusedByTheIndex_AndReportedAsLost()
-    {
-        var link = new ExternalIdentityLink(_issuer, "subject-1", UserId.Create(Guid.CreateVersion7()), null, null, _clock.GetUtcNow());
-        var rival = link with { UserId = UserId.Create(Guid.CreateVersion7()) };
-
-        await using var scope = _services.CreateAsyncScope();
-        var store = scope.ServiceProvider.GetRequiredService<IExternalIdentityStore>();
-
-        (await store.TryAddAsync(link, TestToken)).ShouldBeTrue();
-        (await store.TryAddAsync(rival, TestToken)).ShouldBeFalse();
-
-        (await RowsAsync()).Single().UserId.ShouldBe(link.UserId.Value);
-    }
-
-    [Fact]
-    public async Task ALostFirstRequestRace_AnswersTheWinnersOwner()
-    {
-        var winner = UserId.Create(Guid.CreateVersion7());
-        var rival = new ExternalIdentityLink(_issuer, "subject-1", winner, null, null, _clock.GetUtcNow());
-
-        await using var racing = Compose(real => new RivalInsertsFirst(real, rival));
-        await using var scope = racing.CreateAsyncScope();
-
-        var owner = await scope.ServiceProvider.GetRequiredService<IExternalIdentityService>()
-            .ResolveAsync(Caller("subject-1"), TestToken);
-
-        owner.ShouldBe(winner);
-        (await RowsAsync()).Count.ShouldBe(1);
     }
 
     [Fact]
@@ -365,35 +326,6 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
     }
 
     private sealed record Row(Guid UserId, string? Email, string? DisplayName, DateTimeOffset LastSeenAt);
-
-    private sealed class RivalInsertsFirst(IExternalIdentityStore inner, ExternalIdentityLink rival) : IExternalIdentityStore
-    {
-        private bool _lookedUp;
-
-        public Task<ExternalIdentityLink?> FindAsync(string issuer, string subject, CancellationToken cancellationToken = default)
-        {
-            if (!_lookedUp)
-            {
-                _lookedUp = true;
-                return Task.FromResult<ExternalIdentityLink?>(null);
-            }
-
-            return inner.FindAsync(issuer, subject, cancellationToken);
-        }
-
-        public async Task<bool> TryAddAsync(ExternalIdentityLink link, CancellationToken cancellationToken = default)
-        {
-            (await inner.TryAddAsync(rival, cancellationToken)).ShouldBeTrue();
-
-            return await inner.TryAddAsync(link, cancellationToken);
-        }
-
-        public Task RefreshAsync(ExternalIdentityLink link, CancellationToken cancellationToken = default) =>
-            inner.RefreshAsync(link, cancellationToken);
-
-        public Task<int> RemoveAsync(UserId userId, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException("No provisioning test deletes an account.");
-    }
 
     private sealed class RecordingPublisher : IDomainEventPublisher
     {

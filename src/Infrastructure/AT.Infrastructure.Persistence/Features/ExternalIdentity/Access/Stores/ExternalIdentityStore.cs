@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Application.Features.ExternalIdentity.Ports.ExternalIdentityStore;
 using AppTemplate.Domain.Core.Common.Primitives;
+using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Rows.Models;
 using Microsoft.EntityFrameworkCore;
@@ -56,7 +57,7 @@ internal sealed class ExternalIdentityStore(IDbContextFactory<AppDbContext> cont
 
             return true;
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception) when (DatabaseProvider.IsUniqueViolation(exception))
         {
             if (await FindAsync(link.Issuer, link.Subject, cancellationToken) is not null)
             {
