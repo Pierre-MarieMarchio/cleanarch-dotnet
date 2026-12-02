@@ -9,6 +9,8 @@ internal interface IPlaceholderTracker : IAggregateFlusher, IDomainEventSource
 {
     Placeholder? Find(Guid id);
 
+    bool IsRemoved(Guid id);
+
     void Track(Placeholder aggregate, PlaceholderRecord record);
 
     PlaceholderRecord? FindRecord(Guid id);

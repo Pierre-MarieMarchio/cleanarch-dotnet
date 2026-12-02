@@ -9,6 +9,8 @@ internal interface ITodoListTracker : IAggregateFlusher, IDomainEventSource
 {
     TodoList? Find(Guid id);
 
+    bool IsRemoved(Guid id);
+
     void Track(TodoList aggregate, TodoListRecord record);
 
     TodoListRecord? FindRecord(Guid id);

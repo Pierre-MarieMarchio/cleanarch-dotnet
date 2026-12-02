@@ -115,6 +115,13 @@ A rich feature's aggregate is mapped onto `…Record` rows by a mapper, and a tr
 aggregates a request loaded or added. The aggregate answers only to its own rules and the row only to
 the schema; the price is paid in one place, the mapper.
 
+The tracker holds one instance of each aggregate for the scope, and a repository asks it before
+mapping a row. An aggregate already tracked is handed back as it is, with what the scope changed on
+it and the events it raised, never replaced by a fresh copy of its row, whether a read by id or a
+read of a list meets it. An aggregate the scope removed stays removed for the scope: a read by id
+answers nothing and a read of a list leaves it out, although its row stays in the table until the
+save deletes it.
+
 The mapper is total in one direction, so everything stored becomes domain state. Onto a tracked row
 it writes the domain's columns and leaves the version and the audit stamps alone, so EF's own diff
 decides what to write. A mapper that forgets a property loses data without failing anything, so a

@@ -18,6 +18,11 @@ internal sealed class TodoListRepository(
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
+        if (tracker.IsRemoved(id))
+        {
+            return null;
+        }
+
         if (tracker.Find(id) is { } alreadyLoaded)
         {
             return alreadyLoaded.OwnerId == ownerId ? alreadyLoaded : null;
@@ -30,15 +35,7 @@ internal sealed class TodoListRepository(
             .AsSplitQuery()
             .FirstOrDefaultAsync(list => list.Id == id && list.OwnerId == ownerId.Value, cancellationToken);
 
-        if (record is null)
-        {
-            return null;
-        }
-
-        var aggregate = mapper.ToAggregate(record);
-        tracker.Track(aggregate, record);
-
-        return aggregate;
+        return record is null ? null : LoadOrTrack(record);
     }
 
     public async Task<IReadOnlyList<TodoList>> GetForOwnerAsync(
@@ -54,17 +51,7 @@ internal sealed class TodoListRepository(
             .Where(list => list.OwnerId == ownerId.Value)
             .ToListAsync(cancellationToken);
 
-        var aggregates = new List<TodoList>(records.Count);
-
-        foreach (var record in records)
-        {
-            var aggregate = mapper.ToAggregate(record);
-
-            tracker.Track(aggregate, record);
-            aggregates.Add(aggregate);
-        }
-
-        return aggregates;
+        return [.. records.Where(record => !tracker.IsRemoved(record.Id)).Select(LoadOrTrack)];
     }
 
     public void Add(TodoList todoList)
@@ -87,5 +74,18 @@ internal sealed class TodoListRepository(
 
         context.TodoLists.Remove(record);
         tracker.MarkRemoved(todoList, record);
+    }
+
+    private TodoList LoadOrTrack(TodoListRecord record)
+    {
+        if (tracker.Find(record.Id) is { } alreadyLoaded)
+        {
+            return alreadyLoaded;
+        }
+
+        var aggregate = mapper.ToAggregate(record);
+        tracker.Track(aggregate, record);
+
+        return aggregate;
     }
 }

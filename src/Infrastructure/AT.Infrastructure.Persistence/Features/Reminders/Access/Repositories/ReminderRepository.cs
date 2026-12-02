@@ -19,6 +19,11 @@ internal sealed class ReminderRepository(
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
+        if (tracker.IsRemoved(id))
+        {
+            return null;
+        }
+
         if (tracker.Find(id) is { } alreadyLoaded)
         {
             return alreadyLoaded.OwnerId == ownerId ? alreadyLoaded : null;
@@ -39,7 +44,7 @@ internal sealed class ReminderRepository(
             .Where(reminder => reminder.TodoItemId == todoItemId)
             .ToListAsync(cancellationToken);
 
-        return records.Select(LoadOrTrack).ToList();
+        return LoadOrTrackAll(records);
     }
 
     public async Task<IReadOnlyList<Reminder>> GetDueAsync(
@@ -55,7 +60,7 @@ internal sealed class ReminderRepository(
             .Take(batchSize)
             .ToListAsync(cancellationToken);
 
-        return records.Select(LoadOrTrack).ToList();
+        return LoadOrTrackAll(records);
     }
 
     public async Task<IReadOnlyList<Reminder>> GetForOwnerAsync(
@@ -68,7 +73,7 @@ internal sealed class ReminderRepository(
             .Where(reminder => reminder.OwnerId == ownerId.Value)
             .ToListAsync(cancellationToken);
 
-        return records.Select(LoadOrTrack).ToList();
+        return LoadOrTrackAll(records);
     }
 
     public void Add(Reminder reminder)
@@ -92,6 +97,9 @@ internal sealed class ReminderRepository(
         context.Reminders.Remove(record);
         tracker.MarkRemoved(reminder, record);
     }
+
+    private List<Reminder> LoadOrTrackAll(List<ReminderRecord> records) =>
+        [.. records.Where(record => !tracker.IsRemoved(record.Id)).Select(LoadOrTrack)];
 
     private Reminder LoadOrTrack(ReminderRecord record)
     {

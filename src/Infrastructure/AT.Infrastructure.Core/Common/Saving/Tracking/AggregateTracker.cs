@@ -18,6 +18,8 @@ public abstract class AggregateTracker<TAggregate, TRecord>(Func<TRecord, uint> 
     public TAggregate? Find(Guid id) =>
         _tracked.TryGetValue(id, out var tracked) && !tracked.IsRemoved ? tracked.Aggregate : null;
 
+    public bool IsRemoved(Guid id) => _tracked.TryGetValue(id, out var tracked) && tracked.IsRemoved;
+
     public TRecord? FindRecord(Guid id) =>
         _tracked.TryGetValue(id, out var tracked) ? tracked.Record : null;
 

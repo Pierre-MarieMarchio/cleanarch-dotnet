@@ -19,6 +19,11 @@ internal sealed class StoredFileRepository(
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
+        if (tracker.IsRemoved(id))
+        {
+            return null;
+        }
+
         if (tracker.Find(id) is { } alreadyLoaded)
         {
             return alreadyLoaded.OwnerId == ownerId ? alreadyLoaded : null;
@@ -39,6 +44,11 @@ internal sealed class StoredFileRepository(
     {
         ArgumentNullException.ThrowIfNull(readerId);
         ArgumentNullException.ThrowIfNull(categoriesOpenToEverySignedInUser);
+
+        if (tracker.IsRemoved(id))
+        {
+            return null;
+        }
 
         var openCategories = categoriesOpenToEverySignedInUser.Select(category => category.Value).ToList();
 
@@ -65,7 +75,7 @@ internal sealed class StoredFileRepository(
             .Take(batchSize)
             .ToListAsync(cancellationToken);
 
-        return records.Select(LoadOrTrack).ToList();
+        return LoadOrTrackAll(records);
     }
 
     public async Task<IReadOnlyList<StoredFile>> GetDepositedAsync(
@@ -82,7 +92,7 @@ internal sealed class StoredFileRepository(
             .Take(batchSize)
             .ToListAsync(cancellationToken);
 
-        return records.Select(LoadOrTrack).ToList();
+        return LoadOrTrackAll(records);
     }
 
     public void Add(StoredFile storedFile)
@@ -107,7 +117,7 @@ internal sealed class StoredFileRepository(
             .Where(file => file.OwnerId == ownerId.Value)
             .ToListAsync(cancellationToken);
 
-        return records.Select(LoadOrTrack).ToList();
+        return LoadOrTrackAll(records);
     }
 
     public void Remove(StoredFile storedFile)
@@ -120,6 +130,9 @@ internal sealed class StoredFileRepository(
         context.StoredFiles.Remove(record);
         tracker.MarkRemoved(storedFile, record);
     }
+
+    private List<StoredFile> LoadOrTrackAll(List<StoredFileRecord> records) =>
+        [.. records.Where(record => !tracker.IsRemoved(record.Id)).Select(LoadOrTrack)];
 
     private StoredFile LoadOrTrack(StoredFileRecord record)
     {
