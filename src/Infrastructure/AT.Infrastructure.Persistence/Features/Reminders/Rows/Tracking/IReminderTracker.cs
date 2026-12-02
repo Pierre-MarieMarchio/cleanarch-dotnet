@@ -9,6 +9,8 @@ internal interface IReminderTracker : IAggregateFlusher, IDomainEventSource
 {
     Reminder? Find(Guid id);
 
+    bool IsRemoved(Guid id);
+
     void Track(Reminder aggregate, ReminderRecord record);
 
     ReminderRecord? FindRecord(Guid id);

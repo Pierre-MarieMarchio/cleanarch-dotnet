@@ -603,12 +603,12 @@ public sealed partial class NewFeatureTests
     private static readonly (string Group, string Digest)[] _withFieldsDigests =
     [
         ("record, owner, delete", "c6842ba12a7a6672d29dfd540641bdfda0ccfcf2887839d8cd00fdfce5271553"),
-        ("record, owner, anonymise", "8a57ee7c4dc97725d5f1ba3fb8d7ac945615dec64887d9a2efe28b75fc03f550"),
+        ("record, owner, anonymise", "dd8be06ebd7898c9c847080f8a24a6b01c8aec8e3d3400967406fb36622d6f91"),
         ("record, shared", "f5f3ed9565cccf52e42eeda45807489a4fd140150dfde6f66b2675c8fb35f18b"),
-        ("aggregate, owner, delete", "4f20a892d05180c0f26ea26d1d3aaacfdeeb4923aceaf3eea13c1c06f6c82d0b"),
-        ("aggregate, owner, anonymise", "c2b456f6137a0e937e307300ad4b12a2b3b95ba6fbb54b45a5ddfb3783498ac2"),
-        ("aggregate, shared", "f41daf5d59599b758ce57ace971b293248170312cfc9ded51f2cf2837ae0f8ce"),
-        ("record, owner, delete, the project's first owner feature", "5f52c8d7912acf37ad88761967c53cfc39e97663c0a5c8e7b77ed263a4a583e3"),
+        ("aggregate, owner, delete", "9a3a8c90a51975341d4a07ed83e8c792f858c1a77e4417669f13aa307ef58622"),
+        ("aggregate, owner, anonymise", "86d9979851f2bde76efb498213eb0dff36dfb178363edc33042c157156ae445d"),
+        ("aggregate, shared", "a5f85ad8e9280dd105aa7b3e7473ed9380a01e8ce1319e2e7d039dad8f8c6c80"),
+        ("record, owner, delete, the project's first owner feature", "5deffa725ea10970fb766dcbc8599623a82771e1b035b5eeeab96e6f710ada5c"),
         ("record, owner, delete, without the API", "dcd0d2109139fdb1dc6475fb4804d35a1efcded1a1957151164e6dcab81c0880"),
         ("record, owner, delete, on SQL Server", "c6842ba12a7a6672d29dfd540641bdfda0ccfcf2887839d8cd00fdfce5271553"),
         ("record, owner, delete, on SQLite", "7139271bd99eaa34f5728bb1506985177bc96a412ef6143f45880c3246067f80"),
@@ -690,10 +690,10 @@ public sealed partial class NewFeatureTests
     [
         ("record, owner, delete", "ef308ebd664eebef01c50b5d62331566af62f372cf77116dce2e2455cf6773c4"),
         ("record, shared, etag, get,list,update", "14c97060d730f8026ce7b064cc04a306bd8099e2fb3902496aa94b3678d68cc2"),
-        ("aggregate, owner, anonymise", "44216450f036bd48bedee4b812f769707febdfe050833b0ab7e5215b0d5ffb85"),
-        ("aggregate, shared, get,list,create", "ad5cc9cf034515d416389208f2a3e79b320cecc7ae2dd4cd13267f34c979cb8c"),
+        ("aggregate, owner, anonymise", "69185a5d33d2929ce3dd73640bf318f42e9a24a335c86a655de53de14522d8dc"),
+        ("aggregate, shared, get,list,create", "18c4b555ca5ae4d6e3e1510bf71a5e8804004688f3281e84585862a9296404bc"),
         ("record, owner, anonymise", "d11a450c5171656b0c33220a0a50f7dfe6069c723f5e94af3113c6dc6a8a88cc"),
-        ("aggregate, owner, delete", "0cfe291e2712cd433db0b026a0efdcc8f075605ed333471e215c1b9f61d00db5"),
+        ("aggregate, owner, delete", "30f1268f10f615beedb88cff48630f18b49aff922606aea58843577155d97788"),
         ("record, owner, delete, without the API", "1b6948c1d082c0433c464597717b1d028f9301e25fc184d83f9c7db3336b0973"),
         ("record, shared, on SQLite", "f3731bfa1a268708a3fbd2f1f3fea18263bf9b10577de6951350c7e52ef0b029"),
     ];

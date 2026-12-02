@@ -1043,6 +1043,7 @@ public sealed partial class NewFeatureTests
             Contains(repository, "GetAsync(UserId ownerId, Guid id,", owner && changes, "the repository port");
             Contains(repository, "GetAsync(Guid id,", !owner && changes, "the repository port");
             Contains(Text($"Repositories/{type}Repository.cs"), "candidate.OwnerId == ownerId.Value", owner && changes, "the repository");
+            Contains(Text($"Repositories/{type}Repository.cs"), "if (tracker.IsRemoved(id))", changes, "the repository");
             Contains(Text($"Services/{type}Service.cs"), "repository.GetAsync(userId.Value, ", owner && changes, "the access service");
 
             string aggregateText = Text($"Model/Entities/{type}.cs");
@@ -1936,12 +1937,12 @@ public sealed partial class NewFeatureTests
     private static readonly (string Group, string Digest)[] _withoutFieldsDigests =
     [
         ("record, owner, delete", "116b51af9b3725fdfb37438622b72e26c6c8fce276accd63447a4c0db8f587ad"),
-        ("record, owner, anonymise", "e714ae7b6cf6aae19c8ece54e5308d693660c1d102f5649e700ce537804e1255"),
+        ("record, owner, anonymise", "18f114b73c68af91cf1a43d6de195524ad48127f7350402a23cd9f9aae6c6e67"),
         ("record, shared", "2b652657dfbe5ddcec03db33b2852cde9eb6fce3eb8ef94c6ec486b6db1dd4bc"),
-        ("aggregate, owner, delete", "3dfb4e8691d87bfa1234c7442f0c3765cce113b3205a16653536bd1b6998b2d8"),
-        ("aggregate, owner, anonymise", "e4043ea5ff2e165fb1d6a45333585effc7ff20adb38c59068a252ce488da1421"),
-        ("aggregate, shared", "220ff9c6eaa765bc954887924e5b399a467a12a0e5f58f43a0b9655bd25e4b9e"),
-        ("record, owner, delete, the project's first owner feature", "9c94ee032a9a7bade1487c579c026beca9916231be9b9997489a9bcf580d438a"),
+        ("aggregate, owner, delete", "ec8ca9bfd48d58c5c3c91713668237ae6fea24a5f5d4f13de1e98457e21b25a0"),
+        ("aggregate, owner, anonymise", "84ff9d7e175e6f9cd526c9810b743f1bc68c0e541cea529a4f1a1dfaab1d5b0c"),
+        ("aggregate, shared", "a4d3b48a795210fbcfd1c6185a6759011ad51c0407ad53b6e07cb13a14955f81"),
+        ("record, owner, delete, the project's first owner feature", "cfc463f469b9653be2ac1c210b1ec64a715282d36e3501dcad84c19ebe0da656"),
         ("record, owner, delete, on SQL Server", "116b51af9b3725fdfb37438622b72e26c6c8fce276accd63447a4c0db8f587ad"),
         ("record, owner, delete, on SQLite", "b333345b3b663f656b86d1a4697bae90a341f67fbc515c5628685226386a5016"),
         ("record, owner, delete, without the API", "2bd9b4f73779563c4f77067f715d66a75a976249de96d693a2af230898de492a"),

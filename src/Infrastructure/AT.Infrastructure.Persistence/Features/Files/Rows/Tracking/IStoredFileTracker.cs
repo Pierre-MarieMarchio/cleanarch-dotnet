@@ -9,6 +9,8 @@ internal interface IStoredFileTracker : IAggregateFlusher, IDomainEventSource
 {
     StoredFile? Find(Guid id);
 
+    bool IsRemoved(Guid id);
+
     void Track(StoredFile aggregate, StoredFileRecord record);
 
     StoredFileRecord? FindRecord(Guid id);
