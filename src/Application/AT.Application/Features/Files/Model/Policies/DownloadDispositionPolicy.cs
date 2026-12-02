@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+﻿using System.Net.Http.Headers;
 using System.Text;
 
 namespace AppTemplate.Application.Features.Files.Model.Policies;
@@ -9,6 +9,17 @@ public static class DownloadDispositionPolicy
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
 
+        var disposition = new ContentDispositionHeaderValue("attachment")
+        {
+            FileName = AsciiFallbackFor(fileName),
+            FileNameStar = fileName,
+        };
+
+        return disposition.ToString();
+    }
+
+    private static string AsciiFallbackFor(string fileName)
+    {
         var fallback = new StringBuilder(fileName.Length);
 
         foreach (char character in fileName)
@@ -18,8 +29,6 @@ public static class DownloadDispositionPolicy
                 : '_');
         }
 
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"attachment; filename=\"{fallback}\"; filename*=UTF-8''{Uri.EscapeDataString(fileName)}");
+        return fallback.ToString();
     }
 }

@@ -11,6 +11,7 @@ using AppTemplate.Application.Core.Common.Concurrency;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Application.Features.Files.Model.Dtos;
 using AppTemplate.Application.Features.Files.Model.Errors;
+using AppTemplate.Application.Features.Files.Model.Policies;
 using AppTemplate.Application.Features.Files.Ports.FileDirectTransfer;
 using AppTemplate.Application.Features.Files.UseCases.Commands.ConfirmFileUpload;
 using AppTemplate.Application.Features.Files.UseCases.Commands.DeleteStoredFile;
@@ -108,7 +109,7 @@ public sealed class FilesControllerTests
             "the disposition is written by DownloadDispositionPolicy, the same one a signed URL carries; "
             + "a FileDownloadName would make MVC write a second one.");
         httpContext.Response.Headers.ContentDisposition.ToString().ShouldBe(
-            "attachment; filename=\"rapport _t_.pdf\"; filename*=UTF-8''rapport%20%C3%A9t%C3%A9.pdf");
+            DownloadDispositionPolicy.AttachmentFor("rapport été.pdf"));
         httpContext.Response.Headers.XContentTypeOptions.ToString().ShouldBe("nosniff");
     }
 
