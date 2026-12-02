@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Infrastructure.Storage.Common.Options;
 using AppTemplate.Infrastructure.Storage.UnitTests.Fixtures;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Shouldly;
 using Xunit;
@@ -8,7 +9,7 @@ namespace AppTemplate.Infrastructure.Storage.UnitTests.Common.Options;
 
 public sealed class FilesStorageS3OptionsValidatorTests
 {
-    private readonly FilesStorageS3OptionsValidator _validator = new();
+    private readonly FilesStorageS3OptionsValidator _validator = new(TheEnvironment.Development);
 
     [Fact]
     public void ADeployedConfiguration_IsAccepted() => Validate(StorageFixture.Options()).Succeeded.ShouldBeTrue();
@@ -75,6 +76,22 @@ public sealed class FilesStorageS3OptionsValidatorTests
         });
 
         Validate(options).Succeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AnInsecureTransportAllowance_IsRefusedOutsideDevelopment()
+    {
+        var options = StorageFixture.Options(storage =>
+        {
+            storage.Endpoint = "http://objectstore:9000";
+            storage.AllowInsecureTransport = true;
+        });
+
+        var result = new FilesStorageS3OptionsValidator(TheEnvironment.Production).Validate(name: null, options);
+
+        result.Failed.ShouldBeTrue();
+        result.FailureMessage.ShouldContain($"'{FilesStorageS3Options.SectionName}:AllowInsecureTransport'");
+        result.FailureMessage.ShouldContain($"'{Environments.Production}'");
     }
 
     [Fact]

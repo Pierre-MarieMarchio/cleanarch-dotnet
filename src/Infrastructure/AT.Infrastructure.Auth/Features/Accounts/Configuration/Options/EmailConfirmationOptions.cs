@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Options;
 
@@ -9,7 +10,8 @@ public sealed class EmailConfirmationOptions
     public Uri? ConfirmEmailUrl { get; set; }
 }
 
-internal sealed class EmailConfirmationOptionsValidator : IValidateOptions<EmailConfirmationOptions>
+internal sealed class EmailConfirmationOptionsValidator(IHostEnvironment environment)
+    : IValidateOptions<EmailConfirmationOptions>
 {
     public ValidateOptionsResult Validate(string? name, EmailConfirmationOptions options)
     {
@@ -30,6 +32,13 @@ internal sealed class EmailConfirmationOptionsValidator : IValidateOptions<Email
             {
                 failures.Add(
                     $"'{EmailConfirmationOptions.SectionName}:ConfirmEmailUrl' must use the http or https scheme.");
+            }
+            else if (url.Scheme == Uri.UriSchemeHttp && !environment.IsDevelopment())
+            {
+                failures.Add(
+                    $"'{EmailConfirmationOptions.SectionName}:ConfirmEmailUrl' is an http URL in the " +
+                    $"'{environment.EnvironmentName}' environment, so the token the mailed link carries would " +
+                    "cross the network in clear. Use https; http is accepted in Development only.");
             }
 
             if (url.IsAbsoluteUri && !string.IsNullOrEmpty(url.Fragment))

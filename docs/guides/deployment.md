@@ -57,7 +57,9 @@ each of their values trades safety for a start that needs nothing. A deployment 
 | <!--#if (sqlite)--> |
 | SQLite, in a file the containers share | a server database, as [when](#when) says |
 | <!--#endif--> |
-| Mailpit, which catches every mail, reached without TLS (`EMAIL_SECURITY=None`, `EMAIL_ALLOW_INSECURE_TRANSPORT=true`) | a relay over `StartTls` or `SslOnConnect`, with `Email:AllowInsecureTransport` false |
+| <!--#if (sendsEmail)--> |
+| Mailpit, which catches every mail, reached without TLS (`EMAIL_SECURITY=None`, `EMAIL_ALLOW_INSECURE_TRANSPORT=true`, which the hosts refuse outside Development) | a relay over `StartTls` or `SslOnConnect`, with `Email:Smtp:AllowInsecureTransport` false |
+| <!--#endif--> |
 | plain HTTP on ports bound to `127.0.0.1` | TLS at the proxy in front, as [behind a proxy](#behind-a-proxy) says |
 | <!--#if (api)--> |
 | `Cors:AllowedOrigins` empty, `AllowedHosts` at `*` | an origin only for a browser that calls the API from another origin, and your own host names |
@@ -68,10 +70,10 @@ each of their values trades safety for a start that needs nothing. A deployment 
 | <!--#if (localAuth)--> |
 | the public development signing key, which the hosts refuse outside Development | a key of your own from the secret store; [rotating the signing key](rotating-the-signing-key.md) replaces it later |
 | passwords of 8 characters with no class required, a lockout of 1 minute after 10 failures, access tokens of 60 minutes, `JWT_REQUIRE_HTTPS_METADATA=false` | the defaults of [the configuration reference](../reference/configuration.md#identity-and-tokens), which `.env.example` overrides |
-| mailed links that open `http://localhost:8080` | the pages of your own front end |
+| mailed links that open `http://localhost:8080`; the hosts refuse an `http` link outside Development | the `https` pages of your own front end |
 | <!--#endif--> |
 | <!--#if (files)--> |
-| an object store with a fixed access key, reached without TLS (`STORAGE_ALLOW_INSECURE_TRANSPORT=true`) | a bucket reached over TLS, with an instance role and no key in the configuration |
+| an object store with a fixed access key, reached without TLS (`STORAGE_ALLOW_INSECURE_TRANSPORT=true`, which the hosts refuse outside Development) | a bucket reached over TLS, with an instance role and no key in the configuration |
 <!--#endif-->
 
 <!--#if (api)-->

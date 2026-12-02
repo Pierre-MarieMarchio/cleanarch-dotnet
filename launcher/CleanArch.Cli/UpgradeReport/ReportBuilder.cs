@@ -30,11 +30,17 @@ internal sealed class ReportBuilder(ReportProcesses processes)
         Generation older = generator.Generate(versions.From);
         Generation newer = generator.Generate(versions.To);
 
-        List<string> decisions = [.. OptionChanges.Between(older.Content, newer.Content, project, versions.To.Version), .. older.Notes, .. newer.Notes];
         string[] projectFiles = ProjectTree.ProjectFiles(processes, root);
         ProjectTree.RequireTheProjectsPaths(older.Tree, root, projectFiles, project.Name);
 
         var trees = new Trees(older.Tree, newer.Tree, root);
+        List<string> decisions =
+        [
+            .. OptionChanges.Between(older.Content, newer.Content, project, versions.To.Version),
+            .. RetiredSettingKeys.Between(trees, projectFiles, versions.To.Version),
+            .. older.Notes,
+            .. newer.Notes,
+        ];
         Comparison comparison = TreeComparison.Compare(
             trees, projectFiles, project.Name, JoinedPaths.Of(older.Tree, newer.Tree, GenerationPlan.Of(project)), HeldGuids(older.Content, newer.Content));
         string[] diffs = [.. comparison.Findings

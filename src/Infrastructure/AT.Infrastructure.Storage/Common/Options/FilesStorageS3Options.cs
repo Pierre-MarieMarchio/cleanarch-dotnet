@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Storage.Common.Options;
 
@@ -30,7 +31,8 @@ public sealed class FilesStorageS3Options
     public TimeSpan MaxGrantLifetime { get; set; } = TimeSpan.FromMinutes(30);
 }
 
-internal sealed class FilesStorageS3OptionsValidator : IValidateOptions<FilesStorageS3Options>
+internal sealed class FilesStorageS3OptionsValidator(IHostEnvironment environment)
+    : IValidateOptions<FilesStorageS3Options>
 {
     private const int _minBucketNameLength = 3;
 
@@ -52,6 +54,7 @@ internal sealed class FilesStorageS3OptionsValidator : IValidateOptions<FilesSto
         }
 
         ValidateEndpoints(options, failures);
+        ValidateInsecureTransportAllowance(options, failures);
         ValidateCredentials(options, failures);
         ValidateGrantLifetime(options, failures);
 
@@ -131,9 +134,20 @@ internal sealed class FilesStorageS3OptionsValidator : IValidateOptions<FilesSto
         failures.Add(
             $"'{FilesStorageS3Options.SectionName}:{key}' is an http URL against a host that is not " +
             "loopback, so every signed URL minted from it — each of which is a bearer right to " +
-            $"read or write one object — travels in clear text. Use https, or set " +
-            $"'{FilesStorageS3Options.SectionName}:AllowInsecureTransport' to true to accept that " +
-            "deliberately.");
+            $"read or write one object — travels in clear text. Use https, or, in " +
+            $"Development, set '{FilesStorageS3Options.SectionName}:AllowInsecureTransport' to true to " +
+            "accept that deliberately.");
+    }
+
+    private void ValidateInsecureTransportAllowance(FilesStorageS3Options options, List<string> failures)
+    {
+        if (options.AllowInsecureTransport && !environment.IsDevelopment())
+        {
+            failures.Add(
+                $"'{FilesStorageS3Options.SectionName}:AllowInsecureTransport' is true in the " +
+                $"'{environment.EnvironmentName}' environment; it is accepted in Development only. Reach " +
+                "the store over https instead.");
+        }
     }
 
     private static void ValidateCredentials(FilesStorageS3Options options, List<string> failures)

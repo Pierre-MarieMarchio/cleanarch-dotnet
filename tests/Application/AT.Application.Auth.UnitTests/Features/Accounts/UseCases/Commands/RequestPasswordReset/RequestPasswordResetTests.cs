@@ -16,7 +16,7 @@ public sealed class RequestPasswordResetTests
 {
     private readonly IEmailTokensService _emailTokens = Substitute.For<IEmailTokensService>();
     private readonly IAccountEmailFactory _emailFactory = Substitute.For<IAccountEmailFactory>();
-    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
+    private readonly IBackgroundEmailSender _emails = Substitute.For<IBackgroundEmailSender>();
     private readonly ValidatedHandler<RequestPasswordResetCommand, Result> _useCase;
 
     public RequestPasswordResetTests() =>
@@ -24,7 +24,7 @@ public sealed class RequestPasswordResetTests
             new RequestPasswordResetCommandHandler(
                 _emailTokens,
                 _emailFactory,
-                _emailSender,
+                _emails,
                 NullLogger<RequestPasswordResetCommandHandler>.Instance).Handle,
             new RequestPasswordResetCommandValidator());
 
@@ -53,11 +53,9 @@ public sealed class RequestPasswordResetTests
 
         _emailFactory.Received(1).CreatePasswordReset("someone@example.com", "reset-token");
 
-        await _emailSender.Received(1).SendAsync(
+        _emails.Received(1).Enqueue(
             "someone@example.com",
-            "Reset your password",
-            "<html>the body</html>",
-            Arg.Any<CancellationToken>());
+            new EmailMessage("Reset your password", "<html>the body</html>", "the text"));
     }
 
     [Fact]
@@ -70,7 +68,7 @@ public sealed class RequestPasswordResetTests
 
         result.IsSuccess.ShouldBeTrue();
         _emailFactory.ReceivedCalls().ShouldBeEmpty();
-        _emailSender.ReceivedCalls().ShouldBeEmpty();
+        _emails.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -88,24 +86,9 @@ public sealed class RequestPasswordResetTests
     }
 
     [Fact]
-    public async Task AnUnreachableRelay_StillSucceeds()
+    public async Task ACancelledRequest_Propagates()
     {
-        GivenAnAccountExists();
-
-        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("The relay is unreachable."));
-
-        var result = await _useCase.Handle(ARequest(), TestToken);
-
-        result.IsSuccess.ShouldBeTrue();
-    }
-
-    [Fact]
-    public async Task ACancelledDelivery_Propagates()
-    {
-        GivenAnAccountExists();
-
-        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _emailTokens.IssuePasswordResetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new OperationCanceledException());
 
         await Should.ThrowAsync<OperationCanceledException>(() => _useCase.Handle(ARequest(), TestToken).AsTask());
@@ -119,6 +102,6 @@ public sealed class RequestPasswordResetTests
             .Returns("reset-token");
 
         _emailFactory.CreatePasswordReset(Arg.Any<string>(), Arg.Any<string>())
-            .Returns(new AccountEmail("Reset your password", "<html>the body</html>"));
+            .Returns(new EmailMessage("Reset your password", "<html>the body</html>", "the text"));
     }
 }

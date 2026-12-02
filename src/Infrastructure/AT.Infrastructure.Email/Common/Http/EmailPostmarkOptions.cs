@@ -2,9 +2,9 @@
 
 namespace AppTemplate.Infrastructure.Email.Common.Http;
 
-public sealed class PostmarkOptions
+public sealed class EmailPostmarkOptions
 {
-    public const string SectionName = "Postmark";
+    public const string SectionName = "Email:Postmark";
 
     public string ServerToken { get; set; } = string.Empty;
 
@@ -13,9 +13,9 @@ public sealed class PostmarkOptions
     public string MessageStream { get; set; } = "outbound";
 }
 
-internal sealed class PostmarkOptionsValidator : IValidateOptions<PostmarkOptions>
+internal sealed class EmailPostmarkOptionsValidator : IValidateOptions<EmailPostmarkOptions>
 {
-    public ValidateOptionsResult Validate(string? name, PostmarkOptions options)
+    public ValidateOptionsResult Validate(string? name, EmailPostmarkOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -23,13 +23,13 @@ internal sealed class PostmarkOptionsValidator : IValidateOptions<PostmarkOption
 
         if (string.IsNullOrWhiteSpace(options.ServerToken))
         {
-            failures.Add($"'{PostmarkOptions.SectionName}:ServerToken' is required.");
+            failures.Add($"'{EmailPostmarkOptions.SectionName}:ServerToken' is required.");
         }
 
         if (string.IsNullOrWhiteSpace(options.MessageStream))
         {
             failures.Add(
-                $"'{PostmarkOptions.SectionName}:MessageStream' is required. Postmark has no implicit " +
+                $"'{EmailPostmarkOptions.SectionName}:MessageStream' is required. Postmark has no implicit " +
                 "stream: a send that names none is refused by the API rather than defaulted.");
         }
 
@@ -44,7 +44,7 @@ internal sealed class PostmarkOptionsValidator : IValidateOptions<PostmarkOption
             || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
             yield return
-                $"'{PostmarkOptions.SectionName}:ApiBaseUrl' must be an absolute http or https URL.";
+                $"'{EmailPostmarkOptions.SectionName}:ApiBaseUrl' must be an absolute http or https URL.";
 
             yield break;
         }
@@ -52,8 +52,8 @@ internal sealed class PostmarkOptionsValidator : IValidateOptions<PostmarkOption
         if (uri.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback)
         {
             yield return
-                $"'{PostmarkOptions.SectionName}:ApiBaseUrl' is a plaintext http URL against a host " +
-                $"that is not loopback, so '{PostmarkOptions.SectionName}:ServerToken' would be " +
+                $"'{EmailPostmarkOptions.SectionName}:ApiBaseUrl' is a plaintext http URL against a host " +
+                $"that is not loopback, so '{EmailPostmarkOptions.SectionName}:ServerToken' would be " +
                 "readable on the wire on every send. Use https.";
         }
     }

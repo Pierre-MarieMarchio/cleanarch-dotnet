@@ -29,6 +29,11 @@ public sealed class BackgroundWorkTests
         RegexOptions.None,
         TimeSpan.FromSeconds(5));
 
+    private static readonly Regex _hostedService = new(
+        @":\s*(?:[\w.]+(?:<[^<>{};]*>)?\s*,\s*)*(?:BackgroundService|IHostedService)\b",
+        RegexOptions.None,
+        TimeSpan.FromSeconds(5));
+
     private static readonly Regex _commentLine = new(
         @"^\s*(?://|///).*$",
         RegexOptions.Multiline,
@@ -148,6 +153,20 @@ public sealed class BackgroundWorkTests
     }
 
     [Fact]
+    public void TheHostedServiceRule_IsSensitive_AndSeesBothShapes()
+    {
+        _hostedService.IsMatch("internal sealed class Loop(IServiceScopeFactory factory) : BackgroundService")
+            .ShouldBeTrue();
+        _hostedService.IsMatch("internal sealed class Drain(IServiceScopeFactory factory) : IHostedService, IDisposable")
+            .ShouldBeTrue();
+        _hostedService.IsMatch("internal sealed class Drain(IServiceScopeFactory factory) : IDisposable, IHostedService")
+            .ShouldBeTrue();
+        _hostedService.IsMatch("internal sealed class Pump : IAsyncDisposable, IReadOnlyDictionary<string, Tick>, IHostedService")
+            .ShouldBeTrue();
+        _hostedService.IsMatch("services.AddHostedService<Drain>();").ShouldBeFalse();
+    }
+
+    [Fact]
     public void TheBackgroundComposition_NamesNoAuthentication()
     {
         var files = BackgroundCompositionFiles();
@@ -222,7 +241,8 @@ public sealed class BackgroundWorkTests
 
     private static List<string> BackgroundServices() =>
         [.. RepositoryTree.SourceFiles(
-            Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src", "Presentation"),
-            "*BackgroundService.cs",
-            _buildOutput)];
+                Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src", "Presentation"),
+                "*.cs",
+                _buildOutput)
+            .Where(file => _hostedService.IsMatch(CodeOf(file)))];
 }

@@ -21,7 +21,7 @@ internal static class InMemoryHost
 
         await scope.ServiceProvider
             .GetRequiredService<IEmailSender>()
-            .SendAsync(recipient, subject, htmlBody, cancellationToken);
+            .SendAsync(recipient, new EmailMessage(subject, htmlBody, $"{subject} as text"), cancellationToken);
     }
 
     public static RecordedEmails MailboxOf(IServiceProvider provider) =>

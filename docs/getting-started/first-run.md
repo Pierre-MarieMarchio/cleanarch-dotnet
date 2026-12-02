@@ -166,7 +166,9 @@ healthy. The API runs in Development, so it applies its migrations at start.
 | <!--#if (presentationMcp)--> |
 | The MCP server | <http://localhost:8091/mcp> |
 | <!--#endif--> |
+| <!--#if (sendsEmail)--> |
 | Mailpit, where mails land | <http://localhost:8025> |
+| <!--#endif--> |
 | <!--#if (postgreSql)--> |
 | PostgreSQL | `127.0.0.1:5432` |
 | <!--#endif--> |
@@ -208,40 +210,74 @@ delete the data with `docker compose down -v`, or move it with `pg_upgrade` firs
 
 ## Run on the host
 
+<!--#if (serverDatabase || files || sendsEmail)-->
 For a debugger, start only the dependencies and run the API yourself:
+<!--#endif-->
+<!--#if (sqlite && !files && !sendsEmail)-->
+For a debugger, run the API yourself; it needs no container:
+<!--#endif-->
 
-<!--#if (files && serverDatabase)-->
+<!--#if (files && serverDatabase && sendsEmail)-->
 ```bash
 docker compose up -d --wait db mailpit objectstore
 dotnet cleanarch run
 ```
 <!--#endif-->
-<!--#if (!files && serverDatabase)-->
+<!--#if (files && serverDatabase && !sendsEmail)-->
+```bash
+docker compose up -d --wait db objectstore
+dotnet cleanarch run
+```
+<!--#endif-->
+<!--#if (!files && serverDatabase && sendsEmail)-->
 ```bash
 docker compose up -d --wait db mailpit
 dotnet cleanarch run
 ```
 <!--#endif-->
-<!--#if (files && sqlite)-->
+<!--#if (!files && serverDatabase && !sendsEmail)-->
+```bash
+docker compose up -d --wait db
+dotnet cleanarch run
+```
+<!--#endif-->
+<!--#if (files && sqlite && sendsEmail)-->
 ```bash
 docker compose up -d --wait mailpit objectstore
 dotnet cleanarch run
 ```
 <!--#endif-->
-<!--#if (!files && sqlite)-->
+<!--#if (files && sqlite && !sendsEmail)-->
+```bash
+docker compose up -d --wait objectstore
+dotnet cleanarch run
+```
+<!--#endif-->
+<!--#if (!files && sqlite && sendsEmail)-->
 ```bash
 docker compose up -d --wait mailpit
 dotnet cleanarch run
 ```
 <!--#endif-->
+<!--#if (!files && sqlite && !sendsEmail)-->
+```bash
+dotnet cleanarch run
+```
+<!--#endif-->
 
 The API then answers on <http://localhost:5187>.
-<!--#if (serverDatabase)-->
+<!--#if (serverDatabase && sendsEmail)-->
 `appsettings.Development.json` already points at the Compose database and mail sink, so nothing else
 needs setting.
 <!--#endif-->
+<!--#if (serverDatabase && !sendsEmail)-->
+`appsettings.Development.json` already points at the Compose database, so nothing else needs
+setting.
+<!--#endif-->
 <!--#if (sqlite)-->
 It creates and migrates its database file, `App_Data/appdb.db`, under the directory it starts in, on first start.
+<!--#endif-->
+<!--#if (sqlite && sendsEmail)-->
 `appsettings.Development.json` already points at the mail sink, so nothing else needs setting.
 <!--#endif-->
 [Migrations](../guides/migrations.md#your-own-database) covers your own database.
@@ -358,7 +394,9 @@ dotnet ef database update --project src/Infrastructure/AT.Infrastructure.Auth --
 | <!--#if (presentationMcp)--> |
 | The MCP server | <http://localhost:8091/mcp> |
 | <!--#endif--> |
+| <!--#if (sendsEmail)--> |
 | Mailpit, where mails land | <http://localhost:8025> |
+| <!--#endif--> |
 | <!--#if (postgreSql)--> |
 | PostgreSQL | `127.0.0.1:5432` |
 | <!--#endif--> |

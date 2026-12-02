@@ -80,6 +80,7 @@ public sealed class LoginUniformityTests(ApiFixture fixture) : IntegrationTestBa
         var client = CreateClient();
         var unconfirmed = await RegisterUserAsync(client, "pending");
 
+        await Fixture.SettleMailAsync();
         Emails.Clear();
 
         using var forUnknown = await client.PostAsJsonAsync(
@@ -87,6 +88,7 @@ public sealed class LoginUniformityTests(ApiFixture fixture) : IntegrationTestBa
             new ResendConfirmationEmailRequest("nobody-at-all@integration.test"),
             TestToken);
         forUnknown.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await Fixture.SettleMailAsync();
         Emails.LastTo("nobody-at-all@integration.test").ShouldBeNull();
 
         using var forUnconfirmed = await client.PostAsJsonAsync(
@@ -94,7 +96,7 @@ public sealed class LoginUniformityTests(ApiFixture fixture) : IntegrationTestBa
             new ResendConfirmationEmailRequest(unconfirmed.Email),
             TestToken);
         forUnconfirmed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        Emails.LastTo(unconfirmed.Email).ShouldNotBeNull();
+        await RequireLastEmailToAsync(unconfirmed.Email);
 
         forUnconfirmed.StatusCode.ShouldBe(forUnknown.StatusCode);
     }

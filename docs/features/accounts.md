@@ -26,7 +26,14 @@ Every anonymous route follows one rule: its answer never tells whether an addres
 here, since that answer is the first step of credential stuffing and of targeted phishing.
 Registration and an address change answer alike for every well-formed request, and the mail tells
 the address's holder, the only person entitled to know. A refused sign-in answers one error whatever
-the reason, down to the message, and reset and resend answer identically whether the address exists.
+the reason, down to the message, and spends one password-key derivation whatever the reason too: an
+unknown address, a locked or unconfirmed account and one without a password, created by an external
+provider, each derive a decoy key where Identity would derive none (`AccountsServiceTests`). Reset
+and resend answer identically whether the address exists, and as fast: registration, reset and
+resend write their mail in the request but send it after the answer, so the relay's round trip never
+reaches the response ([Email](email.md#account-mails-leave-after-the-answer)). A process that stops
+abruptly loses the mails still queued; `resend-confirmation-email` and `forgot-password` are how a
+caller gets one again.
 The `400`s about the submitted values are judged before the address is looked up, so their order
 reveals nothing either, and the anonymous routes are rate-limited per client address, so the uniform
 answers are slow to probe. A client therefore cannot say "that address is taken" inline.

@@ -11,25 +11,6 @@ public static class CurrentLanguage
         RegexOptions.None,
         TimeSpan.FromSeconds(1));
 
-    private static readonly AsyncLocal<string?> _tag = new();
-
-    private static string _default = FallbackTag;
-
-    public static string Default
-    {
-        get => _default;
-        set => _default = IsWellFormed(value) ? value : throw new ArgumentException(
-            $"'{value}' is not a well-formed language tag.", nameof(value));
-    }
-
-    public static string Current => _tag.Value ?? _default;
-
-    public static string? Tag
-    {
-        get => _tag.Value;
-        set => _tag.Value = value is not null && IsWellFormed(value) ? value : null;
-    }
-
     public static bool IsWellFormed(string? tag) =>
         !string.IsNullOrWhiteSpace(tag) && tag.Length <= 35 && _wellFormed.IsMatch(tag);
 
