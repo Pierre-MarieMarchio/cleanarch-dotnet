@@ -854,6 +854,11 @@
       "value": "(presentationApi || needsApi)",
       "description": "True when the project holds the HTTP API, chosen or brought by what calls it."
     },
+    "webHost": {
+      "type": "computed",
+      "value": "(api || presentationBlazorServer || presentationMcp)",
+      "description": "True when the project holds a host that serves HTTP: the API, the portal or the MCP server. Brings src/Presentation/<initials>.Presentation.Core/Http, the mechanisms they share, with the ASP.NET Core framework reference it needs."
+    },
     "needsWorker": {
       "type": "computed",
       "value": "(!api && presentation != \"worker\")",
@@ -2153,6 +2158,13 @@
           "condition": "(!sonar)",
           "exclude": [
             "tools/sonar-scanner.Dockerfile"
+          ]
+        },
+        {
+          "condition": "(!webHost)",
+          "exclude": [
+            "src/Presentation/AT.Presentation.Core/Http/**",
+            "tests/Presentation/AT.Presentation.Core.UnitTests/Http/**"
           ]
         },
         {

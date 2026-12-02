@@ -252,6 +252,9 @@ The keys that protect its cookie and its forms are the identity module's key rin
 the API shares with it: the portal carries the API's `DataProtection` values, as
 [the key ring at rest](../guides/deployment.md#the-key-ring-at-rest) says.
 <!--#endif-->
+Behind a proxy it reads `ReverseProxy` and applies the forwarded headers before any other
+middleware, so a sign-in names the address and the scheme the browser reached
+([Behind a proxy](../guides/deployment.md#behind-a-proxy)).
 The [configuration reference](../reference/configuration.md) has each row. In Compose the portal
 answers on `127.0.0.1`, on the port `PRESENTATION_PORTAL_HOST_PORT` sets in `.env`.
 
@@ -276,6 +279,12 @@ revalidation.
 `DataProtectionOptionsValidatorTests` holds the key ring's setting.
 <!--#endif-->
 `ServedPageTests` holds that a served page has no inline script.
+`ForwardedHeadersTests` holds that a listed proxy's `X-Forwarded-Proto` and `X-Forwarded-For` become
+the request's scheme and address, and that anyone else's are ignored.
+<!--#if (externalAuth)-->
+`ExternalSignInCompositionTests` holds that a sign-in behind a TLS-terminating proxy names an `https`
+address for the provider to send the browser back to.
+<!--#endif-->
 <!--#if (localAuth)-->
 `SignInPageTests` holds that a caller who is not signed in receives the form, and that a wrong password
 sets no cookie.
@@ -522,6 +531,8 @@ It needs no section of its own: an access key is checked against the accounts' o
 the lifetime bound `AccessKeys:MaximumLifetimeInDays` it shares with the API. It issues no session,
 so it reads no `Jwt` section, and Compose and the app host give it no signing key.
 <!--#endif-->
+Behind a proxy it reads `ReverseProxy` and applies the forwarded headers before any other middleware
+([Behind a proxy](../guides/deployment.md#behind-a-proxy)).
 In Compose the server answers on `127.0.0.1`, on the port `PRESENTATION_MCP_HOST_PORT` sets in
 `.env`, at `/mcp`; `/health` and `/health/ready` answer anyone.
 
@@ -542,7 +553,8 @@ Those two guarantees, the refusal of a read-only key and the caller's identity, 
 tool (`TestSupport/ProbeTools.cs`) the test host registers, so they hold in a project generated
 without examples; with notes, a record of another caller also answers as an absent one.
 `ToolAnswerTests` holds the answers and their problems, each tool's own tests the use case it calls
-and what it passes.
+and what it passes. `ForwardedHeadersTests` holds that a listed proxy's `X-Forwarded-Proto` and
+`X-Forwarded-For` become the request's scheme and address, and that anyone else's are ignored.
 <!--#if (externalAuth)-->
 `McpOptionsValidatorTests` holds the server's address.
 <!--#endif-->

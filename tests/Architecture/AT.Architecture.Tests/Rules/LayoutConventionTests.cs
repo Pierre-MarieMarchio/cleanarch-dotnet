@@ -240,6 +240,11 @@ public sealed class LayoutConventionTests
         //#endif
     };
 
+    private static readonly Dictionary<string, string[]> _httpVocabulary = new(StringComparer.Ordinal)
+    {
+        ["src/Presentation/AT.Presentation.Core"] = ["Security"],
+    };
+
     [Fact]
     public void EveryCommonFolder_IsNamedFromItsProjectsVocabulary()
     {
@@ -247,41 +252,55 @@ public sealed class LayoutConventionTests
 
         foreach ((string project, string[]? allowed) in _commonVocabulary)
         {
-            if (!ShouldWalk(project, "Common", allowed, offenders))
+            if (ShouldWalk(project, "Common", allowed, offenders))
             {
-                continue;
+                offenders.AddRange(VocabularyOffenders(project, "Common", allowed!));
             }
-
-            string common = Path.Combine(ProjectReferenceGraph.RepositoryRoot, project, "Common");
-
-            offenders.AddRange(Directory
-                .EnumerateDirectories(common)
-                .Select(Path.GetFileName)
-                .Where(folder => folder is not null && !allowed!.Contains(folder, StringComparer.Ordinal))
-                .Select(folder => $"{project}: 'Common/{folder}' is not one of " +
-                    $"[{string.Join(", ", allowed!)}]"));
-
-            var present = Directory
-                .EnumerateDirectories(common)
-                .Select(Path.GetFileName)
-                .ToHashSet(StringComparer.Ordinal);
-
-            offenders.AddRange(allowed!
-                .Where(word => !present.Contains(word))
-                .Select(word => $"{project}: 'Common/{word}' is in this project's vocabulary and " +
-                    "no such folder exists. Drop the word, or say which of the two kinds of " +
-                    "Common/ the folder it named belonged to."));
-
-            offenders.AddRange(Directory
-                .EnumerateFiles(common, "*.cs")
-                .Select(file => $"{project}: 'Common/{Path.GetFileName(file)}' sits loose at the " +
-                    "root of Common, which names no responsibility at all"));
         }
 
         offenders.Order(StringComparer.Ordinal).ShouldBeEmpty(
             "Common/ is the half of a project that knows no feature, and a word invented there is " +
             "read by everyone. Adding one is an edit to this list and to docs/reference/project-layout.md's " +
             "folder map, argued for in the pull request.");
+    }
+
+    [Fact]
+    public void EveryHttpFolder_IsNamedFromItsProjectsVocabulary()
+    {
+        var offenders = _httpVocabulary
+            .Where(entry => Directory.Exists(Path.Combine(ProjectReferenceGraph.RepositoryRoot, entry.Key, "Http")))
+            .SelectMany(entry => VocabularyOffenders(entry.Key, "Http", entry.Value))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        offenders.ShouldBeEmpty(
+            "Http/ is the half of Presentation.Core that only the hosts serving HTTP take, the one place it " +
+            "may name ASP.NET Core. A word invented there is read by every such host: adding one is an " +
+            "edit to this list and to docs/reference/project-layout.md's folder map.");
+    }
+
+    private static IEnumerable<string> VocabularyOffenders(string project, string folderName, string[] allowed)
+    {
+        string root = Path.Combine(ProjectReferenceGraph.RepositoryRoot, project, folderName);
+
+        var present = Directory
+            .EnumerateDirectories(root)
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+
+        return present
+            .Where(folder => !allowed.Contains(folder, StringComparer.Ordinal))
+            .Select(folder => $"{project}: '{folderName}/{folder}' is not one of [{string.Join(", ", allowed)}]")
+            .Concat(allowed
+                .Where(word => !present.Contains(word))
+                .Select(word => $"{project}: '{folderName}/{word}' is in this project's vocabulary and " +
+                    "no such folder exists. Drop the word, or say which of the two kinds of " +
+                    $"{folderName}/ the folder it named belonged to."))
+            .Concat(Directory
+                .EnumerateFiles(root, "*.cs")
+                .Select(file => $"{project}: '{folderName}/{Path.GetFileName(file)}' sits loose at the " +
+                    $"root of {folderName}, which names no responsibility at all"));
     }
 
     private static readonly Regex _publicTypeDeclaration = new(
@@ -393,6 +412,11 @@ public sealed class LayoutConventionTests
     private static readonly string[] _projectRootFolders =
         ["Common", "Features", "Migrations", "Properties"];
 
+    private static readonly Dictionary<string, string[]> _halfRootFolders = new(StringComparer.Ordinal)
+    {
+        ["AppTemplate.Presentation.Core"] = ["Http"],
+    };
+
     private static readonly Dictionary<string, string[]> _generatorRootFolders = new(StringComparer.Ordinal)
     {
         /*#if (presentationBlazorServer)
@@ -460,6 +484,7 @@ public sealed class LayoutConventionTests
                 .Where(folder => folder is not "bin" and not "obj")
                 .Where(folder => !_projectRootFolders.Contains(folder, StringComparer.Ordinal))
                 .Where(folder => !_generatorRootFolders.GetValueOrDefault(project.Name, []).Contains(folder, StringComparer.Ordinal))
+                .Where(folder => !_halfRootFolders.GetValueOrDefault(project.Name, []).Contains(folder, StringComparer.Ordinal))
                 .Select(folder => $"{project.Name}: '{folder}/' sits at its root, which is not one " +
                     $"of [{string.Join(", ", _projectRootFolders)}]"));
         }

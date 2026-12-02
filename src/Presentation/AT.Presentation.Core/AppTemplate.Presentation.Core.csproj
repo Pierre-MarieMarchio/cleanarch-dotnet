@@ -3,10 +3,18 @@
   <PropertyGroup>
     <IsSdkProject>true</IsSdkProject>
   </PropertyGroup>
+  <!--#if (webHost)-->
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <!--#endif-->
+
+  <ItemGroup>
+    <!--#if (!webHost)
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    #endif-->
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />

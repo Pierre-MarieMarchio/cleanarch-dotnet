@@ -448,6 +448,9 @@ The three pages follow the contract in [Accounts](../features/accounts.md#the-pa
 
 ### `ReverseProxy`
 
+Read by every host that serves HTTP, which applies it before any other middleware; each host behind
+a proxy sets it ([Behind a proxy](../guides/deployment.md#behind-a-proxy)).
+
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `Enabled` | bool | `false` | Off trusts no forwarding header. On with both lists empty is refused. |

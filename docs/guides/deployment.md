@@ -259,12 +259,17 @@ with `307`. Enforce HTTPS and send HSTS there. The worker serves no HTTP.
 TLS terminates upstream, at the ingress or the load balancer. The API has no HTTPS redirection and
 sends no HSTS: both belong to the component that owns the domain, and a redirect would answer the
 orchestrator's health probe with `307`. Enforce HTTPS and send HSTS there.
+<!--#endif-->
+<!--#if (webHost)-->
 
-Forwarded headers are believed only from proxies you name. Until the `ReverseProxy` section is
-configured, the API reads the proxy's address as the client's, so every caller shares one rate-limit
-window. Set `ReverseProxy:Enabled`, list the hops in `KnownProxies` or `KnownNetworks`, and set
-`ForwardLimit` to their number. The trust set ships empty, and the validator refuses `Enabled` with
-nothing trusted, which ASP.NET Core would read as trusting everyone.
+Forwarded headers are believed only from proxies you name, by every host that serves HTTP: each
+reads the `ReverseProxy` section and applies it before any other middleware. Until the section is
+configured, a host reads the proxy's address as the client's and the proxy's scheme as the
+request's: a rate limit counts every caller as one, the security log records the proxy, and a
+sign-in with a provider names an `http` address for the provider to send the browser back to. Set
+`ReverseProxy:Enabled`, list the hops in `KnownProxies` or `KnownNetworks`, and set `ForwardLimit`
+to their number, on each host behind them. The trust set ships empty, and the validator refuses
+`Enabled` with nothing trusted, which ASP.NET Core would read as trusting everyone.
 <!--#endif-->
 
 ## Several instances

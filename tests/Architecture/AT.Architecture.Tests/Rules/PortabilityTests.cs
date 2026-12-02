@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Architecture.Tests.Fixtures;
+using NetArchTest.Rules;
 using Shouldly;
 using Xunit;
 
@@ -9,6 +10,9 @@ public sealed class PortabilityTests
     private const string _aspNetFramework = "Microsoft.AspNetCore.App";
     private const string _webSdk = "Microsoft.NET.Sdk.Web";
     private const string _presentationCoreProject = "AppTemplate.Presentation.Core";
+    private const string _httpHalf = "Http";
+    private const string _aspNetNamespace = "Microsoft.AspNetCore";
+    private const string _sharedFramework = $"a FrameworkReference to {_aspNetFramework}";
 
     private static readonly string[] _portableLayers = ["Domain", "Application", "Infrastructure"];
 
@@ -40,6 +44,7 @@ public sealed class PortabilityTests
         var offences = subjects
             .SelectMany(subject => ProjectReferenceGraph.ClosureOf(subject)
                 .SelectMany(project => AspNetDependencies(project)
+                    .Where(dependency => !IsTheHttpHalfsFramework(subject, project, dependency))
                     .Select(dependency => Describe(subject, project, dependency))))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
@@ -51,6 +56,55 @@ public sealed class PortabilityTests
             + "ASP.NET Core runtime installed to use it. Move the HTTP-specific part into "
             + "AppTemplate.Api, or, if the project really is an HTTP adapter, name it in "
             + "_httpSpecificAdapters with the reason.");
+    }
+
+    [Fact]
+    public void PresentationCore_DeclaresTheSharedFramework_ExactlyWhenItHoldsItsHttpHalf()
+    {
+        bool declared = PresentationCore.FrameworkReferences.Contains(_aspNetFramework);
+
+        declared.ShouldBe(
+            HasTheHttpHalf,
+            HasTheHttpHalf
+                ? $"{_presentationCoreProject} holds {_httpHalf}/, the mechanisms the hosts serving HTTP share, "
+                    + $"but no FrameworkReference to {_aspNetFramework}, which those mechanisms need."
+                : $"{_presentationCoreProject} declares a FrameworkReference to {_aspNetFramework} without an "
+                    + $"{_httpHalf}/ folder, so every host that references it inherits ASP.NET Core for nothing. "
+                    + "Remove the reference, or put what needs it under Http/.");
+    }
+
+    [Fact]
+    public void OnlyTheHttpHalfOfPresentationCore_NamesAspNet()
+    {
+        string httpNamespace = $"{ArchitectureAssemblies.PresentationCoreNamespace}.{_httpHalf}";
+
+        var hostAgnostic = Types.InAssembly(ArchitectureAssemblies.PresentationCore)
+            .That()
+            .DoNotResideInNamespaceStartingWith(httpNamespace);
+
+        RuleAssertions.RequireTypes(hostAgnostic, $"a type of {_presentationCoreProject} outside {httpNamespace}");
+
+        hostAgnostic
+            .ShouldNot()
+            .HaveDependencyOn(_aspNetNamespace)
+            .GetResult()
+            .ShouldHold(
+                $"Outside {httpNamespace}, {_presentationCoreProject} is what any host takes, a worker or a CLI "
+                + "as much as an HTTP host, so it may not name ASP.NET Core even where the framework reference "
+                + "makes that compile. Move the type under Http/, or remove what it names from ASP.NET Core.");
+
+        if (HasTheHttpHalf)
+        {
+            Types.InAssembly(ArchitectureAssemblies.PresentationCore)
+                .That()
+                .ResideInNamespaceStartingWith(httpNamespace)
+                .ShouldNot()
+                .HaveDependencyOn(_aspNetNamespace)
+                .GetResult()
+                .ShouldDetectAViolation(
+                    $"{httpNamespace} holds the forwarded headers, which name ASP.NET Core. That no type "
+                    + "there does means the namespace match is stale and the rule above checks the wrong types.");
+        }
     }
 
     [Fact]
@@ -104,6 +158,17 @@ public sealed class PortabilityTests
             + "depend on one.");
     }
 
+    private static ProjectNode PresentationCore => ProjectReferenceGraph.Project(_presentationCoreProject);
+
+    private static bool HasTheHttpHalf =>
+        Directory.Exists(Path.Combine(ProjectReferenceGraph.RootOf(PresentationCore), _httpHalf));
+
+    private static bool IsTheHttpHalfsFramework(ProjectNode subject, ProjectNode through, string dependency) =>
+        subject == through
+        && subject.Name == _presentationCoreProject
+        && dependency == _sharedFramework
+        && HasTheHttpHalf;
+
     private static IEnumerable<ProjectNode> PortableProjects() =>
         _portableLayers
             .SelectMany(ProjectReferenceGraph.ProjectsInLayer)
@@ -119,7 +184,7 @@ public sealed class PortabilityTests
 
         if (project.FrameworkReferences.Contains(_aspNetFramework))
         {
-            yield return $"a FrameworkReference to {_aspNetFramework}";
+            yield return _sharedFramework;
         }
 
         foreach (string package in project.Packages.Order(StringComparer.Ordinal))

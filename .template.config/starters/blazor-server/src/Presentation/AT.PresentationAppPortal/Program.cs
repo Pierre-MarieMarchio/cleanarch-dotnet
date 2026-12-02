@@ -11,6 +11,7 @@ using AppTemplate.Infrastructure.Storage;
 using AppTemplate.Presentation.Core;
 using AppTemplate.Presentation.Core.Common.Observability;
 using AppTemplate.Presentation.Core.Common.Outbound;
+using AppTemplate.Presentation.Core.Http.Security;
 using AppTemplate.PresentationAppPortal.Common.Hosting;
 using AppTemplate.PresentationAppPortal.Common.Security;
 using AppTemplate.PresentationAppPortal.Components;
@@ -62,6 +63,7 @@ builder.Services.AddLocalizationOptions();
 builder.Services.AddStorageModule(builder.Configuration);
 //#endif
 
+builder.Services.AddTrustedForwardedHeaders(builder.Configuration);
 builder.Services.AddPortalSecurityHeaders(builder.Configuration);
 
 builder.Services.AddCallerIdentity();
@@ -95,6 +97,7 @@ builder.Services.AddRazorComponents()
 
 var app = builder.Build();
 
+app.UseTrustedForwardedHeaders();
 app.UsePortalSecurityHeaders();
 
 if (!app.Environment.IsDevelopment())

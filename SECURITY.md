@@ -72,9 +72,10 @@ Required:
 
 1. **Terminate TLS upstream, enforce HTTPS and send HSTS there.** The API speaks plain HTTP and sends
    no HSTS by design: only the component that terminates TLS knows the domain's commitments.
-2. **Configure `ReverseProxy`** when anything sits in front of the API. Until then every caller shares
-   the proxy's rate-limit window. Never enable it with empty trust lists, which ASP.NET Core reads as
-   trusting everyone; the API refuses to start that way.
+2. **Configure `ReverseProxy`** on every host that serves HTTP behind a proxy. Until then the host reads
+   the proxy's address and scheme as the caller's: every caller shares the proxy's rate-limit window
+   and the security log records the proxy. Never enable it with empty trust lists, which ASP.NET Core
+   reads as trusting everyone; a host refuses to start that way.
 <!--#if (localAuth)-->
 3. **Supply `Jwt:Key`, `ConnectionStrings:Default` and the mail credentials from a secret manager**,
    the key with real entropy, rotated, given only to the hosts that issue sessions.

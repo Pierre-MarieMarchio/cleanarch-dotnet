@@ -1,7 +1,7 @@
 ﻿using System.Net;
 using Microsoft.Extensions.Options;
 
-namespace AppTemplate.Api.Common.Security;
+namespace AppTemplate.Presentation.Core.Http.Security;
 
 public sealed class ReverseProxyOptions
 {
