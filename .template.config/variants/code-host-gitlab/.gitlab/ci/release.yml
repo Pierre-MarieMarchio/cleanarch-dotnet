@@ -109,11 +109,11 @@ container-image:
     matrix:
       #if (api)
       - COMPONENT: api
-        DOCKERFILE: src/Presentation/AT.Api/Dockerfile
+        PROJECT: src/Presentation/AT.Api
       #endif
       #if (jobsWorker)
       - COMPONENT: worker
-        DOCKERFILE: src/Presentation/AT.Worker/Dockerfile
+        PROJECT: src/Presentation/AT.Worker
       #endif
   id_tokens:
     SIGSTORE_ID_TOKEN:
@@ -141,11 +141,11 @@ container-image:
       case "$version" in *-*) ;; *) tags="$tags $image:$major.$minor $image:$major" ;; esac
       case "$CI_COMMIT_TAG" in *-*) ;; *) tags="$tags $image:latest" ;; esac
       tag_options=$(for tag in $tags; do printf ' --tag %s' "$tag"; done)
-    # The SBOM scanner image, pinned and bumped like the two above; the licence label stays the Dockerfile's, since GitLab exposes none.
+    # The SBOM scanner image, pinned and bumped like the two above.
     - |
       docker buildx build \
         --platform linux/amd64,linux/arm64 \
-        --file "$DOCKERFILE" \
+        --build-arg PROJECT="$PROJECT" \
         --push \
         --sbom=generator=docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315 \
         --provenance=mode=max \

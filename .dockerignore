@@ -86,7 +86,7 @@ ex.env
 **/*.jfm
 
 # ---------------------------------------------------------------------------
-# Tests. The runtime image publishes AppTemplate.Api; test
+# Tests. The runtime images publish the hosts alone; test
 # projects (and the Testcontainers fixtures they carry) are built in CI, not in
 # these images.
 # ---------------------------------------------------------------------------

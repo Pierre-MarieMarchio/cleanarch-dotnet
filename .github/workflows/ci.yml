@@ -373,12 +373,12 @@ jobs:
         with:
           driver-opts: image=moby/buildkit:v0.35.0@sha256:aa632b921ef07411d2cb77292cd34213d4f7b384001d6fceef1e1f25bf9752bb
 
-      # Catches a stale COPY list in the Dockerfile; one platform, never pushed.
+      # One platform, never pushed.
       - name: Build API image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: src/Presentation/AT.Api/Dockerfile
+          build-args: PROJECT=src/Presentation/AT.Api
           platforms: linux/amd64
           push: false
           load: true
@@ -586,10 +586,4 @@ jobs:
             echo "::error title=Compose healthcheck::The api service healthcheck must probe /health (liveness), not /health/ready."
             exit 1
           fi
-          #if (api)
-          if ! grep -q 'http://127.0.0.1:8080/health ' src/Presentation/AT.Api/Dockerfile; then
-            echo "::error title=Dockerfile HEALTHCHECK::The image HEALTHCHECK must probe /health (liveness), not /health/ready."
-            exit 1
-          fi
-          #endif
-          echo "Both healthchecks target /health."
+          echo "The healthcheck targets /health."

@@ -276,8 +276,8 @@ docker:
   variables:
     IMAGE: app-template-api:ci-$CI_COMMIT_SHA
   script:
-    # Catches a stale COPY list in the Dockerfile; one platform, never pushed.
-    - docker build --platform linux/amd64 --file src/Presentation/AT.Api/Dockerfile --tag "$IMAGE" .
+    # One platform, never pushed.
+    - docker build --platform linux/amd64 --build-arg PROJECT=src/Presentation/AT.Api --tag "$IMAGE" .
     - |
       user=$(docker image inspect "$IMAGE" --format '{{.Config.User}}')
       echo "Image USER = '${user}'"
@@ -391,10 +391,4 @@ compose:
         echo "Compose healthcheck: the api service healthcheck must probe /health (liveness), not /health/ready."
         exit 1
       fi
-      #if (api)
-      if ! grep -q 'http://127.0.0.1:8080/health ' src/Presentation/AT.Api/Dockerfile; then
-        echo "Dockerfile HEALTHCHECK: the image HEALTHCHECK must probe /health (liveness), not /health/ready."
-        exit 1
-      fi
-      #endif
-      echo "Both healthchecks target /health."
+      echo "The healthcheck targets /health."

@@ -124,10 +124,6 @@ public sealed class RenovateParityTests
         AssertListedAsWritten(Path.Combine("src", "Web", "README.md"), "anyWeb", 4);
 
     [Fact]
-    public void TheRenovateEntryTheWorkerReadmeLists_IsTheOneTheWorkerWrites() =>
-        AssertListedAsWritten(Path.Combine(".template.config", "starters", "worker", "src", "Presentation", "AT.Worker", "README.md"), "jobsWorker", 1);
-
-    [Fact]
     public void TheReaders_AreSensitive()
     {
         var values = new Dictionary<string, bool>(StringComparer.Ordinal) { ["a"] = true, ["b"] = false };

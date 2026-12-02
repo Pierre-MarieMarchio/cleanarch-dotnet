@@ -489,15 +489,16 @@ No bot proposes a newer Node.js: a patch, a minor or a major is taken by hand, a
 <!--#if (githubHost)-->
 
 Dependabot updates the base images of every Dockerfile the project holds: the `docker` ecosystem
-of `.github/dependabot.yml` names the folder of each, and no folder without one, which
-`DockerfileUpdateTests` holds, so a host added later with its own Dockerfile fails the gate until its
-folder joins the list.
+of `.github/dependabot.yml` names the folder of each, the root for the one every .NET host builds
+from, and no folder without one, which `DockerfileUpdateTests` holds, so a Dockerfile added in another
+folder fails the gate until its folder joins the list.
 <!--#endif-->
 <!--#if (gitlabHost)-->
 
 Renovate updates the base images of every Dockerfile the project holds: the `dockerfile` rule of
-`.gitlab/renovate.jsonc` enables the folder of each, which `RenovateConfigurationTests` holds, so a
-host added later with its own Dockerfile fails the gate until its folder joins the list.
+`.gitlab/renovate.jsonc` enables each, the root `Dockerfile` every .NET host builds from among them,
+which `RenovateConfigurationTests` holds, so a Dockerfile added in another folder fails the gate until
+the rule names it.
 <!--#endif-->
 <!--#if (gitlabHost)-->
 

@@ -15,12 +15,15 @@ internal static class ProjectDockerfiles
     #endif*/
 
     internal static List<string> Relative() =>
-        [.. ProjectRoots.SelectMany(Under).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        [.. Files().Select(file => file.Relative).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    internal static IEnumerable<(string Path, string Relative)> Files() =>
+        ProjectRoots.SelectMany(root => Under(root).Select(file => (file, RepositoryTree.Relative(root, file))));
 
     private static IEnumerable<string> Under(string root) =>
         _roots.Select(folder => Path.Combine(root, folder))
             .Where(Directory.Exists)
             .SelectMany(folder => RepositoryTree.SourceFiles(folder, "*", _skippedFolders))
             .Where(file => Path.GetFileName(file) is var name && (name == "Dockerfile" || name.EndsWith(".Dockerfile", StringComparison.Ordinal)))
-            .Select(file => RepositoryTree.Relative(root, file));
+            .Concat(Directory.EnumerateFiles(root, "Dockerfile"));
 }

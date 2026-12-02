@@ -17,8 +17,8 @@ public sealed partial class SigningKeyHolderTests
     [GeneratedRegex(@"^  (?<name>[a-z0-9][\w-]*):\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex Service();
 
-    [GeneratedRegex(@"^\s+dockerfile:\s*(?<folder>src/Presentation/[^/\s]+)/Dockerfile\s*$", RegexOptions.CultureInvariant)]
-    private static partial Regex HostDockerfile();
+    [GeneratedRegex(@"^\s+PROJECT:\s*(?<folder>src/Presentation/[^/\s]+)\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex HostProject();
 
     [GeneratedRegex(@"^\s+<<:\s*(?<aliases>.+)$", RegexOptions.CultureInvariant)]
     private static partial Regex Merge();
@@ -68,7 +68,7 @@ public sealed partial class SigningKeyHolderTests
             }
             else if (inServices && services.Count > 0)
             {
-                services[^1].Folder ??= HostDockerfile().Match(line) is { Success: true } dockerfile ? dockerfile.Groups["folder"].Value : null;
+                services[^1].Folder ??= HostProject().Match(line) is { Success: true } project ? project.Groups["folder"].Value : null;
                 Read(line, services[^1].Settings, anchors);
             }
             else if (anchored is not null)

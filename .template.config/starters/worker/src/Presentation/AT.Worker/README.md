@@ -69,34 +69,6 @@ the other passes are idempotent. The edits, to make by hand where the command st
   !src/Presentation/AT.Worker/appsettings.json
   ```
 
-<!--#if (githubHost)-->
-- in `.github/dependabot.yml`, after the line:
-
-  ```yaml
-        - /src/Presentation/AT.Api
-  ```
-
-  add:
-
-  ```yaml
-        - /src/Presentation/AT.Worker
-  ```
-
-<!--#endif-->
-<!--#if (gitlabHost)-->
-- in `.gitlab/renovate.jsonc`, after the line:
-
-  ```jsonc
-          "src/Presentation/AT.Api/*",
-  ```
-
-  add:
-
-  ```jsonc
-          "src/Presentation/AT.Worker/*",
-  ```
-
-<!--#endif-->
 <!--#if (githubCi)-->
 - in `.github/workflows/release.yml`, replace the line:
 
@@ -115,14 +87,14 @@ the other passes are idempotent. The edits, to make by hand where the command st
 - in `.github/workflows/release.yml`, after the line:
 
   ```yaml
-              dockerfile: src/Presentation/AT.Api/Dockerfile
+              project: src/Presentation/AT.Api
   ```
 
   add:
 
   ```yaml
             - component: worker
-              dockerfile: src/Presentation/AT.Worker/Dockerfile
+              project: src/Presentation/AT.Worker
   ```
 
 <!--#endif-->
@@ -144,14 +116,14 @@ the other passes are idempotent. The edits, to make by hand where the command st
 - in `.gitlab/ci/release.yml`, after the line:
 
   ```yaml
-          DOCKERFILE: src/Presentation/AT.Api/Dockerfile
+          PROJECT: src/Presentation/AT.Api
   ```
 
   add:
 
   ```yaml
         - COMPONENT: worker
-          DOCKERFILE: src/Presentation/AT.Worker/Dockerfile
+          PROJECT: src/Presentation/AT.Worker
   ```
 
 <!--#endif-->
@@ -205,7 +177,8 @@ the other passes are idempotent. The edits, to make by hand where the command st
       image: app-template-worker:dev
       build:
         context: .
-        dockerfile: src/Presentation/AT.Worker/Dockerfile
+        args:
+          PROJECT: src/Presentation/AT.Worker
       restart: unless-stopped
       environment:
         <<: *host-environment
@@ -676,11 +649,10 @@ the other passes are idempotent. The edits, to make by hand where the command st
   add:
 
   ```markdown
-  The worker's image is built the same way, from `src/Presentation/<Initials>.Worker/Dockerfile`, on the
-  same runtime and user. It serves no port and carries no `HEALTHCHECK`: its log and its loops'
-  `iterations` counter say it runs ([Background jobs](../features/background-jobs.md#several-instances)).
-  Release both images together, so a pass and the route that shares its lease spell the lease's name
-  the same.
+  The worker's image comes from the same `Dockerfile`, given `PROJECT=src/Presentation/<Initials>.Worker`.
+  It serves no port: its log and its loops' `iterations` counter say it runs
+  ([Background jobs](../features/background-jobs.md#several-instances)). Release both images together,
+  so a pass and the route that shares its lease spell the lease's name the same.
 
   ```
 
