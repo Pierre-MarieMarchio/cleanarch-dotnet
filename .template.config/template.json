@@ -2028,6 +2028,7 @@
             "tests/Integration/AT.Api.IntegrationTests/Http/RequestBodySizeLimitTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Idempotency/IdempotencyTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Saving/ContextScopedSavingTests.cs",
+            "tests/Integration/AT.Api.IntegrationTests/Saving/LostCommitAcknowledgementTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/OwnershipIsolationTests.cs"
           ]
         },

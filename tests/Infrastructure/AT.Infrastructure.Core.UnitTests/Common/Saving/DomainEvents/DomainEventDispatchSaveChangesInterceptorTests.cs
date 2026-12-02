@@ -17,7 +17,7 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
     private readonly ProbeTracker _tracker = new();
     private readonly RecordingLogger<DomainEventDispatchSaveChangesInterceptor> _logger = new();
 
-    private readonly ProbeContext _context = new();
+    private readonly TransactionalProbeContext _context = new();
 
     public void Dispose() => _context.Dispose();
 
@@ -201,6 +201,111 @@ public sealed class DomainEventDispatchSaveChangesInterceptorTests : IDisposable
             TestContext.Current.CancellationToken);
 
         dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<ProbeCreated>();
+    }
+
+    [Fact]
+    public async Task AFailedTransaction_GivesItsEventsBackToTheRetry()
+    {
+        var dispatcher = new RecordingDomainEventDispatcher();
+        var interceptor = AnInterceptor(dispatcher);
+
+        Track(Probe.Create(_now));
+
+        var attempt = _context.BeginTransaction();
+        await SaveSucceedsAsync(interceptor);
+        await interceptor.TransactionFailedAsync(
+            null!,
+            ATransactionEvent.Failed(_context, attempt, "Commit", new TimeoutException("the commit was not acknowledged")),
+            TestContext.Current.CancellationToken);
+        _context.EndTransaction();
+
+        dispatcher.Dispatched.ShouldBeEmpty("nothing was committed");
+
+        var retry = _context.BeginTransaction();
+        await SaveSucceedsAsync(interceptor);
+        await CommitAsync(interceptor, retry);
+
+        dispatcher.Dispatched.ShouldHaveSingleItem().ShouldBeOfType<ProbeCreated>();
+    }
+
+    [Fact]
+    public async Task EventsGivenBack_AreTakenByTheScopesNextSave_EvenOnceTheirRowIsDetached()
+    {
+        var dispatcher = new RecordingDomainEventDispatcher();
+        var interceptor = AnInterceptor(dispatcher);
+
+        var probe = Probe.Create(_now);
+        Track(probe);
+
+        var attempt = _context.BeginTransaction();
+        await SaveSucceedsAsync(interceptor);
+        _context.Entry(_tracker.FindRecord(probe.Id)!).State = EntityState.Detached;
+        await interceptor.TransactionFailedAsync(
+            null!,
+            ATransactionEvent.Failed(_context, attempt, "Commit", new TimeoutException("the commit was not acknowledged")),
+            TestContext.Current.CancellationToken);
+        _context.EndTransaction();
+
+        await SaveSucceedsAsync(interceptor);
+
+        dispatcher.Dispatched.ShouldHaveSingleItem(
+            "a deleted row is detached once its save is accepted; the events handed back must not depend on it")
+            .ShouldBeOfType<ProbeCreated>();
+    }
+
+    [Fact]
+    public async Task AFailedRollback_DropsItsEvents_AsARollbackDoes()
+    {
+        var dispatcher = new RecordingDomainEventDispatcher();
+        var interceptor = AnInterceptor(dispatcher);
+
+        Track(Probe.Create(_now));
+
+        var abandoned = _context.BeginTransaction();
+        await SaveSucceedsAsync(interceptor);
+        await interceptor.TransactionFailedAsync(
+            null!,
+            ATransactionEvent.Failed(_context, abandoned, "Rollback", new TimeoutException("the rollback was not acknowledged")),
+            TestContext.Current.CancellationToken);
+        _context.EndTransaction();
+
+        var next = _context.BeginTransaction();
+        await SaveSucceedsAsync(interceptor);
+        await CommitAsync(interceptor, next);
+
+        dispatcher.Dispatched.ShouldBeEmpty("the work was abandoned, so the next commit in the scope does not carry its events");
+    }
+
+    [Theory]
+    [InlineData("CreateSavepoint")]
+    [InlineData("RollbackToSavepoint")]
+    [InlineData("ReleaseSavepoint")]
+    public async Task AFailedSavepoint_LeavesItsTransactionHoldingTheEvents(string action)
+    {
+        var dispatcher = new RecordingDomainEventDispatcher();
+        var interceptor = AnInterceptor(dispatcher);
+
+        Track(Probe.Create(_now));
+
+        var transaction = _context.BeginTransaction();
+        await SaveSucceedsAsync(interceptor);
+        await interceptor.TransactionFailedAsync(
+            null!,
+            ATransactionEvent.Failed(_context, transaction, action, new TimeoutException("the savepoint was not acknowledged")),
+            TestContext.Current.CancellationToken);
+        await CommitAsync(interceptor, transaction);
+
+        dispatcher.Dispatched.ShouldHaveSingleItem("the transaction went on and committed").ShouldBeOfType<ProbeCreated>();
+    }
+
+    private async Task CommitAsync(DomainEventDispatchSaveChangesInterceptor interceptor, Guid transactionId)
+    {
+        _context.EndTransaction();
+
+        await interceptor.TransactionCommittedAsync(
+            null!,
+            ATransactionEvent.Ended(_context, transactionId),
+            TestContext.Current.CancellationToken);
     }
 
     private DomainEventDispatchSaveChangesInterceptor AnInterceptor(IDomainEventDispatcher dispatcher) =>
