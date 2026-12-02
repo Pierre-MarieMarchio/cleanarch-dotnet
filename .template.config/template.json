@@ -240,6 +240,10 @@
       "type": "computed",
       "value": "(todoLists || files)"
     },
+    "nameSearch": {
+      "type": "computed",
+      "value": "(todoLists || files)"
+    },
     "aggregates": {
       "type": "computed",
       "value": "(todoLists || files)"
@@ -1813,10 +1817,8 @@
         {
           "condition": "(sqlite || sqlServer)",
           "exclude": [
-            "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Features/Files/Access/Queries/StoredFileLikePatternTests.cs",
             "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Features/Files/Access/Queries/StoredFileSortMapTests.cs",
             "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Features/Notes/Access/Queries/NoteSortMapTests.cs",
-            "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Features/TodoLists/Access/Queries/TodoListLikePatternTests.cs",
             "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Features/TodoLists/Access/Queries/TodoListSortMapTests.cs"
           ]
         },
@@ -2054,6 +2056,13 @@
             "docs/features/notes.md",
             "tests/Integration/AT.Api.IntegrationTests/Notes/**",
             "tests/Presentation/AT.Api.UnitTests/Composition/NotesSavingTests.cs"
+          ]
+        },
+        {
+          "condition": "(!nameSearch)",
+          "exclude": [
+            "src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/**",
+            "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Common/Queries/**"
           ]
         },
         {

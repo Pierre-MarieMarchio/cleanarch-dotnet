@@ -102,6 +102,10 @@ public static class DatabaseProvider
         return exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
     }
 
+    //#if (nameSearch)
+    public static bool IsLikeWildcard(char character) => character is '%' or '_';
+
+    //#endif
     public static string DedicatedConnectionString(string connectionString) =>
         new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString;
 }

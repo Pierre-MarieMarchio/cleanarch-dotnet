@@ -108,6 +108,16 @@ public sealed class DatabaseProviderTests
     public void AnUpdateWithoutAnInnerException_IsNotAUniqueViolation() =>
         DatabaseProvider.IsUniqueViolation(new DbUpdateException("no inner exception")).ShouldBeFalse();
 
+    //#if (nameSearch)
+    [Fact]
+    public void InALikePattern_TheOpeningBracket_IsAWildcardLikeThePercentSignAndTheUnderscore()
+    {
+        DatabaseProvider.IsLikeWildcard('%').ShouldBeTrue();
+        DatabaseProvider.IsLikeWildcard('_').ShouldBeTrue();
+        DatabaseProvider.IsLikeWildcard('[').ShouldBeTrue();
+    }
+
+    //#endif
     [Fact]
     public void ADedicatedConnection_IsNeverTakenFromThePool() =>
         new SqlConnectionStringBuilder(DatabaseProvider.DedicatedConnectionString(DatabaseProvider.DesignTimeConnectionString))

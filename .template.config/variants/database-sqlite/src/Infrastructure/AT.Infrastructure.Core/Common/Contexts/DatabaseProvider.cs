@@ -120,6 +120,10 @@ public static class DatabaseProvider
         };
     }
 
+    //#if (nameSearch)
+    public static bool IsLikeWildcard(char character) => character is '%' or '_';
+
+    //#endif
     public static string DedicatedConnectionString(string connectionString) =>
         new SqliteConnectionStringBuilder(connectionString) { Pooling = false }.ToString();
 

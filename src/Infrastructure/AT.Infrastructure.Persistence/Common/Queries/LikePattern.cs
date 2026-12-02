@@ -1,9 +1,12 @@
 ﻿using System.Text;
+using AppTemplate.Infrastructure.Core.Common.Contexts;
 
-namespace AppTemplate.Infrastructure.Persistence.Features.TodoLists.Access.Queries;
+namespace AppTemplate.Infrastructure.Persistence.Common.Queries;
 
-internal static class TodoListLikePattern
+internal static class LikePattern
 {
+    public const string Escape = "\\";
+
     private const char _escape = '\\';
 
     public static string Contains(string term)
@@ -14,7 +17,7 @@ internal static class TodoListLikePattern
 
         foreach (char character in term)
         {
-            if (character is '\\' or '%' or '_')
+            if (character == _escape || DatabaseProvider.IsLikeWildcard(character))
             {
                 pattern.Append(_escape);
             }

@@ -7,6 +7,7 @@ using AppTemplate.Application.Features.Files.Ports.StoredFileQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.Files.Model.ValueObjects;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Common.Queries;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -119,8 +120,8 @@ internal sealed class StoredFileQueries(AppDbContext context) : IStoredFileQueri
     {
         if (filter.Search is { } search)
         {
-            string pattern = StoredFileLikePattern.Contains(search.Value);
-            source = source.Where(file => EF.Functions.Like(file.Name.ToLower(), EF.Parameter(pattern).ToLower(), "\\"));
+            string pattern = LikePattern.Contains(search.Value);
+            source = source.Where(file => EF.Functions.Like(file.Name.ToLower(), EF.Parameter(pattern).ToLower(), LikePattern.Escape));
         }
 
         if (filter.State is { } state)

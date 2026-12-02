@@ -193,6 +193,18 @@ public sealed class CollectionQueryTests(ApiFixture fixture) : IntegrationTestBa
     }
 
     [Fact]
+    public async Task Search_TakesAnOpeningBracketLiterally()
+    {
+        var (client, _, _) = await SignInAsync();
+        await CreateTodoListAsync(client, "[a]");
+        await CreateTodoListAsync(client, "a");
+
+        var page = await ReadPageAsync(client, $"search={Uri.EscapeDataString("[a]")}");
+
+        page.Items.Select(item => item.Name).ShouldBe(["[a]"]);
+    }
+
+    [Fact]
     public async Task Search_AtExactlyTheMaxLength_IsAccepted()
     {
         var (client, _, _) = await SignInAsync();

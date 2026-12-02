@@ -113,6 +113,10 @@ public static class DatabaseProvider
         return exception.InnerException is SqlException { Number: _duplicateKeyIndex or _duplicateKeyConstraint };
     }
 
+    //#if (nameSearch)
+    public static bool IsLikeWildcard(char character) => character is '%' or '_' or '[';
+
+    //#endif
     public static string DedicatedConnectionString(string connectionString) =>
         new SqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString;
 

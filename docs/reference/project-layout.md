@@ -105,7 +105,12 @@ src/Infrastructure/
   AT.Infrastructure.Core                Common/{Caching,Contexts,Options,Saving,Templating}
                                         no Features/
   AT.Infrastructure.Persistence
+<!--#if (nameSearch)-->
+                                        Common/{Contexts,Idempotency,Leases,Queries}
+<!--#endif-->
+<!--#if (!nameSearch)-->
                                         Common/{Contexts,Idempotency,Leases}
+<!--#endif-->
                                         Features/<F>/{Access/{Queries,Repositories,Stores},
                                                       Rows/{Configurations,Mapping,Models,Tracking},
 <!--#if (files)-->

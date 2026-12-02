@@ -178,7 +178,12 @@ public sealed class LayoutConventionTests
             ["Contexts", "Options"],
         //#endif
         ["src/Infrastructure/AT.Infrastructure.Persistence"] =
-            ["Contexts", "Idempotency", "Leases"],
+            [
+                "Contexts", "Idempotency", "Leases",
+                //#if (nameSearch)
+                "Queries",
+                //#endif
+            ],
         //#if (files)
         ["src/Infrastructure/AT.Infrastructure.Storage"] = ["Budgets"],
         //#endif
