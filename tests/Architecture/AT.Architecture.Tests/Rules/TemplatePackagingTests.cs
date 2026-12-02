@@ -1030,6 +1030,36 @@ public sealed class TemplatePackagingTests
     }
 
     [Fact]
+    public void TheWebWorkflow_RunsOnTheBranchesCiRunsOn_AndSparesThemFromCancellation()
+    {
+        string workflows = Path.Combine(ProjectReferenceGraph.RepositoryRoot, ".github", "workflows");
+        string[] ci = File.ReadAllLines(Path.Combine(workflows, "ci.yml"));
+        string[] web = File.ReadAllLines(Path.Combine(workflows, "web.yml"));
+
+        PushBranches(ci).ShouldNotBeEmpty("ci.yml runs on push to some branches; a workflow read for them that finds none is broken.");
+        PushBranches(web).ShouldBe(PushBranches(ci), "web.yml and ci.yml run on push to the same branches, so a merge to develop tests the web workspace as it tests the API.");
+        SparedFromCancellation(ci).ShouldNotBeEmpty("ci.yml spares the branches it runs on from cancellation; a workflow read for them that finds none is broken.");
+        SparedFromCancellation(web).ShouldBe(SparedFromCancellation(ci), "web.yml cancels a newer run's predecessor on the branches ci.yml does, and only those.");
+    }
+
+    private static string[] PushBranches(string[] workflow) =>
+        [.. workflow.SkipWhile(line => line.TrimEnd() != "  push:")
+            .Skip(1)
+            .First(line => line.TrimStart().StartsWith("branches:", StringComparison.Ordinal))
+            .Split('[', ']')[1]
+            .Split(',', StringSplitOptions.TrimEntries)
+            .Order(StringComparer.Ordinal)];
+
+    private static string[] SparedFromCancellation(string[] workflow) =>
+        [.. Regex.Matches(
+                workflow.First(line => line.TrimStart().StartsWith("cancel-in-progress:", StringComparison.Ordinal)),
+                @"refs/heads/(?<branch>[A-Za-z0-9._/-]+)",
+                RegexOptions.CultureInvariant,
+                TimeSpan.FromSeconds(1))
+            .Select(match => match.Groups["branch"].Value)
+            .Order(StringComparer.Ordinal)];
+
+    [Fact]
     public void AGitLabProject_RunsOnATag_WhatTheGitHubWorkflowsRunOnOne()
     {
         string root = ProjectReferenceGraph.RepositoryRoot;
