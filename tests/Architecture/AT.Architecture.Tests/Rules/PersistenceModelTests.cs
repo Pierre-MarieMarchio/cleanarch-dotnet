@@ -1,5 +1,7 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Reflection;
+using System.Text.RegularExpressions;
 using AppTemplate.Architecture.Tests.Fixtures;
+using AppTemplate.Domain.Core.Common.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
@@ -18,6 +20,28 @@ public sealed partial class PersistenceModelTests
         "Common",
         "Contexts",
         "AppDbContext.cs");
+
+    [Fact]
+    public void ARecordThatIsNotAuditable_DeclaresNoAuthorColumn()
+    {
+        var offenders = ArchitectureAssemblies.AllInfrastructure
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => type is { IsClass: true, IsAbstract: false } && type.Name.EndsWith("Record", StringComparison.Ordinal))
+            .Where(type => !type.IsAssignableTo(typeof(IAuditable)))
+            .SelectMany(type => type
+                .GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .Where(property => property.Name.EndsWith("By", StringComparison.Ordinal))
+                .Select(property => $"{type.Name}.{property.Name}"))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        offenders.ShouldBeEmpty(
+            "A record that is not IAuditable stores when it changed and never who changed it: for an "
+            + "owner feature the author is the owner, already in OwnerId. These declare an author "
+            + $"column outside the mechanism that stamps it: {string.Join(", ", offenders)}. Author "
+            + "columns belong to IAuditable records, where the audit interceptor stamps them and the "
+            + "sweep of deleted accounts can erase them.");
+    }
 
     [Fact]
     public void EveryEntityTypeConfiguration_IsAppliedByTheContext()
