@@ -38,6 +38,11 @@ internal static class S3FileStoreProvider
             (provider, _) =>
                 BucketClientFactory.CreateForSigning(provider.GetRequiredService<IOptions<FilesStorageS3Options>>().Value));
 
+        services.AddKeyedSingleton<IAmazonS3>(
+            BucketClientFactory.WritingClientKey,
+            (provider, _) =>
+                BucketClientFactory.CreateForWriting(provider.GetRequiredService<IOptions<FilesStorageS3Options>>().Value));
+
         services.AddScoped<IFileContentStore, S3FileContentStore>();
         services.AddScoped<IFileContentInventory, S3FileContentInventory>();
         services.AddScoped<IFileDirectTransfer, S3FileDirectTransfer>();

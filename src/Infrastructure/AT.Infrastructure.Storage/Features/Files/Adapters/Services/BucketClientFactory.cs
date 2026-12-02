@@ -10,6 +10,8 @@ internal static class BucketClientFactory
 {
     internal const string SigningClientKey = "AppTemplate.Storage.Signing";
 
+    internal const string WritingClientKey = "AppTemplate.Storage.Writing";
+
     internal static IAmazonS3 Create(FilesStorageS3Options options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -24,12 +26,22 @@ internal static class BucketClientFactory
         return ClientFor(options, options.SigningEndpoint);
     }
 
-    private static AmazonS3Client ClientFor(FilesStorageS3Options options, string endpoint)
+    internal static IAmazonS3 CreateForWriting(FilesStorageS3Options options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return ClientFor(options, options.Endpoint, Timeout.InfiniteTimeSpan);
+    }
+
+    private static AmazonS3Client ClientFor(
+        FilesStorageS3Options options,
+        string endpoint,
+        TimeSpan? attemptTimeout = null)
     {
         var configuration = new AmazonS3Config
         {
             ForcePathStyle = options.ForcePathStyle,
-            Timeout = BucketBudget.AttemptTimeout,
+            Timeout = attemptTimeout ?? BucketBudget.AttemptTimeout,
             MaxErrorRetry = BucketBudget.MaxRetryAttempts,
 
             RetryMode = RequestRetryMode.Standard,

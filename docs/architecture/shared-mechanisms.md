@@ -74,7 +74,10 @@ So is the backchannel that reads the identity provider's metadata and keys.
 <!--#endif-->
 <!--#if (files)-->
 The object store's SDK and the malware scanner's socket are out of the factory's reach and state
-their own budgets.
+their own budgets. The object store keeps the numbers above for every call but a write, whose body
+may reach 30 MiB: a write goes through a client with no attempt timeout of its own and is bounded by
+10 s plus one second per MiB it declares, so a retry resends the body only while that budget lasts
+(`BucketBudgetTests`).
 <!--#endif-->
 
 ## The clock
