@@ -169,7 +169,7 @@ any other.
 | <!--#if (sqlite)--> |
 | The API migrates itself in Development, and refuses to start anywhere else | A SQLite file is a development database; moving to a server one is [generating the project again](../guides/deployment.md#when) | [Migrations](../guides/migrations.md#apply-them) | — |
 | <!--#endif--> |
-| Host images on alpine, running unprivileged | The healthcheck needs `wget`, which the chiseled images lack | [The image](../guides/deployment.md#the-image) | — |
+| Host images chiseled, built from one `Dockerfile` at the root, running unprivileged | No shell nor package manager in a running image, and no list of projects to keep in step with the solution | [The image](../guides/deployment.md#the-image) | — |
 | <!--#if (anyWeb)--> |
 | One pnpm workspace under `src/Web`, Node and pnpm pinned | Apps and packages share one lockfile; nothing in the .NET build needs Node | [Web front end](../features/web-frontend.md) | — |
 | <!--#endif--> |

@@ -96,12 +96,26 @@ The build context is the repository root. The restore step copies `global.json` 
 file, `Directory.Build.props`, `Directory.Build.targets` and `Directory.Packages.props` with
 `COPY --parents`, so a project a host references later needs no line of its own there. The SDK stage
 restores and publishes the host for the target's architecture on the builder's platform, and names
-its executable `host`, which the image starts. The runtime is ASP.NET on alpine, both pinned by
-digest, for every host: one without HTTP runs on it too, and declares port 8080 all the same. The
-image runs as a non-root user (`USER $APP_UID`, which alpine does not set by itself) and speaks HTTP
-on 8080 only. It carries no `HEALTHCHECK`, which a host without HTTP could not answer: whatever runs
-the containers probes `/health`. `.dockerignore` keeps `appsettings.Development.json`, `.git`,
-`tests/` and keys out of the layers.
+its executable `host`, which the image starts.
+<!--#if (sqlServer)-->
+The runtime is ASP.NET Core's chiseled image in its `-extra` variant, which carries the ICU SqlClient
+needs, with neither a shell nor a package manager.
+<!--#else-->
+The runtime is ASP.NET Core's chiseled image, with neither a shell nor a package manager.
+<!--#endif-->
+Both images are pinned by digest, and every host runs on the same runtime: one without HTTP declares
+port 8080 all the same. The image runs as the non-root user the chiseled image sets, `$APP_UID`, and
+speaks HTTP on 8080 only. It carries no `HEALTHCHECK`, which would need a shell and a client, and
+which a host without HTTP could not answer: whatever runs the containers probes `/health`.
+<!--#if (sqlite)-->
+The SDK stage makes `App_Data`, which the database volume mounts, and the image copies it owned by
+that user.
+<!--#endif-->
+<!--#if (!localAuth)-->
+The SDK stage makes `/data-protection-keys`, where a host that keeps its key ring on disk mounts a
+volume, and the image copies it owned by that user.
+<!--#endif-->
+`.dockerignore` keeps `appsettings.Development.json`, `.git`, `tests/` and keys out of the layers.
 
 <!--#if (anyWeb)-->
 Each web app has its own image, built from `src/Web`: nginx serves a single-page app, and a

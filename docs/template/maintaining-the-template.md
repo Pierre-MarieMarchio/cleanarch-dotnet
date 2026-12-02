@@ -347,6 +347,12 @@ two integration projects, the versions in `Directory.Packages.props`, the variab
 and the `developmentConnectionString` switch that rewrites `appsettings.Development.json`. An overlay's
 compose file uses the variable names `.env.example` gives it.
 
+The root `Dockerfile` picks the hosts' runtime image in one `#if (sqlServer)` pair, each branch a
+stage named `runtime`, so `docker build --check` on this checkout reports `DuplicateStageName`. That
+is expected: a generated `Dockerfile` keeps one branch, so one stage of that name; BuildKit builds
+this checkout's on the last one, the image without ICU; Dependabot bumps each `FROM` line on its own;
+and a name of its own for either branch would change the generated file.
+
 This version generates PostgreSQL, SQL Server and SQLite. MySQL is not a value of `--database`,
 because the stable EF Core 10 providers cannot map the owned JSON entity Identity's passkeys use; no
 page names a MySQL branch, and the `tablePrefixes` symbol covers SQLite alone.

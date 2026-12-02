@@ -16,18 +16,32 @@ WORKDIR /src
 # Restore inputs first, so this layer stays cached until a project file or a version pin changes.
 COPY --parents global.json **/Directory.Build.props **/Directory.Build.targets **/Directory.Packages.props **/*.csproj ./
 
-RUN dotnet restore "${PROJECT:?pass --build-arg PROJECT=<the host project folder>}" --os linux-musl --arch "$TARGETARCH"
+RUN dotnet restore "${PROJECT:?pass --build-arg PROJECT=<the host project folder>}" --arch "$TARGETARCH"
 
 COPY . .
 
-# The executable under one name, so that one ENTRYPOINT starts every host.
-RUN dotnet publish "$PROJECT" --os linux-musl --arch "$TARGETARCH" --configuration "$BUILD_CONFIGURATION" --no-restore --output /app \
+# The executable under one name, which the final stage starts without a shell.
+RUN dotnet publish "$PROJECT" --arch "$TARGETARCH" --configuration "$BUILD_CONFIGURATION" --no-restore --output /app \
     && mv "/app/$(dotnet msbuild "$PROJECT" -getProperty:AssemblyName)" /app/host
-
-#if (localAuth)
-# ASP.NET Core's runtime for every host, one without HTTP too: SignInManager, its token providers and the passkey handler exist only there.
+#if (sqlite)
+RUN mkdir -p /writable/App_Data
 #endif
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24@sha256:21c3f9798416cba4c0576a947c286231cb71ea2884896cb968253f5c9668f930
+#if (!localAuth)
+RUN mkdir -p /writable/data-protection-keys
+#endif
+
+#if (localAuth && sqlServer)
+# ASP.NET Core's runtime for every host, one without HTTP too, since SignInManager exists only there; -extra carries the ICU SqlClient needs.
+#elseif (localAuth)
+# ASP.NET Core's runtime for every host, one without HTTP too: SignInManager, its token providers and the passkey handler exist only there.
+#elseif (sqlServer)
+# The -extra variant carries ICU, which SqlClient needs.
+#endif
+#if (sqlServer)
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra@sha256:34effe1dcde0312696c4d45bcb8782f8b3f8dbc7b05510e4c80b3d7ba23252b6
+#else
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled@sha256:9ff147edbb811d8943cef69d05ede5b54f1420e90e3485e2a09150b7ebc0a832
+#endif
 
 ARG PROJECT
 ARG TARGETARCH
@@ -43,24 +57,17 @@ EXPOSE 8080
 
 COPY --from=build /app /app
 WORKDIR /app
-#if (sqlServer)
-
-# SqlClient needs ICU, which the alpine image leaves out and turns off.
-RUN apk add --no-cache icu-libs
-ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
-#endif
 #if (sqlite)
 
 # The SQLite file's folder, which the db-data volume mounts, owned by the user the host runs as.
-RUN mkdir App_Data && chown "$APP_UID" App_Data
+COPY --from=build --chown=$APP_UID /writable/App_Data App_Data
 #endif
 #if (!localAuth)
 
 # The data-protection key ring's folder, which a host keeping its keys on disk mounts a volume on.
-RUN mkdir /data-protection-keys && chown "$APP_UID" /data-protection-keys
+COPY --from=build --chown=$APP_UID /writable/data-protection-keys /data-protection-keys
 #endif
 
-# The alpine image defines this user without switching to it.
 USER $APP_UID
 
 ENTRYPOINT ["./host"]
