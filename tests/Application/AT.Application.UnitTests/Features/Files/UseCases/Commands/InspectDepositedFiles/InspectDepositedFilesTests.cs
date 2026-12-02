@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Features.Files.Configuration.Options;
+using AppTemplate.Application.Features.Files.Model.Policies;
 using AppTemplate.Application.Features.Files.Ports.FileContentScanner;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Application.Features.Files.UseCases.Commands.InspectDepositedFiles;
@@ -305,6 +306,23 @@ public sealed class InspectDepositedFilesTests
     }
 
     [Fact]
+    public async Task ACategoryThatIsNotScanned_ReadsOnlyTheHeadOfTheObject()
+    {
+        _files.Categories[FilesSettings.Document].Scan = false;
+        var storedFile = GivenOneDepositedFile();
+        GivenTheContent(storedFile, _png);
+
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
+
+        storedFile.State.ShouldBe(StoredFileState.Available);
+        await _content.Received(1).ReadHeadAsync(
+            storedFile.ObjectKey.Value,
+            StoredFileContentPolicy.MaxHeadBytes,
+            Arg.Any<CancellationToken>());
+        await _content.DidNotReceive().OpenReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ACategoryThatDoesNotVerifySignatures_ReleasesAHeadThatNamesAnotherType()
     {
         _files.Categories[FilesSettings.Document].VerifySignature = false;
@@ -363,6 +381,8 @@ public sealed class InspectDepositedFilesTests
     {
         _content.OpenReadAsync(storedFile.ObjectKey.Value, Arg.Any<CancellationToken>())
             .Returns(_ => new MemoryStream(bytes, writable: false));
+        _content.ReadHeadAsync(storedFile.ObjectKey.Value, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(call => bytes[..Math.Min(call.ArgAt<int>(1), bytes.Length)]);
         _scanner.ScanAsync(storedFile.ObjectKey.Value, Arg.Any<Stream>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(scan ?? FileScanOutcome.Clean);
     }

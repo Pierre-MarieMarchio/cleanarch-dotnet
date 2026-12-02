@@ -46,6 +46,17 @@ internal sealed class InMemoryFileContentStore(StoredObjects objects) : IFileCon
             : new MemoryStream(stored.Content.ToArray(), writable: false));
     }
 
+    public Task<byte[]?> ReadHeadAsync(string objectKey, int length, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(objectKey);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var stored = objects.Find(objectKey);
+
+        return Task.FromResult<byte[]?>(stored?.Content[..Math.Min(length, stored.Content.Length)].ToArray());
+    }
+
     public Task<StoredObjectDescription?> DescribeAsync(
         string objectKey,
         CancellationToken cancellationToken = default)

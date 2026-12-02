@@ -62,6 +62,23 @@ internal sealed class FileSystemFileContentStore(IOptions<FilesStorageFileSystem
         return Task.FromResult<Stream?>(TryOpen(PathFor(objectKey)));
     }
 
+    public async Task<byte[]?> ReadHeadAsync(string objectKey, int length, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
+
+        await using var stream = TryOpen(PathFor(objectKey));
+
+        if (stream is null)
+        {
+            return null;
+        }
+
+        byte[] head = new byte[length];
+        int read = await stream.ReadAtLeastAsync(head, length, throwOnEndOfStream: false, cancellationToken);
+
+        return head[..read];
+    }
+
     public async Task<StoredObjectDescription?> DescribeAsync(
         string objectKey,
         CancellationToken cancellationToken = default)

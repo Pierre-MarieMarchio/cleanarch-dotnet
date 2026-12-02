@@ -89,44 +89,15 @@ public sealed class InspectDepositedFilesCommandHandler(
         StoredFile storedFile,
         CancellationToken cancellationToken)
     {
-        string objectKey = storedFile.ObjectKey.Value;
         var category = options.Value.Find(storedFile.Category);
         bool scans = category?.Scan ?? true;
         bool verifiesSignature = category?.VerifySignature ?? true;
 
         try
         {
-            await using var stream = await content.OpenReadAsync(objectKey, cancellationToken);
-
-            if (stream is null)
-            {
-                logger.LogWarning(
-                    "Nothing is stored under '{ObjectKey}', although a file's deposit was confirmed " +
-                    "against it. It stays unavailable and is deferred.",
-                    objectKey);
-
-                return (ContentDecision.Retry, FileScanOutcome.Unavailable);
-            }
-
-            byte[] head = new byte[StoredFileContentPolicy.MaxHeadBytes];
-
-            int read = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, cancellationToken);
-
-            FileScanOutcome? scan = null;
-
-            if (scans)
-            {
-                await using var whole = new ReplayedHeadStream(head.AsMemory(0, read), stream);
-                scan = await scanner.ScanAsync(objectKey, whole, storedFile.Size.Bytes, cancellationToken);
-            }
-
-            var verdict = StoredFileContentPolicy.Decide(
-                storedFile.DeclaredMediaType,
-                scan,
-                head.AsSpan(0, read),
-                verifiesSignature);
-
-            return (verdict, scan);
+            return scans
+                ? await ScanWholeAsync(storedFile, verifiesSignature, cancellationToken)
+                : await VerifyHeadAsync(storedFile, verifiesSignature, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException
             || !cancellationToken.IsCancellationRequested)
@@ -134,10 +105,68 @@ public sealed class InspectDepositedFilesCommandHandler(
             logger.LogWarning(
                 exception,
                 "The content under '{ObjectKey}' could not be read for inspection; it is deferred.",
-                objectKey);
+                storedFile.ObjectKey.Value);
 
             return (ContentDecision.Retry, FileScanOutcome.Unavailable);
         }
+    }
+
+    private async Task<(ContentDecision Verdict, FileScanOutcome? Scan)> ScanWholeAsync(
+        StoredFile storedFile,
+        bool verifiesSignature,
+        CancellationToken cancellationToken)
+    {
+        string objectKey = storedFile.ObjectKey.Value;
+
+        await using var stream = await content.OpenReadAsync(objectKey, cancellationToken);
+
+        if (stream is null)
+        {
+            return NothingStoredUnder(objectKey);
+        }
+
+        byte[] head = new byte[StoredFileContentPolicy.MaxHeadBytes];
+        int read = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, cancellationToken);
+
+        await using var whole = new ReplayedHeadStream(head.AsMemory(0, read), stream);
+        var scan = await scanner.ScanAsync(objectKey, whole, storedFile.Size.Bytes, cancellationToken);
+
+        var verdict = StoredFileContentPolicy.Decide(
+            storedFile.DeclaredMediaType,
+            scan,
+            head.AsSpan(0, read),
+            verifiesSignature);
+
+        return (verdict, scan);
+    }
+
+    private async Task<(ContentDecision Verdict, FileScanOutcome? Scan)> VerifyHeadAsync(
+        StoredFile storedFile,
+        bool verifiesSignature,
+        CancellationToken cancellationToken)
+    {
+        string objectKey = storedFile.ObjectKey.Value;
+
+        byte[]? head = await content.ReadHeadAsync(objectKey, StoredFileContentPolicy.MaxHeadBytes, cancellationToken);
+
+        if (head is null)
+        {
+            return NothingStoredUnder(objectKey);
+        }
+
+        var verdict = StoredFileContentPolicy.Decide(storedFile.DeclaredMediaType, null, head, verifiesSignature);
+
+        return (verdict, null);
+    }
+
+    private (ContentDecision Verdict, FileScanOutcome? Scan) NothingStoredUnder(string objectKey)
+    {
+        logger.LogWarning(
+            "Nothing is stored under '{ObjectKey}', although a file's deposit was confirmed " +
+            "against it. It stays unavailable and is deferred.",
+            objectKey);
+
+        return (ContentDecision.Retry, FileScanOutcome.Unavailable);
     }
 
     private void Apply(ContentDecision verdict, StoredFile storedFile, FileScanOutcome? scan, DateTimeOffset now)

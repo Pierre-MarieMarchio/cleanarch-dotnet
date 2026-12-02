@@ -139,9 +139,12 @@ a key no row names is garbage. Turning scanning on is a deployment's duty.
 The inspection interval (`Jobs:Files:InspectDepositedFilesInterval`, one minute) is a latency
 users feel: `availableAt` stays `null` until then. A pass decides at most
 `Jobs:Files:InspectDepositedFilesBatchSize` files (20, up to 500), so the two together set the
-throughput: 600 uploads take 30 minutes to become readable at the defaults. The pass takes the files longest due first, those never
-inspected and those whose backoff has run out alike, in two reads of one index on the deposited
-files. `BackgroundPassStorageTests` holds that order.
+throughput: 600 uploads take 30 minutes to become readable at the defaults. For a category that
+does not scan, the pass reads only the leading bytes the signature table needs, by a ranged `GET`
+on S3 and a bounded read on disk; the whole object is read only to stream it to the daemon. The
+pass takes the files longest due first, those never inspected and those whose backoff has run out
+alike, in two reads of one index on the deposited files. `BackgroundPassStorageTests` holds that
+order, `InspectDepositedFilesTests` the head read.
 
 ## Quotas
 

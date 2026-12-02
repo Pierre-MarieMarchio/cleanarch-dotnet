@@ -38,6 +38,16 @@ public abstract class FileContentStoreContract
         await ShouldHoldNothingAsync(key);
     }
 
+    [Fact]
+    public async Task TheHead_IsTheFirstBytes_OrTheWholeOfAShorterObject()
+    {
+        string key = NewKey();
+        await WriteAsync(key, new MemoryStream(_bytes), _bytes.Length, _checksum);
+
+        (await Store.ReadHeadAsync(key, 4, TestToken)).ShouldBe(_bytes[..4]);
+        (await Store.ReadHeadAsync(key, _bytes.Length + 100, TestToken)).ShouldBe(_bytes);
+    }
+
     [Theory]
     [InlineData(1, false)]
     [InlineData(-1, false)]
@@ -109,6 +119,7 @@ public abstract class FileContentStoreContract
     private async Task ShouldHoldNothingAsync(string key)
     {
         (await Store.OpenReadAsync(key, TestToken)).ShouldBeNull();
+        (await Store.ReadHeadAsync(key, 4, TestToken)).ShouldBeNull();
         (await Store.DescribeAsync(key, TestToken)).ShouldBeNull();
         ShouldLeaveNoTrace();
     }

@@ -52,6 +52,9 @@ internal sealed class InMemoryBucket : IFileContentInventory, IFileContentStore
     public Task<Stream?> OpenReadAsync(string objectKey, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("The orphan sweep never reads content.");
 
+    public Task<byte[]?> ReadHeadAsync(string objectKey, int length, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("The orphan sweep never reads content.");
+
     public Task<StoredObjectDescription?> DescribeAsync(string objectKey, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("The orphan sweep never describes content.");
 }
