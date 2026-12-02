@@ -500,8 +500,16 @@ docker build -f src/Web/apps/<Name>/Dockerfile src/Web
 A single-page app's `nginx.conf` sets the page headers on the files it serves: a strict Content-Security-Policy,
 `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy` and `Cache-Control`.
 Relayed `/api/` and `/health` answers keep the API's own headers. A file whose name carries a
-content hash is cached for a year; every other file, `index.html` first, revalidates, and an
-unknown path falls back to `index.html` for the app's router.
+content hash, the eight base64url characters after a hyphen that Vite and Angular write, is cached
+for a year; every other file, `index.html` and an icon such as `apple-touch-icon-180x180.png` among
+them, revalidates, and an unknown path falls back to `index.html` for the app's router.
+`WebNginxTests` holds the pattern against both shapes and those names.
+<!--#if (files)-->
+Its `/api/` location accepts bodies up to 31 MiB: the 30 MiB `Files:ApiUploadMaxBytes` allows at
+most, plus the 16 KiB of multipart framing the upload endpoint also accepts, rounded up to a whole
+MiB. The API answers an upload it refuses with its own problem document, and nginx never answers
+with an HTML `413`.
+<!--#endif-->
 <!--#if (webAngular && !webServerRendering)-->
 The Angular app's policy allows inline styles, which Angular inserts at run time, and never inline
 scripts.
