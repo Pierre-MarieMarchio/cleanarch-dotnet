@@ -25,6 +25,14 @@ public sealed class BucketClientFactoryTests
     }
 
     [Fact]
+    public void CreateForWriting_LeavesTheAttemptUnboundedForTheWriteBudgetToBound()
+    {
+        using var client = BucketClientFactory.CreateForWriting(StorageFixture.Options());
+
+        client.Config.Timeout.ShouldBe(Timeout.InfiniteTimeSpan);
+    }
+
+    [Fact]
     public void Create_SignsForTheConfiguredRegionWhenTheEndpointIsACompatibleStore()
     {
         using var client = BucketClientFactory.Create(StorageFixture.Options(storage =>

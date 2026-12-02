@@ -7,6 +7,7 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Infrastructure.Storage.Features.Files.Access.Stores;
+using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Services;
 using AppTemplate.Infrastructure.Storage.UnitTests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
@@ -48,6 +49,32 @@ public sealed class S3FileContentStoreTests
                 && request.ChecksumSHA256 == Convert.ToBase64String(SHA256.HashData(_bytes))
                 && !request.AutoCloseStream),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task WriteAsync_PutsThroughTheWritingClientUnderItsOwnBudget()
+    {
+        var client = Substitute.For<IAmazonS3>();
+        var writer = Substitute.For<IAmazonS3>();
+        CancellationToken passed = default;
+        writer.PutObjectAsync(Arg.Any<PutObjectRequest>(), Arg.Do<CancellationToken>(token => passed = token))
+            .Returns(new PutObjectResponse());
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        await Store(client, writer).WriteAsync(
+            StorageFixture.ObjectKey,
+            new MemoryStream(_bytes),
+            _mediaType,
+            _bytes.Length,
+            _bytesChecksum,
+            caller.Token);
+
+        await client.DidNotReceiveWithAnyArgs().PutObjectAsync(default!, TestContext.Current.CancellationToken);
+        passed.ShouldNotBe(
+            caller.Token,
+            "the writing client has no attempt timeout of its own; the write budget, sized on the " +
+            "declared length, is the only bound on a put.");
+        passed.CanBeCanceled.ShouldBeTrue();
     }
 
     [Fact]
@@ -204,15 +231,17 @@ public sealed class S3FileContentStoreTests
     }
 
     [Fact]
-    public void TheStore_TakesOnlyTheClientThisProcessTalksToTheStoreWith()
+    public void TheStore_NeverTakesThePresigningClient()
     {
-        var clients = typeof(S3FileContentStore).GetConstructors().Single().GetParameters()
+        var keys = typeof(S3FileContentStore).GetConstructors().Single().GetParameters()
             .Where(parameter => parameter.ParameterType == typeof(IAmazonS3))
+            .Select(parameter => parameter.GetCustomAttribute<FromKeyedServicesAttribute>()?.Key)
             .ToList();
 
-        clients.Count.ShouldBe(1);
-        clients[0].GetCustomAttribute<FromKeyedServicesAttribute>().ShouldBeNull(
-            "the presigning client is registered under a key; the store's own calls must not go through it.");
+        keys.ShouldNotBeEmpty();
+        keys.ShouldNotContain(
+            BucketClientFactory.SigningClientKey,
+            "the presigning client is built on the public endpoint; the store's own calls must not go through it.");
     }
 
     [Fact]
@@ -242,8 +271,8 @@ public sealed class S3FileContentStoreTests
             Arg.Any<CancellationToken>());
     }
 
-    private static S3FileContentStore Store(IAmazonS3 client) =>
-        new(client, StorageFixture.Wrap(StorageFixture.Options()));
+    private static S3FileContentStore Store(IAmazonS3 client, IAmazonS3? writer = null) =>
+        new(client, writer ?? client, StorageFixture.Wrap(StorageFixture.Options()));
 
     private static AmazonS3Exception NotFound() =>
         new("No such key", ErrorType.Sender, "NoSuchKey", "request-id", HttpStatusCode.NotFound);

@@ -3,12 +3,17 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Infrastructure.Storage.Common.Budgets;
+using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Services;
 using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Storage.Features.Files.Access.Stores;
 
-internal sealed class S3FileContentStore(IAmazonS3 client, IOptions<FilesStorageS3Options> options) : IFileContentStore
+internal sealed class S3FileContentStore(
+    IAmazonS3 client,
+    [FromKeyedServices(BucketClientFactory.WritingClientKey)] IAmazonS3 writer,
+    IOptions<FilesStorageS3Options> options) : IFileContentStore
 {
     private const int _sha256DigestLength = 32;
 
@@ -53,9 +58,11 @@ internal sealed class S3FileContentStore(IAmazonS3 client, IOptions<FilesStorage
         };
         request.Headers.ContentLength = sizeInBytes;
 
+        using var budget = BucketBudget.StartWrite(sizeInBytes, cancellationToken);
+
         try
         {
-            await client.PutObjectAsync(request, cancellationToken);
+            await writer.PutObjectAsync(request, budget.Token);
         }
         catch (AmazonS3Exception exception) when (exception.ErrorCode is { } code && _contentMismatchCodes.Contains(code))
         {
