@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as oidc from 'openid-client';
 import { answerProblem, answerUncached } from './answers.ts';
 import { clearedCookie, cookie, newId, readCookie } from './cookies.ts';
-import { apiOrigin } from './relay.ts';
+import { apiUpstream, type RelayOptions } from './relay.ts';
 import { sessionServer, type ServerSessions } from './router.ts';
 import { evictExpired, sessionCookie, sessionStore, type Grant, type Renewal } from './store.ts';
 
@@ -17,12 +17,11 @@ export const signInFailedCode = 'session.signInFailed';
 
 export type ProviderSettings = Readonly<Record<string, string | undefined>>;
 
-export interface ProviderSessionsOptions {
+export interface ProviderSessionsOptions extends RelayOptions {
   readonly authorizationParameters?: Readonly<Record<string, string>>;
   readonly sessionLifetime?: number;
   readonly refreshAhead?: number;
   readonly now?: () => number;
-  readonly onError?: (error: unknown) => void;
   readonly fetch?: oidc.CustomFetch;
 }
 
@@ -54,7 +53,7 @@ const assumedTokenLifetime = 5 * 60;
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export function providerSessions(upstream: string, settings: ProviderSettings, options: ProviderSessionsOptions = {}): ServerSessions {
-  const target = apiOrigin(upstream);
+  const api = apiUpstream(upstream, options);
   let client: Client | undefined;
   const now = options.now ?? Date.now;
   const sessionLifetime = options.sessionLifetime ?? 12 * 60 * 60_000;
@@ -214,7 +213,7 @@ export function providerSessions(upstream: string, settings: ProviderSettings, o
     answerUncached(response, 200, { 'set-cookie': clearedCookie(sessionCookie), 'content-type': 'application/json' }, JSON.stringify({ location }));
   }
 
-  return sessionServer(target, store, {
+  return sessionServer(api, store, {
     [signInPath]: { method: 'GET', handle: signIn },
     [callbackPath]: { method: 'GET', handle: callback },
     [signOutPath]: { method: 'POST', handle: signOut },
