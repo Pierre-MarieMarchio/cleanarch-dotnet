@@ -203,11 +203,18 @@ ASP.NET Core parses the header; of its entries, the well-formed tag with the hig
 missing `q` counts as 1, `q=0` excludes a tag, ties keep the header's order, and a wildcard or a
 malformed entry is skipped.
 
+<!--#if (sqlServer)-->
+A writer asks `ICurrentLanguage` for that language. The answer is a BCP 47 tag, not a culture: the
+code is analysed as invariant and runs with ICU only because SqlClient needs it, and no host sets a
+culture from the tag, so the tag chooses which text is written and nothing else, and every value
+parses the same way for every caller.
+<!--#else-->
 A writer asks `ICurrentLanguage` for that language. The answer is a BCP 47 tag, not a culture: the
 project builds with invariant globalization, so the tag chooses which text is written and nothing
-else, and every value parses the same way for every caller. With no usable header, and in a
-background job, which has no request, the language is `Localization:DefaultCulture`. Problem
-documents are written in English. `RequestLanguageTests` holds these rules.
+else, and every value parses the same way for every caller.
+<!--#endif-->
+With no usable header, and in a background job, which has no request, the language is
+`Localization:DefaultCulture`. Problem documents are written in English. `RequestLanguageTests` holds these rules.
 
 Like `ICurrentUser`, the port is answered by the host. `AddLocalizationOptions`, which every host
 calls, registers `ConfiguredLanguage`, which always answers `Localization:DefaultCulture`. Reading a

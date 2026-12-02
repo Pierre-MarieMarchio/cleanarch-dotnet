@@ -9,6 +9,9 @@
     <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
   </PropertyGroup>
 
+  <!--#if (sqlServer)-->
+  <!-- InvariantGlobalization stays true, so the culture analyzers read the code as invariant in every database; only SqlClient's runtime needs ICU. -->
+  <!--#endif-->
   <!--#if (sqlServer)
   <Target Name="UseIcuGlobalization" BeforeTargets="GenerateBuildRuntimeConfigurationFiles;GeneratePublishRuntimeConfigurationFiles">
     <ItemGroup>
