@@ -17,4 +17,6 @@ public interface IFileContentStore
     Task<StoredObjectDescription?> DescribeAsync(string objectKey, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(string objectKey, CancellationToken cancellationToken = default);
+
+    Task DeleteManyAsync(IReadOnlyCollection<string> objectKeys, CancellationToken cancellationToken = default);
 }

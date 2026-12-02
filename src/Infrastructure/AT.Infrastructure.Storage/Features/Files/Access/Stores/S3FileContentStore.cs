@@ -15,6 +15,8 @@ internal sealed class S3FileContentStore(
     [FromKeyedServices(BucketClientFactory.WritingClientKey)] IAmazonS3 writer,
     IOptions<FilesStorageS3Options> options) : IFileContentStore
 {
+    internal const int MaxKeysPerDeletion = 1000;
+
     private const int _sha256DigestLength = 32;
 
     private const string _missingKeyCode = "NoSuchKey";
@@ -169,6 +171,36 @@ internal sealed class S3FileContentStore(
         }
     }
 
+    public async Task DeleteManyAsync(
+        IReadOnlyCollection<string> objectKeys,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(objectKeys);
+
+        List<Exception> failures = [];
+        string[][] batches = [.. objectKeys.Chunk(MaxKeysPerDeletion)];
+
+        foreach (string[] batch in batches)
+        {
+            try
+            {
+                await DeleteBatchAsync(batch, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException
+                || !cancellationToken.IsCancellationRequested)
+            {
+                failures.Add(exception);
+            }
+        }
+
+        if (failures.Count > 0)
+        {
+            throw new AggregateException(
+                $"{failures.Count} of the {batches.Length} deletion batches failed; the others were sent.",
+                failures);
+        }
+    }
+
     internal static string Base64DigestOf(string sha256Hex)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sha256Hex);
@@ -181,6 +213,30 @@ internal sealed class S3FileContentStore(
         }
 
         return Convert.ToBase64String(Convert.FromHexString(sha256Hex));
+    }
+
+    private async Task DeleteBatchAsync(string[] objectKeys, CancellationToken cancellationToken)
+    {
+        using var budget = BucketBudget.Start(cancellationToken);
+
+        try
+        {
+            await client.DeleteObjectsAsync(
+                new DeleteObjectsRequest
+                {
+                    BucketName = options.Value.BucketName,
+                    Objects = [.. objectKeys.Select(objectKey => new KeyVersion { Key = objectKey })],
+                    Quiet = true,
+                },
+                budget.Token);
+        }
+        catch (DeleteObjectsException exception) when (exception.Response?.DeleteErrors is { Count: > 0 } errors)
+        {
+            throw new InvalidOperationException(
+                $"The store refused to delete {errors.Count} of {objectKeys.Length} objects, the first " +
+                $"'{errors[0].Key}' with '{errors[0].Code}': {errors[0].Message}",
+                exception);
+        }
     }
 
     private static bool IsMissingKey(AmazonS3Exception exception) =>

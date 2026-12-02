@@ -101,6 +101,24 @@ public abstract class FileContentStoreContract
         await Should.NotThrowAsync(Store.DeleteAsync(key, TestToken));
     }
 
+    [Fact]
+    public async Task DeletingSeveralKeys_RemovesEachAndPassesOverThoseThatHoldNothing()
+    {
+        string[] written = [NewKey(), NewKey()];
+
+        foreach (string key in written)
+        {
+            await WriteAsync(key, new MemoryStream(_bytes), _bytes.Length, _checksum);
+        }
+
+        await Store.DeleteManyAsync([.. written, NewKey()], TestToken);
+
+        foreach (string key in written)
+        {
+            await ShouldHoldNothingAsync(key);
+        }
+    }
+
     private Task<ContentWriteOutcome> WriteAsync(string key, Stream content, long declaredSize, string declaredChecksum) =>
         Store.WriteAsync(key, content, _mediaType, declaredSize, declaredChecksum, TestToken);
 
