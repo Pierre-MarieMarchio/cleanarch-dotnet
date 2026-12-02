@@ -221,6 +221,18 @@ a write puts the version it loaded in its `WHERE` clause, so a writer that loses
 `concurrency.conflict`. Nothing retries it: re-applying a decision made against a state that no
 longer exists is the lost update the version prevents.
 
+A bulk update writes past the save pipeline: `ExecuteUpdate` puts no version in its `WHERE` clause,
+so it overwrites whatever another caller committed since.
+<!--#if (versionCounter)-->
+Nor does it raise the counter, so a writer that loaded the row before it still matches its version
+and overwrites the bulk update unseen: a lost update that no conflict reports.
+<!--#endif-->
+`VersionedBulkUpdateTests` refuses `ExecuteUpdate` and `ExecuteUpdateAsync` on a record whose
+configuration calls `IsVersion()`, whatever the database, so a feature's code moves from one to
+another unchanged; a table without a version keeps its bulk updates. It reads the record each call
+names and the configurations that call `IsVersion()` themselves, so it misses a bulk update whose
+target is a generic parameter left open, and a version set by an extension the configurations share.
+
 A save that breaks a unique index is turned the same way into `UniquenessConflictException`, answered
 `409` `uniqueness.conflict`. A store that has a message of its own for a given key (a name already
 taken) catches the violation first and answers its own code; the central translation covers the rest.
