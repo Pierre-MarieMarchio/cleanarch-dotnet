@@ -53,6 +53,9 @@ internal sealed class PlaceholderMapper : IPlaceholderMapper
         ArgumentNullException.ThrowIfNull(aggregate);
         ArgumentNullException.ThrowIfNull(record);
 
+#if anonymise
+        record.OwnerId = aggregate.OwnerId.Value;
+#endif
 //#each field
         record.%field.Name% = aggregate.%field.Name%;
 //#end

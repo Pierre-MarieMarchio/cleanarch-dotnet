@@ -590,7 +590,7 @@ jobs:
         working-directory: ${{ runner.temp }}/generated
         run: dotnet cleanarch docs-index --check
 
-      # add feature writes a feature, makes the edits that compose it, adds its migration and rewrites the OpenAPI reference, the record and the aggregate with a field of every type; the solution then builds with warnings as errors and the architecture and feature tests pass, and where the leg has Docker the integration tests add feature wrote pass against the database. The aggregate one takes five more use cases from add use-case, which adds each action, two with typed inputs, and refuses the record ones. With the four together, add field adds a required field with its default, another and a nullable one to the record and to the aggregate with fields, then adds their migration with the defaults, and Invoices takes a setting and an event, before the same proof. The documentation indexes stay current with four features present, and remove feature --apply takes them out of the committed tree, leaving each feature's migrations alone. On the leg that sets code_templates, every generator first copies its templates, committed untouched and then edited, as docs/guides/changing-generated-code.md asks: each record add feature writes carries the line added to its copy, each manifest records that copy under templates, the report prints the line added to its report.txt and lists the copies, and no generator warns.
+      # add feature writes a feature, makes the edits that compose it, adds its migration and rewrites the OpenAPI reference, the record and the aggregate with a field of every type; the solution then builds with warnings as errors and the architecture and feature tests pass, and where the leg has Docker the integration tests add feature wrote pass against the database. The aggregate one takes five more use cases from add use-case, which adds each action, two with typed inputs, and refuses the record ones. With them all together, add field adds a required field with its default, another and a nullable one to the record and to the aggregate with fields, then adds their migration with the defaults, and Invoices takes a setting and an event, before the same proof. The documentation indexes stay current with every feature present, and remove feature --apply takes them out of the committed tree, leaving each feature's migrations alone. On the leg that sets code_templates, every generator first copies its templates, committed untouched and then edited, as docs/guides/changing-generated-code.md asks: each record add feature writes carries the line added to its copy, each manifest records that copy under templates, the report prints the line added to its report.txt and lists the copies, and no generator warns.
       - name: Assert the feature generator round trip leaves the tree untouched
         if: matrix.generator == 'true'
         working-directory: ${{ runner.temp }}/generated
@@ -647,6 +647,10 @@ jobs:
             "Invoices Invoice --access owner --deletion anonymise --model aggregate --concurrency etag --fields=Title:string(120),Nickname:string(40)?,Notes:text?,Summary:text(500),Count:int>=0<=1000,Total:long?>-5,Budget:decimal(12,2)>=0,Ratio:decimal(5,4)?,Paid:bool,Due:DateOnly,StartsAt:DateTimeOffset,Reference:Guid?"
             "Receipts Receipt --access owner --deletion delete --model aggregate --concurrency etag --operations get,list,create"
           )
+          # Where the leg has Docker, a record that anonymises joins them: its integration test, like that of Invoices, proves that the deleted-account sweep converges.
+          if [ "$INTEGRATION" = "true" ]; then
+            cases+=("Journals Journal --access owner --deletion anonymise --fields=Title:string(120),Notes:text?,Count:int>=0")
+          fi
           mapfile -t docker_free < <(grep -rl --include='*.csproj' '<IsTestProject>true</IsTestProject>' tests | xargs -r grep -L -e 'Testcontainers' -e 'Aspire.Hosting.Testing' | sort)
           mapfile -t architecture < <(find tests/Architecture -name '*.csproj')
           write() {
@@ -737,7 +741,7 @@ jobs:
           }
           start=$(git rev-parse HEAD)
           persistence=$(find src/Infrastructure -maxdepth 1 -type d -name '*.Infrastructure.Persistence')
-          # Each case is proved alone, then the next starts from the commit generation made; the four are removed together below, which takes each shape out, the last owner feature with the account-deletion files among them.
+          # Each case is proved alone, then the next starts from the commit generation made; they are removed together below, which takes each shape out, the last owner feature with the account-deletion files among them.
           for one in "${cases[@]}"; do
             echo "::group::$one"
             write "$one"
@@ -747,7 +751,7 @@ jobs:
             git clean -fdq
             echo "::endgroup::"
           done
-          echo "::group::all four together, with a setting and an event, removed last in first out"
+          echo "::group::all together, with a setting and an event, removed last in first out"
           written=()
           for one in "${cases[@]}"; do
             write "$one"
@@ -764,7 +768,7 @@ jobs:
             dotnet test --project "$integration" --configuration Release --no-build --output Detailed --filter-namespace "*.IntegrationTests.Features.*" || fail "the integration tests add feature wrote fail against the database."
           fi
           dotnet cleanarch docs-index --check
-          commit "the four features"
+          commit "the features"
           remove "${written[@]}"
           dotnet build ./*.slnx --configuration Release --no-restore -warnaserror || fail "the solution does not compile once remove feature has removed ${written[*]}."
           dotnet ef migrations has-pending-model-changes --project "$persistence" --startup-project "$persistence" --configuration Release --no-build || fail "the Remove migrations do not hold the model remove feature left."

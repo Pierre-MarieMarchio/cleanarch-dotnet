@@ -49,6 +49,11 @@ public sealed class AuditingSaveChangesInterceptor(
                     entry.Entity.SetCreated(now, userId);
                     break;
 
+                case EntityState.Modified when entry.Entity is IAuthorless { IsAuthorless: true }:
+                    entry.Entity.SetCreated(entry.Entity.CreatedAt, null);
+                    entry.Entity.SetLastModified(now, null);
+                    break;
+
                 case EntityState.Modified:
                     entry.Entity.SetLastModified(now, userId);
                     break;

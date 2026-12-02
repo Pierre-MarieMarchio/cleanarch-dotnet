@@ -160,7 +160,9 @@ one, which [Concurrency](#concurrency) explains.
 
 <!--#endif-->
 Stamps record the actor `IAuditActor` names: the caller in a request, nobody in a background job.
-An unattributed write stores null, never `Guid.Empty`.
+An unattributed write stores null, never `Guid.Empty`. A modified row that says it is `IAuthorless`
+loses its creator and records nobody as its modifier, whoever calls: an anonymised row keeps no id of
+its deleted author, even when that account deleted itself in the same request.
 
 ## Unit of work and the commit boundary
 

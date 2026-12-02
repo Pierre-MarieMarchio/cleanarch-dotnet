@@ -171,6 +171,7 @@ internal sealed class PlaceholderStore(AppDbContext context) : IPlaceholderStore
 
         foreach (var record in records)
         {
+            record.OwnerId = UserId.DeletedAccount.Value;
 //#each field where anonymised
             record.%field.Name% = %field.Anonymised%;
 //#end
@@ -180,7 +181,7 @@ internal sealed class PlaceholderStore(AppDbContext context) : IPlaceholderStore
     }
 #if anonymisedText
 
-    private const string AnonymisedText = "[deleted account]";
+    internal const string AnonymisedText = "[deleted account]";
 #endif
 #endif
 }

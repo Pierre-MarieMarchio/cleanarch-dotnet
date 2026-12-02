@@ -6,7 +6,7 @@ using System.Net.Http.Json;
 using AppTemplate.Api.Features.Auth.Contracts.Requests;
 using AppTemplate.Api.Features.Auth.Contracts.Responses;
 //#endif
-/*#if (externalAuth && todoLists)
+/*#if (externalAuth)
 using System.Net;
 #endif*/
 /*#if (externalAuth)
@@ -238,6 +238,21 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         return (client, user, session with { Tokens = tokens });
     }
 
+    protected static async Task DeleteAccountAsync((HttpClient Client, TestUser User, TestSession Session) caller)
+    {
+        using var response = await caller.Client.PostAsJsonAsync(
+            $"{AuthRoute}/delete-account",
+            new DeleteMyAccountRequest(caller.User.Password, TwoFactorCode: null),
+            TestToken);
+
+        if (response.StatusCode != HttpStatusCode.NoContent)
+        {
+            throw new InvalidOperationException(
+                $"Deleting the account of {caller.User.Email} failed with {(int)response.StatusCode}: " +
+                await response.Content.ReadAsStringAsync(TestToken));
+        }
+    }
+
     protected static async Task<Guid> ReadOwnUserIdAsync(HttpClient client)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -333,6 +348,22 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         return (client, user, new TestSession(owner.Value, new ProviderTokens(token)));
+    }
+
+    protected async Task DeleteAccountAsync((HttpClient Client, TestUser User, TestSession Session) caller)
+    {
+        var (administrator, _, _) = await SignInAsync("administrator", ExternalProvider.AdministratorRole);
+
+        using var response = await administrator.DeleteAsync(
+            new Uri($"/api/v1/external-identities/{caller.Session.UserId}", UriKind.Relative),
+            TestToken);
+
+        if (response.StatusCode != HttpStatusCode.NoContent)
+        {
+            throw new InvalidOperationException(
+                $"Deleting the account of {caller.User.Email} failed with {(int)response.StatusCode}: " +
+                await response.Content.ReadAsStringAsync(TestToken));
+        }
     }
 
     #endif*/

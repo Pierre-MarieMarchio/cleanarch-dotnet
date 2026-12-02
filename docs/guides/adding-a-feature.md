@@ -38,7 +38,7 @@ describe what a feature written by hand holds.
 | Option | Default | Meaning |
 |---|---|---|
 | `--access` | required | `owner`: every operation is scoped to the caller, and another caller's record answers like a missing one. `shared`: every authenticated caller reaches the same records |
-| `--deletion` | required with `owner` | the fate of the rows when their owner's account is deleted: `delete` or `anonymise`. Refused with `shared` |
+| `--deletion` | required with `owner` | the fate of the rows when their owner's account is deleted: `delete`, or `anonymise`, which rewrites them once and leaves no id of the account in them. Refused with `shared` |
 | `--operations` | all five | any subset of `get`, `list`, `create`, `update`, `delete`; `create` needs `get` |
 | `--model` | `record` | `record`: a service over a store, no domain model. `aggregate`: a domain aggregate and one use case per operation |
 | `--concurrency` | `none` | `none`: last write wins. `etag`: a persisted version, `ETag` on reads, `If-Match` on writes. `aggregate` needs `etag` |
@@ -94,7 +94,11 @@ The list sorts by `createdAt` and by each required `string(n)`, `int`, `long`, `
 or a `Guid` sorts nothing useful, and a nullable field orders its nulls apart on each provider. A
 cursor carries a string or an instant; a number or a date sorts by page only. `--deletion anonymise`
 writes `[deleted account]` in each required `string(n)`, an empty text in each required `text` and
-`null` in each nullable field, and keeps the others, which the command names.
+`null` in each nullable field, and keeps the others, which the command names. It hands each row to
+`UserId.DeletedAccount`, the empty id no caller can be, so the sweep lists that owner no more and its
+next pass finds nothing to do. The `aggregate` shape also clears `CreatedBy` and `LastModifiedBy`,
+and the auditing interceptor names no actor on a row so owned, even when the deleted account is the
+caller of the request that deletes it; the `record` shape keeps no author.
 
 The command writes:
 
@@ -124,7 +128,10 @@ call in `Program.cs`, and the two test compositions, with the usings each needs.
 <!--#if (api)-->
 Its section of the route table and the row of its refusal go to `docs/reference/api.md`. It also
 writes an integration test that creates a resource with every field and sees an invalid one answered
-`400`, and adds the feature's schema to those `TestDatabase` truncates between tests.
+`400`, and adds the feature's schema to those `TestDatabase` truncates between tests. Under
+`--deletion anonymise` it writes a second one, `<Feature>AnonymisationTests`: an account deleted
+through the API leaves no row naming it, and two sweep passes over the rows of an account deleted
+without its event anonymise them once, the second pass sweeping nothing.
 <!--#endif-->
 An owner feature that is the project's first makes five more, for the account-deletion sweep it brings
 with it. Each edit is placed beside a line the command finds, and every one is checked before anything

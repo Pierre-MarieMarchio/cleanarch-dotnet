@@ -8,6 +8,8 @@ public sealed record UserId
 
     public Guid Value { get; }
 
+    public static UserId DeletedAccount { get; } = new(Guid.Empty);
+
     public static UserId Create(Guid value) =>
         value == Guid.Empty
             ? throw new DomainException("A user id cannot be empty: it would name no owner.")

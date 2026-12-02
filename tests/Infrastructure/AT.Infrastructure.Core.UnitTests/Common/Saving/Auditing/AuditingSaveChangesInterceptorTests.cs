@@ -54,6 +54,23 @@ public sealed class AuditingSaveChangesInterceptorTests
     }
 
     [Fact]
+    public void AnAuthorlessRow_LosesItsAuthors_AndTakesNoActorWhenModified()
+    {
+        using var context = new ProbeContext();
+        var createdAt = _now.AddDays(-1);
+        var record = new ProbeRecord { CreatedAt = createdAt, CreatedBy = _userId, LastModifiedBy = _userId, IsAuthorless = true };
+        context.Attach(record);
+        context.Entry(record).State = EntityState.Modified;
+
+        Save(context, new StubAuditActor(_userId));
+
+        record.CreatedAt.ShouldBe(createdAt);
+        record.CreatedBy.ShouldBeNull();
+        record.LastModifiedAt.ShouldBe(_now);
+        record.LastModifiedBy.ShouldBeNull("the write that erases an author must not name its own actor in its place");
+    }
+
+    [Fact]
     public void TheInterceptor_ReadsTheActorExactlyOncePerSave_AndNothingElse()
     {
         using var context = new ProbeContext();
