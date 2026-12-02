@@ -3,12 +3,13 @@ using System.Text;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Logout;
 using AppTemplate.Application.Core.Common.Results;
+using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
+using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using AppTemplate.PresentationAppPortal.Common.Security;
 using AppTemplate.PresentationAppPortal.Features.Auth.Composition;
 using Mediator;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -25,7 +26,9 @@ public sealed class CookieSessionTests
     private const string _issuer = "https://localhost/app";
     private const string _audience = "app";
 
-    private static readonly SymmetricSecurityKey _key = new(Encoding.UTF8.GetBytes("cookie-session-tests-signing-key-0123456789-abcdef"));
+    private const string _signingKey = "cookie-session-tests-signing-key-0123456789-abcdef";
+
+    private static readonly SymmetricSecurityKey _key = new(Encoding.UTF8.GetBytes(_signingKey));
     private static readonly SymmetricSecurityKey _strangersKey = new(Encoding.UTF8.GetBytes("a-key-this-app-never-issued-with-0123456789-abcdef"));
 
     private static readonly Guid _userId = Guid.CreateVersion7();
@@ -103,20 +106,9 @@ public sealed class CookieSessionTests
 
     private CookieSession SignIn()
     {
-        var bearer = new JwtBearerOptions
-        {
-            TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidIssuer = _issuer,
-                ValidAudience = _audience,
-                IssuerSigningKey = _key,
-                ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
-            },
-        };
-        var monitor = Substitute.For<IOptionsMonitor<JwtBearerOptions>>();
-        monitor.Get(JwtBearerDefaults.AuthenticationScheme).Returns(bearer);
+        var jwt = Options.Create(new JwtOptions { Key = _signingKey, Issuer = _issuer, Audience = _audience });
 
-        return new CookieSession(monitor, _sender);
+        return new CookieSession(new SessionTokenVerifier(jwt), _sender);
     }
 
     private DefaultHttpContext Context() =>

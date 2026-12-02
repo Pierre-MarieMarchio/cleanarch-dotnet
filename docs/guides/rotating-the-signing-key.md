@@ -70,7 +70,7 @@ curl -i -H "Authorization: Bearer <token issued before step 2>" http://localhost
 
 <!--#endif-->
 A host started with `Jwt__PreviousKeys__0` set to its own `Jwt__Key` stops before serving and names
-`Jwt:PreviousKeys:0`. `ConfigureJwtBearerOptionsTests` holds that a previous key's token is accepted,
+`Jwt:PreviousKeys:0`. `SessionTokenVerifierTests` holds that a previous key's token is accepted,
 that a key no longer listed is refused and that a new token is signed with `Jwt:Key`;
 `JwtOptionsValidatorTests` holds each refusal.
 

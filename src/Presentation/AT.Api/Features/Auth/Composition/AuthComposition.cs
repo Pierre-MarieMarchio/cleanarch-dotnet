@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Api.Common.Hosting;
+using AppTemplate.Api.Features.Auth.Configuration.Options;
 //#if (!jobsWorker)
 using AppTemplate.Api.Features.Auth.Jobs;
 //#endif
@@ -12,7 +13,9 @@ using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seeding;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Adapters.Providers;
 using AppTemplate.Presentation.Core.Common.Email;
 using AppTemplate.Presentation.Core.Common.Security;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Api.Features.Auth.Composition;
 
@@ -31,6 +34,7 @@ internal static class AuthComposition
 
         services.AddAccountsCore(configuration);
         services.AddSessionTokens(configuration);
+        services.AddSessionBearer();
         services.AddBackgroundEmailSender();
         services.AddApiCurrentSession();
         //#if (!jobsWorker)
@@ -58,5 +62,17 @@ internal static class AuthComposition
         });
 
         return services;
+    }
+
+    private static void AddSessionBearer(this IServiceCollection services)
+    {
+        services.AddAuthentication(options =>
+        {
+            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+        }).AddJwtBearer();
+
+        services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
     }
 }

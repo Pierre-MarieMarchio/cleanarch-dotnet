@@ -6,6 +6,7 @@ using AppTemplate.Domain.Core.Common.Events;
 using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 using AppTemplate.Infrastructure.Core.Common.Saving.DomainEvents;
 using AppTemplate.PresentationAppPortal.Common.Security;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Shouldly;
@@ -81,6 +82,18 @@ public sealed class HostCompositionTests
 
         Should.Throw<InvalidOperationException>(() => scope.ServiceProvider.GetRequiredService<ICurrentUser>().UserId)
             .Message.ShouldContain(nameof(OperationScope));
+    }
+
+    [Fact]
+    public async Task TheHost_RegistersNoBearerScheme()
+    {
+        using var host = new PresentationHost();
+
+        var schemes = await host.Services.GetRequiredService<IAuthenticationSchemeProvider>().GetAllSchemesAsync();
+
+        schemes.Select(scheme => scheme.Name).ShouldNotContain(
+            "Bearer",
+            "The portal signs its callers in with a cookie: a bearer scheme would be one more way in that nothing guards.");
     }
 
     [Fact]

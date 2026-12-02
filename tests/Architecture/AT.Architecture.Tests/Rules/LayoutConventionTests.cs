@@ -49,7 +49,7 @@ public sealed class LayoutConventionTests
         ["src/Presentation/AT.Api"] =
             [
                 "Composition",
-                //#if (externalAuth)
+                //#if (localAuth || externalAuth)
                 "Configuration/Options",
                 //#endif
                 "Contracts/Mapping", "Contracts/Requests", "Contracts/Responses",

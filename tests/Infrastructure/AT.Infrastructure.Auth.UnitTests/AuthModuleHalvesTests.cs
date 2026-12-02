@@ -4,7 +4,6 @@ using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -54,16 +53,14 @@ public sealed class AuthModuleHalvesTests
     }
 
     [Fact]
-    public async Task TheBearerScheme_IsTheOnlyOne_AndComesWithTheSessionHalf()
+    public async Task NeitherHalf_RegistersAnAuthenticationScheme_EachHostChoosesItsOwn()
     {
         await using var provider = Compose(services => services.AddAccountsCore(_configuration).AddSessionTokens(_configuration))
             .BuildServiceProvider(validateScopes: true);
 
-        var schemes = await provider.GetRequiredService<IAuthenticationSchemeProvider>().GetAllSchemesAsync();
-
-        schemes.Select(scheme => scheme.Name).ShouldBe(
-            [JwtBearerDefaults.AuthenticationScheme],
-            "A bearer API reads no cookie: each Identity cookie scheme is one more way in that nothing guards.");
+        (await provider.GetRequiredService<IAuthenticationSchemeProvider>().GetAllSchemesAsync()).ShouldBeEmpty(
+            "The API reads a bearer token and the portal a cookie: a scheme the module registered would be one " +
+            "more way into a host that never meant to read it.");
     }
 
     [Fact]
@@ -77,7 +74,7 @@ public sealed class AuthModuleHalvesTests
 
         services.Count(descriptor => descriptor.ServiceType == typeof(IAccountsService)).ShouldBe(1);
         services.Count(descriptor => descriptor.ServiceType == typeof(IValidateOptions<JwtOptions>)).ShouldBe(1);
-        services.Count(descriptor => descriptor.ImplementationType == typeof(ConfigureJwtBearerOptions)).ShouldBe(1);
+        services.Count(descriptor => descriptor.ServiceType == typeof(SessionTokenVerifier)).ShouldBe(1);
     }
 
     private static ServiceCollection Compose(Action<IServiceCollection> compose)

@@ -34,7 +34,7 @@ or `HttpPipelineModule`. It is a composition concept, never a business partition
 |---|---|---|
 | `AppTemplate.Infrastructure.Persistence` | `AppDbContext`, `IUnitOfWork`, `ILeaderLease`, the business features' repositories, queries and stores, the idempotency store | `AppDbContext`: a schema per business feature, plus `platform` |
 | <!--#if (localAuth)--> |
-| `AppTemplate.Infrastructure.Auth` | the authentication ports over ASP.NET Core Identity, JWT bearer, refresh tokens, the data-protection key ring, the development seed | `AuthDbContext`: the `identity` schema |
+| `AppTemplate.Infrastructure.Auth` | the authentication ports over ASP.NET Core Identity, the access tokens and what validates them, refresh tokens, the data-protection key ring, the development seed | `AuthDbContext`: the `identity` schema |
 | <!--#endif--> |
 | <!--#if (reminders)--> |
 | `AppTemplate.Infrastructure.Email` | `IEmailSender` over SMTP or Postmark, `IReminderNotifier` | none |

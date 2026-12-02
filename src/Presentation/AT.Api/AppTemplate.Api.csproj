@@ -20,7 +20,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Asp.Versioning.Mvc" />
-    <!--#if (externalAuth)-->
+    <!--#if (localAuth || externalAuth)-->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <!--#endif-->
     <PackageReference Include="Asp.Versioning.Mvc.ApiExplorer" />
