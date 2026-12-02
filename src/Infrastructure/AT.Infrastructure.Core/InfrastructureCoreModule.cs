@@ -40,6 +40,8 @@ public static class InfrastructureCoreModule
         services.TryAddScoped<AggregateFlushSaveChangesInterceptor>();
         services.TryAddScoped<AuditingSaveChangesInterceptor>();
         services.TryAddScoped<DomainEventDispatchSaveChangesInterceptor>();
+        services.TryAddScoped<IChildScopeFactory, ChildScopeFactory>();
+        services.TryAddScoped<IIsolatedRegistrationRunner, IsolatedRegistrationRunner>();
         services.TryAddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
         services.TryAddScoped<IDomainEventPublisher, DomainEventPublisher>();
 

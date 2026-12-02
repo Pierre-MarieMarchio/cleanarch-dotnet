@@ -1,5 +1,10 @@
 ﻿using System.Security.Claims;
+using AppTemplate.Application.Core;
+using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Domain.Core.Common.Events;
+using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
+using AppTemplate.Infrastructure.Core.Common.Saving.DomainEvents;
 using AppTemplate.PresentationAppPortal.Common.Security;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -47,6 +52,28 @@ public sealed class HostCompositionTests
     }
 
     [Fact]
+    public async Task AConsumerOfAnEventRaisedInAnOperationScope_ActsForTheCircuitsCaller()
+    {
+        var seen = new WhatTheConsumerSaw();
+        using var host = new PresentationHost(SignedIn(_caller), services =>
+        {
+            services.AddSingleton(seen);
+            services.AddDomainEventConsumer<SomethingHappened, CallerProbe>();
+        });
+        using var circuit = host.Services.CreateScope();
+
+        await circuit.ServiceProvider.GetRequiredService<OperationScope>()
+            .RunAsync<IDomainEventDispatcher, bool>(async dispatcher =>
+            {
+                await dispatcher.DispatchAsync(new SomethingHappened(DateTimeOffset.UnixEpoch), TestContext.Current.CancellationToken);
+
+                return true;
+            });
+
+        seen.Actor.ShouldBe(_caller, "a circuit has no request for the consumer's scope to read its caller from");
+    }
+
+    [Fact]
     public void AUseCaseResolvedOutsideARequestAndAnOperationScope_RefusesToGuessItsCaller()
     {
         using var host = new PresentationHost(SignedIn(_caller));
@@ -70,4 +97,21 @@ public sealed class HostCompositionTests
 
     private static ClaimsPrincipal SignedIn(Guid userId) =>
         new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString())], "test"));
+
+    private sealed record SomethingHappened(DateTimeOffset OccurredOn) : IDomainEvent;
+
+    private sealed class WhatTheConsumerSaw
+    {
+        internal Guid? Actor { get; set; }
+    }
+
+    private sealed class CallerProbe(IAuditActor actor, WhatTheConsumerSaw seen) : IDomainEventConsumer<SomethingHappened>
+    {
+        public Task ConsumeAsync(SomethingHappened domainEvent, CancellationToken cancellationToken = default)
+        {
+            seen.Actor = actor.UserId;
+
+            return Task.CompletedTask;
+        }
+    }
 }

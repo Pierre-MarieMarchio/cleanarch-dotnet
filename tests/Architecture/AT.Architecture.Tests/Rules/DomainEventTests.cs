@@ -1,6 +1,12 @@
-﻿using AppTemplate.Application.Core.Common.Events;
+﻿//#if (localAuth)
+using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
+//#endif
+using AppTemplate.Application.Core.Common.Events;
+using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Architecture.Tests.Fixtures;
 using AppTemplate.Domain.Core.Common.Events;
+using Mediator;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
 
@@ -8,6 +14,18 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class DomainEventTests
 {
+    private static readonly Type[] _callerSources =
+    [
+        typeof(ICurrentUser),
+        //#if (localAuth)
+        typeof(ICurrentSession),
+        //#endif
+        typeof(IServiceProvider),
+        typeof(IServiceScopeFactory),
+        typeof(ISender),
+        typeof(IMediator),
+    ];
+
     private static readonly string[] _deliberatelyUnconsumed =
     [
         //#if (todoLists)
@@ -97,6 +115,61 @@ public sealed class DomainEventTests
             .ShouldBe(["NowConsumed", "Renamed"]);
     }
 
+    [Fact]
+    public void NoDomainEventConsumer_DependsOnTheCurrentUser()
+    {
+        var consumers = ArchitectureAssemblies.ApplicationLayer
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(IsConsumer)
+            .ToList();
+
+        //#if (anyFeature)
+        consumers.ShouldNotBeEmpty(
+            "No consumer was found although every feature consumes the deletion of an account, so " +
+            "this rule is reading the wrong assemblies and passing for the wrong reason.");
+
+        //#endif
+        AskingWhoIsCalling(consumers).ShouldBeEmpty(
+            "A consumer runs after the commit, in a scope of its own, from a request or from a job. " +
+            "From a job ICurrentUser throws, and from a request it names whoever raised the event, " +
+            "not whom the event is about. Read the user the consumer acts for from the event, and " +
+            "take what you need in the constructor rather than a service provider, a scope factory or a " +
+            "mediator that reaches the caller through what it resolves or the use case it sends.");
+    }
+
+    [Fact]
+    public void TheCurrentUserRule_IsSensitive_AndSeesAConsumerThatAsksWhoIsCalling()
+    {
+        Type[] asking =
+        [
+            typeof(CallerReadingConsumer),
+            //#if (localAuth)
+            typeof(SessionReadingConsumer),
+            //#endif
+            typeof(LocatingConsumer),
+            typeof(ScopeOpeningConsumer),
+            typeof(SendingConsumer),
+            typeof(MediatingConsumer),
+        ];
+        Type[] consumers = [.. asking, typeof(EventReadingConsumer)];
+
+        consumers.All(IsConsumer).ShouldBeTrue();
+        AskingWhoIsCalling(consumers).ShouldBe([.. asking.Select(consumer => consumer.Name).Order(StringComparer.Ordinal)]);
+    }
+
+    private static bool IsConsumer(Type type) =>
+        type is { IsClass: true, IsAbstract: false }
+        && type.GetInterfaces().Any(contract => contract.IsGenericType
+            && contract.GetGenericTypeDefinition() == typeof(IDomainEventConsumer<>));
+
+    private static List<string> AskingWhoIsCalling(IEnumerable<Type> consumers) =>
+        [.. consumers
+            .Where(consumer => consumer.GetConstructors()
+                .SelectMany(constructor => constructor.GetParameters())
+                .Any(parameter => _callerSources.Contains(parameter.ParameterType)))
+            .Select(consumer => consumer.Name)
+            .Order(StringComparer.Ordinal)];
+
     private static List<string> Unaccounted(IEnumerable<string> events, HashSet<string> consumed, IEnumerable<string> excused) =>
         [.. events
             .Where(name => !consumed.Contains(name))
@@ -107,4 +180,54 @@ public sealed class DomainEventTests
         [.. excused
             .Where(name => !eventNames.Contains(name) || consumed.Contains(name))
             .Order(StringComparer.Ordinal)];
+
+    private sealed record Happened(DateTimeOffset OccurredOn) : IDomainEvent;
+
+    private sealed class CallerReadingConsumer(ICurrentUser currentUser) : IDomainEventConsumer<Happened>
+    {
+        public Task ConsumeAsync(Happened domainEvent, CancellationToken cancellationToken = default) =>
+            Task.FromResult(currentUser.UserId);
+    }
+
+    private sealed class LocatingConsumer(IServiceProvider services) : IDomainEventConsumer<Happened>
+    {
+        public Task ConsumeAsync(Happened domainEvent, CancellationToken cancellationToken = default) =>
+            Task.FromResult(services.GetService(typeof(ICurrentUser)));
+    }
+
+    //#if (localAuth)
+    private sealed class SessionReadingConsumer(ICurrentSession currentSession) : IDomainEventConsumer<Happened>
+    {
+        public Task ConsumeAsync(Happened domainEvent, CancellationToken cancellationToken = default) =>
+            Task.FromResult(currentSession.SessionId);
+    }
+
+    //#endif
+    private sealed class ScopeOpeningConsumer(IServiceScopeFactory scopes) : IDomainEventConsumer<Happened>
+    {
+        public Task ConsumeAsync(Happened domainEvent, CancellationToken cancellationToken = default)
+        {
+            using var scope = scopes.CreateScope();
+
+            return Task.FromResult(scope.ServiceProvider.GetService(typeof(ICurrentUser)));
+        }
+    }
+
+    private sealed class SendingConsumer(ISender sender) : IDomainEventConsumer<Happened>
+    {
+        public Task ConsumeAsync(Happened domainEvent, CancellationToken cancellationToken = default) =>
+            Task.FromResult(sender);
+    }
+
+    private sealed class MediatingConsumer(IMediator mediator) : IDomainEventConsumer<Happened>
+    {
+        public Task ConsumeAsync(Happened domainEvent, CancellationToken cancellationToken = default) =>
+            Task.FromResult(mediator);
+    }
+
+    private sealed class EventReadingConsumer : IDomainEventConsumer<Happened>
+    {
+        public Task ConsumeAsync(Happened domainEvent, CancellationToken cancellationToken = default) =>
+            Task.FromResult(domainEvent.OccurredOn);
+    }
 }

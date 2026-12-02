@@ -53,14 +53,19 @@ publishes them. Publishing is awaited, so the business context refuses the synch
 A fact no aggregate carries, such as an operation's own outcome, is published through
 `IDomainEventPublisher` by the use case that made it true, after its own commit.
 
-Consumers run in process, after the commit and outside its transaction, so a consumer that saves on
-the same context commits a transaction of its own. A consumer implements
-`IDomainEventConsumer<TEvent>` and is registered with `AddDomainEventConsumer`; one that throws is
-logged and skipped, so delivery is at most once. Every consumer therefore re-derives its
-precondition when it runs and is idempotent by shape, and a sweep, not a retry, is the guarantee
-behind a fact that must not be lost. `DomainEventTests` fails when an event is neither consumed nor
-listed with the reason it is not. [Reaching another feature](../guides/reaching-another-feature.md#a-domain-event)
-shows how to raise one, consume it and test both.
+Consumers run in process, after the commit and outside its transaction, each in a scope of its own
+with its own context, so a consumer that saves commits a transaction of its own and one that fails
+leaves nothing staged for the next. A consumer implements `IDomainEventConsumer<TEvent>` and is
+registered with `AddDomainEventConsumer`; one that throws is logged and skipped, so delivery is at
+most once. Every consumer therefore re-derives its precondition when it runs and is idempotent by
+shape, and a sweep, not a retry, is the guarantee behind a fact that must not be lost. It reads whom
+it acts for from the event, never from `ICurrentUser`, since a job has no caller and a request's
+caller is whoever raised the event. `DomainEventTests` fails when an event is neither consumed nor
+listed with the reason it is not, and when a consumer's constructor takes the caller, `ICurrentUser` or
+the current session where there is one, or what reaches it: `IServiceProvider`,
+`IServiceScopeFactory`, or the mediator's `ISender` or `IMediator`, whose use case reads it.
+[Reaching another feature](../guides/reaching-another-feature.md#a-domain-event) shows how to raise
+one, consume it and test both.
 
 ## Result for expected failures, exceptions for bugs
 

@@ -93,7 +93,17 @@ public sealed class SweepDeletedAccountDataTests
         _policy.ApplyAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>()).Returns(true);
 
     private SweepDeletedAccountDataCommandHandler UseCase() =>
-        new([_policy], _lease, NullLogger<SweepDeletedAccountDataCommandHandler>.Instance);
+        new([_policy], new RegisteredInOrder(_policy), _lease, NullLogger<SweepDeletedAccountDataCommandHandler>.Instance);
+
+    private sealed class RegisteredInOrder(params object[] registrations) : IIsolatedRegistrationRunner
+    {
+        public Task<TResult> RunAsync<TService, TResult>(
+            int position,
+            Func<TService, CancellationToken, Task<TResult>> work,
+            CancellationToken cancellationToken = default)
+            where TService : notnull =>
+            work((TService)registrations[position], cancellationToken);
+    }
 
     private sealed class StubLeaderLease : ILeaderLease
     {

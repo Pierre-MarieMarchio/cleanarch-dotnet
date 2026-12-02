@@ -19,9 +19,16 @@ and consumes in memory. Without one, a crash between the commit and the consumer
 ## Decision
 
 Events are collected before the save and published in process after the commit, at most once, with
-no outbox and no retry. A consumer that throws is logged and skipped; its siblings still run. A fact
-no aggregate carries is published by the use case or service that made it true, after its write
-commits, never before.
+no outbox and no retry. Each consumer runs in a dependency injection scope of its own, disposed after
+it, so a consumer that throws, even halfway through a save, leaves nothing staged for the next one:
+it is logged and skipped, and its siblings still run on contexts of their own. A fact no aggregate
+carries is published by the use case or service that made it true, after its write commits, never
+before.
+
+The host decides what kind of scope a consumer gets, through `IChildScopeFactory`, and the consumer
+runs as the caller of the scope that raised the event: one raised in a request reads that request,
+and one raised in a job runs with no caller, as the job does. A host whose caller does not flow with
+the call carries it over to the consumer's scope.
 
 Under an explicit transaction, the commit that counts is that transaction's: the events of a save
 inside it are held until it commits, and dropped if it rolls back or fails. Publishing awaits every
@@ -36,6 +43,8 @@ What makes this safe is the shape every consumer must have:
   ([background jobs](../features/background-jobs.md#leases)) that re-derives the same effect, so the
   event only makes it prompt.
 - **Every event is consumed or listed** as unconsumed with its reason.
+- **It reads whom it acts for from the event**, never from `ICurrentUser`: from a job no one is
+  calling, and from a request the caller is whoever raised the event.
 
 ## Consequences
 
@@ -43,7 +52,14 @@ What makes this safe is the shape every consumer must have:
   de-duplication store to operate.
 - A consumer added without that shape turns the missing outbox from a cost into a bug. Reviewing a
   new consumer means finding its precondition and its sweep.
-- `DomainEventTests` relates the events raised to the consumers registered, in both directions.
+- `DomainEventTests` relates the events raised to the consumers registered, in both directions,
+  and refuses a consumer whose constructor takes the caller, `ICurrentUser` or the current session
+  where there is one, or what reaches it: `IServiceProvider` or `IServiceScopeFactory`, which would
+  resolve it, or the mediator's `ISender` or `IMediator`, whose use case would read it.
+- `DomainEventDispatcherTests` holds the isolation: a consumer whose save fails leaves the next one
+  nothing to commit.
+- A consumer does not see what another consumer of the same event staged: each one loads and saves
+  what it needs.
 <!--#if (anyFeature)-->
 - Account deletion follows this shape: a consumer per feature and a leased sweep
   ([deleting an account](../features/accounts.md#deleting-an-account)).
