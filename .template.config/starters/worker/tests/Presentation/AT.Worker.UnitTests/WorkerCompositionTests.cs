@@ -1,7 +1,15 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+//#if (localAuth)
+using Microsoft.Extensions.Options;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
+//#endif
 using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Application.Core.Common.Ports;
+//#if (localAuth)
+using AppTemplate.Infrastructure.Auth;
+using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
+//#endif
 using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 using AppTemplate.Presentation.Core.Common.Jobs;
 using AppTemplate.Worker.Common.Security;
@@ -36,6 +44,30 @@ public sealed class WorkerCompositionTests
         }
     }
 
+    //#if (localAuth)
+    [Fact]
+    public async Task TheWorker_StartsWithoutASigningKey_AndRefusesToIssueASession()
+    {
+        using var worker = WorkerHost.Build(new Dictionary<string, string?>
+        {
+            ["Jwt:Key"] = string.Empty,
+            ["Jwt:Issuer"] = string.Empty,
+            ["Jwt:Audience"] = string.Empty,
+        });
+
+        worker.Services.GetServices<IValidateOptions<JwtOptions>>().ShouldBeEmpty(
+            "The worker runs the jobs and issues no session: the key that signs one would let whoever " +
+            "compromises it forge tokens for the API.");
+        Should.NotThrow(worker.Services.GetRequiredService<IStartupValidator>().Validate);
+
+        await using var scope = worker.Services.GetRequiredService<IServiceScopeFactory>().CreateBackgroundScope();
+        var refusal = await Should.ThrowAsync<NotSupportedException>(() => scope.ServiceProvider
+            .GetRequiredService<IAccessTokenIssuer>()
+            .IssueAsync(Guid.NewGuid(), Guid.NewGuid(), TestContext.Current.CancellationToken));
+        refusal.Message.ShouldContain(nameof(AuthModule.AddSessionTokens));
+    }
+
+    //#endif
     [Fact]
     public async Task ABackgroundScope_HasNoCaller_AndRecordsNobody()
     {

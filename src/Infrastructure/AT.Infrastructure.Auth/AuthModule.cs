@@ -13,6 +13,7 @@ using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalLogins;
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventQueries;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.Sessions;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
@@ -61,14 +62,14 @@ public static class AuthModule
 {
     internal const string DataProtectionApplicationName = "AppTemplate";
 
-    public static IServiceCollection AddAuthModule(
+    public static IServiceCollection AddAccountsCore(
         this IServiceCollection services,
         IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        if (AlreadyComposed(services))
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(IAccountsService)))
         {
             return services;
         }
@@ -114,18 +115,38 @@ public static class AuthModule
         services.TryAddScoped<ISecurityEventOriginProvider, UnknownSecurityEventOriginProvider>();
 
         services.AddScoped<IAppUserDirectory, AppUserDirectory>();
-        services.AddScoped<AccessTokenIssuer>();
+        services.TryAddScoped<IAccessTokenIssuer, NoSessionAccessTokenIssuer>();
 
         AddExternalIdentityKeys(services);
         AddIdentityCore(services);
-        AddJwtBearerAuthentication(services);
         AddDataProtection(services, configuration);
 
         return services;
     }
 
-    private static bool AlreadyComposed(IServiceCollection services) =>
-        services.Any(descriptor => descriptor.ServiceType == typeof(IAccountsService));
+    public static IServiceCollection AddSessionTokens(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        if (services.Any(descriptor => descriptor.ImplementationType == typeof(AccessTokenIssuer)))
+        {
+            return services;
+        }
+
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
+
+        services.Replace(ServiceDescriptor.Scoped<IAccessTokenIssuer, AccessTokenIssuer>());
+
+        AddJwtBearerAuthentication(services);
+
+        return services;
+    }
 
     private static void AddSeedingOptions(IServiceCollection services, IConfiguration configuration)
     {
@@ -155,11 +176,6 @@ public static class AuthModule
 
     private static void AddValidatedOptions(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<JwtOptions>()
-            .Bind(configuration.GetSection(JwtOptions.SectionName))
-            .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
-
         services.AddOptions<IdentityPolicyOptions>()
             .Bind(configuration.GetSection(IdentityPolicyOptions.SectionName))
             .ValidateOnStart();
@@ -220,6 +236,7 @@ public static class AuthModule
 
     private static void AddIdentityCore(IServiceCollection services)
     {
+        services.AddAuthentication();
         services.AddIdentityCore<AppUser>()
             .AddRoles<AppRole>()
             .AddSignInManager()

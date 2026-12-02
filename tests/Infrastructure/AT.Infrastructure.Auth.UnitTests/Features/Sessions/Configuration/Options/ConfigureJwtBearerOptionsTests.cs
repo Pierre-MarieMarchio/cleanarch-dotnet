@@ -104,7 +104,9 @@ public sealed class ConfigureJwtBearerOptionsTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(environment);
-        services.AddAuthModule(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        services.AddAccountsCore(configuration);
+        services.AddSessionTokens(configuration);
 
         using var provider = services.BuildServiceProvider(validateScopes: true);
         var bearer = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()

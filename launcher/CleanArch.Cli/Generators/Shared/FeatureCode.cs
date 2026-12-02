@@ -114,7 +114,7 @@ internal static class FeatureCode
     internal static string HostComposition(string root, string host, string adapter)
     {
         string folder = Full(root, $"{Presentation}/{host}");
-        string module = adapter == "Auth" ? "AddAuthModule(" : "AddExternalIdentityPersistence(";
+        string module = adapter == "Auth" ? "AddAccountsCore(" : "AddExternalIdentityPersistence(";
 
         string? found = Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
             .Where(file => !file.Contains($"{System.IO.Path.DirectorySeparatorChar}obj{System.IO.Path.DirectorySeparatorChar}", StringComparison.Ordinal))

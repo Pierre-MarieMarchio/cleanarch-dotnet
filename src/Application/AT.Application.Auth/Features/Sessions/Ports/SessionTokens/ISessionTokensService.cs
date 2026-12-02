@@ -2,11 +2,6 @@
 
 public interface ISessionTokensService
 {
-    Task<IssuedAccessToken> IssueAccessTokenAsync(
-        Guid userId,
-        Guid sessionId,
-        CancellationToken cancellationToken = default);
-
     Task<IssuedRefreshToken> IssueRefreshTokenAsync(
         Guid userId,
         SessionClient client,

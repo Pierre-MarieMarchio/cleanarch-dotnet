@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.RefreshAccessToken;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
@@ -18,6 +19,7 @@ public sealed class RefreshAccessTokenTests
 
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly ISessionTokensService _sessionTokens = Substitute.For<ISessionTokensService>();
+    private readonly IAccessTokenIssuer _accessTokens = Substitute.For<IAccessTokenIssuer>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
 
     private static readonly SessionClient _client = new("test-agent/1.0");
@@ -29,6 +31,7 @@ public sealed class RefreshAccessTokenTests
             new RefreshAccessTokenCommandHandler(
                 _accounts,
                 _sessionTokens,
+                _accessTokens,
                 _securityEventLog,
                 new StubCurrentSession(null, _client)).Handle,
             new RefreshAccessTokenCommandValidator());
@@ -47,6 +50,7 @@ public sealed class RefreshAccessTokenTests
         result.Error.Code.ShouldBe("request.validationFailed");
         result.Error.Details!["refreshToken"].ShouldContain("Refresh token is required.");
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
+        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -62,7 +66,7 @@ public sealed class RefreshAccessTokenTests
             "auth.refreshToken.invalid",
             "The refresh token is invalid or has expired."));
 
-        await _sessionTokens.DidNotReceiveWithAnyArgs().IssueAccessTokenAsync(default, default, Arg.Any<CancellationToken>());
+        await _accessTokens.DidNotReceiveWithAnyArgs().IssueAsync(default, default, Arg.Any<CancellationToken>());
         _accounts.ReceivedCalls().ShouldBeEmpty("a rejected token names no account to ask about.");
     }
 
@@ -78,7 +82,7 @@ public sealed class RefreshAccessTokenTests
         result.Error!.Code.ShouldBe("auth.refreshToken.invalid");
 
         await _sessionTokens.Received(1).RevokeAllRefreshTokensAsync(userId, cancellationToken: Arg.Any<CancellationToken>());
-        await _sessionTokens.DidNotReceiveWithAnyArgs().IssueAccessTokenAsync(default, default, Arg.Any<CancellationToken>());
+        await _accessTokens.DidNotReceiveWithAnyArgs().IssueAsync(default, default, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -132,7 +136,7 @@ public sealed class RefreshAccessTokenTests
         {
             _sessionTokens.RotateRefreshTokenAsync("presented", Arg.Any<SessionClient>(), Arg.Any<CancellationToken>());
             _accounts.CanSignInAsync(userId, Arg.Any<CancellationToken>());
-            _sessionTokens.IssueAccessTokenAsync(userId, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            _accessTokens.IssueAsync(userId, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         });
     }
 
@@ -145,7 +149,7 @@ public sealed class RefreshAccessTokenTests
                 userId,
                 new IssuedRefreshToken("successor", _refreshTokenExpiry, Guid.CreateVersion7())));
 
-        _sessionTokens.IssueAccessTokenAsync(userId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _accessTokens.IssueAsync(userId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new IssuedAccessToken("access-token", _accessTokenExpiry));
 
         return userId;

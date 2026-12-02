@@ -2,6 +2,7 @@
 using AppTemplate.Application.Auth.Features.Passkeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
@@ -16,6 +17,7 @@ public sealed class CompletePasskeySignInCommandHandler(
     IPasskeyService passkeys,
     IAccountsService accounts,
     ISessionTokensService sessionTokens,
+    IAccessTokenIssuer accessTokens,
     ISecurityEventLog securityEventLog,
     ICurrentSession currentSession) : ICommandHandler<CompletePasskeySignInCommand, Result<LoginOutcome>>
 {
@@ -50,7 +52,7 @@ public sealed class CompletePasskeySignInCommandHandler(
             account.UserId,
             currentSession.Client,
             cancellationToken);
-        var accessToken = await sessionTokens.IssueAccessTokenAsync(
+        var accessToken = await accessTokens.IssueAsync(
             account.UserId,
             refreshToken.SessionId,
             cancellationToken);

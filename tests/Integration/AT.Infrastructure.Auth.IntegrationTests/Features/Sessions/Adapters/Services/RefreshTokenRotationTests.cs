@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
@@ -271,11 +272,6 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
         IAppUserDirectory directory,
         ISecurityEventLog? log = null) =>
         new(
-            new AccessTokenIssuer(
-                directory,
-                scoped.GetRequiredService<IRefreshTokenFamilyTable>(),
-                new OptionsWrapper<JwtOptions>(new JwtOptions()),
-                scoped.GetRequiredService<TimeProvider>()),
             scoped.GetRequiredService<IRefreshTokenTable>(),
             scoped.GetRequiredService<IRefreshTokenFamilyTable>(),
             directory,

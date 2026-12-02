@@ -15,7 +15,6 @@ using Microsoft.Extensions.Options;
 namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 
 internal sealed class SessionTokensService(
-    AccessTokenIssuer accessTokenIssuer,
     IRefreshTokenTable table,
     IRefreshTokenFamilyTable families,
     IAppUserDirectory directory,
@@ -30,12 +29,6 @@ internal sealed class SessionTokensService(
 
     internal static string ComputeHash(string token) =>
         Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
-
-    public Task<IssuedAccessToken> IssueAccessTokenAsync(
-        Guid userId,
-        Guid sessionId,
-        CancellationToken cancellationToken = default) =>
-        accessTokenIssuer.IssueAsync(userId, sessionId, cancellationToken);
 
     public async Task<IssuedRefreshToken> IssueRefreshTokenAsync(
         Guid userId,

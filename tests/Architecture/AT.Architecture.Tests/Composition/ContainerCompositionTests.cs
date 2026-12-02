@@ -4,6 +4,9 @@ using AppTemplate.Application.Core.Common.Ports;
 //#endif
 using AppTemplate.Application.Core.Common.UseCases;
 using AppTemplate.Architecture.Tests.Fixtures;
+//#if (localAuth)
+using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
+//#endif
 using Mediator;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -231,6 +234,20 @@ public sealed class ContainerCompositionTests
             HostComposition.ComposeBackgroundOnly);
     }
     //#if (localAuth)
+
+    [Fact]
+    public void TheBackgroundOnlyContainer_StartsWithoutAJwtSection()
+    {
+        var services = HostComposition.ComposeBackgroundOnly(HostComposition.ConfigurationWithout(JwtOptions.SectionName));
+
+        services.Where(descriptor => descriptor.ServiceType.GenericTypeArguments.Contains(typeof(JwtOptions))).ShouldBeEmpty(
+            "A process that only runs the jobs issues no session: the key that signs one would let whoever " +
+            "compromises it forge tokens for the API.");
+
+        using var provider = services.BuildServiceProvider(HostComposition.StrictValidation);
+
+        Should.NotThrow(provider.GetRequiredService<IStartupValidator>().Validate);
+    }
 
     [Fact]
     public void TheBackgroundOnlyContainer_BuildsWithoutAuthentication()

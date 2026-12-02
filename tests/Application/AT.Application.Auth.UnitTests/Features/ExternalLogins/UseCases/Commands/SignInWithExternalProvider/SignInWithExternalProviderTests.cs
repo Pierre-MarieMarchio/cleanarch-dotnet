@@ -3,6 +3,7 @@ using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalIdentit
 using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalLogins;
 using AppTemplate.Application.Auth.Features.ExternalLogins.UseCases.Commands.SignInWithExternalProvider;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
@@ -32,6 +33,7 @@ public sealed class SignInWithExternalProviderTests
     private readonly IExternalLoginsService _externalLogins = Substitute.For<IExternalLoginsService>();
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly ISessionTokensService _sessionTokens = Substitute.For<ISessionTokensService>();
+    private readonly IAccessTokenIssuer _accessTokens = Substitute.For<IAccessTokenIssuer>();
     private readonly ITwoFactorService _twoFactor = Substitute.For<ITwoFactorService>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
     private readonly ValidatedHandler<SignInWithExternalProviderCommand, Result<SignInWithExternalProviderOutcome>> _useCase;
@@ -44,12 +46,13 @@ public sealed class SignInWithExternalProviderTests
                 _externalLogins,
                 _accounts,
                 _sessionTokens,
+                _accessTokens,
                 _twoFactor,
                 _securityEventLog,
                 new StubCurrentSession(null, _client)).Handle,
             new SignInWithExternalProviderCommandValidator());
 
-        _sessionTokens.IssueAccessTokenAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _accessTokens.IssueAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new IssuedAccessToken("access-token", _accessTokenExpiry));
 
         _sessionTokens.IssueRefreshTokenAsync(Arg.Any<Guid>(), Arg.Any<SessionClient>(), Arg.Any<CancellationToken>())
@@ -86,6 +89,7 @@ public sealed class SignInWithExternalProviderTests
         result.Error.ShouldBe(_refusal);
         _externalLogins.ReceivedCalls().ShouldBeEmpty();
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
+        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -170,6 +174,7 @@ public sealed class SignInWithExternalProviderTests
         await _externalLogins.DidNotReceive()
             .ProvisionAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
+        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -221,6 +226,7 @@ public sealed class SignInWithExternalProviderTests
         result.IsFailure.ShouldBeTrue();
         result.Error.ShouldBe(_refusal);
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
+        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -262,6 +268,7 @@ public sealed class SignInWithExternalProviderTests
         result.IsFailure.ShouldBeTrue();
         result.Error.ShouldBe(_refusal);
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
+        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -282,6 +289,7 @@ public sealed class SignInWithExternalProviderTests
         await _externalLogins.DidNotReceive()
             .ProvisionAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
+        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -343,6 +351,7 @@ public sealed class SignInWithExternalProviderTests
         result.IsFailure.ShouldBeTrue();
         result.Error.ShouldBe(_refusal);
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
+        _accessTokens.ReceivedCalls().ShouldBeEmpty();
         await _securityEventLog.Received(1).RecordAsync(
             SecurityEvent.AuthenticationFailed(account.UserId, CredentialCheckStatus.LockedOut));
     }
@@ -365,6 +374,8 @@ public sealed class SignInWithExternalProviderTests
             .ChallengeToken.ShouldBe("a-challenge-token");
 
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
+
+        _accessTokens.ReceivedCalls().ShouldBeEmpty();
         await _securityEventLog.DidNotReceive().RecordAsync(SecurityEvent.LoginSucceeded(account.UserId));
     }
 
@@ -380,7 +391,7 @@ public sealed class SignInWithExternalProviderTests
         await _useCase.Handle(AValidRequest(), TestToken);
 
         await _sessionTokens.Received(1).IssueRefreshTokenAsync(account.UserId, _client, Arg.Any<CancellationToken>());
-        await _sessionTokens.Received(1).IssueAccessTokenAsync(
+        await _accessTokens.Received(1).IssueAsync(
             account.UserId,
             _refreshToken.SessionId,
             Arg.Any<CancellationToken>());

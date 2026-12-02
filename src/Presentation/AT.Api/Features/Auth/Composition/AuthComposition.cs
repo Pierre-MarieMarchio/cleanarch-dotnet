@@ -29,7 +29,8 @@ internal static class AuthComposition
 
         services.AddScoped<ISecurityEventOriginProvider, HttpContextSecurityEventOriginProvider>();
 
-        services.AddAuthModule(configuration);
+        services.AddAccountsCore(configuration);
+        services.AddSessionTokens(configuration);
         services.AddBackgroundEmailSender();
         services.AddApiCurrentSession();
         //#if (!jobsWorker)

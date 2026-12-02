@@ -1,8 +1,18 @@
 ﻿using System.Reflection;
+//#if (localAuth)
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
+//#endif
 using AppTemplate.Application.Core.Common.Ports;
+//#if (localAuth)
+using AppTemplate.Infrastructure.Auth;
+using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
+//#endif
 using AppTemplate.PresentationAppMcp.UnitTests.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+//#if (localAuth)
+using Microsoft.Extensions.Options;
+//#endif
 using ModelContextProtocol.Server;
 using Shouldly;
 using Xunit;
@@ -21,6 +31,28 @@ public sealed class HostCompositionTests
             "Outside a request there is no caller, and a use case refuses to guess one.");
     }
 
+    //#if (localAuth)
+    [Fact]
+    public async Task TheHost_StartsWithoutASigningKey_AndRefusesToIssueASession()
+    {
+        await using var host = new McpHost(overrides: new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["Jwt:Key"] = string.Empty,
+            ["Jwt:Issuer"] = string.Empty,
+            ["Jwt:Audience"] = string.Empty,
+        });
+        await using var request = host.Services.CreateAsyncScope();
+
+        host.Services.GetServices<IValidateOptions<JwtOptions>>().ShouldBeEmpty(
+            "The server checks access keys and issues no session: the key that signs one would let whoever " +
+            "compromises it forge tokens for the API.");
+        var refusal = await Should.ThrowAsync<NotSupportedException>(() => request.ServiceProvider
+            .GetRequiredService<IAccessTokenIssuer>()
+            .IssueAsync(Guid.NewGuid(), Guid.NewGuid(), TestContext.Current.CancellationToken));
+        refusal.Message.ShouldContain(nameof(AuthModule.AddSessionTokens));
+    }
+
+    //#endif
     [Fact]
     public async Task EveryUseCaseTheHostComposes_ResolvesInARequestScope()
     {

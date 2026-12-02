@@ -2,6 +2,7 @@
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Model.Errors;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Redaction;
@@ -21,6 +22,7 @@ public sealed record RefreshAccessTokenCommand(string RefreshToken) : ICommand<R
 public sealed class RefreshAccessTokenCommandHandler(
     IAccountsService accounts,
     ISessionTokensService sessionTokens,
+    IAccessTokenIssuer accessTokens,
     ISecurityEventLog securityEventLog,
     ICurrentSession currentSession) : ICommandHandler<RefreshAccessTokenCommand, Result<RefreshAccessTokenOutcome>>
 {
@@ -48,7 +50,7 @@ public sealed class RefreshAccessTokenCommandHandler(
             return Result.Failure<RefreshAccessTokenOutcome>(SessionsErrors.InvalidRefreshToken);
         }
 
-        var accessToken = await sessionTokens.IssueAccessTokenAsync(userId, refreshToken.SessionId, cancellationToken);
+        var accessToken = await accessTokens.IssueAsync(userId, refreshToken.SessionId, cancellationToken);
 
         return Result.Success(new RefreshAccessTokenOutcome(
             accessToken.Value,

@@ -40,7 +40,8 @@ internal static class CookieSessionComposition
         services.AddScoped<ISecurityEventOriginProvider, HttpContextSecurityEventOriginProvider>();
         services.AddScoped<ICurrentSession, CurrentSession>();
 
-        services.AddAuthModule(configuration);
+        services.AddAccountsCore(configuration);
+        services.AddSessionTokens(configuration);
         services.AddBackgroundEmailSender();
         //#if (anyFeature)
 

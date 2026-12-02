@@ -112,6 +112,13 @@ internal static class HostComposition
             .Build();
     }
 
+    //#if (localAuth)
+    internal static IConfiguration ConfigurationWithout(string section) =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(ValidSettings.Where(setting => !setting.Key.StartsWith($"{section}:", StringComparison.Ordinal)))
+            .Build();
+
+    //#endif
     internal static ServiceCollection ComposeApi(IConfiguration configuration)
     {
         var services = new ServiceCollection();
@@ -140,7 +147,8 @@ internal static class HostComposition
         services.AddCacheStore();
         services.AddPersistenceModule(configuration);
         //#if (localAuth)
-        services.AddAuthModule(configuration);
+        services.AddAccountsCore(configuration);
+        services.AddSessionTokens(configuration);
         services.AddBackgroundEmailSender();
         //#endif
         services.AddEmailModule(configuration);
@@ -181,7 +189,7 @@ internal static class HostComposition
         services.AddCacheStore();
         services.AddPersistenceModule(configuration);
         //#if (localAuth)
-        services.AddAuthModule(configuration);
+        services.AddAccountsCore(configuration);
         services.AddBackgroundEmailSender();
         //#endif
         services.AddEmailModule(configuration);
@@ -290,7 +298,8 @@ internal static class HostComposition
         services.AddCacheStore();
         /*#if (localAuth)*/
         services.AddPersistenceModule(configuration);
-        services.AddAuthModule(configuration);
+        services.AddAccountsCore(configuration);
+        services.AddSessionTokens(configuration);
         services.AddBackgroundEmailSender();
         /*#else
         services.AddEmailModule(configuration);

@@ -11,7 +11,7 @@ namespace AppTemplate.Infrastructure.Auth.UnitTests;
 public sealed class AuthModuleSignInTests
 {
     [Fact]
-    public void AddAuthModule_RequiresAConfirmedEmailToSignIn_SoConfirmingOneHasNoSessionToRevoke()
+    public void AddAccountsCore_RequiresAConfirmedEmailToSignIn_SoConfirmingOneHasNoSessionToRevoke()
     {
         using var provider = BuildProvider();
 
@@ -21,7 +21,7 @@ public sealed class AuthModuleSignInTests
     }
 
     [Fact]
-    public void AddAuthModule_RefusesToTurnOffTheConfirmedEmailRequirement()
+    public void AddAccountsCore_RefusesToTurnOffTheConfirmedEmailRequirement()
     {
         using var provider = BuildProvider(("Identity:RequireConfirmedEmail", "false"));
 
@@ -46,7 +46,7 @@ public sealed class AuthModuleSignInTests
         services.AddLogging();
 
         return services
-            .AddAuthModule(new ConfigurationBuilder().AddInMemoryCollection(values).Build())
+            .AddAccountsCore(new ConfigurationBuilder().AddInMemoryCollection(values).Build())
             .BuildServiceProvider(validateScopes: true);
     }
 }

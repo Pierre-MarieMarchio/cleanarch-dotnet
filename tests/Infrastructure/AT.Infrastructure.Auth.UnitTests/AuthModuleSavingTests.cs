@@ -17,7 +17,7 @@ namespace AppTemplate.Infrastructure.Auth.UnitTests;
 public sealed class AuthModuleSavingTests
 {
     [Fact]
-    public void AddAuthModule_AttachesNoSaveChangesInterceptorToItsContext()
+    public void AddAccountsCore_AttachesNoSaveChangesInterceptorToItsContext()
     {
         using var provider = Compose();
         using var scope = provider.CreateScope();
@@ -33,7 +33,7 @@ public sealed class AuthModuleSavingTests
     }
 
     [Fact]
-    public void AddAuthModule_ResolvesItsUnitOfWork_WithoutAnAuditActor()
+    public void AddAccountsCore_ResolvesItsUnitOfWork_WithoutAnAuditActor()
     {
         using var provider = Compose();
         using var scope = provider.CreateScope();
@@ -54,7 +54,7 @@ public sealed class AuthModuleSavingTests
         services.AddLogging();
 
         return services
-            .AddAuthModule(configuration)
+            .AddAccountsCore(configuration)
             .BuildServiceProvider(validateScopes: true);
     }
 }
