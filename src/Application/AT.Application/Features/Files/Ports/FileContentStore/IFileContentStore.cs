@@ -12,6 +12,8 @@ public interface IFileContentStore
 
     Task<Stream?> OpenReadAsync(string objectKey, CancellationToken cancellationToken = default);
 
+    Task<byte[]?> ReadHeadAsync(string objectKey, int length, CancellationToken cancellationToken = default);
+
     Task<StoredObjectDescription?> DescribeAsync(string objectKey, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(string objectKey, CancellationToken cancellationToken = default);

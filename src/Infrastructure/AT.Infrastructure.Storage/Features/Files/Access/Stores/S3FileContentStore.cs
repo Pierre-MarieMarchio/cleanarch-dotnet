@@ -83,6 +83,36 @@ internal sealed class S3FileContentStore(IAmazonS3 client, IOptions<FilesStorage
         }
     }
 
+    public async Task<byte[]?> ReadHeadAsync(string objectKey, int length, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(objectKey);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
+
+        using var budget = BucketBudget.Start(cancellationToken);
+
+        try
+        {
+            using var response = await client.GetObjectAsync(
+                new GetObjectRequest
+                {
+                    BucketName = options.Value.BucketName,
+                    Key = objectKey,
+                    ByteRange = new ByteRange(0, length - 1),
+                },
+                budget.Token);
+
+            byte[] head = new byte[length];
+            int read = await response.ResponseStream.ReadAtLeastAsync(
+                head, length, throwOnEndOfStream: false, budget.Token);
+
+            return head[..read];
+        }
+        catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
     public async Task<StoredObjectDescription?> DescribeAsync(
         string objectKey,
         CancellationToken cancellationToken = default)
