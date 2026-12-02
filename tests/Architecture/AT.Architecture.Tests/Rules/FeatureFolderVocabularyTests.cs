@@ -62,11 +62,6 @@ public sealed class FeatureFolderVocabularyTests
         //#endif
         //#if (localAuth)
         ["ExternalAccountLinkDecision.cs"] = "the decision the external-account policy returns",
-        //#endif
-        //#if (files)
-        ["MediaTypeSignatures.cs"] = "the magic-byte table StoredFileContentPolicy reads",
-        //#endif
-        //#if (localAuth)
         ["AppUser.cs"] = "ASP.NET Core Identity's own user row",
         ["AppRole.cs"] = "ASP.NET Core Identity's own role row",
         ["RefreshToken.cs"] = "the row IRefreshTokenTable reads and writes",

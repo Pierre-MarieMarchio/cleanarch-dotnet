@@ -103,7 +103,7 @@ public sealed class StoredFileContentPolicyTests
 
         var inspected = padded.AsMemory(0, StoredFileContentPolicy.MaxHeadBytes);
 
-        MediaTypeSignatures.IsScriptContainer(inspected.Span).ShouldBeFalse(
+        StoredFileContentPolicy.MediaTypeSignatures.IsScriptContainer(inspected.Span).ShouldBeFalse(
             "the premise of this test: within the prefix an adapter actually reads there is no " +
             "markup marker left to find. If this ever becomes true the test below stops proving " +
             "anything and should be rewritten rather than deleted.");
