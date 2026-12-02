@@ -124,6 +124,28 @@ public sealed class SignedGrantTests(ObjectStoreFixture fixture)
     }
 
     [Fact]
+    public async Task ADepositOfOtherBytesOfTheDeclaredLength_IsRefusedAndLeavesNothing()
+    {
+        string objectKey = ObjectStoreFixture.KeyUnder(ObjectStoreFixture.UniquePrefix("wrong-bytes"));
+
+        var grant = await fixture.Transfer.CreateUploadGrantAsync(
+            objectKey,
+            _mediaType,
+            _payload.Length,
+            _checksum,
+            TimeSpan.FromMinutes(10),
+            TestToken);
+
+        using var deposit = await fixture.DepositAsync(grant, [.. Enumerable.Reverse(_payload)], TestToken);
+
+        deposit.IsSuccessStatusCode.ShouldBeFalse(
+            "a store is S3-compatible for this module only if it checks the signed " +
+            "x-amz-checksum-sha256 against the bytes; one that records the header unchecked would " +
+            "report the declared digest at confirmation and pass bytes nobody declared.");
+        (await fixture.Content.DescribeAsync(objectKey, TestToken)).ShouldBeNull();
+    }
+
+    [Fact]
     public async Task ADepositThatOmitsARequiredHeader_IsRefused()
     {
         string objectKey = ObjectStoreFixture.KeyUnder(ObjectStoreFixture.UniquePrefix("missing-header"));

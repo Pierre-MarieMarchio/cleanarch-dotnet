@@ -85,8 +85,14 @@ the same request answers `200` with the bytes as an attachment. Content without 
 
 | `Files:Storage:Provider` | Direct uploads | Download | For |
 |---|---|---|---|
-| `S3` (default) | signed grants | `302` to a signed URL | AWS S3, SeaweedFS, MinIO, R2 |
+| `S3` (default) | signed grants | `302` to a signed URL | AWS S3, SeaweedFS, another store that meets the condition below |
 | `FileSystem` | refused (`409` `storedFile.directUploadUnavailable`) | `200`, streamed by the API | one host, a mounted disk |
+
+An S3-compatible store serves this module only if it checks the `x-amz-checksum-sha256` a presigned
+PUT carries against the bytes, and returns that checksum on a HEAD that asks for it; otherwise
+confirmation cannot read the store's digest and refuses every upload. AWS S3 defines that behaviour,
+and SeaweedFS is tested on it (`SignedGrantTests`, `StoredObjectTests`). Another store, MinIO or R2
+among them, is compatible once those two suites pass against it.
 
 A provider registers itself in one method beside its adapters, `AddS3FileStore` or
 `AddFileSystemFileStore` in `src/Infrastructure/AT.Infrastructure.Storage/Features/Files/Adapters/Providers/`,
