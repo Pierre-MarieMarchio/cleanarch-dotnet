@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Features.Files.Ports.FileDirectTransfer;
-using AppTemplate.Infrastructure.Storage.Common.Options;
+using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Providers;
 using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Transfers;
+using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 using AppTemplate.Infrastructure.Storage.UnitTests.Fixtures;
 using Shouldly;
 using Xunit;
@@ -217,5 +218,5 @@ public sealed class S3FileDirectTransferTests
             TestContext.Current.CancellationToken);
 
     private static S3FileDirectTransfer Transfer(FilesStorageS3Options options) =>
-        new(StorageFixture.Signer(options), StorageFixture.Wrap(options), TimeProvider.System);
+        new(StorageFixture.Signer(options), StorageFixture.Wrap(options), TimeProvider.System, new FileStoreProvider("S3", SignsUrls: true));
 }

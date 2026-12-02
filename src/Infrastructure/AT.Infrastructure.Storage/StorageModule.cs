@@ -1,15 +1,7 @@
-﻿using Amazon.S3;
-using AppTemplate.Application.Features.Files.Configuration.Options;
-using AppTemplate.Application.Features.Files.Ports.FileContentInventory;
+﻿using AppTemplate.Application.Features.Files.Configuration.Options;
 using AppTemplate.Application.Features.Files.Ports.FileContentScanner;
-using AppTemplate.Application.Features.Files.Ports.FileContentStore;
-using AppTemplate.Application.Features.Files.Ports.FileDirectTransfer;
-using AppTemplate.Infrastructure.Storage.Common.Factories;
-using AppTemplate.Infrastructure.Storage.Common.Options;
-using AppTemplate.Infrastructure.Storage.Features.Files.Access.Stores;
-using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Inventories;
+using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Providers;
 using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Scanners;
-using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Transfers;
 using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +12,13 @@ namespace AppTemplate.Infrastructure.Storage;
 
 public static class StorageModule
 {
+    private static readonly Dictionary<string, Func<IServiceCollection, IConfiguration, IServiceCollection>> _fileStores =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            [S3FileStoreProvider.Name] = S3FileStoreProvider.AddS3FileStore,
+            [FileSystemFileStoreProvider.Name] = FileSystemFileStoreProvider.AddFileSystemFileStore,
+        };
+
     public static IServiceCollection AddStorageModule(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -27,22 +26,7 @@ public static class StorageModule
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        services.AddOptions<FilesStorageOptions>()
-            .Bind(configuration.GetSection(FilesStorageOptions.SectionName))
-            .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<FilesStorageOptions>, FilesStorageOptionsValidator>();
-
-        var storage = configuration.GetSection(FilesStorageOptions.SectionName).Get<FilesStorageOptions>()
-            ?? new FilesStorageOptions();
-
-        if (storage.UsesFileSystem)
-        {
-            AddFileSystemStore(services, configuration);
-        }
-        else
-        {
-            AddS3Store(services, configuration);
-        }
+        AddFileStore(services, configuration);
 
         AddScanner(services, configuration);
 
@@ -56,38 +40,19 @@ public static class StorageModule
         return services;
     }
 
-    private static void AddS3Store(IServiceCollection services, IConfiguration configuration)
+    private static void AddFileStore(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<FilesStorageS3Options>()
-            .Bind(configuration.GetSection(FilesStorageS3Options.SectionName))
-            .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<FilesStorageS3Options>, FilesStorageS3OptionsValidator>();
-        services.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IValidateOptions<FilesOptions>, FilesGrantWindowsValidator>());
+        string provider = (configuration.GetSection(FilesStorageOptions.SectionName).Get<FilesStorageOptions>()
+            ?? new FilesStorageOptions()).Provider;
 
-        services.AddSingleton<IAmazonS3>(provider =>
-            BucketClientFactory.Create(provider.GetRequiredService<IOptions<FilesStorageS3Options>>().Value));
+        if (!_fileStores.TryGetValue(provider, out var addFileStore))
+        {
+            throw new InvalidOperationException(
+                $"'{FilesStorageOptions.SectionName}:Provider' is '{provider}', which names no store this " +
+                $"module implements. Use one of {string.Join(", ", _fileStores.Keys.Select(name => $"'{name}'"))}.");
+        }
 
-        services.AddKeyedSingleton<IAmazonS3>(
-            BucketClientFactory.SigningClientKey,
-            (provider, _) =>
-                BucketClientFactory.CreateForSigning(provider.GetRequiredService<IOptions<FilesStorageS3Options>>().Value));
-
-        services.AddScoped<IFileContentStore, S3FileContentStore>();
-        services.AddScoped<IFileContentInventory, S3FileContentInventory>();
-        services.AddScoped<IFileDirectTransfer, S3FileDirectTransfer>();
-    }
-
-    private static void AddFileSystemStore(IServiceCollection services, IConfiguration configuration)
-    {
-        services.AddOptions<FilesStorageFileSystemOptions>()
-            .Bind(configuration.GetSection(FilesStorageFileSystemOptions.SectionName))
-            .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<FilesStorageFileSystemOptions>, FilesStorageFileSystemOptionsValidator>();
-
-        services.AddScoped<IFileContentStore, FileSystemFileContentStore>();
-        services.AddScoped<IFileContentInventory, FileSystemFileContentInventory>();
-        services.AddScoped<IFileDirectTransfer, FileSystemFileDirectTransfer>();
+        addFileStore(services, configuration);
     }
 
     private static void AddScanner(IServiceCollection services, IConfiguration configuration)

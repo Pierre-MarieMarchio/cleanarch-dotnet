@@ -3,11 +3,10 @@ using AppTemplate.Application.Features.Files.Ports.FileContentInventory;
 using AppTemplate.Application.Features.Files.Ports.FileContentScanner;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Application.Features.Files.Ports.FileDirectTransfer;
-using AppTemplate.Infrastructure.Storage.Common.Factories;
-using AppTemplate.Infrastructure.Storage.Common.Options;
 using AppTemplate.Infrastructure.Storage.Features.Files.Access.Stores;
 using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Inventories;
 using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Scanners;
+using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Services;
 using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Transfers;
 using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 using AppTemplate.Infrastructure.Storage.UnitTests.Fixtures;
@@ -78,6 +77,18 @@ public sealed class StorageModuleTests
     }
 
     [Fact]
+    public void AddStorageModule_ReadsTheProviderWhateverItsCase()
+    {
+        var settings = FileSystemSettings();
+        settings["Files:Storage:Provider"] = "filesystem";
+
+        using var provider = Compose(settings);
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<IFileContentStore>().ShouldBeOfType<FileSystemFileContentStore>();
+    }
+
+    [Fact]
     public void AddStorageModule_RefusesAnUnknownProvider()
     {
         var settings = new Dictionary<string, string?>(_configured, StringComparer.Ordinal)
@@ -85,10 +96,10 @@ public sealed class StorageModuleTests
             ["Files:Storage:Provider"] = "Ftp",
         };
 
-        using var provider = Compose(settings);
+        var failure = Should.Throw<InvalidOperationException>(() => Compose(settings));
 
-        Should.Throw<OptionsValidationException>(
-            () => provider.GetRequiredService<IOptions<FilesStorageOptions>>().Value);
+        failure.Message.ShouldContain("Files:Storage:Provider");
+        failure.Message.ShouldContain("'S3', 'FileSystem'");
     }
 
     [Fact]

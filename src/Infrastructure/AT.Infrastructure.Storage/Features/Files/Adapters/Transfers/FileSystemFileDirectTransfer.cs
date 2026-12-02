@@ -1,10 +1,11 @@
 ﻿using AppTemplate.Application.Features.Files.Ports.FileDirectTransfer;
+using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Providers;
 
 namespace AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Transfers;
 
-internal sealed class FileSystemFileDirectTransfer : IFileDirectTransfer
+internal sealed class FileSystemFileDirectTransfer(FileStoreProvider store) : IFileDirectTransfer
 {
-    public bool IsSupported => false;
+    public bool IsSupported => store.SignsUrls;
 
     public Task<IssuedUploadGrant> CreateUploadGrantAsync(
         string objectKey,

@@ -3,12 +3,12 @@ using System.Net.Sockets;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
-using AppTemplate.Infrastructure.Storage.Common.Factories;
+using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Services;
 using AppTemplate.Infrastructure.Storage.UnitTests.Fixtures;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Infrastructure.Storage.UnitTests.Common.Factories;
+namespace AppTemplate.Infrastructure.Storage.UnitTests.Features.Files.Adapters.Services;
 
 public sealed class BucketClientFactoryTests
 {
