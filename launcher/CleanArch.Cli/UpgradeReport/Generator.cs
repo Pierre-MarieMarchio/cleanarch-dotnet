@@ -99,12 +99,14 @@ internal sealed class Generator(Func<string, TemplateEngine> engineIn, string ro
     private static (string, string)[] StateOf(string tree)
     {
         string presentation = Path.Combine(tree, "src", "Presentation");
-        bool Holds(string pattern) => Directory.Exists(presentation) && Directory.EnumerateDirectories(presentation, pattern).Any();
+        bool Holds(string pattern, string inside = "") =>
+            Directory.Exists(presentation) && Directory.EnumerateDirectories(presentation, pattern).Any(folder => Directory.Exists(Path.Combine(folder, inside)));
 
         return
         [
             ("hasClient", Holds("*.Presentation.Client") ? "true" : "false"),
             ("hasApi", Holds("*.Api") ? "true" : "false"),
+            ("hasHttp", Holds("*.Presentation.Core", "Http") ? "true" : "false"),
             ("workspace", File.Exists(Path.Combine(tree, "src", "Web", "package.json")) ? "false" : "true"),
         ];
     }

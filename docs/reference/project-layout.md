@@ -51,6 +51,9 @@ their markup, in the shape `dotnet new wpf` gives them; a file named `<Type>.xam
 The .NET client's root also holds `Generated/`, which `dotnet cleanarch openapi`
 writes and nobody edits ([the .NET client](../architecture/layers-and-projects.md#the-net-client)).
 <!--#endif-->
+<!--#if (webHost)-->
+`Presentation.Core`'s root also holds `Http/`, what only the hosts serving HTTP take from it.
+<!--#endif-->
 
 Each layer's folder under `src/` holds its projects in a folder per project.
 <!--#if (aspire)-->

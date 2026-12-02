@@ -1026,11 +1026,19 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   `<F>Tools`, and what every tool shares under `Common/Tools`.
   ```
 
+<!--#if (api)-->
 - in `docs/reference/project-layout.md`, after the line:
 
   ```text
                                                         Controllers,Jobs}
   ```
+<!--#else-->
+- in `docs/reference/project-layout.md`, before the line:
+
+  ```text
+    <Initials>.Worker                     Common/{Jobs,Security}
+  ```
+<!--#endif-->
 
   add:
 
@@ -1055,4 +1063,104 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 
   ```markdown
   | `…Tools`, the MCP server's tools of one feature | `Tools/` |
+  ```
+
+- in `src/Presentation/AT.Presentation.Core/AppTemplate.Presentation.Core.csproj`, after the lines:
+
+  ```xml
+      <IsSdkProject>true</IsSdkProject>
+    </PropertyGroup>
+  ```
+
+  add:
+
+  ```xml
+
+    <ItemGroup>
+      <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+  ```
+
+- in `src/Presentation/AT.Presentation.Core/AppTemplate.Presentation.Core.csproj`, remove the lines:
+
+  ```xml
+      <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+      <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  ```
+
+- in `docs/architecture/layers-and-projects.md`, replace the lines:
+
+  ```markdown
+  It has no `FrameworkReference`, no ASP.NET Core package and no database driver, so a CLI, a desktop
+  client or a second API host composes the same use cases without inheriting ASP.NET or a database provider.
+  `PortabilityTests` reads the project files and their reference closure and fails if the domain, the
+  application, the infrastructure or this project reaches the ASP.NET Core shared framework.
+  ```
+
+  with:
+
+  ```markdown
+  Its `Http/` folder holds the mechanisms the hosts serving HTTP share, which no other host needs:
+
+  | Subject | Type |
+  |---|---|
+  | The forwarded headers, believed only from the proxies `ReverseProxy` names, applied first | `ReverseProxyOptions`, `AddTrustedForwardedHeaders`, `UseTrustedForwardedHeaders` |
+
+  `Http/` is why the project declares a `FrameworkReference` to `Microsoft.AspNetCore.App`: the folder
+  and the reference come with the first host that serves HTTP, and a project without one has neither.
+  Outside `Http/` it names no ASP.NET Core type and holds no database driver, so a CLI, a desktop client
+  or a second host composes the same use cases on the same toolkit. `PortabilityTests` reads the
+  project files and their reference closure and fails if the domain, the application, the
+  infrastructure or this project reaches the ASP.NET Core shared framework; it admits this project's
+  reference while `Http/` exists (`PresentationCore_DeclaresTheSharedFramework_ExactlyWhenItHoldsItsHttpHalf`),
+  and `OnlyTheHttpHalfOfPresentationCore_NamesAspNet` refuses an ASP.NET Core type anywhere else in it.
+  A framework reference is transitive: every host that references this project runs on the ASP.NET Core
+  shared framework, the worker among them, whose image is the API's.
+  ```
+
+- in `docs/architecture/README.md`, replace the line:
+
+  ```markdown
+  | `Presentation.Core` is host-agnostic: no ASP.NET Core framework reference, no database driver | A CLI, desktop or second API host composes the same use cases; `PortabilityTests` hold it | [Layers and projects](layers-and-projects.md#presentationcore-host-agnostic) | — |
+  ```
+
+  with:
+
+  ```markdown
+  | `Presentation.Core` is host-agnostic but for its `Http/` folder, what the hosts serving HTTP share and the one place it names ASP.NET Core; no database driver | A CLI, desktop or second host composes the same use cases, and the HTTP hosts share one forwarded-headers mechanism; `PortabilityTests` hold it | [Layers and projects](layers-and-projects.md#presentationcore-host-agnostic) | — |
+  ```
+
+- in `docs/reference/project-layout.md`, before the lines:
+
+  ```markdown
+
+  Each layer's folder under `src/` holds its projects in a folder per project.
+  ```
+
+  add:
+
+  ```markdown
+  `Presentation.Core`'s root also holds `Http/`, what only the hosts serving HTTP take from it.
+  ```
+
+<!--#if (localAuth)-->
+- in `docs/reference/project-layout.md`, after the lines:
+
+  ```text
+    AT.Presentation.Core                  Common/{Email,Jobs,Localization,Observability,Outbound,
+                                                  Security}
+  ```
+
+<!--#else-->
+- in `docs/reference/project-layout.md`, after the line:
+
+  ```text
+    AT.Presentation.Core                  Common/{Jobs,Localization,Observability,Outbound,Security}
+  ```
+
+<!--#endif-->
+  add:
+
+  ```text
+                                          Http/Security: what the hosts serving HTTP share
   ```
