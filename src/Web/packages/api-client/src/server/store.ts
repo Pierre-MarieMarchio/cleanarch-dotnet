@@ -3,6 +3,12 @@ import { clearedCookie, cookie, newId, readCookie } from './cookies.ts';
 
 export const sessionCookie = '__Host-session';
 
+export interface SessionStore {
+  open(id: string, value: string, expiresAt: number): Promise<void>;
+  find(id: string): Promise<string | undefined>;
+  end(id: string): Promise<string | undefined>;
+}
+
 export interface Grant {
   readonly accessToken: string;
   readonly accessTokenExpiresAt: number;
@@ -18,54 +24,84 @@ export interface Found<G extends Grant> {
   readonly cookie: string | undefined;
 }
 
-export interface SessionStore<G extends Grant> {
-  open(request: IncomingMessage, grant: G): string;
+export interface Sessions<G extends Grant> {
+  open(request: IncomingMessage, grant: G): Promise<string>;
   find(request: IncomingMessage): Promise<Found<G>>;
-  end(request: IncomingMessage): G | undefined;
+  end(request: IncomingMessage): Promise<G | undefined>;
 }
 
-export interface SessionStoreOptions {
+export interface SessionsOptions {
+  readonly store: SessionStore;
   readonly refreshAhead?: number | undefined;
   readonly now: () => number;
 }
 
-interface Session<G extends Grant> {
-  grant: G;
-  renewing: Promise<void> | undefined;
-}
-
 const defaultRefreshAhead = 30_000;
+const signedOut = { grant: undefined, cookie: undefined };
 
-export function sessionStore<G extends Grant>(renew: Renew<G>, options: SessionStoreOptions): SessionStore<G> {
-  const { refreshAhead = defaultRefreshAhead, now } = options;
-  const sessions = new Map<string, Session<G>>();
+export function sessions<G extends Grant>(renew: Renew<G>, options: SessionsOptions): Sessions<G> {
+  const { store, refreshAhead = defaultRefreshAhead, now } = options;
+  const renewing = new Map<string, Promise<G | undefined>>();
+  const ended = { grant: undefined, cookie: clearedCookie(sessionCookie) };
 
   function cookieFor(id: string, grant: G): string {
     return cookie(sessionCookie, id, Math.max(0, Math.floor((grant.expiresAt - now()) / 1000)));
   }
 
-  async function renewed(id: string, session: Session<G>, request: IncomingMessage): Promise<void> {
-    const renewal = await renew(session.grant, request);
+  function write(id: string, grant: G): Promise<void> {
+    return store.open(sessionKey(id), JSON.stringify(grant), grant.expiresAt);
+  }
+
+  function read(id: string): Promise<G | undefined> {
+    return store.find(sessionKey(id)).then((value) => parsed(value) as G | undefined);
+  }
+
+  async function renewed(id: string, grant: G, request: IncomingMessage): Promise<G | undefined> {
+    const stored = await read(id);
+
+    // Spending a refresh token another request already spent reads as a replay, which ends every session.
+    if (stored?.accessToken !== grant.accessToken) {
+      return stored;
+    }
+
+    const renewal = await renew(grant, request);
 
     if (renewal === 'ended') {
-      sessions.delete(id);
-    } else if (renewal !== 'kept') {
-      session.grant = renewal;
+      await store.end(sessionKey(id));
+      return undefined;
     }
+
+    if (renewal === 'kept') {
+      return grant;
+    }
+
+    await write(id, renewal);
+    return renewal;
+  }
+
+  function renewedOnce(id: string, grant: G, request: IncomingMessage): Promise<G | undefined> {
+    let renewal = renewing.get(id);
+
+    if (renewal === undefined) {
+      renewal = renewed(id, grant, request).finally(() => {
+        renewing.delete(id);
+      });
+      renewing.set(id, renewal);
+    }
+
+    return renewal;
   }
 
   return {
-    open(request, grant) {
+    async open(request, grant) {
       const replaced = readCookie(request, sessionCookie);
       const id = newId();
 
       if (replaced !== undefined) {
-        sessions.delete(replaced);
+        await store.end(sessionKey(replaced));
       }
 
-      evictExpired(sessions, now(), (session) => session.grant.expiresAt);
-
-      sessions.set(id, { grant, renewing: undefined });
+      await write(id, grant);
 
       return cookieFor(id, grant);
     },
@@ -74,47 +110,73 @@ export function sessionStore<G extends Grant>(renew: Renew<G>, options: SessionS
       const id = readCookie(request, sessionCookie);
 
       if (id === undefined) {
-        return { grant: undefined, cookie: undefined };
+        return signedOut;
       }
 
-      const session = sessions.get(id);
+      const grant = await read(id);
 
-      if (session === undefined || session.grant.expiresAt <= now()) {
-        sessions.delete(id);
-        return { grant: undefined, cookie: clearedCookie(sessionCookie) };
+      if (grant === undefined || grant.expiresAt <= now()) {
+        await store.end(sessionKey(id));
+        return ended;
       }
 
-      if (session.grant.accessTokenExpiresAt - now() > refreshAhead) {
-        return { grant: session.grant, cookie: undefined };
+      if (grant.accessTokenExpiresAt - now() > refreshAhead) {
+        return { grant, cookie: undefined };
       }
 
-      const before = session.grant;
-      session.renewing ??= renewed(id, session, request).finally(() => {
-        session.renewing = undefined;
-      });
-      await session.renewing;
+      const current = await renewedOnce(id, grant, request);
 
-      if (!sessions.has(id)) {
-        return { grant: undefined, cookie: clearedCookie(sessionCookie) };
+      if (current === undefined) {
+        return ended;
       }
 
-      return { grant: session.grant, cookie: session.grant === before ? undefined : cookieFor(id, session.grant) };
+      return { grant: current, cookie: current.accessToken === grant.accessToken ? undefined : cookieFor(id, current) };
     },
 
-    end(request) {
+    async end(request) {
       const id = readCookie(request, sessionCookie);
-      const session = id === undefined ? undefined : sessions.get(id);
 
-      if (id !== undefined) {
-        sessions.delete(id);
-      }
-
-      return session?.grant;
+      return id === undefined ? undefined : (parsed(await store.end(sessionKey(id))) as G | undefined);
     },
   };
 }
 
-export function evictExpired<V>(entries: Map<string, V>, now: number, expiresAt: (entry: V) => number, limit = Infinity): void {
+export function memorySessionStore(now: () => number, limit = Infinity): SessionStore {
+  const entries = new Map<string, { readonly value: string; readonly expiresAt: number }>();
+
+  return {
+    open(id, value, expiresAt) {
+      entries.delete(id);
+      evictExpired(entries, now(), (entry) => entry.expiresAt, limit);
+      entries.set(id, { value, expiresAt });
+
+      return Promise.resolve();
+    },
+
+    find(id) {
+      const entry = entries.get(id);
+
+      return Promise.resolve(entry === undefined || entry.expiresAt <= now() ? undefined : entry.value);
+    },
+
+    end(id) {
+      const entry = entries.get(id);
+      entries.delete(id);
+
+      return Promise.resolve(entry?.value);
+    },
+  };
+}
+
+export function parsed(value: string | undefined): unknown {
+  return value === undefined ? undefined : JSON.parse(value);
+}
+
+function sessionKey(id: string): string {
+  return `session:${id}`;
+}
+
+function evictExpired<V>(entries: Map<string, V>, now: number, expiresAt: (entry: V) => number, limit: number): void {
   for (const [key, entry] of entries) {
     if (expiresAt(entry) <= now || entries.size >= limit) {
       entries.delete(key);

@@ -31,12 +31,6 @@ public static class ClientModule
         services.TryAddSingleton<ApiSession>();
         //#endif
         services.TryAddTransient<UnreadableAnswerHandler>();
-        //#if (localAuth)
-        services.TryAddTransient<ApiSessionHandler>();
-        //#endif
-        //#if (externalAuth)
-        services.TryAddTransient<AccessTokenHandler>();
-        //#endif
         services.TryAddTransient(provider =>
             ApiClientFactory.Create(provider.GetRequiredService<IHttpClientFactory>().CreateClient(HttpClientName)));
 
@@ -49,11 +43,11 @@ public static class ClientModule
             .AddHttpMessageHandler<UnreadableAnswerHandler>();
         //#if (localAuth)
 
-        client.AddHttpMessageHandler<ApiSessionHandler>();
+        client.AddHttpMessageHandler(provider => new ApiSessionHandler(provider.GetRequiredService<ApiSession>(), baseAddress(provider)));
         //#endif
         //#if (externalAuth)
 
-        client.AddHttpMessageHandler<AccessTokenHandler>();
+        client.AddHttpMessageHandler(provider => new AccessTokenHandler(provider.GetRequiredService<IAccessTokenSource>(), baseAddress(provider)));
         //#endif
 
         client.AddStandardResilienceHandler();
