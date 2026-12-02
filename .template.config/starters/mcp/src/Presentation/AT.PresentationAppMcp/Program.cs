@@ -11,6 +11,7 @@ using AppTemplate.Infrastructure.Storage;
 using AppTemplate.Presentation.Core;
 using AppTemplate.Presentation.Core.Common.Observability;
 using AppTemplate.Presentation.Core.Common.Outbound;
+using AppTemplate.Presentation.Core.Http.Security;
 using AppTemplate.PresentationAppMcp.Common.Hosting;
 using AppTemplate.PresentationAppMcp.Common.Security;
 //#if (localAuth)
@@ -70,6 +71,8 @@ builder.Services.AddLocalizationOptions();
 builder.Services.AddStorageModule(builder.Configuration);
 //#endif
 
+builder.Services.AddTrustedForwardedHeaders(builder.Configuration);
+
 builder.Services.AddCallerIdentity();
 //#if (localAuth)
 builder.Services.AddAccessKeyAuthentication(builder.Configuration);
@@ -106,6 +109,7 @@ server.WithTools<NoteTools>();
 
 var app = builder.Build();
 
+app.UseTrustedForwardedHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
 

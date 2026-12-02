@@ -85,10 +85,30 @@ module (`OnlyAHost_ReferencesInfrastructureModules`). The modules themselves are
 | The provider every host signs callers in with, and the roles read from its tokens | `AuthenticationExternalOptions`, `TokenRoleMapping` |
 <!--#endif-->
 
+<!--#if (!webHost)-->
 It has no `FrameworkReference`, no ASP.NET Core package and no database driver, so a CLI, a desktop
 client or a second API host composes the same use cases without inheriting ASP.NET or a database provider.
 `PortabilityTests` reads the project files and their reference closure and fails if the domain, the
 application, the infrastructure or this project reaches the ASP.NET Core shared framework.
+<!--#endif-->
+<!--#if (webHost)-->
+Its `Http/` folder holds the mechanisms the hosts serving HTTP share, which no other host needs:
+
+| Subject | Type |
+|---|---|
+| The forwarded headers, believed only from the proxies `ReverseProxy` names, applied first | `ReverseProxyOptions`, `AddTrustedForwardedHeaders`, `UseTrustedForwardedHeaders` |
+
+`Http/` is why the project declares a `FrameworkReference` to `Microsoft.AspNetCore.App`: the folder
+and the reference come with the first host that serves HTTP, and a project without one has neither.
+Outside `Http/` it names no ASP.NET Core type and holds no database driver, so a CLI, a desktop client
+or a second host composes the same use cases on the same toolkit. `PortabilityTests` reads the
+project files and their reference closure and fails if the domain, the application, the
+infrastructure or this project reaches the ASP.NET Core shared framework; it admits this project's
+reference while `Http/` exists (`PresentationCore_DeclaresTheSharedFramework_ExactlyWhenItHoldsItsHttpHalf`),
+and `OnlyTheHttpHalfOfPresentationCore_NamesAspNet` refuses an ASP.NET Core type anywhere else in it.
+A framework reference is transitive: every host that references this project runs on the ASP.NET Core
+shared framework, the worker among them, whose image is the API's.
+<!--#endif-->
 <!--#if (localAuth)-->
 The one exemption is `AppTemplate.Infrastructure.Auth`, which signs callers in with `SignInManager`
 for passwords, second factors and passkeys: that type, the passkey handler and `IHttpContextAccessor`
@@ -251,9 +271,10 @@ client, which references the .NET client alone. One project composing every host
 feature lines once, and make each host's composition a call into a project that serves several
 masters: a host that needs one module less or one adapter more would have to work around it. What
 two hosts genuinely share and is no composition, settings that describe a provider or a mapping that
-knows no host, goes to `Presentation.Core` while it stays free of ASP.NET Core; the rest each host
-keeps. A setting the use cases read is set for every host that composes them, and a host's sign-in
-and session belong to it, each host mapping its principal to the same `UserId`. This holds until
+knows no host, goes to `Presentation.Core` while it stays free of ASP.NET Core, and an HTTP
+mechanism every host serving HTTP shares goes to its `Http/`; the rest each host keeps. A setting
+the use cases read is set for every host that composes them, and a host's sign-in and session belong
+to it, each host mapping its principal to the same `UserId`. This holds until
 several server hosts need the same composition so often that keeping it in step costs more than a
 shared project would.
 <!--#if (!jobsWorker)-->

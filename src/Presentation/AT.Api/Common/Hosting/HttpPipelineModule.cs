@@ -8,6 +8,7 @@ using AppTemplate.Api.Common.Localization;
 using AppTemplate.Api.Common.Observability;
 using AppTemplate.Api.Common.OpenApi;
 using AppTemplate.Api.Common.Security;
+using AppTemplate.Presentation.Core.Http.Security;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -33,7 +34,7 @@ public static class HttpPipelineModule
 
         services.AddRequestLanguage();
 
-        services.AddApiForwardedHeaders(configuration);
+        services.AddTrustedForwardedHeaders(configuration);
         services.AddApiSecurityHeaders(configuration);
         services.AddApiCors(configuration);
         services.AddApiRateLimiting(configuration);
@@ -100,7 +101,7 @@ public static class HttpPipelineModule
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.UseApiForwardedHeaders();
+        app.UseTrustedForwardedHeaders();
         app.UseApiSecurityHeaders(apiReferencePolicy);
         app.UseApiCacheHeaders();
         app.UseApiRequestLogging();

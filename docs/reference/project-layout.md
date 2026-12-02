@@ -144,6 +144,9 @@ src/Presentation/
 <!--#else-->
   AT.Presentation.Core                  Common/{Jobs,Localization,Observability,Outbound,Security}
 <!--#endif-->
+<!--#if (webHost)-->
+                                        Http/Security: what the hosts serving HTTP share
+<!--#endif-->
                                         no Features/
 <!--#if (dotnetClient)-->
   AT.Presentation.Client                Common/{Composition,Errors,Sessions}

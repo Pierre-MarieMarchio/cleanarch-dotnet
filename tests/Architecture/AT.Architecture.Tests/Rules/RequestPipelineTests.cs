@@ -46,11 +46,11 @@ public sealed partial class RequestPipelineTests
         var order = MiddlewareOrder();
 
         order[0].ShouldBe(
-            "UseApiForwardedHeaders",
+            "UseTrustedForwardedHeaders",
             "the first middleware has to be the one that rewrites the client address and the "
             + $"scheme, and it is '{order[0]}'. Anything ahead of it reads the proxy's address "
             + "instead of the caller's, which partitions the rate limiter by proxy and makes every "
-            + "caller behind it share one bucket. Move the UseApiForwardedHeaders call to the first "
+            + "caller behind it share one bucket. Move the UseTrustedForwardedHeaders call to the first "
             + "line of UseHttpPipeline.");
     }
 
@@ -96,7 +96,7 @@ public sealed partial class RequestPipelineTests
         const string pipeline = """
             public static void UseHttpPipeline(this WebApplication app)
             {
-                app.UseApiForwardedHeaders();
+                app.UseTrustedForwardedHeaders();
                 // app.UseCommentedOut();
                 app.UseApiRequestLogging(options);
                 var routes = app.MapControllers();
@@ -105,7 +105,7 @@ public sealed partial class RequestPipelineTests
             }
             """;
 
-        MiddlewareIn(pipeline).ShouldBe(["UseApiForwardedHeaders", "UseApiRequestLogging", "UseApiRequestLimits"]);
+        MiddlewareIn(pipeline).ShouldBe(["UseTrustedForwardedHeaders", "UseApiRequestLogging", "UseApiRequestLimits"]);
     }
 
     private static int IndexOf(List<string> order, string middleware)

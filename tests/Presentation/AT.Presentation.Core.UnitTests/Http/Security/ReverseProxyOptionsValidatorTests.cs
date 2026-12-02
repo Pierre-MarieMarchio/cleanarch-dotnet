@@ -1,8 +1,8 @@
-﻿using AppTemplate.Api.Common.Security;
+﻿using AppTemplate.Presentation.Core.Http.Security;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Api.UnitTests.Common.Security;
+namespace AppTemplate.Presentation.Core.UnitTests.Http.Security;
 
 public sealed class ReverseProxyOptionsValidatorTests
 {
