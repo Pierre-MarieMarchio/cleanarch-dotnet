@@ -268,6 +268,10 @@ services:
       Jwt__Audience: ${JWT_AUDIENCE:?set JWT_AUDIENCE in .env}
       Jwt__AccessTokenLifetimeInMinutes: ${JWT_ACCESS_TOKEN_LIFETIME_MINUTES:-60}
       #endif
+
+      # The web apps relay to the API from the backend network: their forwarded headers are believed.
+      ReverseProxy__Enabled: "true"
+      ReverseProxy__KnownNetworks__0: ${STACK_BACKEND_SUBNET:-172.30.0.0/24}
     ports:
       - "${STACK_PUBLISH_ADDRESS:-127.0.0.1}:${API_HOST_PORT:-8080}:8080"
     #if (serverDatabase || sendsEmail || files)
@@ -440,6 +444,9 @@ volumes:
   #endif
 
 networks:
-  # Declared, so that no other stack on this host shares it.
+  # Declared, so that no other stack on this host shares it; a fixed subnet, so that the API can trust it.
   backend:
     driver: bridge
+    ipam:
+      config:
+        - subnet: ${STACK_BACKEND_SUBNET:-172.30.0.0/24}

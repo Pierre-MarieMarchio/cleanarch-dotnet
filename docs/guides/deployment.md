@@ -271,6 +271,16 @@ sign-in with a provider names an `http` address for the provider to send the bro
 to their number, on each host behind them. The trust set ships empty, and the validator refuses
 `Enabled` with nothing trusted, which ASP.NET Core would read as trusting everyone.
 <!--#endif-->
+<!--#if (api)-->
+
+The local stack sets it for the API alone, the host the web apps relay to: Compose gives its
+`backend` network the fixed subnet `STACK_BACKEND_SUBNET` names, `172.30.0.0/24` unless `.env`
+changes it, and the API trusts that block. Docker's user-space proxy carries a call to a published
+port from the network's gateway, which sits in that block, so a caller on this machine that calls the
+API's port directly can write the forwarded headers too; the stack publishes on `127.0.0.1`, and no
+one else reaches it. In production, list the proxy's own address in `KnownProxies`, or a block that
+holds the proxies alone, never a network that other callers share.
+<!--#endif-->
 
 ## Several instances
 

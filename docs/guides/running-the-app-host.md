@@ -72,6 +72,12 @@ and `OpenTelemetry:Enabled` with the dashboard's OTLP endpoint, so its telemetry
 It differs from Compose in three ways. The hosts run on this machine in `Development`, not in their
 images. The containers keep no data between runs, so each run starts from an empty database. The
 fixed ports are the ones Compose binds, so the two stacks do not run at the same time.
+<!--#if (api)-->
+The API also believes forwarded headers from the loopback rather than from Compose's backend
+network: the app host's own proxy listens on the API's port and reaches the API from the loopback,
+the web apps' relays through it, so a caller on this machine that calls the port directly can write
+them too (`TheAppHost_TrustsTheLoopback_ThroughWhichItsOwnProxyReachesTheApi`).
+<!--#endif-->
 
 The secrets are Aspire parameters, never values in the code:
 

@@ -555,7 +555,8 @@ either. The server's build bundles its dependencies, so the image holds the buil
 Angular's server answers `400` to a host `NG_ALLOWED_HOSTS` does not list: the image allows
 `localhost` and `127.0.0.1`, and a deployment adds the host its users reach, since that list is
 Angular's defence against server-side request forgery. The API's rate limits see the browser's
-address once `ReverseProxy` names the web server, as for nginx. The server tests of the
+address once `ReverseProxy` names the web server, as for nginx; the local stack's API trusts the
+network the web apps relay from ([Behind a proxy](../guides/deployment.md#behind-a-proxy)). The server tests of the
 `api-client` package hold the relay and the session, and `WebAppTests` holds, for every web app in
 the stack, that an inline script runs only by its hash or by its response's nonce, and that no two
 responses share a nonce.

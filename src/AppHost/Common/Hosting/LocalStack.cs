@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Net;
+using System.Text.RegularExpressions;
 using Aspire.Hosting.Dotnet;
 
 namespace AppTemplate.AppHost.Common.Hosting;
@@ -140,7 +141,10 @@ internal sealed partial class LocalStack
     {
         var api = AddHost("api", host)
             .WithHttpEndpoint(port: 8080, name: "http")
-            .WithHttpHealthCheck(_healthPath);
+            .WithHttpHealthCheck(_healthPath)
+            .WithEnvironment("ReverseProxy__Enabled", "true")
+            .WithEnvironment("ReverseProxy__KnownProxies__0", IPAddress.Loopback.ToString())
+            .WithEnvironment("ReverseProxy__KnownProxies__1", IPAddress.IPv6Loopback.ToString());
 
         WaitForTheServices(api);
         //#if (localAuth)
