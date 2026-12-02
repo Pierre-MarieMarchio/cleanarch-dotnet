@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+﻿using AppTemplate.Presentation.Core.Http.Security;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 namespace AppTemplate.Api.Common.Hosting;
 
@@ -30,7 +31,7 @@ public static class HealthEndpoints
         app.MapHealthChecks(_readyPath, new HealthCheckOptions
         {
             Predicate = check => check.Tags.Contains(ReadyTag),
-        }).AllowAnonymous().DisableRateLimiting();
+        }).AllowAnonymous().RequireRateLimiting(RateLimitingRegistration.ReadinessPolicy);
 
         return app;
     }

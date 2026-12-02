@@ -122,9 +122,19 @@ exporter for logs, traces or metrics.
 | `/health` | nothing: the process answers | liveness, the Compose and Dockerfile healthchecks |
 | `/health/ready` | the database, and whether shutdown has started | readiness, routing traffic |
 
-Both are anonymous and outside the rate limiter. Readiness turns unhealthy the moment shutdown
-starts, so an orchestrator stops sending traffic while `Shutdown:Timeout` drains what arrived.
-Liveness touches no dependency, so a brief database outage never restarts a healthy process.
+Both are anonymous. Liveness is outside the rate limiter: it runs no check, and a `429` on it would
+make an orchestrator restart a healthy process. Readiness has a per-address limit of its own,
+`RateLimiting:ReadinessPermitLimit`, since each call queries the database and an open endpoint would
+let anyone multiply that load; it answers `429` past the limit, which a probe reads as not ready.
+The global limit never counts it: behind a NAT, a Kubernetes Service with
+`externalTrafficPolicy: Cluster` or a load balancer the API does not know as a proxy, the probes
+arrive from the users' address, and the users' traffic must not take every instance out of rotation.
+An orchestrator's probes come a few a minute, far under the default limit; a probe that polls faster
+than the limit per window must slow down.
+
+Readiness turns unhealthy the moment shutdown starts, so an orchestrator stops sending traffic while
+`Shutdown:Timeout` drains what arrived. Liveness touches no dependency, so a brief database outage
+never restarts a healthy process.
 Neither says whether the jobs run: the `iterations` counters do.
 <!--#if (aspire)-->
 
