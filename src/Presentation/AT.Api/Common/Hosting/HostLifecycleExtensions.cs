@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Api.Common.Errors;
 using Microsoft.AspNetCore.Http.Timeouts;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Api.Common.Hosting;
@@ -49,22 +48,12 @@ internal static class HostLifecycleExtensions
         return app;
     }
 
-    private static async Task WriteTimeoutProblemAsync(HttpContext httpContext)
-    {
-        var problem = new ProblemDetails
-        {
-            Status = httpContext.Response.StatusCode,
-            Title = "Request timeout",
-            Detail = "The server did not complete the request within its configured timeout.",
-        };
-
-        problem.Extensions["code"] = "request.timeout";
-        ProblemDetailsNormaliser.Normalise(problem, httpContext);
-
-        await httpContext.Response.WriteAsJsonAsync(
-            problem,
-            options: null,
-            contentType: "application/problem+json",
+    private static Task WriteTimeoutProblemAsync(HttpContext httpContext) =>
+        ProblemResponse.WriteAsync(
+            httpContext,
+            httpContext.Response.StatusCode,
+            "request.timeout",
+            "Request timeout",
+            "The server did not complete the request within its configured timeout.",
             CancellationToken.None);
-    }
 }

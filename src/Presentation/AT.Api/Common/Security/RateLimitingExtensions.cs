@@ -1,7 +1,6 @@
 ﻿using System.Globalization;
 using System.Threading.RateLimiting;
 using AppTemplate.Api.Common.Errors;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
@@ -70,20 +69,12 @@ public static class RateLimitingExtensions
                 ((int)retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
         }
 
-        var problem = new ProblemDetails
-        {
-            Status = StatusCodes.Status429TooManyRequests,
-            Title = "Too many requests",
-            Detail = "Rate limit exceeded. Retry later.",
-        };
-
-        problem.Extensions["code"] = "rateLimit.exceeded";
-        ProblemDetailsNormaliser.Normalise(problem, context.HttpContext);
-
-        await context.HttpContext.Response.WriteAsJsonAsync(
-            problem,
-            options: null,
-            contentType: "application/problem+json",
+        await ProblemResponse.WriteAsync(
+            context.HttpContext,
+            StatusCodes.Status429TooManyRequests,
+            "rateLimit.exceeded",
+            "Too many requests",
+            "Rate limit exceeded. Retry later.",
             cancellationToken);
     }
 }

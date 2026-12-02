@@ -3,7 +3,6 @@ using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Domain.Core.Common.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Timeouts;
-using Microsoft.AspNetCore.Mvc;
 
 namespace AppTemplate.Api.Common.Errors;
 
@@ -96,22 +95,7 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
                 httpContext.Request.Path);
         }
 
-        var problem = new ProblemDetails
-        {
-            Status = status,
-            Title = title,
-            Detail = detail,
-        };
-
-        problem.Extensions["code"] = code;
-        ProblemDetailsNormaliser.Normalise(problem, httpContext);
-
-        httpContext.Response.StatusCode = status;
-        await httpContext.Response.WriteAsJsonAsync(
-            problem,
-            options: null,
-            contentType: "application/problem+json",
-            cancellationToken);
+        await ProblemResponse.WriteAsync(httpContext, status, code, title, detail, cancellationToken);
 
         return true;
     }

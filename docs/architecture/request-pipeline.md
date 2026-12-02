@@ -116,8 +116,13 @@ members a client can rely on:
 
 `ProblemDetailsNormaliser` is the single funnel: a `400` the framework produced before any code of
 this project ran still gets the three members. The `413`, `429` and `504` written before MVC carry
-them too, whatever the request's `Accept` header says. A `500` carries a fixed sentence and the
-`traceId`, never an exception's text. The codes are tabled in
+them too, whatever the request's `Accept` header says. The framework writes an RFC link as the
+`type` of what it answers; the project's own takes its place, and a `type` a writer chose is kept.
+A `500` carries a fixed sentence and the `traceId`, never an exception's text.
+`ProblemResponse.WriteAsync` writes, through that funnel, each problem this project writes by hand:
+the `413`, the `429`, the `504` and the `500`.
+It lives in the API because writing a response needs ASP.NET Core, which
+`AppTemplate.Presentation.Core` may not reach. The codes are tabled in
 [the API reference](../reference/api.md#error-codes).
 
 ## Request logging
