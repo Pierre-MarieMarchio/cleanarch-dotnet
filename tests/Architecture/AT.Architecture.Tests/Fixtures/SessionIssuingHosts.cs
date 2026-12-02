@@ -7,7 +7,7 @@ internal static class SessionIssuingHosts
     private static readonly string[] _skippedFolders = ["bin", "obj"];
 
     internal static string? Folder(string relativeFolder) =>
-        ProjectDockerfiles.ProjectRoots
+        RepositoryTree.ProjectRoots
             .Select(root => Path.Combine(root, relativeFolder))
             .FirstOrDefault(Directory.Exists);
 

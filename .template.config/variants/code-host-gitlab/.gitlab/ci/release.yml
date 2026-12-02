@@ -89,7 +89,7 @@ migration-bundle:
       #endif
       - efbundle
 
-# Each image signed with the pipeline's own identity, keyless, through Sigstore: cosign verify checks it against the project's URL and the tag.
+# One image per service Compose builds, each host's and each web app's, named after the service and signed with the pipeline's own identity, keyless, through Sigstore: cosign verify checks it against the project's URL and the tag.
 container-image:
   extends:
     - .release
@@ -97,24 +97,7 @@ container-image:
   image: docker:29.9.3-cli@sha256:2357639ad1ea7d0194134bf3292622fd4e562483966ed674e5d7c945b5f3b28d
   stage: test
   needs: [verify]
-  timeout: 30 minutes
-  #if (api && jobsWorker)
-  # Two images from one commit: the API, and the worker that runs the periodic jobs.
-  #elseif (api)
-  # One image, the API, which also runs the periodic jobs.
-  #else
-  # One image, the worker that runs the periodic jobs.
-  #endif
-  parallel:
-    matrix:
-      #if (api)
-      - COMPONENT: api
-        PROJECT: src/Presentation/AT.Api
-      #endif
-      #if (jobsWorker)
-      - COMPONENT: worker
-        PROJECT: src/Presentation/AT.Worker
-      #endif
+  timeout: 60 minutes
   id_tokens:
     SIGSTORE_ID_TOKEN:
       aud: sigstore
@@ -136,34 +119,12 @@ container-image:
       major="${version%%.*}"
       minor="${version#*.}"
       minor="${minor%%.*}"
-      image="$CI_REGISTRY_IMAGE/$COMPONENT"
-      tags="$image:$version"
-      case "$version" in *-*) ;; *) tags="$tags $image:$major.$minor $image:$major" ;; esac
-      case "$CI_COMMIT_TAG" in *-*) ;; *) tags="$tags $image:latest" ;; esac
-      tag_options=$(for tag in $tags; do printf ' --tag %s' "$tag"; done)
-    # The SBOM scanner image, pinned and bumped like the two above.
+    # Bake reads each image's context, Dockerfile and arguments from the Compose file, as docker compose build does.
     - |
-      docker buildx build \
-        --platform linux/amd64,linux/arm64 \
-        --build-arg PROJECT="$PROJECT" \
-        --push \
-        --sbom=generator=docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315 \
-        --provenance=mode=max \
-        --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-        --label "org.opencontainers.image.description=$CI_PROJECT_DESCRIPTION" \
-        --label "org.opencontainers.image.revision=$CI_COMMIT_SHA" \
-        --label "org.opencontainers.image.source=$CI_PROJECT_URL" \
-        --label "org.opencontainers.image.title=$CI_PROJECT_NAME" \
-        --label "org.opencontainers.image.url=$CI_PROJECT_URL" \
-        --label "org.opencontainers.image.version=$version" \
-        --metadata-file build-metadata.json \
-        $tag_options \
-        .
-      digest=$(sed -n 's/^ *"containerimage.digest": *"\(sha256:[0-9a-f]*\)".*$/\1/p' build-metadata.json)
-      if [ -z "$digest" ]; then
-        echo "The build reported no digest to sign."
-        exit 1
-      fi
+      docker compose --env-file .env.example config > release-compose.yml
+      docker buildx bake --file release-compose.yml --print
+      services=$(docker buildx bake --file release-compose.yml --list type=targets | awk 'NR > 1 && $1 != "default" { print $1 }')
+      echo "Images:" $services
     # cosign from its release, checked against its SHA-256: bump version and checksum together.
     - |
       cosign=v3.1.4
@@ -171,9 +132,36 @@ container-image:
       wget -q -O /usr/local/bin/cosign "https://github.com/sigstore/cosign/releases/download/${cosign}/cosign-linux-amd64"
       echo "${cosign_sha256}  /usr/local/bin/cosign" | sha256sum -c -
       chmod 0755 /usr/local/bin/cosign
-    # The index is signed, and with it the provenance and SBOM it carries.
-    - cosign sign --yes "$image@$digest"
+    # The SBOM scanner image, pinned and bumped like the two above; each index is signed, and with it the provenance and SBOM it carries.
     - |
-      echo "Image published: $image@$digest, for linux/amd64 and linux/arm64."
-      echo "Tags: $tags"
-      echo "Verify: cosign verify $image@$digest --certificate-identity $CI_PROJECT_URL//.gitlab-ci.yml@refs/tags/$CI_COMMIT_TAG --certificate-oidc-issuer $CI_SERVER_URL"
+      for service in $services; do
+        image="$CI_REGISTRY_IMAGE/$service"
+        tags="$image:$version"
+        case "$version" in *-*) ;; *) tags="$tags $image:$major.$minor $image:$major" ;; esac
+        case "$CI_COMMIT_TAG" in *-*) ;; *) tags="$tags $image:latest" ;; esac
+        tag_options=$(for tag in $tags; do printf ' --set %s.tags=%s' "$service" "$tag"; done)
+        docker buildx bake --file release-compose.yml \
+          --set "*.platform=linux/amd64,linux/arm64" \
+          --push \
+          --sbom=generator=docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315 \
+          --provenance=mode=max \
+          --set "*.labels.org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          --set "*.labels.org.opencontainers.image.description=$CI_PROJECT_DESCRIPTION" \
+          --set "*.labels.org.opencontainers.image.revision=$CI_COMMIT_SHA" \
+          --set "*.labels.org.opencontainers.image.source=$CI_PROJECT_URL" \
+          --set "*.labels.org.opencontainers.image.title=$CI_PROJECT_NAME" \
+          --set "*.labels.org.opencontainers.image.url=$CI_PROJECT_URL" \
+          --set "*.labels.org.opencontainers.image.version=$version" \
+          --metadata-file build-metadata.json \
+          $tag_options \
+          "$service"
+        digest=$(sed -n 's/^ *"containerimage.digest": *"\(sha256:[0-9a-f]*\)".*$/\1/p' build-metadata.json)
+        if [ -z "$digest" ]; then
+          echo "The build of $service reported no digest to sign."
+          exit 1
+        fi
+        cosign sign --yes "$image@$digest"
+        echo "Image published: $image@$digest, for linux/amd64 and linux/arm64."
+        echo "Tags: $tags"
+        echo "Verify: cosign verify $image@$digest --certificate-identity $CI_PROJECT_URL//.gitlab-ci.yml@refs/tags/$CI_COMMIT_TAG --certificate-oidc-issuer $CI_SERVER_URL"
+      done

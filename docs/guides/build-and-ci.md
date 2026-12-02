@@ -187,11 +187,8 @@ CR, and `format` removes both.
 | <!--#if (githubCi && !api)--> |
 | `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the `verify` gates; the vulnerability listing; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, each host that serves HTTP answering `/health` |
 | <!--#endif--> |
-| <!--#if (githubCi && serverDatabase && api)--> |
-| `.github/workflows/release.yml` | a `v*.*.*` tag | the gate again, the migration bundles, and the API's image, with the worker's when the project holds one, pushed to GHCR |
-| <!--#endif--> |
-| <!--#if (githubCi && serverDatabase && !api)--> |
-| `.github/workflows/release.yml` | a `v*.*.*` tag | the gate again, the migration bundles, and the worker's image pushed to GHCR |
+| <!--#if (githubCi && serverDatabase)--> |
+| `.github/workflows/release.yml` | a `v*.*.*` tag | the gate again, the migration bundles, and one image per service Compose builds, each host's and each web app's, pushed to GHCR |
 | <!--#endif--> |
 | <!--#if (githubCi && !anyWeb)--> |
 | `.github/workflows/codeql.yml` | push and pull request to `main` or `develop`, and weekly | CodeQL code scanning of the C# sources, read without a build; alerts land in the repository's Security tab |
@@ -366,40 +363,32 @@ only, so it reports less coverage than CI, and, the scanner running on Linux, na
 ## Release
 
 <!--#endif-->
-<!--#if (githubCi && serverDatabase && api)-->
-Push a tag such as `v1.2.3`. The release re-runs the gate, then publishes the API's image to GHCR, and
-the worker's when the project holds one, each as
-`1.2.3`, `1.2`, `1` and `latest` (a prerelease tag never moves `latest`), multi-arch, with an SBOM and
-a signed provenance attestation, and uploads the migration bundles built from the same commit. It
-needs no secret beyond `GITHUB_TOKEN`. Applying the bundles is yours:
+<!--#if (githubCi && serverDatabase)-->
+Push a tag such as `v1.2.3`. The release re-runs the gate, then publishes to GHCR one image per
+service Compose builds, each host's and each web app's, named after the service, each as `1.2.3`,
+`1.2`, `1` and `latest` (a prerelease tag never moves `latest`), multi-arch, with an SBOM and a signed
+provenance attestation, and uploads the migration bundles built from the same commit. It needs no
+secret beyond `GITHUB_TOKEN`. Applying the bundles is yours:
 [deployment](deployment.md#migrations-at-release).
 <!--#endif-->
-<!--#if (githubCi && serverDatabase && !api)-->
-Push a tag such as `v1.2.3`. The release re-runs the gate, then publishes the worker's image to GHCR as
-`1.2.3`, `1.2`, `1` and `latest` (a prerelease tag never moves `latest`), multi-arch, with an SBOM and
-a signed provenance attestation, and uploads the migration bundles built from the same commit. It
-needs no secret beyond `GITHUB_TOKEN`. Applying the bundles is yours:
-[deployment](deployment.md#migrations-at-release).
-<!--#endif-->
-<!--#if (gitlabCi && serverDatabase && api)-->
+<!--#if (gitlabCi && serverDatabase)-->
 Push a tag such as `v1.2.3`, or run the pipeline on an existing tag. `.gitlab/ci/release.yml`, which
-`.gitlab-ci.yml` includes, re-runs the gate in `verify`, then `container-image` publishes the API's
-image to the project's container registry, and the worker's when the project holds one, each as
-`1.2.3`, `1.2`, `1` and `latest` (a prerelease tag never moves `latest`), multi-arch, with BuildKit's
-SBOM and provenance, signed by cosign with the pipeline's identity, keyless, through Sigstore; and
-`migration-bundle` keeps the bundles built from the same commit as its artifacts for 90 days. It needs
-no variable beyond those GitLab gives every job. Applying the bundles is yours:
-[deployment](deployment.md#migrations-at-release), which also says how to verify an image.
+`.gitlab-ci.yml` includes, re-runs the gate in `verify`, then `container-image` publishes to the
+project's container registry one image per service Compose builds, each host's and each web app's,
+named after the service, one after the other, each as `1.2.3`, `1.2`, `1` and `latest` (a prerelease
+tag never moves `latest`), multi-arch, with BuildKit's SBOM and provenance, signed by cosign with the
+pipeline's identity, keyless, through Sigstore; and `migration-bundle` keeps the bundles built from the
+same commit as its artifacts for 90 days. It needs no variable beyond those GitLab gives every job.
+Applying the bundles is yours: [deployment](deployment.md#migrations-at-release), which also says how
+to verify an image.
 <!--#endif-->
-<!--#if (gitlabCi && serverDatabase && !api)-->
-Push a tag such as `v1.2.3`, or run the pipeline on an existing tag. `.gitlab/ci/release.yml`, which
-`.gitlab-ci.yml` includes, re-runs the gate in `verify`, then `container-image` publishes the worker's
-image to the project's container registry as `1.2.3`, `1.2`, `1` and `latest` (a prerelease tag never
-moves `latest`), multi-arch, with BuildKit's SBOM and provenance, signed by cosign with the pipeline's
-identity, keyless, through Sigstore; and `migration-bundle` keeps the bundles built from the same
-commit as its artifacts for 90 days. It needs no variable beyond those GitLab gives every job. Applying
-the bundles is yours: [deployment](deployment.md#migrations-at-release), which also says how to verify
-an image.
+<!--#if ((githubCi || gitlabCi) && serverDatabase)-->
+
+The release lists the images from `docker compose config` and builds each with `docker buildx bake`,
+from the context, Dockerfile and arguments its service names, so a host or a web app added to the
+stack is released with no change to the pipeline. `ReleaseImageTests` holds that Compose builds an
+image for every host under `src/Presentation` and every app under `src/Web/apps`, and for nothing
+else.
 <!--#endif-->
 <!--#if (gitlabCi && serverDatabase)-->
 

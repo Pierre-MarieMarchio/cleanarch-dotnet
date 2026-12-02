@@ -853,6 +853,7 @@ public sealed class TemplatePackagingTests
         ("web.yml", "web-image", "web-image"),
         ("release.yml", "verify", "verify"),
         ("release.yml", "migration-bundle", "migration-bundle"),
+        ("release.yml", "images", "container-image"),
         ("release.yml", "image", "container-image"),
     ];
 
@@ -1465,6 +1466,12 @@ public sealed class TemplatePackagingTests
                 return lines.Any(line => line.Trim() == "cache:") && lines.Any(line => line.Trim().StartsWith("- ", StringComparison.Ordinal) && line.Trim().EndsWith("/" + cached, StringComparison.Ordinal))
                     ? null
                     : $"no cache of {cached}, which actions/cache keeps";
+            case "docker/build-push-action" when With("push") == "true" && _expression.IsMatch(With("context")):
+                string platform = $"\"*.platform={With("platforms")}\"";
+                string[] attestations = [.. new[] { "--push", With("sbom").Length > 0 ? $"--sbom={With("sbom")}" : "", With("provenance").Length > 0 ? $"--provenance={With("provenance")}" : "" }.Where(word => word.Length > 0)];
+                return commands.Any(candidate => candidate is ["docker", "buildx", "bake", ..] && Follows(candidate, "--set", platform) && attestations.All(candidate.Contains))
+                    ? null
+                    : $"no `docker buildx bake` with --set {platform}, {string.Join(", ", attestations)}, the build docker/build-push-action pushes of each image its matrix reads from Compose";
             case "docker/build-push-action" when With("push") == "true":
                 var pushed = commands.Where(candidate => candidate is ["docker", "buildx", "build", ..] && candidate[^1] == With("context")).ToList();
                 (string Flag, string Value)[] options =
@@ -1532,7 +1539,8 @@ public sealed class TemplatePackagingTests
         }
 
         problems.AddRange(_metadataLabels
-            .Where(label => !lines.Any(line => line.Contains($"--label \"org.opencontainers.image.{label}=", StringComparison.Ordinal)))
+            .Where(label => !lines.Any(line => line.Contains($"--label \"org.opencontainers.image.{label}=", StringComparison.Ordinal)
+                || line.Contains($".labels.org.opencontainers.image.{label}=", StringComparison.Ordinal)))
             .Select(label => $"no org.opencontainers.image.{label} label"));
 
         if (!lines.Any(line => line.Contains("image=\"$CI_REGISTRY_IMAGE/", StringComparison.Ordinal)))
