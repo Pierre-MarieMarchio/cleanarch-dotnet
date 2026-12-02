@@ -8,6 +8,7 @@ using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using Xunit;
 
@@ -117,6 +118,29 @@ public sealed class ConfirmEmailChangeTests
 
         await _emailSender.Received(1).SendAsync(Arg.Any<string>(), Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>());
         await _emailSender.Received(1).SendAsync(_previousEmail, _notice, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AnUnreachableRelay_StillCompletesTheChange()
+    {
+        GivenTheOutcomeIs(EmailChangeOutcome.Changed(_previousEmail));
+        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("The relay is unreachable."));
+
+        var result = await UseCase().Handle(ARequest(), TestToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        await _sessionTokens.Received(1).RevokeAllRefreshTokensAsync(_callerId, cancellationToken: Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ACancelledNotice_Propagates()
+    {
+        GivenTheOutcomeIs(EmailChangeOutcome.Changed(_previousEmail));
+        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new OperationCanceledException());
+
+        await Should.ThrowAsync<OperationCanceledException>(() => UseCase().Handle(ARequest(), TestToken).AsTask());
     }
 
     [Fact]
