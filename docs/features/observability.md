@@ -43,13 +43,10 @@ the application or presentation layers that carries a password, a token, a code 
 its value equality and `with`. `SecretPrintingTests` holds it. A member whose type is not a value
 type and whose name matches one of the patterns the rule lists in one place (`*Password`, `*Token`,
 `*Code`, `*Codes`, `Key`, `SharedKey`, `IdToken`) fails its record until the record writes its own
-`PrintMembers`. The rule has one exception, `Error.Code`: a stable error code from the error-code
-table, never a value the caller supplied.
-<!--#if (localAuth)-->
-The rule reads names, so it misses a secret under another name: `IssuedAccessToken` and
-`IssuedRefreshToken` carry their token as `Value`, a name the value objects share, and redact it
-with no rule to hold them.
-<!--#endif-->
+`PrintMembers`; `Value` counts too in a record whose own name matches, such as an issued token.
+The rule then prints each such record with a sentinel in every secret member, and fails it if the
+sentinel shows or the mark does not. The rule has one exception, `Error.Code`: a stable error code
+from the error-code table, never a value the caller supplied.
 
 A domain event consumer logs identifiers and times, never what a user wrote: a title written to a
 log outlives the account it belonged to.
