@@ -21,5 +21,5 @@ internal sealed class MaintenanceTask<TCommand>(JobPass pass, Func<bool> isEnabl
     public bool Enabled => isEnabled();
 
     public Task SendAsync(IServiceProvider scopedServices, ILogger logger, CancellationToken cancellationToken) =>
-        pass.SendAsync<TCommand>(scopedServices, logger, cancellationToken);
+        pass.SendAsync(new TCommand(), scopedServices, logger, cancellationToken);
 }

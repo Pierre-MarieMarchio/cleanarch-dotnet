@@ -19,6 +19,8 @@ namespace AppTemplate.Application.UnitTests.Features.Files.UseCases.Commands.Ins
 
 public sealed class InspectDepositedFilesTests
 {
+    private const int _batchSize = 20;
+
     private static readonly UserId _ownerId = UserId.Create(Guid.CreateVersion7());
     private static readonly byte[] _png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00];
 
@@ -40,7 +42,7 @@ public sealed class InspectDepositedFilesTests
         var storedFile = GivenOneDepositedFile();
         GivenTheContent(storedFile, _png);
 
-        var result = await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        var result = await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         result.Value.ShouldBe(1);
         storedFile.State.ShouldBe(StoredFileState.Available);
@@ -54,7 +56,7 @@ public sealed class InspectDepositedFilesTests
         var storedFile = GivenOneDepositedFile();
         GivenTheContent(storedFile, _png);
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         storedFile.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<StoredFileMadeAvailableDomainEvent>();
     }
@@ -65,7 +67,7 @@ public sealed class InspectDepositedFilesTests
         var storedFile = GivenOneDepositedFile();
         GivenTheContent(storedFile, _svg);
 
-        var result = await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        var result = await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         result.Value.ShouldBe(1);
         storedFile.State.ShouldBe(StoredFileState.Quarantined);
@@ -79,7 +81,7 @@ public sealed class InspectDepositedFilesTests
         var storedFile = GivenOneDepositedFile();
         GivenTheContent(storedFile, _png, FileScanOutcome.Infected("Eicar-Test-Signature"));
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         storedFile.State.ShouldBe(StoredFileState.Quarantined);
         storedFile.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<StoredFileQuarantinedDomainEvent>();
@@ -92,7 +94,7 @@ public sealed class InspectDepositedFilesTests
         var keyBefore = storedFile.ObjectKey;
         GivenTheContent(storedFile, _png, FileScanOutcome.Infected("Eicar-Test-Signature"));
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         storedFile.ObjectKey.ShouldBe(keyBefore);
     }
@@ -103,7 +105,7 @@ public sealed class InspectDepositedFilesTests
         var storedFile = GivenOneDepositedFile();
         GivenTheContent(storedFile, _png, FileScanOutcome.Unavailable);
 
-        var result = await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        var result = await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         result.Value.ShouldBe(0);
         storedFile.State.ShouldBe(StoredFileState.Deposited);
@@ -119,7 +121,7 @@ public sealed class InspectDepositedFilesTests
         var storedFile = GivenOneDepositedFile();
         _content.OpenReadAsync(storedFile.ObjectKey.Value, Arg.Any<CancellationToken>()).Returns((Stream?)null);
 
-        var result = await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        var result = await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         result.Value.ShouldBe(0);
         storedFile.State.ShouldBe(StoredFileState.Deposited);
@@ -133,7 +135,7 @@ public sealed class InspectDepositedFilesTests
         _content.OpenReadAsync(storedFile.ObjectKey.Value, Arg.Any<CancellationToken>())
             .Returns<Task<Stream?>>(_ => throw new IOException("connection reset"));
 
-        var result = await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        var result = await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         result.Value.ShouldBe(0);
         storedFile.State.ShouldBe(StoredFileState.Deposited);
@@ -149,7 +151,7 @@ public sealed class InspectDepositedFilesTests
         _content.OpenReadAsync(storedFile.ObjectKey.Value, Arg.Any<CancellationToken>())
             .Returns<Task<Stream?>>(_ => throw new OperationCanceledException(cancellation.Token));
 
-        await Should.ThrowAsync<OperationCanceledException>(() => UseCase().Handle(new InspectDepositedFilesCommand(), cancellation.Token).AsTask());
+        await Should.ThrowAsync<OperationCanceledException>(() => UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), cancellation.Token).AsTask());
     }
 
     [Fact]
@@ -161,7 +163,7 @@ public sealed class InspectDepositedFilesTests
         GivenTheContent(stuck, _png, FileScanOutcome.Unavailable);
         GivenTheContent(clean, _png);
 
-        var result = await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        var result = await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         result.Value.ShouldBe(1);
         stuck.State.ShouldBe(StoredFileState.Deposited);
@@ -174,7 +176,7 @@ public sealed class InspectDepositedFilesTests
     {
         GivenTheRepositoryHolds();
 
-        var result = await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        var result = await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         result.Value.ShouldBe(0);
         await _content.DidNotReceive().OpenReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -187,7 +189,7 @@ public sealed class InspectDepositedFilesTests
         var storedFile = GivenOneDepositedFile();
         GivenTheContent(storedFile, _png);
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         await _content.Received(1).OpenReadAsync(storedFile.ObjectKey.Value, Arg.Any<CancellationToken>());
         await _scanner.Received(1)
@@ -211,7 +213,7 @@ public sealed class InspectDepositedFilesTests
                 return FileScanOutcome.Clean;
             });
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         scanned.ShouldBe(large);
     }
@@ -225,7 +227,7 @@ public sealed class InspectDepositedFilesTests
         GivenTheContent(first, _png);
         GivenTheContent(second, _svg);
 
-        var result = await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        var result = await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         result.Value.ShouldBe(2);
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -236,11 +238,11 @@ public sealed class InspectDepositedFilesTests
     {
         GivenTheRepositoryHolds();
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         await _repository.Received(1).GetDepositedAsync(
             TheClock.DefaultInstant,
-            InspectDepositedFilesCommandHandler.BatchSize,
+            _batchSize,
             Arg.Any<CancellationToken>());
     }
 
@@ -251,7 +253,7 @@ public sealed class InspectDepositedFilesTests
         GivenTheContent(storedFile, _png);
         _lease = StubLeaderLease.HeldElsewhere();
 
-        var result = await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        var result = await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         result.Value.ShouldBe(0);
         storedFile.State.ShouldBe(StoredFileState.Deposited);
@@ -265,7 +267,7 @@ public sealed class InspectDepositedFilesTests
     {
         GivenTheRepositoryHolds();
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         _lease.RequestedNames.ShouldBe(["apptemplate.files.inspect-deposited"]);
     }
@@ -276,7 +278,7 @@ public sealed class InspectDepositedFilesTests
         var storedFile = GivenOneDepositedFile();
         GivenTheContent(storedFile, _png);
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         await _scanner.Received(1).ScanAsync(
             storedFile.ObjectKey.Value,
@@ -292,7 +294,7 @@ public sealed class InspectDepositedFilesTests
         var storedFile = GivenOneDepositedFile();
         GivenTheContent(storedFile, _png, FileScanOutcome.Infected("never asked"));
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         storedFile.State.ShouldBe(StoredFileState.Available);
         await _scanner.DidNotReceive().ScanAsync(
@@ -309,7 +311,7 @@ public sealed class InspectDepositedFilesTests
         var storedFile = GivenOneDepositedFile();
         GivenTheContent(storedFile, Encoding.ASCII.GetBytes("id,total\n1,9.99\n"));
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         storedFile.State.ShouldBe(StoredFileState.Available);
     }
@@ -321,7 +323,7 @@ public sealed class InspectDepositedFilesTests
         var storedFile = GivenOneDepositedFile();
         GivenTheContent(storedFile, _svg);
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         storedFile.State.ShouldBe(StoredFileState.Quarantined);
     }
@@ -333,7 +335,7 @@ public sealed class InspectDepositedFilesTests
         GivenTheRepositoryHolds(storedFile);
         GivenTheContent(storedFile, Encoding.ASCII.GetBytes("id,total\n1,9.99\n"));
 
-        await UseCase().Handle(new InspectDepositedFilesCommand(), TestToken);
+        await UseCase().Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         storedFile.State.ShouldBe(StoredFileState.Quarantined);
         await _scanner.Received(1).ScanAsync(

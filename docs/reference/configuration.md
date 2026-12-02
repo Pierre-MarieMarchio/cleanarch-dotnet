@@ -594,6 +594,7 @@ composes, with the same keys as the API.
 |---|---|---|---|
 | `InspectDepositedFilesInterval` | timespan | `00:01:00` | 10 seconds–1 hour. A latency users feel. |
 | `InspectDepositedFilesEnabled` | bool | `true` | Off, no upload ever becomes readable. |
+| `InspectDepositedFilesBatchSize` | int | `20` | 1–500. Files one inspection pass decides; with the interval, the uploads that become readable per minute. |
 | `PurgeAbandonedRegistrationsInterval` | timespan | `01:00:00` | |
 | `PurgeAbandonedRegistrationsEnabled` | bool | `true` | |
 | `ReclaimOrphanedContentInterval` | timespan | `12:00:00` | |

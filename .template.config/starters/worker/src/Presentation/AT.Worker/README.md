@@ -176,6 +176,7 @@ the other passes are idempotent. The edits, to make by hand where the command st
         # Inspection off stops the Files feature, and reclaim off leaks storage: docs/reference/configuration.md.
         Jobs__Files__InspectDepositedFilesInterval: ${JOBS_FILES_INSPECT_INTERVAL:-00:01:00}
         Jobs__Files__InspectDepositedFilesEnabled: ${JOBS_FILES_INSPECT_ENABLED:-true}
+        Jobs__Files__InspectDepositedFilesBatchSize: ${JOBS_FILES_INSPECT_BATCH_SIZE:-20}
         Jobs__Files__PurgeAbandonedRegistrationsInterval: ${JOBS_FILES_PURGE_INTERVAL:-01:00:00}
         Jobs__Files__PurgeAbandonedRegistrationsEnabled: ${JOBS_FILES_PURGE_ENABLED:-true}
         Jobs__Files__ReclaimOrphanedContentInterval: ${JOBS_FILES_RECLAIM_INTERVAL:-12:00:00}
@@ -227,6 +228,7 @@ the other passes are idempotent. The edits, to make by hand where the command st
         # Inspection off stops the Files feature, and reclaim off leaks storage: docs/reference/configuration.md.
         Jobs__Files__InspectDepositedFilesInterval: ${JOBS_FILES_INSPECT_INTERVAL:-00:01:00}
         Jobs__Files__InspectDepositedFilesEnabled: ${JOBS_FILES_INSPECT_ENABLED:-true}
+        Jobs__Files__InspectDepositedFilesBatchSize: ${JOBS_FILES_INSPECT_BATCH_SIZE:-20}
         Jobs__Files__PurgeAbandonedRegistrationsInterval: ${JOBS_FILES_PURGE_INTERVAL:-01:00:00}
         Jobs__Files__PurgeAbandonedRegistrationsEnabled: ${JOBS_FILES_PURGE_ENABLED:-true}
         Jobs__Files__ReclaimOrphanedContentInterval: ${JOBS_FILES_RECLAIM_INTERVAL:-12:00:00}
@@ -296,7 +298,8 @@ the other passes are idempotent. The edits, to make by hand where the command st
         "ReclaimOrphanedContentInterval": "12:00:00",
         "ReclaimOrphanedContentEnabled": true,
         "InspectDepositedFilesInterval": "00:01:00",
-        "InspectDepositedFilesEnabled": true
+        "InspectDepositedFilesEnabled": true,
+        "InspectDepositedFilesBatchSize": 20
       },
   <!--#endif-->
       "Maintenance": {

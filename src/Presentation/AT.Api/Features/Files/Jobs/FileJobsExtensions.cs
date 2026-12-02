@@ -60,15 +60,17 @@ internal static class FileJobsExtensions
                 settings.ReclaimOrphanedContentEnabled);
         });
 
-        services.AddIntervalPass<InspectDepositedFilesCommand>(provider =>
-        {
-            var settings = SettingsOf(provider);
+        services.AddIntervalPass(
+            provider =>
+            {
+                var settings = SettingsOf(provider);
 
-            return new IntervalPass(
-                _depositedFiles,
-                settings.InspectDepositedFilesInterval,
-                settings.InspectDepositedFilesEnabled);
-        });
+                return new IntervalPass(
+                    _depositedFiles,
+                    settings.InspectDepositedFilesInterval,
+                    settings.InspectDepositedFilesEnabled);
+            },
+            provider => new InspectDepositedFilesCommand(SettingsOf(provider).InspectDepositedFilesBatchSize));
 
         return services;
     }

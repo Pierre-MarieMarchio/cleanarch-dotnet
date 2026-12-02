@@ -17,6 +17,8 @@ public sealed class JobsFilesOptions
     public TimeSpan InspectDepositedFilesInterval { get; set; } = TimeSpan.FromMinutes(1);
 
     public bool InspectDepositedFilesEnabled { get; set; } = true;
+
+    public int InspectDepositedFilesBatchSize { get; set; } = 20;
 }
 
 internal sealed class JobsFilesOptionsValidator : IValidateOptions<JobsFilesOptions>
@@ -31,6 +33,8 @@ internal sealed class JobsFilesOptionsValidator : IValidateOptions<JobsFilesOpti
     private static readonly TimeSpan _minimumInspectInterval = TimeSpan.FromSeconds(10);
 
     private static readonly TimeSpan _maximumInspectInterval = TimeSpan.FromHours(1);
+
+    private const int _maximumInspectBatchSize = 500;
 
     public ValidateOptionsResult Validate(string? name, JobsFilesOptions options)
     {
@@ -58,6 +62,13 @@ internal sealed class JobsFilesOptionsValidator : IValidateOptions<JobsFilesOpti
             return ValidateOptionsResult.Fail(
                 $"'{JobsFilesOptions.SectionName}:InspectDepositedFilesInterval' must be between " +
                 $"{_minimumInspectInterval} and {_maximumInspectInterval}.");
+        }
+
+        if (options.InspectDepositedFilesBatchSize is < 1 or > _maximumInspectBatchSize)
+        {
+            return ValidateOptionsResult.Fail(
+                $"'{JobsFilesOptions.SectionName}:InspectDepositedFilesBatchSize' must be between 1 and " +
+                $"{_maximumInspectBatchSize}.");
         }
 
         return ValidateOptionsResult.Success;

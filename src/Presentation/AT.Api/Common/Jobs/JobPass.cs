@@ -26,10 +26,11 @@ internal sealed record JobPass(
     }
 
     public async Task SendAsync<TCommand>(
+        TCommand command,
         IServiceProvider scopedServices,
         ILogger logger,
         CancellationToken stoppingToken)
-        where TCommand : ICommand<Result<int>>, new()
+        where TCommand : ICommand<Result<int>>
     {
         ArgumentNullException.ThrowIfNull(scopedServices);
         ArgumentNullException.ThrowIfNull(logger);
@@ -40,7 +41,7 @@ internal sealed record JobPass(
         try
         {
             var sender = scopedServices.GetRequiredService<ISender>();
-            Result<int> result = await sender.Send(new TCommand(), stoppingToken);
+            Result<int> result = await sender.Send(command, stoppingToken);
 
             if (result.IsSuccess)
             {

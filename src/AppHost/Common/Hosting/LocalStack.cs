@@ -223,6 +223,7 @@ internal sealed partial class LocalStack
         host
             .WithEnvironment("Jobs__Files__InspectDepositedFilesInterval", "00:01:00")
             .WithEnvironment("Jobs__Files__InspectDepositedFilesEnabled", "true")
+            .WithEnvironment("Jobs__Files__InspectDepositedFilesBatchSize", "20")
             .WithEnvironment("Jobs__Files__PurgeAbandonedRegistrationsInterval", "01:00:00")
             .WithEnvironment("Jobs__Files__PurgeAbandonedRegistrationsEnabled", "true")
             .WithEnvironment("Jobs__Files__ReclaimOrphanedContentInterval", "12:00:00")
