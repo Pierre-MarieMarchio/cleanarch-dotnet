@@ -225,6 +225,21 @@ A save that breaks a unique index is turned the same way into `UniquenessConflic
 `409` `uniqueness.conflict`. A store that has a message of its own for a given key (a name already
 taken) catches the violation first and answers its own code; the central translation covers the rest.
 
+A save replayed after a commit whose acknowledgement was lost meets its own rows: the execution
+strategy retries a transient failure, and cannot tell a commit that never happened from one it did
+not hear back from. An insert then answers `uniqueness.conflict`, and an update or a deletion
+`concurrency.conflict`, although the write stands; a client that reads again after the `409` sees it.
+This is a known limit, not a wanted behaviour: telling the two apart would take a row written by
+every transaction and looked up on doubt, which a generic unit of work cannot afford for so rare a
+case.
+<!--#if (localAuth)-->
+An operation that must know carries its own check, as the refresh-token rotation does with EF's
+`verifySucceeded`. `LostCommitAcknowledgementTests` holds the limit, so a fix changes it and this
+paragraph together.
+<!--#else-->
+An operation that must know carries its own check, through EF's `verifySucceeded`.
+<!--#endif-->
+
 When the caller sends `If-Match`, the use case compares it with the version it just loaded, and
 answers `412` when they differ. [HTTP API](http-api.md#etag-and-if-match)
 states the client's side. Lost updates are refused for every versioned feature whether or not the
