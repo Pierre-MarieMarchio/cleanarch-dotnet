@@ -223,6 +223,9 @@ has no API, so no end-to-end suite runs. `--keep-stack` leaves the stack running
 it holds the same ports: stop it first.
 A host that serves no HTTP, such as a worker, is seen running once the stack is up, and no more:
 whether it completes a pass shows in its logs, not in this check.
+<!--#if (githubCi || gitlabCi)-->
+CI runs the command in the `end-to-end` job, once the Compose manifest is checked.
+<!--#endif-->
 <!--#endif-->
 <!--#if (api)-->
 

@@ -483,7 +483,8 @@ jobs:
         if: always()
         run: docker compose down -v
 
-  # Blocking: the stack as shipped, built and started from .env.example; the task prints the stack's logs on a failure.
+  #endif
+  # Blocking: every image Compose builds, each host's checked, then the stack as shipped, started from .env.example; the task prints the stack's logs on a failure.
   end-to-end:
     name: End-to-end
     needs: compose
@@ -560,7 +561,6 @@ jobs:
           dotnet tool restore
           dotnet cleanarch end-to-end
 
-  #endif
   compose:
     name: Compose manifest
     runs-on: ubuntu-latest

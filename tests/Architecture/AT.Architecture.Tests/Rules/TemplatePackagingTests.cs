@@ -707,6 +707,25 @@ public sealed class TemplatePackagingTests
             .ShouldBeEmpty("A file generated into a project talks about the template: it is written for the project.");
     }
 
+    [Theory]
+    [InlineData(".github/workflows/ci.yml", "  end-to-end:")]
+    [InlineData(".template.config/variants/code-host-gitlab/.gitlab-ci.yml", "end-to-end:")]
+    public void ThePipeline_BuildsAndChecksItsImagesInEndToEnd_InEveryFormItIsGeneratedIn(string path, string job)
+    {
+        string root = ProjectReferenceGraph.RepositoryRoot;
+        string[] lines = TemplateMarkers.Lines(File.ReadAllText(Path.Combine(root, path)));
+        var conditions = TemplateMarkers.Conditions(lines);
+        string[] symbols = [.. conditions.Values.SelectMany(condition => condition.Names).Distinct(StringComparer.Ordinal)];
+        var forms = TemplateForms.Load(root, symbols).FormsOf(path, symbols).ToList();
+
+        forms.ShouldNotBeEmpty($"No form generates {path}, so this rule reads the wrong tree.");
+        forms.Where(form => !TemplateMarkers.Kept(lines, conditions, form.Value).Contains(job, StringComparer.Ordinal))
+            .Select(form => form.Options)
+            .ShouldBeEmpty(
+                $"{path} has no end-to-end job under these options: every project holds a host that runs in a container, the API or the worker, "
+                + "and end-to-end is the job that builds every image Compose builds and checks each host's, so it sits under no condition.");
+    }
+
     private static readonly string[] _gateJobs = ["build-test", "hygiene", "vulnerable-packages"];
 
     private static readonly Regex _yamlMarker = new(@"^\s*#(?<keyword>if|else|endif)\b\s*(?<condition>.*)$", RegexOptions.None, TimeSpan.FromSeconds(5));
