@@ -2,7 +2,6 @@
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Domain.Features.Files.Repositories;
 using Mediator;
-using Microsoft.Extensions.Logging;
 
 namespace AppTemplate.Application.Features.Files.UseCases.Commands.PurgeAbandonedRegistrations;
 
@@ -12,8 +11,7 @@ public sealed class PurgeAbandonedRegistrationsCommandHandler(
     IStoredFileRepository repository,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
-    ILeaderLease lease,
-    ILogger<PurgeAbandonedRegistrationsCommandHandler> logger) : ICommandHandler<PurgeAbandonedRegistrationsCommand, Result<int>>
+    ILeaderLease lease) : ICommandHandler<PurgeAbandonedRegistrationsCommand, Result<int>>
 {
     private const string _leaseName = "apptemplate.files.purge-abandoned";
 
@@ -25,17 +23,10 @@ public sealed class PurgeAbandonedRegistrationsCommandHandler(
     {
         int purged = 0;
 
-        bool ranHere = await lease.TryRunExclusivelyAsync(
+        await lease.TryRunExclusivelyAsync(
             _leaseName,
             async cancellationToken => purged = await PurgeBatchAsync(cancellationToken),
             cancellationToken);
-
-        if (!ranHere && logger.IsEnabled(LogLevel.Information))
-        {
-            logger.LogInformation(
-                "Abandoned-registration purge skipped: another host holds the '{LeaseName}' lease.",
-                _leaseName);
-        }
 
         return purged;
     }

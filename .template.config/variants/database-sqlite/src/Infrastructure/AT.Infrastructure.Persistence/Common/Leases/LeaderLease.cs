@@ -27,10 +27,7 @@ internal sealed class LeaderLease(IConfiguration configuration, ILogger<LeaderLe
 
         if (!await lease.WaitAsync(TimeSpan.Zero, cancellationToken))
         {
-            if (logger.IsEnabled(LogLevel.Debug))
-            {
-                logger.LogDebug("The '{LeaseName}' lease is held by another runner of this process.", leaseName);
-            }
+            LogRefusal(leaseName);
 
             return false;
         }
@@ -45,5 +42,15 @@ internal sealed class LeaderLease(IConfiguration configuration, ILogger<LeaderLe
         }
 
         return true;
+    }
+
+    private void LogRefusal(string leaseName)
+    {
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "The work under the '{LeaseName}' lease is skipped: another runner of this process holds it.",
+                leaseName);
+        }
     }
 }

@@ -129,23 +129,28 @@ public sealed class IntervalPassBackgroundServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ADisabledPass_SendsNothing_AndWarnsWhatItLeavesUndone_OnEveryTick()
+    public async Task ADisabledPass_SendsNothing_AndWarnsWhatItLeavesUndone_OnceAtStart()
     {
         var handler = new ProbePassHandler(() => Result.Success(1));
 
         using var service = Create(handler, enabled: false);
 
         await service.StartAsync(TestContext.Current.CancellationToken);
-        await BackgroundServiceProbe.WaitUntilAsync(() => DisabledTicks() == 1, "the first tick to be counted as disabled");
+        await BackgroundServiceProbe.WaitUntilAsync(
+            () => service.ExecuteTask?.IsCompleted == true,
+            "the disabled pass to return instead of starting its loop");
 
-        _clock.Advance(_interval);
-        await BackgroundServiceProbe.WaitUntilAsync(() => DisabledTicks() == 2, "the second tick to be counted as disabled");
+        for (int tick = 0; tick < 3; tick++)
+        {
+            _clock.Advance(_interval);
+        }
 
         await service.StopAsync(TestContext.Current.CancellationToken);
 
         handler.CallCount.ShouldBe(0);
         _logger.Lines.Count(line => line.Level == LogLevel.Warning && line.Message.Contains("Probe rows will accumulate.", StringComparison.Ordinal))
-            .ShouldBe(2);
+            .ShouldBe(1, "a pass switched off says so once, at start; a warning per tick only buries the logs");
+        _measurements.ShouldBeEmpty("a pass switched off runs no iteration to count");
     }
 
     [Fact]
@@ -172,9 +177,6 @@ public sealed class IntervalPassBackgroundServiceTests : IDisposable
         _meter.Dispose();
         _activitySource.Dispose();
     }
-
-    private int DisabledTicks() =>
-        _measurements.Count(m => m.Instrument == "probe.iterations" && m.Task == _label && m.Outcome == "disabled");
 
     private IntervalPassBackgroundService<ProbePassCommand> Create(ProbePassHandler handler, bool enabled)
     {

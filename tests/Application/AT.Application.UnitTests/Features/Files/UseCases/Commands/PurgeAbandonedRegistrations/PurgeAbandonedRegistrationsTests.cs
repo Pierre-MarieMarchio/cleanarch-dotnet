@@ -6,7 +6,6 @@ using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.Files.Model.Entities;
 using AppTemplate.Domain.Features.Files.Model.Events;
 using AppTemplate.Domain.Features.Files.Repositories;
-using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -195,6 +194,5 @@ public sealed class PurgeAbandonedRegistrationsTests
         _repository,
         _unitOfWork,
         TheClock.At(_now),
-        _lease,
-        NullLogger<PurgeAbandonedRegistrationsCommandHandler>.Instance);
+        _lease);
 }

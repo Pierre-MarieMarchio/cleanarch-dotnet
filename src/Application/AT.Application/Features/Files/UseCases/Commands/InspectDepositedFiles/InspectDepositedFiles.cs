@@ -1,5 +1,4 @@
-﻿using AppTemplate.Application.Core.Common.Concurrency;
-using AppTemplate.Application.Core.Common.Ports;
+﻿using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Application.Features.Files.Configuration.Options;
 using AppTemplate.Application.Features.Files.Model.Policies;
@@ -33,17 +32,10 @@ public sealed class InspectDepositedFilesCommandHandler(
     {
         int decided = 0;
 
-        bool ranHere = await lease.TryRunExclusivelyAsync(
+        await lease.TryRunExclusivelyAsync(
             _leaseName,
             async cancellationToken => decided = await InspectBatchAsync(cancellationToken),
             cancellationToken);
-
-        if (!ranHere && logger.IsEnabled(LogLevel.Information))
-        {
-            logger.LogInformation(
-                "Inspection pass skipped: another host holds the '{LeaseName}' lease.",
-                _leaseName);
-        }
 
         return decided;
     }
@@ -72,7 +64,7 @@ public sealed class InspectDepositedFilesCommandHandler(
                 Apply(verdict, storedFile, scan, now);
             }
 
-            if (!await TryCommitAsync(storedFile, cancellationToken))
+            if (!await TrySaveAsync(storedFile, cancellationToken))
             {
                 break;
             }
@@ -92,25 +84,8 @@ public sealed class InspectDepositedFilesCommandHandler(
         return decided;
     }
 
-    private async Task<bool> TryCommitAsync(StoredFile storedFile, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-
-            return true;
-        }
-        catch (ConcurrencyConflictException exception)
-        {
-            logger.LogWarning(
-                exception,
-                "Stored file {StoredFileId} was changed by somebody else while it was being inspected; " +
-                "this pass ends here and the next one reads it afresh.",
-                storedFile.Id);
-
-            return false;
-        }
-    }
+    private Task<bool> TrySaveAsync(StoredFile storedFile, CancellationToken cancellationToken) =>
+        unitOfWork.TrySaveAsync(logger, "Stored file", storedFile.Id, cancellationToken);
 
     private async Task<(ContentDecision Verdict, FileScanOutcome? Scan)> InspectAsync(
         StoredFile storedFile,

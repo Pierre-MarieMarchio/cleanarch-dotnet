@@ -14,7 +14,7 @@ internal static class FileInstruments
     public static readonly Counter<long> Iterations = _meter.CreateCounter<long>(
         "apptemplate.jobs.files.iterations",
         unit: "{iteration}",
-        description: "File sweeps that ran, tagged by task and outcome (success, failure, exception, disabled).");
+        description: "File sweeps that ran, tagged by task and outcome (success, failure, exception).");
 
     public static readonly Counter<long> RegistrationsPurged = _meter.CreateCounter<long>(
         "apptemplate.jobs.files.registrations_purged",

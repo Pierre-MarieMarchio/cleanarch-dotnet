@@ -45,6 +45,8 @@ internal sealed class LeaderLease(IConfiguration configuration, ILogger<LeaderLe
 
         if (!await TryAcquireAsync(connection, leaseName, cancellationToken))
         {
+            LogRefusal(leaseName);
+
             return false;
         }
 
@@ -98,5 +100,15 @@ internal sealed class LeaderLease(IConfiguration configuration, ILogger<LeaderLe
         command.Parameters.Add("@resource", SqlDbType.NVarChar, _resourceMaxLength).Value = leaseName;
 
         return command;
+    }
+
+    private void LogRefusal(string leaseName)
+    {
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "The work under the '{LeaseName}' lease is skipped: another host holds it.",
+                leaseName);
+        }
     }
 }

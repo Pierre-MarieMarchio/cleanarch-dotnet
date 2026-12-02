@@ -13,8 +13,26 @@ internal sealed class MaintenanceBackgroundService(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var settings = options.Value;
-        var registered = tasks.ToList();
+        var enabled = AnnounceStart(settings, [.. tasks]);
 
+        if (enabled.Count == 0)
+        {
+            logger.LogInformation("Maintenance job stopping: every task is disabled.");
+
+            return;
+        }
+
+        await PeriodicJob.RunAsync(
+            settings.Interval,
+            timeProvider,
+            token => RunIterationAsync(enabled, token),
+            stoppingToken);
+
+        logger.LogInformation("Maintenance job stopping.");
+    }
+
+    private List<IMaintenanceTask> AnnounceStart(JobsMaintenanceOptions settings, List<IMaintenanceTask> registered)
+    {
         if (logger.IsEnabled(LogLevel.Information))
         {
             logger.LogInformation(
@@ -23,29 +41,21 @@ internal sealed class MaintenanceBackgroundService(
                 string.Join(", ", registered.Select(task => $"{task.Pass.Label}={task.Enabled}")));
         }
 
-        await PeriodicJob.RunAsync(
-            settings.Interval,
-            timeProvider,
-            token => RunIterationAsync(registered, token),
-            stoppingToken);
+        foreach (var disabled in registered.Where(task => !task.Enabled))
+        {
+            disabled.Pass.AnnounceDisabled(logger);
+        }
 
-        logger.LogInformation("Maintenance job stopping.");
+        return [.. registered.Where(task => task.Enabled)];
     }
 
-    private async Task RunIterationAsync(List<IMaintenanceTask> registered, CancellationToken stoppingToken)
+    private async Task RunIterationAsync(List<IMaintenanceTask> enabled, CancellationToken stoppingToken)
     {
         await using AsyncServiceScope scope = scopeFactory.CreateBackgroundScope();
 
-        foreach (var task in registered)
+        foreach (var task in enabled)
         {
-            if (task.Enabled)
-            {
-                await task.SendAsync(scope.ServiceProvider, logger, stoppingToken);
-            }
-            else
-            {
-                task.Pass.SkipDisabled(logger);
-            }
+            await task.SendAsync(scope.ServiceProvider, logger, stoppingToken);
         }
     }
 }

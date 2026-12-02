@@ -14,7 +14,7 @@ internal static class ReminderInstruments
     public static readonly Counter<long> Iterations = _meter.CreateCounter<long>(
         "apptemplate.jobs.reminders.iterations",
         unit: "{iteration}",
-        description: "Reminder passes that ran, tagged by outcome (success, failure, exception, disabled).");
+        description: "Reminder passes that ran, tagged by outcome (success, failure, exception).");
 
     public static readonly Counter<long> Notified = _meter.CreateCounter<long>(
         "apptemplate.jobs.reminders.notified",

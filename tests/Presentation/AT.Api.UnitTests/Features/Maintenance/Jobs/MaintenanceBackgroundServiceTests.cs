@@ -102,12 +102,13 @@ public sealed class MaintenanceBackgroundServiceTests
     //#if (localAuth)
 
     [Fact]
-    public async Task DisabledPurge_IsLoggedWithWhatAccumulates_OnEverySkippedIteration()
+    public async Task DisabledPurge_IsLoggedWithWhatAccumulates_OnceAtStart()
     {
         var logger = new ConcurrentRecordingLogger<MaintenanceBackgroundService>();
+        var idempotency = new FakeIdempotencyPurge();
 
         using var service = MaintenanceJobsHarness.Create(
-            new FakeIdempotencyPurge(),
+            idempotency,
             new FakeRefreshTokenPurge(),
             new FakeSecurityEventPurge(),
             EnabledOptions(),
@@ -117,19 +118,50 @@ public sealed class MaintenanceBackgroundServiceTests
 
         await service.StartAsync(TestContext.Current.CancellationToken);
         await BackgroundServiceProbe.WaitUntilAsync(
-            () => logger.Lines.Any(IsTheDisabledRefreshTokenLine) && logger.Lines.Any(IsTheDisabledSecurityEventsLine),
-            "both of authentication's disabled purges to be logged");
+            () => idempotency.CallCount >= 3,
+            "the enabled purge to have run three times");
         await service.StopAsync(TestContext.Current.CancellationToken);
 
-        var line = logger.Lines.First(IsTheDisabledRefreshTokenLine);
+        var line = logger.Lines.Single(IsTheDisabledRefreshTokenLine);
         line.Message.ShouldContain("disabled");
         line.Message.ShouldContain("nothing else removes them");
 
-        var securityEventsLine = logger.Lines.First(IsTheDisabledSecurityEventsLine);
+        var securityEventsLine = logger.Lines.Single(IsTheDisabledSecurityEventsLine);
         securityEventsLine.Message.ShouldContain("disabled");
         securityEventsLine.Message.ShouldContain("nothing else removes them");
     }
     //#endif
+
+    [Fact]
+    public async Task Loop_EndsAfterAnnouncingItsStart_WhenEveryTaskIsDisabled()
+    {
+        var idempotency = new FakeIdempotencyPurge();
+        var options = EnabledOptions();
+        options.PurgeExpiredIdempotencyKeysEnabled = false;
+        var logger = new ConcurrentRecordingLogger<MaintenanceBackgroundService>();
+
+        using var service = MaintenanceJobsHarness.Create(
+            idempotency,
+            //#if (localAuth)
+            new FakeRefreshTokenPurge(),
+            new FakeSecurityEventPurge(),
+            //#endif
+            options,
+            //#if (localAuth)
+            refreshTokensEnabled: false,
+            securityEventsEnabled: false,
+            //#endif
+            logger: logger);
+
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        await BackgroundServiceProbe.WaitUntilAsync(
+            () => service.ExecuteTask is { IsCompleted: true },
+            "the job with nothing to run to have ended rather than wake every interval for nothing");
+        await service.StopAsync(TestContext.Current.CancellationToken);
+
+        idempotency.CallCount.ShouldBe(0);
+        logger.Lines.ShouldContain(line => line.Message.Contains("every task is disabled", StringComparison.Ordinal));
+    }
 
     [Fact]
     public async Task Stopping_IsLogged_EvenWhenTheStopLandsMidIteration()

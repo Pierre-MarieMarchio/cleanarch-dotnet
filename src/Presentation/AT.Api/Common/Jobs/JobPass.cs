@@ -15,14 +15,12 @@ internal sealed record JobPass(
 {
     private KeyValuePair<string, object?> TaskTag => new(JobTags.Task, Label);
 
-    public void SkipDisabled(ILogger logger)
+    public void AnnounceDisabled(ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
 
-        Iterations.Add(1, TaskTag, new(JobTags.Outcome, "disabled"));
-
         logger.LogWarning(
-            "The pass over {Label} is disabled; skipping it. {Consequence}",
+            "The pass over {Label} is disabled and does not run on this instance. {Consequence}",
             Label,
             DisabledConsequence);
     }
