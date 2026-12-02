@@ -16,15 +16,13 @@ public sealed class SecretPrintingTests
     private const BindingFlags _declared = _printed | BindingFlags.NonPublic;
 
     private static readonly Regex _secretName = new(
-        "^(.*Password|.*Token|.*Code|.*Codes|Key|SharedKey|IdToken)$",
+        "^(.*Password|.*Token|.+Codes?|Key|SharedKey|IdToken)$",
         RegexOptions.None,
         TimeSpan.FromSeconds(5));
 
-    private static readonly Dictionary<string, string> _namedLikeASecretButPublic = new(StringComparer.Ordinal)
-    {
-        [$"{typeof(Error).FullName}.{nameof(Error.Code)}"] =
-            "a stable error code from the error-code table, never a value the caller supplied",
-    };
+    private const string _bareCode = "Code";
+
+    private const string _secondFactor = "TwoFactor";
 
     [Fact]
     public void ARecordThatCarriesASecret_PrintsItsMembersItself()
@@ -49,6 +47,8 @@ public sealed class SecretPrintingTests
     {
         SecretMembersOf(typeof(GeneratedPrinting)).ShouldBe(["Password", "RefreshToken", "TwoFactorCode", "RecoveryCodes", "Key"]);
         SecretMembersOf(typeof(Error)).ShouldBeEmpty();
+        SecretMembersOf(typeof(VerifyTwoFactorProbe)).ShouldBe(["ChallengeToken", "Code"]);
+        SecretMembersOf(typeof(InvoiceProbe)).ShouldBeEmpty();
         DeclaresItsOwnPrintMembers(typeof(GeneratedPrinting)).ShouldBeFalse();
         DeclaresItsOwnPrintMembers(typeof(WrittenPrinting)).ShouldBeTrue();
         DeclaresItsOwnPrintMembers(typeof(WrittenOverride)).ShouldBeTrue();
@@ -67,9 +67,12 @@ public sealed class SecretPrintingTests
         record.GetProperties(_printed)
             .Select(property => (property.Name, Type: property.PropertyType))
             .Concat(record.GetFields(_printed).Select(field => (field.Name, Type: field.FieldType)))
-            .Where(member => !member.Type.IsValueType && _secretName.IsMatch(member.Name))
-            .Where(member => !_namedLikeASecretButPublic.ContainsKey($"{record.FullName}.{member.Name}"))
+            .Where(member => !member.Type.IsValueType && IsSecret(record, member.Name))
             .Select(member => member.Name);
+
+    private static bool IsSecret(Type record, string member) =>
+        _secretName.IsMatch(member)
+        || (member == _bareCode && record.Name.Contains(_secondFactor, StringComparison.Ordinal));
 
     private static bool DeclaresItsOwnPrintMembers(Type record) =>
         PrintMembersOf(record)?.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false) == false;
@@ -86,6 +89,10 @@ public sealed class SecretPrintingTests
         IReadOnlyList<string> RecoveryCodes,
         string Key,
         string KeyPrefix);
+
+    private sealed record VerifyTwoFactorProbe(string ChallengeToken, string Code);
+
+    private sealed record InvoiceProbe(string Code);
 
     private sealed record WrittenPrinting(string Password)
     {
