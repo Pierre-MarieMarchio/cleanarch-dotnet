@@ -12,7 +12,7 @@ public sealed record ResendConfirmationEmailCommand(string Email) : ICommand<Res
 public sealed class ResendConfirmationEmailCommandHandler(
     IEmailTokensService emailTokens,
     IAccountEmailFactory emailFactory,
-    IEmailSender emailSender,
+    IBackgroundEmailSender backgroundEmails,
     ILogger<ResendConfirmationEmailCommandHandler> logger) : ICommandHandler<ResendConfirmationEmailCommand, Result>
 {
     public async ValueTask<Result> Handle(
@@ -25,26 +25,23 @@ public sealed class ResendConfirmationEmailCommandHandler(
 
         if (token is not null)
         {
-            await TrySendAsync(request.Email, token, cancellationToken);
+            TryQueue(request.Email, token);
         }
 
         return Result.Success();
     }
 
-    private async Task TrySendAsync(
-        string email,
-        string token,
-        CancellationToken cancellationToken)
+    private void TryQueue(string email, string token)
     {
         try
         {
             var message = emailFactory.CreateConfirmation(email, token);
 
-            await emailSender.SendAsync(email, message.Subject, message.HtmlBody, cancellationToken);
+            backgroundEmails.Enqueue(email, message);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception)
         {
-            logger.LogError(exception, "Failed to resend a confirmation email.");
+            logger.LogError(exception, "Failed to compose a confirmation email.");
         }
     }
 }

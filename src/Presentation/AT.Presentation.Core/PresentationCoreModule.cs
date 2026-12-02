@@ -1,7 +1,9 @@
-﻿using AppTemplate.Application.Core.Common.Ports;
+﻿using AppTemplate.Application.Core.Common.Localization;
+using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Presentation.Core.Common.Localization;
 using AppTemplate.Presentation.Core.Common.Security;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Presentation.Core;
@@ -17,6 +19,7 @@ public static class PresentationCoreModule
             .ValidateOnStart();
 
         services.AddSingleton<IValidateOptions<LocalizationOptions>, LocalizationOptionsValidator>();
+        services.TryAddScoped<ICurrentLanguage, ConfiguredLanguage>();
 
         return services;
     }

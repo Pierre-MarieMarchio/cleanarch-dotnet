@@ -26,7 +26,7 @@ internal static class Accounts
             await Wire.ExpectAsync(registered, HttpStatusCode.Accepted, cancellationToken);
         }
 
-        string mail = await Mailbox.ReadAsync(account.Email, cancellationToken);
+        string mail = await Mailbox.ReadHtmlAsync(account.Email, cancellationToken);
         var link = _confirmationLink.Match(mail);
 
         if (!link.Success)

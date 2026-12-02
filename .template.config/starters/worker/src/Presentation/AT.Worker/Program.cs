@@ -11,6 +11,7 @@ using AppTemplate.Infrastructure.Persistence;
 //#if (files)
 using AppTemplate.Infrastructure.Storage;
 //#endif
+using AppTemplate.Presentation.Core;
 using AppTemplate.Presentation.Core.Common.Observability;
 using AppTemplate.Presentation.Core.Common.Outbound;
 using AppTemplate.Worker.Common.Security;
@@ -70,6 +71,7 @@ builder.Services.AddDeletedAccountSweep();
 builder.Services.AddCacheStore();
 builder.Services.AddPersistenceModule(builder.Configuration);
 builder.Services.AddEmailModule(builder.Configuration);
+builder.Services.AddLocalizationOptions();
 //#if (files)
 builder.Services.AddStorageModule(builder.Configuration);
 //#endif

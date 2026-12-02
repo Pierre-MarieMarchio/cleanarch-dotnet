@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Options;
+using AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;
 using Microsoft.Extensions.Options;
 using Shouldly;
 using Xunit;
@@ -44,5 +45,6 @@ public sealed class AccountEmailFactoryEmailChangeTests
             new OptionsWrapper<EmailChangeOptions>(new EmailChangeOptions
             {
                 ConfirmEmailChangeUrl = new Uri(_confirmPage, UriKind.Absolute),
-            }));
+            }),
+            new FixedLanguage("en"));
 }

@@ -272,7 +272,7 @@ the same places as `Api` (`SignIn__ClientId`, `--SignIn:ClientId=<id>`); the API
 | `ForcePathStyle` | bool | `false` | `true` for a store addressed by host and port. |
 | `AccessKeyId` | string | `""` | Empty in production: the SDK resolves an instance role. |
 | `SecretAccessKey` | string | `""` | Secret. Exactly one of the pair is refused. |
-| `AllowInsecureTransport` | bool | `false` | For a plain-HTTP local endpoint only. |
+| `AllowInsecureTransport` | bool | `false` | For a plain-HTTP local endpoint only; `true` is refused outside Development. |
 | `MaxGrantLifetime` | timespan | `00:30:00` | How long a signed URL is a bearer right. |
 
 ### `Files:Storage:FileSystem`
@@ -336,24 +336,37 @@ in `.env`. The API never reads it.
 
 | Value | Adapter | Reads |
 |---|---|---|
-| `Smtp` (default) | MailKit over SMTP | the SMTP keys of `Email` |
-| `Postmark` | Postmark's HTTP API | `Postmark` |
-| any other | none: start-up stops | |
+| `Smtp` (default) | MailKit over SMTP | `Email:Smtp` |
+| `Postmark` | Postmark's HTTP API | `Email:Postmark` |
+| `None` | none: start-up asks for no relay and no sender, and the first mail sent throws, naming `Email:Transport` | nothing |
+| any other | none: start-up stops, naming the transports there are | |
 
 ### `Email`
 
+What every transport reads.
+
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `Host` | string | `""` | **Required for `Smtp`.** |
-| `Port` | int | `587` | 1–65535. |
-| `Security` | enum | `StartTls` | `None`, `Auto`, `SslOnConnect`, `StartTls`, `StartTlsWhenAvailable`. Against a host other than loopback, `None`, `Auto` and `StartTlsWhenAvailable` need `AllowInsecureTransport`. |
-| `AllowInsecureTransport` | bool | `false` | Explicit opt-in to an unencrypted relay, such as Mailpit under Compose. |
-| `UserName` | string | `null` | |
-| `Password` | string | `null` | Secret. |
-| `FromAddress` | string | `""` | **Required.** A mailbox address. |
+| `FromAddress` | string | `""` | **Required** unless `Email:Transport` is `None`. A mailbox address. |
 | `FromName` | string | `""` | |
 
-### `Postmark`
+### `Email:Smtp`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `Host` | string | `""` | **Required** when `Email:Transport` is `Smtp`. |
+| `Port` | int | `587` | 1–65535. |
+| `Security` | enum | `StartTls` | `None`, `Auto`, `SslOnConnect`, `StartTls`, `StartTlsWhenAvailable`. Against a host other than loopback, `None`, `Auto` and `StartTlsWhenAvailable` need `AllowInsecureTransport`. |
+| <!--#if (sendsEmail)--> |
+| `AllowInsecureTransport` | bool | `false` | Explicit opt-in to an unencrypted relay, such as Mailpit under Compose; `true` is refused outside Development. |
+| <!--#endif--> |
+| <!--#if (!sendsEmail)--> |
+| `AllowInsecureTransport` | bool | `false` | Explicit opt-in to an unencrypted relay; `true` is refused outside Development. |
+| <!--#endif--> |
+| `UserName` | string | `null` | |
+| `Password` | string | `null` | Secret. |
+
+### `Email:Postmark`
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
@@ -361,18 +374,25 @@ in `.env`. The API never reads it.
 | `ApiBaseUrl` | string | `https://api.postmarkapp.com/` | Absolute; plain `http` only against loopback. |
 | `MessageStream` | string | `outbound` | Not blank. |
 
+### Renamed mail keys
+
+A host that sets one of the old mail keys
+[upgrading](../guides/upgrading.md#a-project-that-sets-the-old-mail-keys) lists, in a file or in
+the environment, stops at start-up and names the key that replaces it, rather than reading nothing
+and sending nowhere.
+
 ### `Localization`
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `DefaultCulture` | string | `en` | A culture tag: the language of a mail when no request names one. |
+| `DefaultCulture` | string | `en` | A language tag: the language of a mail when no request names one, and of every mail a job sends. Read by every host. |
 
 <!--#if (localAuth)-->
 ### `EmailConfirmation`
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `ConfirmEmailUrl` | URI | — | **Required.** The confirmation page: absolute, no fragment, reachable from a browser. |
+| `ConfirmEmailUrl` | URI | — | **Required.** The confirmation page: absolute, no fragment, reachable from a browser, `https` outside Development. |
 
 ### `PasswordReset`
 

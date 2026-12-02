@@ -184,10 +184,19 @@ nonce for its one inline script; the API's own policy is not weakened for it.
 ## Language of the answer
 
 The request's `Accept-Language` chooses the language of what the request writes, such as a mail.
-The header is parsed by hand: the well-formed tag with the highest `q` wins, a missing `q` counts as
-1, `q=0` excludes a tag, ties keep the header's order, and a malformed entry is skipped whole.
+ASP.NET Core parses the header; of its entries, the well-formed tag with the highest `q` wins, a
+missing `q` counts as 1, `q=0` excludes a tag, ties keep the header's order, and a wildcard or a
+malformed entry is skipped.
 
-The chosen value is a BCP 47 tag in `CurrentLanguage.Tag`, not a culture: the project builds with
-invariant globalization, so the tag chooses which text is written and nothing else, and every value
-parses the same way for every caller. With no usable header, and always in a background job, the
-language is `Localization:DefaultCulture`. Problem documents are written in English.
+A writer asks `ICurrentLanguage` for that language. The answer is a BCP 47 tag, not a culture: the
+project builds with invariant globalization, so the tag chooses which text is written and nothing
+else, and every value parses the same way for every caller. With no usable header, and in a
+background job, which has no request, the language is `Localization:DefaultCulture`. Problem
+documents are written in English. `RequestLanguageTests` holds these rules.
+
+Like `ICurrentUser`, the port is answered by the host. `AddLocalizationOptions`, which every host
+calls, registers `ConfiguredLanguage`, which always answers `Localization:DefaultCulture`. Reading a
+header needs ASP.NET Core, which `AppTemplate.Presentation.Core` may not reach
+(`ThePortableProjects_DoNotReachTheAspNetFramework`), so the API registers its own
+`RequestLanguage` in its place, and another host that writes a mail while serving a request does
+the same. [Ports and adapters](ports-and-adapters.md) says why the port is not under `Common/Ports`.

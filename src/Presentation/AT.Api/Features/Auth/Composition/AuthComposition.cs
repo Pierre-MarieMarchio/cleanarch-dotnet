@@ -10,6 +10,7 @@ using AppTemplate.Infrastructure.Auth;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seeding;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Adapters.Providers;
+using AppTemplate.Presentation.Core.Common.Email;
 using AppTemplate.Presentation.Core.Common.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +30,7 @@ internal static class AuthComposition
         services.AddScoped<ISecurityEventOriginProvider, HttpContextSecurityEventOriginProvider>();
 
         services.AddAuthModule(configuration);
+        services.AddBackgroundEmailSender();
         services.AddApiCurrentSession();
         //#if (!jobsWorker)
         services.AddAuthMaintenanceJobs(configuration);

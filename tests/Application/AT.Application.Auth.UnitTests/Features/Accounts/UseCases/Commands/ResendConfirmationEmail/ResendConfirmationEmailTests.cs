@@ -16,7 +16,7 @@ public sealed class ResendConfirmationEmailTests
 {
     private readonly IEmailTokensService _emailTokens = Substitute.For<IEmailTokensService>();
     private readonly IAccountEmailFactory _emailFactory = Substitute.For<IAccountEmailFactory>();
-    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
+    private readonly IBackgroundEmailSender _emails = Substitute.For<IBackgroundEmailSender>();
     private readonly ValidatedHandler<ResendConfirmationEmailCommand, Result> _useCase;
 
     public ResendConfirmationEmailTests() =>
@@ -24,7 +24,7 @@ public sealed class ResendConfirmationEmailTests
             new ResendConfirmationEmailCommandHandler(
                 _emailTokens,
                 _emailFactory,
-                _emailSender,
+                _emails,
                 NullLogger<ResendConfirmationEmailCommandHandler>.Instance).Handle,
             new ResendConfirmationEmailCommandValidator());
 
@@ -55,11 +55,9 @@ public sealed class ResendConfirmationEmailTests
 
         _emailFactory.Received(1).CreateConfirmation("someone@example.com", "confirmation-token");
 
-        await _emailSender.Received(1).SendAsync(
+        _emails.Received(1).Enqueue(
             "someone@example.com",
-            "Confirm your email address",
-            "<html>the body</html>",
-            Arg.Any<CancellationToken>());
+            new EmailMessage("Confirm your email address", "<html>the body</html>", "the text"));
     }
 
     [Fact]
@@ -72,7 +70,7 @@ public sealed class ResendConfirmationEmailTests
 
         result.IsSuccess.ShouldBeTrue();
         _emailFactory.ReceivedCalls().ShouldBeEmpty();
-        _emailSender.ReceivedCalls().ShouldBeEmpty();
+        _emails.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -93,32 +91,9 @@ public sealed class ResendConfirmationEmailTests
     }
 
     [Fact]
-    public async Task AnUnreachableRelay_StillSucceeds()
+    public async Task ACancelledRequest_Propagates()
     {
-        GivenAnAccountIsAwaitingConfirmation();
-
-        _emailSender.SendAsync(
-                Arg.Any<string>(),
-                Arg.Any<string>(),
-                Arg.Any<string>(),
-                Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("The relay is unreachable."));
-
-        var result = await _useCase.Handle(ARequest(), TestToken);
-
-        result.IsSuccess.ShouldBeTrue();
-    }
-
-    [Fact]
-    public async Task ACancelledDelivery_Propagates()
-    {
-        GivenAnAccountIsAwaitingConfirmation();
-
-        _emailSender.SendAsync(
-                Arg.Any<string>(),
-                Arg.Any<string>(),
-                Arg.Any<string>(),
-                Arg.Any<CancellationToken>())
+        _emailTokens.IssueEmailConfirmationAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new OperationCanceledException());
 
         await Should.ThrowAsync<OperationCanceledException>(() => _useCase.Handle(ARequest(), TestToken).AsTask());
@@ -131,7 +106,9 @@ public sealed class ResendConfirmationEmailTests
         _emailTokens.IssueEmailConfirmationAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns("confirmation-token");
 
-        _emailFactory.CreateConfirmation(Arg.Any<string>(), Arg.Any<string>())
-            .Returns(new AccountEmail("Confirm your email address", "<html>the body</html>"));
+        _emailFactory.CreateConfirmation(
+                Arg.Any<string>(),
+                Arg.Any<string>())
+            .Returns(new EmailMessage("Confirm your email address", "<html>the body</html>", "the text"));
     }
 }

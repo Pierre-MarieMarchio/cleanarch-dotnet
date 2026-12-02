@@ -147,7 +147,7 @@ internal sealed class AccountsService(
             _ => CredentialCheckStatus.IncorrectPassword,
         };
 
-        if (outcome is CredentialCheckStatus.LockedOut or CredentialCheckStatus.EmailNotConfirmed)
+        if (IdentityDerivedNoKey(outcome, user))
         {
             SpendADecoyKeyDerivation(user, password);
         }
@@ -237,6 +237,10 @@ internal sealed class AccountsService(
 
         return result.Succeeded ? AccountDeletionOutcome.Deleted : AccountDeletionOutcome.Rejected;
     }
+
+    private static bool IdentityDerivedNoKey(CredentialCheckStatus outcome, AppUser user) =>
+        outcome is CredentialCheckStatus.LockedOut or CredentialCheckStatus.EmailNotConfirmed
+        || user.PasswordHash is null;
 
     private void SpendADecoyKeyDerivation(AppUser user, string password) =>
         userManager.PasswordHasher.VerifyHashedPassword(user, user.PasswordHash ?? DecoyPasswordHash, password);

@@ -28,7 +28,7 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
         registered.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         (await ApiJson.ReadAsync<RegisterResponse>(registered, TestToken)).ShouldBe(RegisterResponse.Pending);
 
-        var sent = RequireLastEmailTo(email);
+        var sent = await RequireLastEmailToAsync(email);
         Emails.Snapshot().Count.ShouldBe(1);
         sent.Subject.ShouldBe("Confirm your email address");
         sent.SentAt.ShouldBe(Clock.GetUtcNow());
@@ -88,7 +88,7 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
         var client = CreateClient();
         var user = await RegisterUserAsync(client, "fragment");
 
-        var sent = RequireLastEmailTo(user.Email);
+        var sent = await RequireLastEmailToAsync(user.Email);
         var (_, token) = ReadEmailLink(sent);
 
         string href = sent.HtmlBody[(sent.HtmlBody.IndexOf("href=\"", StringComparison.Ordinal) + 6)..];
@@ -108,7 +108,7 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
     {
         var client = CreateClient();
         var user = await RegisterUserAsync(client, "tampered");
-        var (email, token) = ReadEmailLink(RequireLastEmailTo(user.Email));
+        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
 
         using var response = await client.PostAsJsonAsync(
             $"{AuthRoute}/confirm-email",
@@ -126,7 +126,7 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
     {
         var client = CreateClient();
         var user = await RegisterUserAsync(client, "known");
-        var (email, token) = ReadEmailLink(RequireLastEmailTo(user.Email));
+        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
 
         using var wrongToken = await client.PostAsJsonAsync(
             $"{AuthRoute}/confirm-email",
@@ -152,6 +152,7 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
         var client = CreateClient();
         var user = await RegisterUserAsync(client, "resend");
 
+        await Fixture.SettleMailAsync();
         Emails.Clear();
 
         using var resent = await client.PostAsJsonAsync(
@@ -160,7 +161,7 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
             TestToken);
         resent.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        var (email, token) = ReadEmailLink(RequireLastEmailTo(user.Email));
+        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
 
         using var confirmed = await client.PostAsJsonAsync(
             $"{AuthRoute}/confirm-email",
@@ -178,11 +179,11 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
         string email = $"probed-{Guid.CreateVersion7():N}@integration.test";
 
         var unknown = await RegisterAsync(client, email);
-        var firstMail = RequireLastEmailTo(email);
+        var firstMail = await RequireLastEmailToAsync(email);
         Emails.Clear();
 
         var takenUnconfirmed = await RegisterAsync(client, email);
-        var secondMail = RequireLastEmailTo(email);
+        var secondMail = await RequireLastEmailToAsync(email);
         Emails.Clear();
 
         var (confirmedEmail, token) = ReadEmailLink(secondMail);
@@ -194,7 +195,7 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
         Emails.Clear();
 
         var takenConfirmed = await RegisterAsync(client, email);
-        var thirdMail = RequireLastEmailTo(email);
+        var thirdMail = await RequireLastEmailToAsync(email);
 
         takenUnconfirmed.ShouldBe(unknown);
         takenConfirmed.ShouldBe(unknown);
@@ -221,6 +222,7 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
         answers.ShouldAllBe(answer => answer == answers[0]);
         answers[0].Status.ShouldBe(HttpStatusCode.Accepted);
         (await Database.CountAsync($"""SELECT count(*) FROM {DatabaseServer.Table("identity", "User")} """, TestToken)).ShouldBe(1);
+        await Fixture.SettleMailAsync();
         Emails.Snapshot().ShouldAllBe(sent => sent.Recipient == email);
     }
 

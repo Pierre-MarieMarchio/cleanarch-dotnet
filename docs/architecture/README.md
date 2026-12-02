@@ -146,7 +146,12 @@ any other.
 | Invariant globalization; the language of a mail is a tag | No ICU in the image; mails are chosen by tag and dates written round-trip | [Email](../features/email.md) | — |
 | <!--#endif--> |
 | OpenTelemetry over OTLP | Vendor-neutral export, the backend chosen per deployment | [Observability](../features/observability.md) | — |
+| <!--#if (sendsEmail)--> |
 | Mail over SMTP or Postmark, chosen by configuration; Mailpit locally | One transport, chosen once, with no SDK | [Email](../features/email.md) | — |
+| <!--#endif--> |
+| <!--#if (!sendsEmail)--> |
+| Mail over SMTP or Postmark, chosen by configuration; `None` while nothing sends one | One transport, chosen once, with no SDK | [Email](../features/email.md) | — |
+| <!--#endif--> |
 | <!--#if (files)--> |
 | An S3-compatible object store; SeaweedFS locally, from the image its own project publishes | MinIO publishes no image of its own; SeaweedFS passes the storage suite unchanged | [Files](../features/files.md#storage) | — |
 | <!--#endif--> |

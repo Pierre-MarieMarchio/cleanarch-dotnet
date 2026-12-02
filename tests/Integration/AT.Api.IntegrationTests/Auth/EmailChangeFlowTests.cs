@@ -28,7 +28,7 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
             TestToken);
         requested.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        var sent = RequireLastEmailTo(newEmail);
+        var sent = await RequireLastEmailToAsync(newEmail);
         sent.Subject.ShouldBe("Confirm your new email address");
         Emails.LastTo(user.Email).ShouldBeNull();
 
@@ -108,7 +108,7 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
             TestToken);
         toFreeAddress.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        RequireLastEmailTo(freeAddress).Subject.ShouldBe("Confirm your new email address");
+        (await RequireLastEmailToAsync(freeAddress)).Subject.ShouldBe("Confirm your new email address");
         Emails.Clear();
 
         using var toTakenAddress = await client.PostAsJsonAsync(
@@ -121,7 +121,7 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
             .ShouldBe(await toFreeAddress.Content.ReadAsStringAsync(TestToken));
 
         Emails.Snapshot().ShouldHaveSingleItem().Recipient.ShouldBe(target.Email);
-        RequireLastEmailTo(target.Email).Subject.ShouldBe("You already have an account");
+        (await RequireLastEmailToAsync(target.Email)).Subject.ShouldBe("You already have an account");
 
         Fixture.Logs.Snapshot()
             .Where(record => record.Message.Contains(target.Email, StringComparison.Ordinal))
@@ -213,7 +213,7 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
                 await requested.Content.ReadAsStringAsync(TestToken));
         }
 
-        return ReadEmailLink(RequireLastEmailTo(newEmail));
+        return ReadEmailLink(await RequireLastEmailToAsync(newEmail));
     }
 
     private static string NewAddress() => $"changed-{Guid.CreateVersion7():N}@integration.test";

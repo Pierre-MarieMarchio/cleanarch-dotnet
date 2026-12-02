@@ -1,7 +1,6 @@
 ﻿using System.Text;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
-using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Hosting;
+using AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;
 using Shouldly;
 using Xunit;
 
@@ -15,7 +14,7 @@ public sealed class JwtOptionsValidatorTests
 
     private const string _previousKey = "previous-signing-key-0123456789-abcdefghij";
 
-    private static readonly JwtOptionsValidator _validator = new(new HostEnvironment(Environments.Development));
+    private static readonly JwtOptionsValidator _validator = new(TheEnvironment.Development);
 
     [Fact]
     public void Validate_RejectsAKeyShorterThanTheEnforcedFloor()
@@ -46,7 +45,7 @@ public sealed class JwtOptionsValidatorTests
     [Fact]
     public void Validate_RefusesTheShippedDevelopmentKeyInProduction()
     {
-        var result = new JwtOptionsValidator(new HostEnvironment(Environments.Production))
+        var result = new JwtOptionsValidator(TheEnvironment.Production)
             .Validate(name: null, Valid(_shippedDevelopmentKey));
 
         result.Failed.ShouldBeTrue();
@@ -108,7 +107,7 @@ public sealed class JwtOptionsValidatorTests
     [Fact]
     public void Validate_RefusesTheShippedDevelopmentKeyAsAPreviousKeyInProduction()
     {
-        var production = new JwtOptionsValidator(new HostEnvironment(Environments.Production));
+        var production = new JwtOptionsValidator(TheEnvironment.Production);
 
         var result = production.Validate(name: null, Valid(_currentKey, _shippedDevelopmentKey));
 
@@ -136,15 +135,4 @@ public sealed class JwtOptionsValidatorTests
         Audience = "app-template-api",
         AccessTokenLifetimeInMinutes = 15,
     };
-
-    private sealed class HostEnvironment(string name) : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = name;
-
-        public string ApplicationName { get; set; } = "AppTemplate.Infrastructure.Auth.UnitTests";
-
-        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
-
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-    }
 }

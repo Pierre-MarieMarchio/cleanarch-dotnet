@@ -316,7 +316,10 @@ load:
       trap stop_stack EXIT
     - |
       cp .env.example .env
-      services="api db mailpit"
+      services="api db"
+      #if (sendsEmail)
+      services="$services mailpit"
+      #endif
       #if (files)
       services="$services objectstore"
       #endif

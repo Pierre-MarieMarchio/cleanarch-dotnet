@@ -303,6 +303,26 @@ public sealed class UpgradeReportTests : IDisposable
     public void TheChangelog_QuotesTheEntriesAfterTheProjectsVersionUpToTheTarget(string from, string to, string expected) =>
         Changelog.Between(_changelog, from, to).ShouldBe(expected);
 
+    [Fact]
+    public void ASettingTheTargetNoLongerHas_IsNamedWhereTheProjectStillSetsIt_WithTheChangelogToRead()
+    {
+        const string settings = "src/Presentation/SS.Api/appsettings.json";
+        const string development = "src/Presentation/SS.Api/appsettings.Development.json";
+        var trees = new Trees(Path.Combine(_scratch, "older"), Path.Combine(_scratch, "newer"), Path.Combine(_scratch, "project"));
+        Write(trees.Older, settings, "{\n  // a comment\n  \"Email\": { \"Host\": \"\", \"Port\": 587, \"FromName\": \"A\" },\n}\n");
+        Write(trees.Newer, settings, "{ \"Email\": { \"FromName\": \"A\", \"Smtp\": { \"Host\": \"\" } } }\n");
+        Write(trees.Project, settings, "{ \"email\": { \"host\": \"relay.example\", \"FromName\": \"B\" }, \"Mine\": 1 }\n");
+        Write(trees.Older, development, "{ \"Email\": { \"Host\": \"localhost\" } }\n");
+        Write(trees.Newer, development, "{ \"Email\": { \"Smtp\": { \"Host\": \"localhost\" } } }\n");
+        Write(trees.Project, development, "{ \"Email\": \n");
+
+        RetiredSettingKeys.Between(trees, [.. ProjectTree.Files(trees.Project)], "3.0.0").ShouldBe(
+        [
+            $"{development} is not JSON the report can read, so the settings that version 3.0.0 removes are not looked for there: compare its keys by hand.",
+            $"{settings} sets Email:Host, which version 3.0.0 no longer has: the changelog this report closes with says what replaces it.",
+        ]);
+    }
+
     private Comparison Classified()
     {
         string older = Path.Combine(_scratch, "older");
@@ -320,19 +340,12 @@ public sealed class UpgradeReportTests : IDisposable
 
         static string Secrets(string guid, string rest = "") => $"<UserSecretsId>{guid}</UserSecretsId>\n{rest}";
 
-        static void One(string root, string path, string text)
-        {
-            string full = Path.Combine(root, path);
-            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-            File.WriteAllText(full, text);
-        }
-
-        One(older, "Src/Domain/Moved.cs", "a\n");
-        One(newer, "src/Domain/Moved.cs", "b\n");
-        One(project, "Src/Domain/Moved.cs", "a\n");
-        One(older, "Tests/Kept.cs", "a\n");
-        One(newer, "tests/Kept.cs", "b\n");
-        One(project, "tests/Kept.cs", "c\n");
+        Write(older, "Src/Domain/Moved.cs", "a\n");
+        Write(newer, "src/Domain/Moved.cs", "b\n");
+        Write(project, "Src/Domain/Moved.cs", "a\n");
+        Write(older, "Tests/Kept.cs", "a\n");
+        Write(newer, "tests/Kept.cs", "b\n");
+        Write(project, "tests/Kept.cs", "c\n");
         Three("same.md", "a\n", "a\n", "a\n");
         Three("take.md", "a\n", "b\n", "a\n");
         Three("merge.md", "a\n", "b\n", "c\n");
@@ -374,6 +387,13 @@ public sealed class UpgradeReportTests : IDisposable
         var joined = new Dictionary<string, string>(StringComparer.Ordinal) { ["docker-compose.yml"] = "src/Web/apps/Other" };
         return TreeComparison.Compare(
             new Trees(older, newer, project), [.. ProjectTree.Files(project)], "Sample.Shop", joined, new HashSet<string>([_heldGuid, _otherHeldGuid], StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static void Write(string root, string path, string text)
+    {
+        string full = Path.Combine(root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, text);
     }
 
     private static string Solution(string folder, string project, string path)

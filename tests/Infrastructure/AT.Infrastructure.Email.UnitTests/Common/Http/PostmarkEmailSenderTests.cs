@@ -1,8 +1,9 @@
 ﻿using System.Net;
 using System.Text;
 using System.Text.Json;
+using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Infrastructure.Email.Common.Http;
-using AppTemplate.Infrastructure.Email.Common.Smtp;
+using AppTemplate.Infrastructure.Email.Common.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
@@ -47,7 +48,9 @@ public sealed class PostmarkEmailSenderTests : IDisposable
     [Fact]
     public async Task SendAsync_CarriesTheMessageInTheMembersTheProviderReads()
     {
-        await SendAsync(recipient: "ada@example.invalid", subject: "Confirm your email", htmlBody: "<p>Hello</p>");
+        await SendAsync(
+            recipient: "ada@example.invalid",
+            message: new EmailMessage("Confirm your email", "<p>Hello</p>", "Hello"));
 
         var body = Sent();
 
@@ -55,6 +58,7 @@ public sealed class PostmarkEmailSenderTests : IDisposable
         body.GetProperty("To").GetString().ShouldBe("ada@example.invalid");
         body.GetProperty("Subject").GetString().ShouldBe("Confirm your email");
         body.GetProperty("HtmlBody").GetString().ShouldBe("<p>Hello</p>");
+        body.GetProperty("TextBody").GetString().ShouldBe("Hello");
         body.GetProperty("MessageStream").GetString().ShouldBe("outbound");
     }
 
@@ -93,12 +97,12 @@ public sealed class PostmarkEmailSenderTests : IDisposable
     public async Task SendAsync_ReadsTheServerTokenAgainForEveryMessage()
     {
         var postmark = ValidPostmark();
-        var sender = SenderWith(ValidEmail(), new OptionsWrapper<PostmarkOptions>(postmark));
+        var sender = SenderWith(ValidEmail(), new OptionsWrapper<EmailPostmarkOptions>(postmark));
 
-        await sender.SendAsync("ada@example.invalid", "One", "<p>One</p>", TestToken);
+        await sender.SendAsync("ada@example.invalid", new EmailMessage("One", "<p>One</p>", "One"), TestToken);
 
         postmark.ServerToken = "postmark-server-token-rotated";
-        await sender.SendAsync("ada@example.invalid", "Two", "<p>Two</p>", TestToken);
+        await sender.SendAsync("ada@example.invalid", new EmailMessage("Two", "<p>Two</p>", "Two"), TestToken);
 
         _endpoint.RequestCount.ShouldBe(2);
         _endpoint.ServerTokens.ShouldHaveSingleItem().ShouldBe("postmark-server-token-rotated");
@@ -169,13 +173,12 @@ public sealed class PostmarkEmailSenderTests : IDisposable
 
     private Task SendAsync(
         string recipient = "ada@example.invalid",
-        string subject = "Subject",
-        string htmlBody = "<p>Body</p>",
+        EmailMessage? message = null,
         EmailOptions? email = null) =>
-        SenderWith(email ?? ValidEmail(), new OptionsWrapper<PostmarkOptions>(ValidPostmark()))
-            .SendAsync(recipient, subject, htmlBody, TestToken);
+        SenderWith(email ?? ValidEmail(), new OptionsWrapper<EmailPostmarkOptions>(ValidPostmark()))
+            .SendAsync(recipient, message ?? new EmailMessage("Subject", "<p>Body</p>", "Body"), TestToken);
 
-    private PostmarkEmailSender SenderWith(EmailOptions email, IOptions<PostmarkOptions> postmark) =>
+    private PostmarkEmailSender SenderWith(EmailOptions email, IOptions<EmailPostmarkOptions> postmark) =>
         new(_httpClient, postmark, new OptionsWrapper<EmailOptions>(email), _logger);
 
     private JsonElement Sent()
@@ -187,12 +190,11 @@ public sealed class PostmarkEmailSenderTests : IDisposable
 
     private static EmailOptions ValidEmail() => new()
     {
-        Transport = EmailOptions.PostmarkTransport,
         FromAddress = "no-reply@example.invalid",
         FromName = "AppTemplate",
     };
 
-    private static PostmarkOptions ValidPostmark() => new() { ServerToken = _serverToken };
+    private static EmailPostmarkOptions ValidPostmark() => new() { ServerToken = _serverToken };
 }
 
 internal sealed class RecordingLogger : ILogger<PostmarkEmailSender>
