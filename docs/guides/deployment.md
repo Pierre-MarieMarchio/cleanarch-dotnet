@@ -77,46 +77,32 @@ each of their values trades safety for a start that needs nothing. A deployment 
 | an object store with a fixed access key, reached without TLS (`STORAGE_ALLOW_INSECURE_TRANSPORT=true`, which the hosts refuse outside Development) | a bucket reached over TLS, with an instance role and no key in the configuration |
 <!--#endif-->
 
+## The image
+
+Every .NET host builds from the `Dockerfile` at the repository root, which takes the host's folder as
+`PROJECT`:
+
 <!--#if (api)-->
-## The image
-
 ```bash
-docker build -f src/Presentation/AT.Api/Dockerfile -t app-template-api:local .
+docker build --build-arg PROJECT=src/Presentation/AT.Api -t app-template-api:local .
 ```
-
-The build context is the repository root, because restore needs `Directory.Build.props`,
-`Directory.Packages.props` and `global.json`. The SDK stage builds portable IL on the builder's
-platform; the runtime is ASP.NET on alpine, both pinned by digest. The image runs as a non-root user
-(`USER $APP_UID`, which alpine does not set by itself), speaks HTTP on 8080 only, and carries a
-`HEALTHCHECK` on `/health` that needs alpine's `wget`. `.dockerignore` keeps
-`appsettings.Development.json`, `.git`, `tests/` and keys out of the layers.
-
-The `Dockerfile` copies each project file by name before restoring, so a project the API references
-needs its `COPY` line there too; the build passes locally without it, and only the image fails.
-
-<!--#endif-->
-<!--#if (!api)-->
-## The image
-
+<!--#else-->
 ```bash
-docker build -f src/Presentation/<Initials>.Worker/Dockerfile -t app-template-worker:local .
+docker build --build-arg PROJECT=src/Presentation/<Initials>.Worker -t app-template-worker:local .
 ```
-
-Each host has a `Dockerfile` in its own folder under `src/Presentation`, built the same way: the worker
-above, and a portal or an MCP server when the project holds one. The build context is the repository
-root, because restore needs `Directory.Build.props`, `Directory.Packages.props` and `global.json`. The
-SDK stage builds portable IL on the builder's platform; the runtime is ASP.NET on alpine, both pinned
-by digest, and each image runs as a non-root user (`USER $APP_UID`, which alpine does not set by
-itself). The worker serves no port and carries no `HEALTHCHECK`: its log and its loops' `iterations`
-counter say it runs ([Background jobs](../features/background-jobs.md#several-instances)). A portal or
-an MCP server speaks HTTP on 8080 only and carries a `HEALTHCHECK` on `/health` that needs alpine's
-`wget`. `.dockerignore` keeps `appsettings.Development.json`, `.git`, `tests/` and keys out of the
-layers.
-
-Each `Dockerfile` copies each project file by name before restoring, so a project a host references
-needs its `COPY` line there too; the build passes locally without it, and only the image fails.
-
 <!--#endif-->
+
+The build context is the repository root. The restore step copies `global.json` and every project
+file, `Directory.Build.props`, `Directory.Build.targets` and `Directory.Packages.props` with
+`COPY --parents`, so a project a host references later needs no line of its own there. The SDK stage
+restores and publishes the host for the target's architecture on the builder's platform, and names
+its executable `host`, which the image starts. The runtime is ASP.NET on alpine, both pinned by
+digest, for every host: one without HTTP runs on it too, and declares port 8080 all the same. The
+image runs as a non-root user (`USER $APP_UID`, which alpine does not set by itself) and speaks HTTP
+on 8080 only. It carries no `HEALTHCHECK`, which a host without HTTP could not answer: whatever runs
+the containers probes `/health`. `.dockerignore` keeps `appsettings.Development.json`, `.git`,
+`tests/` and keys out of the layers.
+
 <!--#if (anyWeb)-->
 Each web app has its own image, built from `src/Web`: nginx serves a single-page app, and a
 server-rendered app runs on its own Node server, as one instance; [the web front end](../features/web-frontend.md#images-and-headers)
@@ -124,11 +110,10 @@ describes them.
 
 <!--#endif-->
 <!--#if (api && jobsWorker)-->
-The worker's image is built the same way, from `src/Presentation/<Initials>.Worker/Dockerfile`, on the
-same runtime and user. It serves no port and carries no `HEALTHCHECK`: its log and its loops'
-`iterations` counter say it runs ([Background jobs](../features/background-jobs.md#several-instances)).
-Release both images together, so a pass and the route that shares its lease spell the lease's name
-the same.
+The worker's image comes from the same `Dockerfile`, given `PROJECT=src/Presentation/<Initials>.Worker`.
+It serves no port: its log and its loops' `iterations` counter say it runs
+([Background jobs](../features/background-jobs.md#several-instances)). Release both images together,
+so a pass and the route that shares its lease spell the lease's name the same.
 
 <!--#endif-->
 <!--#if (serverDatabase)-->

@@ -11,10 +11,6 @@ public sealed class GitLabPipelinePinningTests
 
     private static readonly string[] _scannerTemplates = ["Jobs/SAST.gitlab-ci.yml", "Jobs/Secret-Detection.gitlab-ci.yml"];
 
-    private static readonly string[] _dockerfileRoots = ["src", "tools"];
-
-    private static readonly string[] _skippedFolders = ["node_modules", "bin", "obj"];
-
     private static readonly TimeSpan _budget = TimeSpan.FromSeconds(1);
 
     private static readonly Regex _pinnedImage = new(@"^[a-z0-9][a-z0-9._/:-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$", RegexOptions.None, _budget);
@@ -102,16 +98,12 @@ public sealed class GitLabPipelinePinningTests
     [Fact]
     public void TheSdkImage_IsTheOneTheDockerfilesBuildWith()
     {
-        string root = ProjectReferenceGraph.RepositoryRoot;
         var pipeline = Images(PipelineLines()).Where(image => image.Reference.StartsWith(_sdkImage, StringComparison.Ordinal)).Select(image => image.Reference).Distinct().ToList();
-        var dockerfiles = _dockerfileRoots
-            .Select(folder => Path.Combine(root, folder))
-            .Where(Directory.Exists)
-            .SelectMany(folder => RepositoryTree.SourceFiles(folder, "*Dockerfile", _skippedFolders))
-            .SelectMany(file => File.ReadLines(file)
+        var dockerfiles = ProjectDockerfiles.Files()
+            .SelectMany(file => File.ReadLines(file.Path)
                 .Select(line => _from.Match(line))
                 .Where(match => match.Success && match.Groups["ref"].Value.StartsWith(_sdkImage, StringComparison.Ordinal))
-                .Select(match => (File: RepositoryTree.Relative(file), Reference: match.Groups["ref"].Value)))
+                .Select(match => (File: file.Relative, Reference: match.Groups["ref"].Value)))
             .ToList();
 
         pipeline.ShouldHaveSingleItem("The pipeline's .NET jobs run one SDK image.");

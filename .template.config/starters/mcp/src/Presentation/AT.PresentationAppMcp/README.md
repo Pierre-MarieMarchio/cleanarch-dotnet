@@ -569,35 +569,6 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   !src/Presentation/AT.PresentationAppMcp/appsettings.json
   ```
 
-<!--#if (githubHost)-->
-- in `.github/dependabot.yml`, after the line:
-
-  ```yaml
-      directories:
-  ```
-
-  add:
-
-  ```yaml
-        - /src/Presentation/AT.PresentationAppMcp
-  ```
-
-<!--#endif-->
-<!--#if (gitlabHost)-->
-- in `.gitlab/renovate.jsonc`, after the lines:
-
-  ```jsonc
-        "matchManagers": ["dockerfile"],
-        "matchFileNames": [
-  ```
-
-  add:
-
-  ```jsonc
-          "src/Presentation/AT.PresentationAppMcp/*",
-  ```
-
-<!--#endif-->
 <!--#if (sendsEmail)-->
 - in `.env.example`, before the line:
 
@@ -759,7 +730,8 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
       image: app-template-presentation-app-mcp:dev
       build:
         context: .
-        dockerfile: src/Presentation/AT.PresentationAppMcp/Dockerfile
+        args:
+          PROJECT: src/Presentation/AT.PresentationAppMcp
       restart: unless-stopped
       environment:
         <<: *host-environment

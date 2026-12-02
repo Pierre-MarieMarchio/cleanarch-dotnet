@@ -54,35 +54,6 @@ the command stops:
   !src/Presentation/AT.PresentationAppPortal/appsettings.json
   ```
 
-<!--#if (githubHost)-->
-- in `.github/dependabot.yml`, after the line:
-
-  ```yaml
-      directories:
-  ```
-
-  add:
-
-  ```yaml
-        - /src/Presentation/AT.PresentationAppPortal
-  ```
-
-<!--#endif-->
-<!--#if (gitlabHost)-->
-- in `.gitlab/renovate.jsonc`, after the lines:
-
-  ```jsonc
-        "matchManagers": ["dockerfile"],
-        "matchFileNames": [
-  ```
-
-  add:
-
-  ```jsonc
-          "src/Presentation/AT.PresentationAppPortal/*",
-  ```
-
-<!--#endif-->
 <!--#if (sendsEmail)-->
 - in `.env.example`, before the line:
 
@@ -249,7 +220,8 @@ the command stops:
       image: app-template-presentation-app-portal:dev
       build:
         context: .
-        dockerfile: src/Presentation/AT.PresentationAppPortal/Dockerfile
+        args:
+          PROJECT: src/Presentation/AT.PresentationAppPortal
       restart: unless-stopped
       environment:
         <<: *host-environment

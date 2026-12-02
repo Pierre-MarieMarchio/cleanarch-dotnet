@@ -226,7 +226,7 @@ edit:
 
 - the four registration files above, and `AddStorageModule` in `Program.cs`;
 <!--#if (api)-->
-- the storage reference in `AppTemplate.Api.csproj` and its `COPY` line in the API's `Dockerfile`;
+- the storage reference in `AppTemplate.Api.csproj`;
 <!--#endif-->
 - `AddFileJobs` and the file instruments of the background jobs;
 - the `Files` and `Jobs:Files` settings, and the object store in Compose and `.env.example`;
@@ -287,15 +287,15 @@ with a directory over your provider, or remove Reminders too.
 <!--#if (api)-->
 ```bash
 dotnet cleanarch verify
-docker build -f src/Presentation/AT.Api/Dockerfile .
+docker build --build-arg PROJECT=src/Presentation/AT.Api .
 ```
 <!--#endif-->
 <!--#if (!api)-->
 ```bash
 dotnet cleanarch verify
-docker build -f src/Presentation/<Initials>.Worker/Dockerfile .
+docker build --build-arg PROJECT=src/Presentation/<Initials>.Worker .
 ```
 <!--#endif-->
 
 The build catches the unused usings, the tests the counts, lists and migration, and the image build
-a stale `COPY` line.
+proves the host still publishes in its container.

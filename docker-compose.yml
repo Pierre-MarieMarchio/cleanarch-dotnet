@@ -126,7 +126,8 @@ services:
     image: app-template-presentation-app-portal:dev
     build:
       context: .
-      dockerfile: src/Presentation/AT.PresentationAppPortal/Dockerfile
+      args:
+        PROJECT: src/Presentation/AT.PresentationAppPortal
     restart: unless-stopped
     environment:
       <<: *host-environment
@@ -185,7 +186,8 @@ services:
     image: app-template-presentation-app-mcp:dev
     build:
       context: .
-      dockerfile: src/Presentation/AT.PresentationAppMcp/Dockerfile
+      args:
+        PROJECT: src/Presentation/AT.PresentationAppMcp
     restart: unless-stopped
     environment:
       <<: *host-environment
@@ -230,7 +232,8 @@ services:
     image: app-template-api:dev
     build:
       context: .
-      dockerfile: src/Presentation/AT.Api/Dockerfile
+      args:
+        PROJECT: src/Presentation/AT.Api
     restart: unless-stopped
     environment:
       <<: *host-environment
@@ -307,7 +310,8 @@ services:
     image: app-template-worker:dev
     build:
       context: .
-      dockerfile: src/Presentation/AT.Worker/Dockerfile
+      args:
+        PROJECT: src/Presentation/AT.Worker
     restart: unless-stopped
     environment:
       <<: *host-environment

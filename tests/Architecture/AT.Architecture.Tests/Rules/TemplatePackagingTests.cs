@@ -1386,6 +1386,8 @@ public sealed class TemplatePackagingTests
         string action = step.Uses!.Split('@')[0];
         string text = string.Join('\n', lines);
         string With(string key) => step.With.TryGetValue(key, out string? value) ? value : "";
+        IEnumerable<(string Flag, string Value)> BuildInputs() =>
+            new (string Flag, string Value)[] { ("--file", With("file")), ("--build-arg", With("build-args")) }.Where(input => input.Value.Length > 0);
         var commands = LogicalLines(lines.Select(UnlistedLine)).SelectMany(ShellCommands).ToList();
         bool pushes = steps.Any(other => other.Uses?.StartsWith("docker/build-push-action@", StringComparison.Ordinal) == true
             && other.With.TryGetValue("push", out string? push) && push == "true");
@@ -1449,14 +1451,19 @@ public sealed class TemplatePackagingTests
                 (string Flag, string Value)[] options =
                 [
                     ("--platform", With("platforms")),
-                    ("--file", _expression.IsMatch(With("file")) ? "*" : With("file")),
+                    .. BuildInputs().Select(input => (input.Flag, _expression.IsMatch(input.Value) ? "*" : input.Value)),
                 ];
                 string[] switches = [.. new[] { "--push", "--label", With("sbom").Length > 0 ? $"--sbom={With("sbom")}" : "", With("provenance").Length > 0 ? $"--provenance={With("provenance")}" : "" }.Where(word => word.Length > 0)];
                 return pushed.Any(candidate => options.All(option => Follows(candidate, option.Flag, option.Value)) && switches.All(candidate.Contains))
                     ? null
                     : $"no `docker buildx build` of {With("context")} with {string.Join(", ", options.Select(option => $"{option.Flag} {option.Value}").Concat(switches))}, the build docker/build-push-action pushes";
             case "docker/build-push-action":
-                string[] build = ["docker", "build", "--platform", With("platforms"), "--file", _expression.Replace(With("file"), "$GH"), "--tag", "*", With("context")];
+                string[] build =
+                [
+                    "docker", "build", "--platform", With("platforms"),
+                    .. BuildInputs().SelectMany(input => new[] { input.Flag, _expression.Replace(input.Value, "$GH") }),
+                    "--tag", "*", With("context"),
+                ];
                 string[] expected = [.. build.Select(word => word.Contains('$', StringComparison.Ordinal) ? "*" : word)];
                 return LogicalLines(lines.Select(UnlistedLine)).SelectMany(ShellCommands).Any(candidate => PairsWith(expected, candidate))
                     ? null

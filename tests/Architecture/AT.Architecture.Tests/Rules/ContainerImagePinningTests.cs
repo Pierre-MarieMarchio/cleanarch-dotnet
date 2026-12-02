@@ -7,8 +7,6 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class ContainerImagePinningTests
 {
-    private static readonly string[] _dockerfileRoots = ["src", "tools"];
-
     private static readonly Regex _pinned = new(
         @"^[a-z0-9][a-z0-9._/:-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$",
         RegexOptions.CultureInvariant,
@@ -66,7 +64,7 @@ public sealed class ContainerImagePinningTests
     {
         var dockerfiles = Dockerfiles();
 
-        dockerfiles.ShouldNotBeEmpty("the API's Dockerfile exists; a search that finds none is broken.");
+        dockerfiles.ShouldNotBeEmpty("the hosts' Dockerfile exists; a search that finds none is broken.");
 
         var offenders = dockerfiles.SelectMany(UnpinnedReferences).ToList();
 
@@ -246,13 +244,7 @@ public sealed class ContainerImagePinningTests
     }
 
     private static List<string> Dockerfiles() =>
-        [.. _dockerfileRoots
-            .Select(directory => Path.Combine(ProjectReferenceGraph.RepositoryRoot, directory))
-            .Where(Directory.Exists)
-            .SelectMany(directory => RepositoryTree.SourceFiles(directory, "*", _skippedFolders))
-            .Where(file => Path.GetFileName(file) is var name
-                && (name == "Dockerfile" || name.EndsWith(".Dockerfile", StringComparison.Ordinal)))
-            .Order(StringComparer.Ordinal)];
+        [.. ProjectDockerfiles.Files().Select(file => file.Path).Order(StringComparer.Ordinal)];
 
     private static string IntegrationTests => Path.Combine(ProjectReferenceGraph.RepositoryRoot, "tests", "Integration");
 

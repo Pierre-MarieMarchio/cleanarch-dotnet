@@ -135,18 +135,7 @@
     {
       "matchManagers": ["dockerfile"],
       "matchFileNames": [
-        //#if (presentationBlazorServer)
-        "src/Presentation/AT.PresentationAppPortal/*",
-        //#endif
-        //#if (presentationMcp)
-        "src/Presentation/AT.PresentationAppMcp/*",
-        //#endif
-        //#if (api)
-        "src/Presentation/AT.Api/*",
-        //#endif
-        //#if (jobsWorker)
-        "src/Presentation/AT.Worker/*",
-        //#endif
+        "Dockerfile",
         //#if (sonar)
         "tools/*",
         //#endif

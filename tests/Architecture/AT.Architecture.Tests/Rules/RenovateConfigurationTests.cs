@@ -13,8 +13,6 @@ public sealed class RenovateConfigurationTests
 
     private static readonly TimeSpan _budget = TimeSpan.FromSeconds(1);
 
-    private static readonly string[] _dockerfileRoots = ["src", "tools"];
-
     private static readonly string[] _skippedFolders = ["node_modules", "bin", "obj", "dist"];
 
     private static readonly string[] _dependencySections = ["dependencies", "devDependencies"];
@@ -60,13 +58,9 @@ public sealed class RenovateConfigurationTests
     [Fact]
     public void TheSdkImage_MovesInEveryDockerfileAndThePipelineInOneMergeRequest()
     {
-        string root = ProjectReferenceGraph.RepositoryRoot;
-        var dependencies = _dockerfileRoots
-            .Select(folder => Path.Combine(root, folder))
-            .Where(Directory.Exists)
-            .SelectMany(folder => RepositoryTree.SourceFiles(folder, "*Dockerfile", _skippedFolders))
-            .Where(file => File.ReadLines(file).Any(line => _from.Match(line) is { Success: true } from && from.Groups["image"].Value == _sdkImage))
-            .Select(file => new RenovateDependency("dockerfile", _sdkImage, RepositoryTree.Relative(file)))
+        var dependencies = ProjectDockerfiles.Files()
+            .Where(file => File.ReadLines(file.Path).Any(line => _from.Match(line) is { Success: true } from && from.Groups["image"].Value == _sdkImage))
+            .Select(file => new RenovateDependency("dockerfile", _sdkImage, file.Relative))
             .Concat(PipelineFiles()
                 .Where(file => File.ReadLines(file).Any(line => _pipelineImage.Match(line) is { Success: true } image && image.Groups["image"].Value == _sdkImage))
                 .Select(file => new RenovateDependency("gitlabci", _sdkImage, RepositoryTree.Relative(GitLabRoot, file))))

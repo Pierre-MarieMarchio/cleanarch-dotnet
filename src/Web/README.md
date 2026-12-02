@@ -920,7 +920,7 @@ its `pnpm-lock.yaml`.
 - in `docs/guides/deployment.md`, after the lines:
 
   ```markdown
-  needs its `COPY` line there too; the build passes locally without it, and only the image fails.
+  `tests/` and keys out of the layers.
 
   ```
 

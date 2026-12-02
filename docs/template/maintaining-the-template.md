@@ -762,7 +762,7 @@ worker, so that some host runs the jobs; `workerNeedsServerDatabase` refuses the
 brought, with SQLite, and `desktopIsOneFramework` Avalonia and WPF together.
 `.template.config/starters/blazor-server` holds the project's own files at their paths in a project:
 `.template.config/starters/blazor-server/src/Presentation/AT.PresentationAppPortal` (its `scaffold.json`, project file,
-`Program.cs`, settings, `Dockerfile` and wiring), and its test project beside them under `tests/`; the
+`Program.cs`, settings and wiring; its image comes from the root `Dockerfile`), and its test project beside them under `tests/`; the
 project template copies the folder into the project's root under `presentationBlazorServer`.
 `.template.config/starters/avalonia` holds a desktop client's the same way, copied under
 `presentationAvalonia`, which sets `dotnetClient`: it keeps the files `dotnet new avalonia.mvvm`
@@ -895,7 +895,7 @@ for an answer. It keeps the folders and files the descriptor names, a file the s
 winning, and refuses a generated project file that declares a package or a property the starter's
 lacks, but a package the descriptor's `drop` names: one only a file the starter replaces uses. It adds the project and its tests to the solution, each in the solution folder its path gives (`src/Presentation`, `tests/Presentation`). A project that references the .NET client
 brings the client and its tests into the solution with it, and, once the OpenAPI reference exists, `openapi` writes the client. The package is pinned by hand: bump its
-`version` with the ASP.NET Core runtime image of the `Dockerfile`s, generate a project with
+`version` with the ASP.NET Core runtime image of the `Dockerfile`, generate a project with
 `--presentation api --presentation blazor-server`, scaffold it, and commit what the scaffold now requires: the
 starter keeps its own `Components/App.razor`, a copy of the one the template writes without its `<ImportMap />`, so
 resynchronise it with the new version's, and drop that component again.
@@ -944,7 +944,7 @@ refuses SQLite, whose file the app host's processes cannot share with Compose's 
 `--presentation worker` moves the jobs out of the API, and without the API
 it is the host that runs them. The worker's own files
 are a starter written whole, `.template.config/starters/worker`, as [presentation starters](#presentation-starters)
-says: its project file, `Program.cs`, settings, `Dockerfile`, caller identity and the compositions of the
+says: its project file, `Program.cs`, settings, caller identity and the compositions of the
 directories its passes read, with its test project and `WorkerCompositionTests`. Its `scaffold.json`
 is of kind `written`, so the scaffold step only adds the two projects to the solution and
 formats them. The jobs themselves stay where they are in this checkout, the API's `Common/Jobs` and

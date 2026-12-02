@@ -139,20 +139,10 @@ updates:
     target-branch: develop
     #endif
     directories:
-      #if (presentationBlazorServer)
-      - /src/Presentation/AT.PresentationAppPortal
-      #endif
-      #if (presentationMcp)
-      - /src/Presentation/AT.PresentationAppMcp
-      #endif
-      #if (api)
-      - /src/Presentation/AT.Api
-      #endif
-      #if (jobsWorker)
-      - /src/Presentation/AT.Worker
-      #endif
+      # The one Dockerfile every host builds from.
+      - /
       #if (sonar)
-      # The analysis image, tools/sonar-scanner.Dockerfile, on the same SDK as the API's.
+      # The analysis image, tools/sonar-scanner.Dockerfile, on the hosts' SDK.
       - /tools
       #endif
       #if (anyWeb)
