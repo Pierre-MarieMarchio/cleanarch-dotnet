@@ -5,18 +5,10 @@ namespace AppTemplate.Api.Common.Errors;
 
 public static class ErrorMapping
 {
-    public static ActionResult ToActionResult(this Error error) => Build(error, httpContext: null);
-
     public static ActionResult ToActionResult(this Error error, HttpContext httpContext)
     {
-        ArgumentNullException.ThrowIfNull(httpContext);
-
-        return Build(error, httpContext);
-    }
-
-    private static ObjectResult Build(Error error, HttpContext? httpContext)
-    {
         ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(httpContext);
 
         int status = StatusCodeFor(error.Type);
 
@@ -36,14 +28,7 @@ public static class ErrorMapping
 
         problem.Extensions["code"] = error.Code;
 
-        if (httpContext is not null)
-        {
-            ProblemDetailsNormaliser.Normalise(problem, httpContext);
-        }
-        else
-        {
-            problem.Type = ProblemTypes.For(error.Code);
-        }
+        ProblemDetailsNormaliser.Normalise(problem, httpContext);
 
         ObjectResult result = error.MaxAuthenticationAge is { } maxAge
             ? new InsufficientUserAuthenticationResult(problem, maxAge)

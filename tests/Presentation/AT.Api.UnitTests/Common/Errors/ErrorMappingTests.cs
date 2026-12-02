@@ -41,16 +41,6 @@ public sealed class ErrorMappingTests
     }
 
     [Fact]
-    public void ToActionResult_WithoutAnHttpContext_CarriesNoTraceIdButStillCarriesACode()
-    {
-        var result = Error.NotFound("todoList.notFound", "gone").ToActionResult();
-
-        var problem = ((ObjectResult)result).Value.ShouldBeOfType<ProblemDetails>();
-        problem.Extensions.ContainsKey("traceId").ShouldBeFalse();
-        problem.Extensions["code"].ShouldBe("todoList.notFound");
-    }
-
-    [Fact]
     public void ToActionResult_ProducesAValidationProblemDetails_WhenTheErrorCarriesFieldDetails()
     {
         var details = new Dictionary<string, IReadOnlyList<string>> { ["name"] = ["is required"] };
