@@ -76,7 +76,6 @@ its settings, and its deployment no key.
 | `PreviousKeys:<n>` | string[] | `[]` | **Secret.** Keys that signed tokens before `Key` replaced them: a token they signed is still accepted, and no token is signed with them. Each is held to the rules of `Key` and differs from it and from the others. Empty outside a rotation: [rotating the signing key](../guides/rotating-the-signing-key.md). |
 | `Issuer` | string | `""` | **Required.** |
 | `Audience` | string | `""` | **Required.** |
-| `RequireHttpsMetadata` | bool | `true` | `false` for a local host only. |
 | `AccessTokenLifetimeInMinutes` | int | `15` | 1–1440. An access token cannot be revoked before it expires. |
 
 ### `RefreshToken`

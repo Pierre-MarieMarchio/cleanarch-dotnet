@@ -245,7 +245,6 @@ internal sealed partial class LocalStack
             .WithEnvironment("Jwt__Key", _jwtKey)
             .WithEnvironment("Jwt__Issuer", "AppTemplate.Api.Development")
             .WithEnvironment("Jwt__Audience", "AppTemplate.Client.Development")
-            .WithEnvironment("Jwt__RequireHttpsMetadata", "false")
             .WithEnvironment("Jwt__AccessTokenLifetimeInMinutes", "60");
 
     //#endif

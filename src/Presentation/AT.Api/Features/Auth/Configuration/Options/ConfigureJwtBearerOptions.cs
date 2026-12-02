@@ -1,12 +1,11 @@
 ﻿using AppTemplate.Api.Common.Errors;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
-using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Api.Features.Auth.Configuration.Options;
 
-internal sealed class ConfigureJwtBearerOptions(IOptions<JwtOptions> jwtOptions, SessionTokenVerifier tokens)
+internal sealed class ConfigureJwtBearerOptions(SessionTokenVerifier tokens)
     : IConfigureNamedOptions<JwtBearerOptions>
 {
     public void Configure(JwtBearerOptions options) =>
@@ -21,7 +20,6 @@ internal sealed class ConfigureJwtBearerOptions(IOptions<JwtOptions> jwtOptions,
             return;
         }
 
-        options.RequireHttpsMetadata = jwtOptions.Value.RequireHttpsMetadata;
         options.SaveToken = false;
         options.TokenValidationParameters = tokens.CreateParameters();
 
