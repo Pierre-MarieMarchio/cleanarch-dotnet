@@ -3,8 +3,8 @@ using Microsoft.Extensions.Configuration;
 //#endif
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-//#if (localAuth)
 using Microsoft.Extensions.Options;
+//#if (localAuth)
 using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 //#endif
 using AppTemplate.Application.Core.Common.Localization;
@@ -105,6 +105,15 @@ public sealed class WorkerCompositionTests
         worker.Host.Services.GetService<IServiceProviderIsService>()!
             .IsService(Type.GetType("Microsoft.AspNetCore.Hosting.Server.IServer, Microsoft.AspNetCore.Hosting.Server.Abstractions") ?? typeof(void))
             .ShouldBeFalse("The worker runs the jobs and serves nothing: a server in it is an HTTP surface no route needs.");
+    }
+
+    [Fact]
+    public void ABackgroundServiceThatFails_StopsTheWorker_SoWhatRunsItStartsItAgain()
+    {
+        using var worker = WorkerHost.Build();
+
+        worker.Services.GetRequiredService<IOptions<HostOptions>>().Value.BackgroundServiceExceptionBehavior
+            .ShouldBe(BackgroundServiceExceptionBehavior.StopHost, "The worker serves no probe: its process ending is the only sign a loop died.");
     }
 
     [Fact]

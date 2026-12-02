@@ -597,6 +597,19 @@ the other passes are idempotent. The edits, to make by hand where the command st
   the idempotency purge this way.
   ```
 
+- in `docs/features/observability.md`, after the line:
+
+  ```markdown
+  Neither says whether the jobs run: the `iterations` counters do.
+  ```
+
+  add:
+
+  ```markdown
+  The worker serves neither: its process is its liveness, since a background service that fails stops
+  it, as [the image](../guides/deployment.md#the-image) says.
+  ```
+
 - in `docs/getting-started/first-run.md`, before the line:
 
   ```markdown
@@ -676,6 +689,12 @@ the other passes are idempotent. The edits, to make by hand where the command st
   It serves no port: its log and its loops' `iterations` counter say it runs
   ([Background jobs](../features/background-jobs.md#several-instances)). Release both images together,
   so a pass and the route that shares its lease spell the lease's name the same.
+
+  The worker serves no HTTP, so nothing probes it: its process is its liveness. A pass that fails is
+  logged and runs again at its next interval, but an exception that escapes a background service stops
+  the host, as .NET's default `BackgroundServiceExceptionBehavior.StopHost` has it: the process exits,
+  and whatever runs the container starts it again, as `restart: unless-stopped` does under Compose.
+  Give the worker such a restart policy wherever it runs. `WorkerCompositionTests` holds the default.
 
   ```
 
