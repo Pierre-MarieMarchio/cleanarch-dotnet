@@ -220,7 +220,9 @@ public static class AuthModule
 
     private static void AddIdentityCore(IServiceCollection services)
     {
-        services.AddIdentity<AppUser, AppRole>()
+        services.AddIdentityCore<AppUser>()
+            .AddRoles<AppRole>()
+            .AddSignInManager()
             .AddEntityFrameworkStores<AuthDbContext>()
             .AddTokenProvider<DataProtectorTokenProvider<AppUser>>(TokenOptions.DefaultProvider)
             .AddTokenProvider<AuthenticatorTokenProvider<AppUser>>(TokenOptions.DefaultAuthenticatorProvider)
