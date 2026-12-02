@@ -255,7 +255,7 @@ below.
 | `load` | the load smoke against the stack started from `.env.example`; it never fails the pipeline |
 | `end-to-end` | once `compose` passes, the end-to-end suite against the stack, then the browser smoke with a web app |
 | <!--#endif--> |
-| `compose` | the Compose manifest against `.env.example`, and its healthchecks on `/health` |
+| `compose` | the Compose manifest against `.env.example` |
 | <!--#if (anyWeb)--> |
 | `web` | in `src/Web`: frozen install, audit, lint, test, build, and a failure when the API client differs from the API's document |
 | `web-image` | one image per app under `src/Web/apps`, unprivileged and exposing 8080 only |

@@ -153,8 +153,10 @@ them.
 
 <!--#endif-->
 `.env` is git-ignored; the defaults in `.env.example` work on localhost. Compose stops at once on a
-missing variable rather than substituting an empty one, and `--wait` returns when every service is
-healthy. The API runs in Development, so it applies its migrations at start.
+missing variable rather than substituting an empty one, and `--wait` returns once every service
+runs, and is healthy where it declares a healthcheck, as the database does. The .NET hosts declare
+none, so the API answers `/health` a moment later: it runs in Development, so it applies its
+migrations at start, before it listens.
 
 | Service | Address |
 |---|---|
@@ -370,8 +372,9 @@ Before starting, set `EXTERNAL_AUTH_AUTHORITY` (your provider's issuer URL) and
 
 <!--#endif-->
 `.env` is git-ignored; the defaults in `.env.example` work on localhost. Compose stops at once on a
-missing variable rather than substituting an empty one, and `--wait` returns when every service is
-healthy.
+missing variable rather than substituting an empty one, and `--wait` returns once every service
+runs, and is healthy where it declares a healthcheck. The .NET hosts declare none: one that serves
+HTTP answers `/health` once it listens.
 
 This project has no API, which is the host that applies the migrations at start in Development, and
 no other host migrates. Once the database is up, apply each context's migrations from the host:

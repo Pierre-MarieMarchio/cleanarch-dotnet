@@ -210,22 +210,42 @@ A run killed outright leaves its containers behind, because the resource reaper 
 docker rm -f $(docker ps -aq --filter label=org.testcontainers=true)
 ```
 <!--#endif-->
+<!--#if (!api)-->
+
+## The stack check
+
+`dotnet cleanarch end-to-end` checks the Compose manifest against `.env.example`, builds the images
+and checks that each host's runs as a user other than root and exposes 8080 alone, starts the stack
+under a project name of its own, waits for each host that serves HTTP to answer `/health` from
+outside, prints the stack's logs on a failure, then removes the stack with its volumes. The project
+has no API, so no end-to-end suite runs. `--keep-stack` leaves the stack running, and
+`--wait-timeout` bounds each wait, 300 seconds by default. The development stack keeps its data, but
+it holds the same ports: stop it first.
+A host that serves no HTTP, such as a worker, is seen running once the stack is up, and no more:
+whether it completes a pass shows in its logs, not in this check.
+<!--#endif-->
 <!--#if (api)-->
 
 ## The end-to-end suite
 
-`dotnet cleanarch end-to-end` builds and starts the Compose stack from `.env.example` under a
-project name of its own, waits until every service is healthy, runs the suite, prints the stack's
-logs on a failure, then removes the stack with its volumes. `--keep-stack` leaves it running. The
-development stack keeps its data, but it holds the same ports: stop it first.
+`dotnet cleanarch end-to-end` checks the Compose manifest against `.env.example`, builds the images
+and checks that each host's runs as a user other than root and exposes 8080 alone, starts the stack
+under a project name of its own, and waits for each host that serves HTTP to answer `/health` from
+outside, since no .NET host declares a healthcheck. It then runs the suite, prints the stack's logs
+on a failure, and removes the stack with its volumes. `--keep-stack` leaves it running, and
+`--wait-timeout` bounds each wait, 300 seconds by default. The development stack keeps its data, but
+it holds the same ports: stop it first.
+A host that serves no HTTP, such as a worker, is seen running once the stack is up, and no more:
+whether it completes a pass shows in its logs, not in this check.
 
 The suite reads the ports from the environment, then from `.env.example`, as Compose does, so a
 variable set before the command moves the stack and the suite together.
 <!--#if (anyWeb)-->
 It finds every web app by its `WEB_<APP>_HOST_PORT` line.
 <!--#endif-->
-It reaches the stack on `localhost`, or on the host `STACK_HOST` names, for a Docker daemon in
-another container, whose stack publishes its ports on the address `STACK_PUBLISH_ADDRESS` names.
+The command and the suite reach the stack on `localhost`, or on the host `STACK_HOST` names, for a
+Docker daemon in another container, whose stack publishes its ports on the address
+`STACK_PUBLISH_ADDRESS` names.
 <!--#if (externalAuth)-->
 The command names an unreachable placeholder provider when `EXTERNAL_AUTH_AUTHORITY` is unset: no test
 signs in, and the API starts.

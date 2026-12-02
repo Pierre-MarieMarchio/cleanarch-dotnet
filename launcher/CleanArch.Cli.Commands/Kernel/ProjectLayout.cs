@@ -10,6 +10,11 @@ internal static class ProjectLayout
     public static bool HoldsAWebHost(LocatedProject project) =>
         project.File.Presentation?.Any(presentation => presentation.Framework is "api" or "blazor-server" or "mcp") == true;
 
+    public static IReadOnlyList<string> ContainerisedFrameworks { get; } = ["api", "blazor-server", "mcp", "worker"];
+
+    public static bool HoldsAContainerisedHost(LocatedProject project) =>
+        project.File.Presentation?.Any(presentation => ContainerisedFrameworks.Contains(presentation.Framework)) == true;
+
     public static bool HasWebApps(LocatedProject project) => project.File.Web?.Apps is { Count: > 0 };
 
     public static bool RendersAWebAppOnTheServer(LocatedProject project) =>

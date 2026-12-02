@@ -6,4 +6,9 @@ internal static class Refusals
         ProjectLayout.HoldsTheApi(project)
             ? null
             : $"This project has no {command} command: its {ProjectLocator.FileName} records no presentation of framework api.";
+
+    public static string? WithoutAContainerisedHost(LocatedProject project, string command) =>
+        ProjectLayout.HoldsAContainerisedHost(project)
+            ? null
+            : $"This project has no {command} command: its {ProjectLocator.FileName} records no presentation of framework {string.Join(", ", ProjectLayout.ContainerisedFrameworks)}, the hosts that run in a container.";
 }

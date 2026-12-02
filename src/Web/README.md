@@ -775,7 +775,7 @@ its `pnpm-lock.yaml`.
 - in `docs/guides/build-and-ci.md`, after the line:
 
   ```markdown
-  | `compose` | the Compose manifest against `.env.example`, and its healthchecks on `/health` |
+  | `compose` | the Compose manifest against `.env.example` |
   ```
 
   add:

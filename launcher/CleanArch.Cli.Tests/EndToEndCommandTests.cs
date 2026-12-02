@@ -13,6 +13,7 @@ public sealed class EndToEndCommandTests : IDisposable
         "EXTERNAL_AUTH_INTERACTIVE_CLIENT_ID",
         "EXTERNAL_AUTH_BROWSER_CLIENT_ID",
         "JOBS_FILES_INSPECT_INTERVAL",
+        "STACK_HOST",
     ];
 
     private readonly StringWriter _output = new();
@@ -20,8 +21,13 @@ public sealed class EndToEndCommandTests : IDisposable
     private readonly List<ExternalCall> _calls = [];
     private readonly Dictionary<string, int> _exitOf = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string?> _saved = [];
+    private readonly HealthEndpoint _api = new();
 
     private readonly FakeProcesses _processes;
+
+    private string _imageConfig = """{"User":"1654","ExposedPorts":{"8080/tcp":{}}}""";
+    private int _apiPort;
+    private bool _withTheApi = true;
 
     public EndToEndCommandTests()
     {
@@ -31,9 +37,17 @@ public sealed class EndToEndCommandTests : IDisposable
             Environment.SetEnvironmentVariable(variable, null);
         }
 
-        _processes = new FakeProcesses((call, _, _) =>
+        Environment.SetEnvironmentVariable("STACK_HOST", "127.0.0.1");
+        _apiPort = _api.Port;
+        _processes = new FakeProcesses((call, output, _) =>
         {
             _calls.Add(call);
+            output.Write(StepOf(call) switch
+            {
+                "config" => Manifest(),
+                "inspect" => _imageConfig,
+                _ => string.Empty,
+            });
             return _exitOf.GetValueOrDefault(StepOf(call), CleanArchCommand.Succeeded);
         });
     }
@@ -49,7 +63,7 @@ public sealed class EndToEndCommandTests : IDisposable
         [
             "EXTERNAL_AUTH_AUDIENCE", "EXTERNAL_AUTH_AUTHORITY", "EXTERNAL_AUTH_BROWSER_CLIENT_ID", "EXTERNAL_AUTH_INTERACTIVE_CLIENT_ID",
         ];
-        _calls.Select(call => Named(call)).ShouldAllBe(names => names.SequenceEqual(expected));
+        _calls.Where(CarriesTheStackEnvironment).Select(call => Named(call)).ShouldAllBe(names => names.SequenceEqual(expected));
         _calls.First(call => StepOf(call) == "up").Environment!["EXTERNAL_AUTH_AUTHORITY"].ShouldBe("https://identity-provider.invalid/");
     }
 
@@ -60,7 +74,7 @@ public sealed class EndToEndCommandTests : IDisposable
 
         Run(project).ShouldBe(CleanArchCommand.Succeeded);
 
-        _calls.Select(call => Named(call)).ShouldAllBe(names => names.SequenceEqual(new[] { "EXTERNAL_AUTH_AUDIENCE", "EXTERNAL_AUTH_AUTHORITY" }));
+        _calls.Where(CarriesTheStackEnvironment).Select(call => Named(call)).ShouldAllBe(names => names.SequenceEqual(new[] { "EXTERNAL_AUTH_AUDIENCE", "EXTERNAL_AUTH_AUTHORITY" }));
     }
 
     [Fact]
@@ -70,7 +84,7 @@ public sealed class EndToEndCommandTests : IDisposable
 
         Run(project).ShouldBe(CleanArchCommand.Succeeded);
 
-        _calls.Select(call => Named(call)).ShouldAllBe(names => names.SequenceEqual(new[] { "JOBS_FILES_INSPECT_INTERVAL" }));
+        _calls.Where(CarriesTheStackEnvironment).Select(call => Named(call)).ShouldAllBe(names => names.SequenceEqual(new[] { "JOBS_FILES_INSPECT_INTERVAL" }));
     }
 
     [Fact]
@@ -81,6 +95,7 @@ public sealed class EndToEndCommandTests : IDisposable
         Run(project).ShouldBe(CleanArchCommand.Succeeded);
 
         _calls.Where(call => StepOf(call) != "smoke").ShouldAllBe(call => call.Environment == null || call.Environment.Count == 0);
+        _api.Probes.ShouldBeGreaterThan(0);
     }
 
     [Fact]
@@ -91,7 +106,7 @@ public sealed class EndToEndCommandTests : IDisposable
 
         Run(project).ShouldBe(CleanArchCommand.Succeeded);
 
-        _calls.Select(call => Named(call)).ShouldAllBe(names => names.SequenceEqual(new[] { "EXTERNAL_AUTH_AUTHORITY", "JOBS_FILES_INSPECT_INTERVAL" }));
+        _calls.Where(CarriesTheStackEnvironment).Select(call => Named(call)).ShouldAllBe(names => names.SequenceEqual(new[] { "EXTERNAL_AUTH_AUTHORITY", "JOBS_FILES_INSPECT_INTERVAL" }));
     }
 
     [Fact]
@@ -102,7 +117,7 @@ public sealed class EndToEndCommandTests : IDisposable
 
         Run(project).ShouldBe(9);
 
-        _calls.Select(StepOf).ShouldBe(["up", "tests", "logs", "down"]);
+        _calls.Select(StepOf).ShouldBe(["config", "build", "inspect", "up", "tests", "logs", "down"]);
     }
 
     [Fact]
@@ -113,7 +128,7 @@ public sealed class EndToEndCommandTests : IDisposable
 
         Run(project).ShouldBe(3);
 
-        _calls.Select(StepOf).ShouldBe(["up", "logs", "down"]);
+        _calls.Select(StepOf).ShouldBe(["config", "build", "inspect", "up", "logs", "down"]);
     }
 
     [Fact]
@@ -124,7 +139,7 @@ public sealed class EndToEndCommandTests : IDisposable
 
         Run(project, "--keep-stack").ShouldBe(9);
 
-        _calls.Select(StepOf).ShouldBe(["up", "tests", "logs"]);
+        _calls.Select(StepOf).ShouldBe(["config", "build", "inspect", "up", "tests", "logs"]);
     }
 
     [Fact]
@@ -140,7 +155,7 @@ public sealed class EndToEndCommandTests : IDisposable
         smoke.Environment["EXTERNAL_AUTH_AUTHORITY"].ShouldBe("https://identity-provider.invalid/");
         _error.ToString().ShouldContain("pnpm install --frozen-lockfile");
         _error.ToString().ShouldContain("playwright install --only-shell chromium");
-        _calls.Select(StepOf).ShouldBe(["up", "tests", "smoke", "logs", "down"]);
+        _calls.Select(StepOf).ShouldBe(["config", "build", "inspect", "up", "tests", "smoke", "logs", "down"]);
     }
 
     [Fact]
@@ -153,6 +168,71 @@ public sealed class EndToEndCommandTests : IDisposable
         _calls.Single(call => StepOf(call) == "tests").Arguments.ShouldContain("Release");
     }
 
+    [Fact]
+    public void TheStack_IsCheckedBuiltStartedAndProbed_BeforeTheTestsRun()
+    {
+        using var project = new SampleProject(Project("local", files: false));
+
+        Run(project).ShouldBe(CleanArchCommand.Succeeded);
+
+        _calls.Select(StepOf).ShouldBe(["config", "build", "inspect", "up", "tests", "down"]);
+        _calls.Single(call => StepOf(call) == "inspect").Arguments[^1].ShouldBe("acme-shop-api:dev");
+        _api.Probes.ShouldBeGreaterThan(0);
+        _output.ToString().ShouldContain($"api answers http://127.0.0.1:{_api.Port}/health");
+    }
+
+    [Fact]
+    public void WhenTheManifestDoesNotParse_NothingIsBuiltNorStarted()
+    {
+        using var project = new SampleProject(Project("local", files: false));
+        _exitOf["config"] = 15;
+
+        Run(project).ShouldBe(15);
+
+        _calls.Select(StepOf).ShouldBe(["config"]);
+    }
+
+    [Fact]
+    public void WhenAHostNeverAnswersHealth_TheTestsAreSkipped_ButTheLogsPrintAndTheStackComesDown()
+    {
+        using var project = new SampleProject(Project("local", files: false));
+        _apiPort = HealthEndpoint.FreePort();
+
+        Run(project, "--wait-timeout", "1").ShouldBe(CleanArchCommand.Failed);
+
+        _calls.Select(StepOf).ShouldBe(["config", "build", "inspect", "up", "logs", "down"]);
+        _error.ToString().ShouldContain($"api did not answer http://127.0.0.1:{_apiPort}/health within 1 seconds");
+    }
+
+    [Theory]
+    [InlineData("""{"User":"","ExposedPorts":{"8080/tcp":{}}}""", "runs as root")]
+    [InlineData("""{"User":"0:0","ExposedPorts":{"8080/tcp":{}}}""", "runs as root")]
+    [InlineData("""{"User":"1654","ExposedPorts":{"8080/tcp":{},"8443/tcp":{}}}""", "exposes '8080/tcp 8443/tcp' rather than 8080/tcp alone")]
+    [InlineData("""{"User":"1654"}""", "exposes '' rather than 8080/tcp alone")]
+    public void AHostImageRunningAsRootOrExposingAnotherPort_StopsTheRunBeforeTheStackStarts(string imageConfig, string refusal)
+    {
+        using var project = new SampleProject(Project("local", files: false));
+        _imageConfig = imageConfig;
+
+        Run(project).ShouldBe(CleanArchCommand.Failed);
+
+        _calls.Select(StepOf).ShouldBe(["config", "build", "inspect", "logs", "down"]);
+        _error.ToString().ShouldContain($"acme-shop-api:dev {refusal}");
+    }
+
+    [Fact]
+    public void AProjectWithoutTheApi_ChecksAndStartsItsHosts_ButRunsNoTests()
+    {
+        using var project = new SampleProject(Project("local", files: false, presentation: "worker"));
+        _withTheApi = false;
+
+        Run(project).ShouldBe(CleanArchCommand.Succeeded);
+
+        _calls.Select(StepOf).ShouldBe(["config", "build", "inspect", "up", "down"]);
+        _calls.Single(call => StepOf(call) == "inspect").Arguments[^1].ShouldBe("acme-shop-end-to-end-worker");
+        _api.Probes.ShouldBe(0);
+    }
+
     public void Dispose()
     {
         foreach ((string variable, string? value) in _saved)
@@ -160,6 +240,7 @@ public sealed class EndToEndCommandTests : IDisposable
             Environment.SetEnvironmentVariable(variable, value);
         }
 
+        _api.Dispose();
         _output.Dispose();
         _error.Dispose();
     }
@@ -172,22 +253,59 @@ public sealed class EndToEndCommandTests : IDisposable
             ? [.. (call.Environment?.Keys ?? []).Where(key => key != "SMOKE_ENV_FILE").Order(StringComparer.Ordinal)]
             : [.. (call.Environment?.Keys ?? []).Order(StringComparer.Ordinal)];
 
+    private static bool CarriesTheStackEnvironment(ExternalCall call) => StepOf(call) != "inspect";
+
     private static string StepOf(ExternalCall call) =>
         call switch
         {
             { FileName: "dotnet" } => "tests",
+            { FileName: "docker" } when call.Arguments[0] == "image" => "inspect",
+            { FileName: "docker" } when call.Arguments.Contains("config") => "config",
+            { FileName: "docker" } when call.Arguments.Contains("build") => "build",
             { FileName: "docker" } when call.Arguments.Contains("up") => "up",
             { FileName: "docker" } when call.Arguments.Contains("logs") => "logs",
             { FileName: "docker" } => "down",
             _ => "smoke",
         };
 
-    private static string Project(string auth, bool files, params (string Name, string Framework, string Rendering)[] apps) => $$"""
+    private string Manifest()
+    {
+        string api = $$"""
+            "api": {
+              "build": { "context": "/repository", "dockerfile": "Dockerfile", "args": { "PROJECT": "src/Presentation/AS.Api" } },
+              "image": "acme-shop-api:dev",
+              "ports": [ { "mode": "ingress", "host_ip": "127.0.0.1", "target": 8080, "published": "{{_apiPort}}", "protocol": "tcp" } ]
+            },
+            "web-site": {
+              "build": { "context": "/repository/src/Web", "dockerfile": "apps/Site/Dockerfile" },
+              "ports": [ { "mode": "ingress", "host_ip": "127.0.0.1", "target": 8080, "published": "{{HealthEndpoint.FreePort()}}", "protocol": "tcp" } ]
+            },
+            """;
+        const string worker = """
+            "worker": {
+              "build": { "context": "/repository", "dockerfile": "Dockerfile", "args": { "PROJECT": "src/Presentation/AS.Worker" } }
+            },
+            """;
+        return $$"""
+            {
+              "name": "acme-shop-end-to-end",
+              "services": {
+                {{(_withTheApi ? api : worker)}}
+                "db": { "image": "postgres:18" }
+              }
+            }
+            """;
+    }
+
+    private static string Project(string auth, bool files, params (string Name, string Framework, string Rendering)[] apps) =>
+        Project(auth, files, "api", apps);
+
+    private static string Project(string auth, bool files, string presentation, params (string Name, string Framework, string Rendering)[] apps) => $$"""
         {
           "template": { "package": "CleanArch.WebApi.Templates", "version": "1.2.3" },
           "name": "Acme.Shop",
           "options": { "auth": "{{auth}}", "files": {{(files ? "true" : "false")}} },
-          "presentation": [ { "name": "Api", "framework": "api" } ]
+          "presentation": [ { "name": "{{presentation}}", "framework": "{{presentation}}" } ]
           {{(apps.Length == 0 ? string.Empty : $$"""
           , "web": { "scope": "acme-shop", "apps": [ {{string.Join(", ", apps.Select(app => $$"""{ "name": "{{app.Name}}", "framework": "{{app.Framework}}", "audience": "public", "rendering": "{{app.Rendering}}" }"""))}} ], "packages": [] }
           """)}}

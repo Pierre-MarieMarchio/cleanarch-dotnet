@@ -14,7 +14,7 @@ internal static class ComposeCommand
         CommandGroup.Of(
             Name,
             "Start or stop this project's Compose stack, as docker compose does.",
-            Subcommand(context, "up", "Start the stack in the background and wait until every service is healthy.", "up", "-d", "--wait"),
+            Subcommand(context, "up", "Start the stack in the background and wait until every service runs, healthy where it declares a healthcheck.", "up", "-d", "--wait"),
             Subcommand(context, "down", "Stop the stack and remove its containers.", "down"));
 
     private static Command Subcommand(CommandContext context, string name, string description, params string[] arguments)
