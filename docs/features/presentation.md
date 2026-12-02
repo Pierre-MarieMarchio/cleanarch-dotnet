@@ -152,11 +152,12 @@ hands the `LoginOutcome.Authenticated` it gets to `CookieSession.SignInAsync`. A
 message for every cause, so the page reveals nothing about which accounts exist, and a `ReturnUrl` is
 followed only when it is a path of the portal. It is the project's own to restyle.
 
-`SignInAsync` validates the access token the use case issued with the bearer settings the portal shares
-with the API, both composing the half of the identity module that issues sessions
+`SignInAsync` validates the access token the use case issued with `SessionTokenVerifier`, whose
+parameters the API's bearer scheme validates with too, both hosts composing the half of the identity
+module that issues sessions
 ([the hosts that hold the signing key](authentication.md#the-hosts-that-hold-the-signing-key)), so the
 cookie holds exactly the claims a bearer token carries: the user, the session, the roles and the time
-of the sign-in. It keeps the refresh token, encrypted in the cookie, for the sign-out, and
+of the sign-in. The portal registers no bearer scheme: it reads its cookie alone. It keeps the refresh token, encrypted in the cookie, for the sign-out, and
 expires with it; it never rotates it, since two requests of the same page would present it twice.
 The cookie is a session of the identity module
 ([sessions](authentication.md#sessions)): every five minutes, a

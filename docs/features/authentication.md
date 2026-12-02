@@ -65,8 +65,8 @@ before a rotation, or for an account since deleted, is refused. The module regis
 providers it uses: data protection for the email confirmation, the authenticator, and its own
 `PasswordResetTokenProvider` and `EmailChangeTokenProvider`. Identity's Email and Phone providers,
 whose codes derive from the stamp, are not registered: a feature that mails a code registers the one
-it needs. The module composes the Identity core rather than `AddIdentity`, so none of Identity's
-cookie schemes is registered: a bearer API reads no cookie.
+it needs. The module composes the Identity core rather than `AddIdentity` and registers no scheme of
+its own, so none of Identity's cookie schemes is registered: a bearer API reads no cookie.
 
 The refresh token is an opaque 32-byte random value, of which only a SHA-256 hash is stored.
 `POST /api/v1/auth/refresh` consumes it and returns a new pair. Presenting a token that was already
@@ -83,7 +83,11 @@ tokens; [rotating the signing key](../guides/rotating-the-signing-key.md) gives 
 The identity module composes in two halves. `AddAccountsCore` brings Identity and its stores, the
 account services and their tables, the rotation, revocation and purge of refresh tokens, and the
 authentication services with no scheme, which Identity's sign-in manager reads in any host.
-`AddSessionTokens` brings the `Jwt` section, the access-token issuer and the bearer scheme. The API
+`AddSessionTokens` brings the `Jwt` section, the access-token issuer and what validates a token it
+issued: `SessionTokenVerifier`, which builds the validation parameters from the `Jwt` section, and
+`SessionPrincipalVerifier`, which refuses a principal with no claims, no stamp fingerprint, no session
+or a stamp since rotated. Neither half registers an authentication scheme: the API adds the bearer
+scheme, whose events call both, and the portal its cookie. The API
 calls both, as does any host that signs a caller in; a host that only checks a credential it did not
 issue, or only runs the jobs, calls the first alone. Such a host needs no `Jwt:Key`, so whoever
 compromises it cannot forge a token for the API. The use cases that sign a caller in are registered

@@ -1,15 +1,14 @@
 ﻿using System.Security.Claims;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Logout;
+using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 using Mediator;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Extensions.Options;
 
 namespace AppTemplate.PresentationAppPortal.Features.Auth.Composition;
 
-public sealed class CookieSession(IOptionsMonitor<JwtBearerOptions> bearer, ISender sender)
+public sealed class CookieSession(SessionTokenVerifier tokens, ISender sender)
 {
     internal const string RefreshTokenName = "refresh_token";
 
@@ -18,8 +17,7 @@ public sealed class CookieSession(IOptionsMonitor<JwtBearerOptions> bearer, ISen
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(session);
 
-        var options = bearer.Get(JwtBearerDefaults.AuthenticationScheme);
-        var validated = await options.TokenHandlers[0].ValidateTokenAsync(session.AccessToken, options.TokenValidationParameters);
+        var validated = await tokens.ValidateAsync(session.AccessToken);
 
         if (!validated.IsValid)
         {

@@ -36,6 +36,7 @@ public sealed class AuthenticationProblemDetailsTests(ApiFixture fixture) : Inte
         problem.Status.ShouldBe((int)HttpStatusCode.Unauthorized);
         problem.Title.ShouldBe("Unauthorized");
         problem.Code.ShouldBe("auth.required", problem.Body);
+        problem.Type.ShouldBe(ApiJson.ProblemTypeFor(Fixture.Factory.Services, "auth.required"), problem.Body);
     }
 
     [Fact]
@@ -81,7 +82,7 @@ public sealed class AuthenticationProblemDetailsTests(ApiFixture fixture) : Inte
 
         options.Events.ShouldNotBeNull();
 
-        var httpContext = new DefaultHttpContext { RequestServices = Fixture.Factory.Services };
+        var httpContext = new DefaultHttpContext { RequestServices = Fixture.Factory.Services, TraceIdentifier = "forbidden-trace" };
         using var body = new MemoryStream();
         httpContext.Response.Body = body;
 
@@ -103,7 +104,20 @@ public sealed class AuthenticationProblemDetailsTests(ApiFixture fixture) : Inte
         root.GetProperty("title").GetString().ShouldBe("Forbidden");
 
         root.GetProperty("code").GetString().ShouldBe("auth.forbidden");
-        root.GetProperty("code").GetString().ShouldNotBe("auth.required");
+        root.GetProperty("type").GetString().ShouldBe(ApiJson.ProblemTypeFor(Fixture.Factory.Services, "auth.forbidden"));
+        root.GetProperty("traceId").GetString().ShouldBe(httpContext.TraceIdentifier);
+    }
+
+    [Fact]
+    public async Task TheApi_AuthenticatesWithTheBearerSchemeAlone()
+    {
+        var schemes = await Fixture.Factory.Services
+            .GetRequiredService<IAuthenticationSchemeProvider>()
+            .GetAllSchemesAsync();
+
+        schemes.Select(scheme => scheme.Name).ShouldBe(
+            [JwtBearerDefaults.AuthenticationScheme],
+            "A bearer API reads no cookie: each Identity cookie scheme is one more way in that nothing guards.");
     }
     //#endif
 }

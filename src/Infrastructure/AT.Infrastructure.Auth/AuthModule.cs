@@ -48,7 +48,6 @@ using AppTemplate.Infrastructure.Auth.Features.TwoFactor.Configuration.Options;
 using AppTemplate.Infrastructure.Core;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Core.Common.Options;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -142,8 +141,9 @@ public static class AuthModule
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
 
         services.Replace(ServiceDescriptor.Scoped<IAccessTokenIssuer, AccessTokenIssuer>());
-
-        AddJwtBearerAuthentication(services);
+        services.AddSingleton<SessionTokenVerifier>();
+        services.AddScoped<SecurityStampVerifier>();
+        services.AddScoped(provider => new SessionPrincipalVerifier(provider.GetRequiredService<SecurityStampVerifier>()));
 
         return services;
     }
@@ -309,18 +309,5 @@ public static class AuthModule
 
         services.AddHostedService(provider =>
             ActivatorUtilities.CreateInstance<DataProtectionCertificateExpiryWarning>(provider, certificates.Current));
-    }
-
-    private static void AddJwtBearerAuthentication(IServiceCollection services)
-    {
-        services.AddAuthentication(options =>
-        {
-            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
-        }).AddJwtBearer();
-
-        services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
-        services.AddScoped<SecurityStampVerifier>();
     }
 }

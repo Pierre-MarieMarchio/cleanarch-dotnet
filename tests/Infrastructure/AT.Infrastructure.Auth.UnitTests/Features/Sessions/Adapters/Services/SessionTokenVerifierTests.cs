@@ -5,7 +5,6 @@ using AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -14,9 +13,9 @@ using NSubstitute;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Infrastructure.Auth.UnitTests.Features.Sessions.Configuration.Options;
+namespace AppTemplate.Infrastructure.Auth.UnitTests.Features.Sessions.Adapters.Services;
 
-public sealed class ConfigureJwtBearerOptionsTests
+public sealed class SessionTokenVerifierTests
 {
     private const string _issuer = "https://localhost/app-template";
     private const string _audience = "app-template-api";
@@ -109,10 +108,7 @@ public sealed class ConfigureJwtBearerOptionsTests
         services.AddSessionTokens(configuration);
 
         using var provider = services.BuildServiceProvider(validateScopes: true);
-        var bearer = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
-            .Get(JwtBearerDefaults.AuthenticationScheme);
-
-        var result = await bearer.TokenHandlers[0].ValidateTokenAsync(token, bearer.TokenValidationParameters);
+        var result = await provider.GetRequiredService<SessionTokenVerifier>().ValidateAsync(token);
 
         return result.IsValid;
     }
