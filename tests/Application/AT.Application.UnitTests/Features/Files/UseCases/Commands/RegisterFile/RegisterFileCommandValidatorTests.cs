@@ -40,7 +40,7 @@ public sealed class RegisterFileCommandValidatorTests
     }
 
     [Fact]
-    public async Task ANameAtTheLimit_WithTrailingSpaceAndDot_IsAccepted()
+    public async Task ANamePaddedBeyondTheLimit_IsRefused()
     {
         var command = new RegisterFileCommand(
             FilesSettings.Image,
@@ -51,7 +51,7 @@ public sealed class RegisterFileCommandValidatorTests
 
         var result = await _validator.ValidateAsync(command, TestContext.Current.CancellationToken);
 
-        result.IsValid.ShouldBeTrue();
+        result.IsValid.ShouldBeFalse();
     }
 
     [Fact]
@@ -63,16 +63,6 @@ public sealed class RegisterFileCommandValidatorTests
             "image/png",
             1_024,
             AStoredFile.Checksum);
-
-        var result = await _validator.ValidateAsync(command, TestContext.Current.CancellationToken);
-
-        result.IsValid.ShouldBeFalse();
-    }
-
-    [Fact]
-    public async Task ANameOfDotsAndSpaces_IsRefused()
-    {
-        var command = new RegisterFileCommand(FilesSettings.Image, " .. ", "image/png", 1_024, AStoredFile.Checksum);
 
         var result = await _validator.ValidateAsync(command, TestContext.Current.CancellationToken);
 

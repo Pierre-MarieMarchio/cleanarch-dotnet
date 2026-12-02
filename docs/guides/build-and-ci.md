@@ -136,9 +136,6 @@ silences nothing, and on a section that names a file the tree does not hold. Ins
 | `S107` | `.editorconfig` `src/Application/AT.Application/Features/Reminders/UseCases/Commands/FireDueReminders/FireDueReminders.cs` | Nine distinct collaborators, each needed once; a parameter object would only rename the constructor. |
 | <!--#endif--> |
 | `S4035` | `.editorconfig` `src/Domain/AT.Domain.Core/Common/Primitives/Entity.cs` | The abstract base of every aggregate, whose `Equals` compares the runtime type first. |
-| <!--#if (files)--> |
-| `S3267` | `.editorconfig` `src/Domain/AT.Domain/Features/Files/Model/ValueObjects/StoredFileName.cs` | The loop refuses on the first control character; a `Where` would collect them all first. |
-| <!--#endif--> |
 | <!--#if (localAuth)--> |
 | `S6672` | `.editorconfig` `src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Adapters/Providers/EmailChangeTokenProvider.cs` | The logger's type argument is fixed by `DataProtectorTokenProvider<AppUser>`, the base class. |
 | `S6672` | `.editorconfig` `src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Adapters/Providers/PasswordResetTokenProvider.cs` | The logger's type argument is fixed by `DataProtectorTokenProvider<AppUser>`, the base class. |

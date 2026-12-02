@@ -109,7 +109,11 @@ public sealed class StoredFile : AuditableAggregateRoot<Guid>, IOwnedAggregate
             stored.OwnerId,
             stored.Category,
             stored.ObjectKey,
-            StoredFileDeclaration.Create(stored.Name, stored.DeclaredMediaType, stored.Size, stored.Checksum),
+            StoredFileDeclaration.Create(
+                StoredFileName.FromStored(stored.Name),
+                stored.DeclaredMediaType,
+                stored.Size,
+                stored.Checksum),
             stored.RegisteredAt)
         {
             State = stored.State,

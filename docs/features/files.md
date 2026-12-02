@@ -63,10 +63,13 @@ with `category`, one `file` part and an optional `name`, up to `Files:ApiUploadM
 by default). The API computes the digest, registers, stores and confirms, and answers `201` with
 the file `deposited`. This route is not idempotent: a retried upload creates a second file.
 
-A name is a label, never a path: separators, control characters and reserved device names are
-refused, and the object key is generated apart from it. Names, keys and media types are refused on
-the character, never sanitised: a sanitised value is one the caller still chose, rewritten by a
-rule they can study.
+A name is a label, never a path: separators, control and format characters (such as the
+right-to-left override that disguises an extension, or the tag characters beyond the basic plane),
+lone surrogates and reserved device names are refused, and so is a name that starts with a space
+or ends with a space or a dot. The object key is generated apart from it. Names, keys and media
+types are refused on the character, never sanitised: a sanitised value is one the caller still
+chose, rewritten by a rule they can study. These rules guard what comes in, not what is stored: a
+file registered before a rule tightened still loads under its name.
 
 ## Downloading
 

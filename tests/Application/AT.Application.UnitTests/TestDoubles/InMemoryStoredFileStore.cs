@@ -132,7 +132,7 @@ internal sealed class InMemoryStoredFileStore : IStoredFileRepository, IUnitOfWo
         OwnerId = storedFile.OwnerId,
         Category = storedFile.Category,
         ObjectKey = storedFile.ObjectKey,
-        Name = storedFile.Name,
+        Name = storedFile.Name.Value,
         DeclaredMediaType = storedFile.DeclaredMediaType,
         Size = storedFile.Size,
         Checksum = storedFile.Checksum,
