@@ -25,7 +25,7 @@ This project authenticates nobody: every route answers any caller.
 | Method | Route | Success | Notes |
 |---|---|---|---|
 | GET | `/health` | 200 | Anonymous. Liveness: checks nothing. |
-| GET | `/health/ready` | 200 | Anonymous. Readiness: the database and the shutdown state; `503` otherwise. |
+| GET | `/health/ready` | 200 | Anonymous. Readiness: the database and the shutdown state; `503` otherwise, and `429` past `RateLimiting:ReadinessPermitLimit`, a limit of its own (`/health` has none). |
 
 <!--#if (localAuth)-->
 ### Authentication

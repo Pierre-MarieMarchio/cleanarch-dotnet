@@ -32,6 +32,11 @@ export const options = {
 };
 
 export function setup() {
+  // Readiness has a limit of its own per address: a probe polls it a few times a minute, so it is checked once here and not on every iteration.
+  check(http.get(`${baseUrl}/health/ready`), {
+    'ready is 200': (r) => r.status === 200,
+  });
+
   const email = `load-${suffix}@localhost`;
   const password = 'Str0ng!Passw0rd';
 
@@ -62,14 +67,6 @@ export default function (data) {
 
     check(response, {
       'health is 200': (r) => r.status === 200,
-    });
-  });
-
-  group('readiness', () => {
-    const response = http.get(`${baseUrl}/health/ready`);
-
-    check(response, {
-      'ready is 200': (r) => r.status === 200,
     });
   });
 
