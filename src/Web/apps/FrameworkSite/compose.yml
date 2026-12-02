@@ -16,7 +16,7 @@ services:
       - "${STACK_PUBLISH_ADDRESS:-127.0.0.1}:${WEB_FRAMEWORK_SITE_HOST_PORT:-5173}:8080"
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget --spider --quiet http://127.0.0.1:8080/ || exit 1"]
       interval: 15s

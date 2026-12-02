@@ -157,14 +157,36 @@ the other passes are idempotent. The edits, to make by hand where the command st
   <!--#endif-->
   ```
 
-- in `docker-compose.yml`, after the lines:
+<!--#if (files)-->
+- in `docker-compose.yml`, after the api service's last lines:
 
   ```yaml
-        retries: 5
-        start_period: 60s
+        objectstore:
+          condition: service_healthy
       networks: [backend]
 
   ```
+<!--#endif-->
+<!--#if (!files && sendsEmail)-->
+- in `docker-compose.yml`, after the api service's last lines:
+
+  ```yaml
+        mailpit:
+          condition: service_started
+      networks: [backend]
+
+  ```
+<!--#endif-->
+<!--#if (!files && !sendsEmail)-->
+- in `docker-compose.yml`, after the api service's last lines:
+
+  ```yaml
+        db:
+          condition: service_healthy
+      networks: [backend]
+
+  ```
+<!--#endif-->
 
   add:
 
@@ -210,7 +232,7 @@ the other passes are idempotent. The edits, to make by hand where the command st
   <!--#endif-->
       depends_on:
         api:
-          condition: service_healthy
+          condition: service_started
       networks: [backend]
 
   ```
@@ -498,7 +520,8 @@ the other passes are idempotent. The edits, to make by hand where the command st
   shutdown.
 
   The worker migrates nothing. In Development the API migrates its database as it starts, and Compose
-  starts the worker once the API answers; at release the migration bundles run before either host.
+  starts the worker beside it: a pass that runs before the migrations land fails, is logged and runs
+  again at its next interval. At release the migration bundles run before either host.
   Its tests are in `tests/Presentation/<Initials>.Worker.UnitTests`: `WorkerCompositionTests` builds the
   worker from its own `Program.cs` with every registration validated and resolves each use case's
   handler it composes in a background scope.

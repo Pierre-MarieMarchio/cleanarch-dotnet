@@ -139,7 +139,6 @@ It does not install itself: the tool that runs it is the one this project pins i
 | `openapi --no-web` | leaves the web workspace's schema out, on a machine without Node.js and pnpm; `verify`, on a machine with them, checks it |
 | <!--#endif--> |
 | `run` | `dotnet run` of the API |
-| `end-to-end` | the Compose stack from `.env.example` under a project name of its own, the end-to-end tests against it, then with a web app the browser smoke, the stack's logs on a failure, and the stack and its volumes removed; `--keep-stack` leaves it running, `--configuration` sets the tests' |
 
 <!--#endif-->
 ## The stack
@@ -148,6 +147,12 @@ It does not install itself: the tool that runs it is the one this project pins i
 |---|---|
 | `compose up` | `docker compose up -d --wait` |
 | `compose down` | `docker compose down` |
+| <!--#if (api)--> |
+| `end-to-end` | the Compose manifest checked against `.env.example`, the images built and each host's checked to run as a user other than root and expose 8080 alone, the stack started under a project name of its own, each host that serves HTTP waited for until it answers `/health`, the end-to-end tests against it, then with a web app the browser smoke, the stack's logs on a failure, and the stack and its volumes removed; `--keep-stack` leaves it running, `--wait-timeout` bounds each wait, `--configuration` sets the tests' |
+| <!--#endif--> |
+| <!--#if (!api)--> |
+| `end-to-end` | the Compose manifest checked against `.env.example`, the images built and each host's checked to run as a user other than root and expose 8080 alone, the stack started under a project name of its own, each host that serves HTTP waited for until it answers `/health`, the stack's logs on a failure, and the stack and its volumes removed; without the API, no end-to-end test runs; `--keep-stack` leaves it running, `--wait-timeout` bounds each wait |
+| <!--#endif--> |
 | <!--#if (sonar)--> |
 | `sonar` | starts the SonarQube service of the Compose file, then scans from its scanner |
 | <!--#endif--> |

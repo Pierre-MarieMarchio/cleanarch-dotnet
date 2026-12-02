@@ -575,15 +575,3 @@ jobs:
           cp .env.example .env
           docker compose config --quiet
           echo "docker compose config parsed successfully."
-
-      # Liveness only: a probe on /health/ready would restart the API whenever the database blinked.
-      - name: Assert healthchecks target /health
-        run: |
-          set -euo pipefail
-          cp .env.example .env
-          compose_probe=$(docker compose config | grep -c 'http://127.0.0.1:8080/health ' || true)
-          if [ "$compose_probe" -eq 0 ]; then
-            echo "::error title=Compose healthcheck::The api service healthcheck must probe /health (liveness), not /health/ready."
-            exit 1
-          fi
-          echo "The healthcheck targets /health."

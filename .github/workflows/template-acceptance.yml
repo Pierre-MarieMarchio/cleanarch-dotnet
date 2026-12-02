@@ -904,6 +904,7 @@ jobs:
       - name: Assert every path the generated pages cite exists
         run: dotnet run tools/CheckDocPaths.cs "${{ runner.temp }}/generated"
 
+      # The .NET hosts declare no healthcheck, so a running container is not yet an answering host: each one serving HTTP is probed on /health from outside.
       - name: Build the images and start the stack
         if: matrix.web == 'true' || matrix.worker == 'true' || matrix.mcp == 'true'
         working-directory: ${{ runner.temp }}/generated
@@ -917,6 +918,12 @@ jobs:
           fi
           docker compose build
           docker compose up --detach --wait --wait-timeout 300
+          mapfile -t ports < <(grep -oE '^(API|PRESENTATION_[A-Z0-9_]+)_HOST_PORT=[0-9]+' .env | cut -d= -f2)
+          for port in "${ports[@]}"; do
+            curl -fsS --retry 150 --retry-delay 2 --retry-all-errors --max-time 5 -o /dev/null "http://127.0.0.1:${port}/health" \
+              || { echo "::error title=Stack::The host on ${port} never answered /health."; exit 1; }
+            echo "The host on ${port} answers /health."
+          done
 
       # Each web app answers on the port .env.example gives it, serves its page with the page headers, and relays to the API. An inline script runs only by its hash or its response's nonce in the served script-src, and no two responses share a nonce; an event-handler attribute never runs. A server-rendered app that keeps sessions refuses a POST without X-CSRF itself, and with an external provider refuses a sign-in callback it did not start and sends a sign-in to the provider, or answers 502 while the provider cannot be reached. A page that signs in at the provider may reach its origin. A presentation project answers / with a page, or, where it authenticates, with a redirect to its own sign-in page; under local accounts, which its .env shows by the JWT_KEY it holds, that page holds a form.
       - name: Assert every web app serves its page and relays to the API

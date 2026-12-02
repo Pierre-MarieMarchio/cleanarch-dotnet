@@ -83,7 +83,8 @@ shutdown.
 
 <!--#if (api)-->
 The worker migrates nothing. In Development the API migrates its database as it starts, and Compose
-starts the worker once the API answers; at release the migration bundles run before either host.
+starts the worker beside it: a pass that runs before the migrations land fails, is logged and runs
+again at its next interval. At release the migration bundles run before either host.
 <!--#endif-->
 <!--#if (!api)-->
 The worker migrates nothing, and neither does any other host of this project: in Development the

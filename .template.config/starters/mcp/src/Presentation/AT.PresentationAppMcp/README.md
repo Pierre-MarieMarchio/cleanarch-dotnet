@@ -743,7 +743,7 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
       depends_on:
   <!--#if (api)-->
         api:
-          condition: service_healthy
+          condition: service_started
   <!--#endif-->
   <!--#if (!api && serverDatabase)-->
         db:
@@ -757,12 +757,6 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
         objectstore:
           condition: service_healthy
   <!--#endif-->
-      healthcheck:
-        test: ["CMD-SHELL", "wget --spider --quiet http://127.0.0.1:8080/health || exit 1"]
-        interval: 15s
-        timeout: 3s
-        retries: 5
-        start_period: 30s
       networks: [backend]
 
   ```

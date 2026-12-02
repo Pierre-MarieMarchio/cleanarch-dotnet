@@ -119,7 +119,7 @@ exporter for logs, traces or metrics.
 
 | Route | Checks | Use it for |
 |---|---|---|
-| `/health` | nothing: the process answers | liveness, the Compose healthchecks |
+| `/health` | nothing: the process answers | liveness, probed from outside the container by whatever runs it, and by `dotnet cleanarch end-to-end` |
 | `/health/ready` | the database, and whether shutdown has started | readiness, routing traffic |
 
 Both are anonymous. Liveness is outside the rate limiter: it runs no check, and a `429` on it would
