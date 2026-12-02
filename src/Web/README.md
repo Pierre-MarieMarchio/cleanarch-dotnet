@@ -751,7 +751,7 @@ its `pnpm-lock.yaml`.
   add:
 
   ```markdown
-  | `.github/workflows/web.yml` | push to `main`, pull request to `main` or `develop`, and a manual run | in `src/Web`: frozen install, lint, test, build, and a failure when the API client differs from the API's document; one image per app |
+  | `.github/workflows/web.yml` | push and pull request to `main` or `develop`, and a manual run | in `src/Web`: frozen install, lint, test, build, and a failure when the API client differs from the API's document; one image per app |
   ```
 
 <!--#endif-->
@@ -765,7 +765,7 @@ its `pnpm-lock.yaml`.
   add:
 
   ```markdown
-  A newer run of `web.yml` cancels the older one on every branch but `main`.
+  A newer run of `web.yml` cancels the older one on every branch but `main` and `develop`.
   ```
 
 <!--#endif-->

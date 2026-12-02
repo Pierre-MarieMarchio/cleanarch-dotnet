@@ -198,7 +198,7 @@ CR, and `format` removes both.
 | `.github/workflows/codeql.yml` | push and pull request to `main` or `develop`, and weekly | CodeQL code scanning of the C# sources, read without a build, and of the TypeScript in `src/Web`; alerts land in the repository's Security tab |
 | <!--#endif--> |
 | <!--#if (githubCi && anyWeb)--> |
-| `.github/workflows/web.yml` | push to `main`, pull request to `main` or `develop`, and a manual run | in `src/Web`: frozen install, lint, test, build, and a failure when the API client differs from the API's document; one image per app |
+| `.github/workflows/web.yml` | push and pull request to `main` or `develop`, and a manual run | in `src/Web`: frozen install, lint, test, build, and a failure when the API client differs from the API's document; one image per app |
 <!--#endif-->
 <!--#if (githubCi)-->
 
@@ -220,7 +220,7 @@ Every action is pinned to a commit SHA and every image to a digest, `permissions
 than `main` and `develop` cancels the older one.
 <!--#endif-->
 <!--#if (githubCi && anyWeb)-->
-A newer run of `web.yml` cancels the older one on every branch but `main`.
+A newer run of `web.yml` cancels the older one on every branch but `main` and `develop`.
 <!--#endif-->
 <!--#if (githubCi)-->
 `WorkflowPinningTests` reads every file under `.github/workflows` and fails on an action named by
