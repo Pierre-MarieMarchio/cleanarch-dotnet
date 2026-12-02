@@ -132,6 +132,16 @@ public sealed class DatabaseProviderTests
         DatabaseProvider.IsUniqueViolation(new DbUpdateException("no inner exception")).ShouldBeFalse();
     }
 
+    //#if (nameSearch)
+    [Fact]
+    public void InALikePattern_OnlyThePercentSignAndTheUnderscore_AreWildcards()
+    {
+        DatabaseProvider.IsLikeWildcard('%').ShouldBeTrue();
+        DatabaseProvider.IsLikeWildcard('_').ShouldBeTrue();
+        DatabaseProvider.IsLikeWildcard('[').ShouldBeFalse();
+    }
+
+    //#endif
     [Fact]
     public void ADedicatedConnection_IsNeverTakenFromThePool() =>
         new SqliteConnectionStringBuilder(DatabaseProvider.DedicatedConnectionString(DatabaseProvider.DesignTimeConnectionString))

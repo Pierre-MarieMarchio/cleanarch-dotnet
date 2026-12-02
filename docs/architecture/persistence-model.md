@@ -296,6 +296,17 @@ aggregate without the owner.
 
 A name search lowercases both sides and compares them with `LIKE`, so what it ignores beyond case is
 the database's own collation.
+<!--#if (nameSearch)-->
+Before the comparison, `LikePattern.Contains` escapes the term's wildcards and the escape character
+`\`, so they match literally; `DatabaseProvider.IsLikeWildcard` names this database's wildcards.
+<!--#endif-->
+<!--#if (nameSearch && sqlServer)-->
+They are `%`, `_` and `[`, which SQL Server reads as the start of a character class.
+<!--#endif-->
+<!--#if (nameSearch && !sqlServer)-->
+They are `%` and `_`; `[` stays as it is, since this database does not promise to read `\[` as a
+literal `[`.
+<!--#endif-->
 <!--#if (postgreSql)-->
 Compose initialises the cluster with `--locale=C`, so the database compares text byte for byte: a
 unique index tells `a` from `A`, and an accent matters.

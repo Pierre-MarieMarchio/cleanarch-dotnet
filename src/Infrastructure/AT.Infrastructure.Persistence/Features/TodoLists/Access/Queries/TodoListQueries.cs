@@ -6,6 +6,7 @@ using AppTemplate.Application.Features.TodoLists.Model.Dtos;
 using AppTemplate.Application.Features.TodoLists.Ports.TodoListQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Common.Queries;
 using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -61,8 +62,8 @@ internal sealed class TodoListQueries(AppDbContext context) : ITodoListQueries
     {
         if (filter.Search is { } search)
         {
-            string pattern = TodoListLikePattern.Contains(search.Value);
-            source = source.Where(list => EF.Functions.Like(list.Name.ToLower(), EF.Parameter(pattern).ToLower(), "\\"));
+            string pattern = LikePattern.Contains(search.Value);
+            source = source.Where(list => EF.Functions.Like(list.Name.ToLower(), EF.Parameter(pattern).ToLower(), LikePattern.Escape));
         }
 
         if (filter.CreatedAfter is { } after)
