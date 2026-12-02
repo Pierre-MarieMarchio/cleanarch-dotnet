@@ -51,7 +51,9 @@ only once Aspire can import a Compose file as its model, or the deployment moves
 | <!--#if (sqlServer)--> |
 | `db` | a container, the SQL Server image `docker-compose.database.yml` pins, on port 1433 | `db` |
 | <!--#endif--> |
+| <!--#if (sendsEmail)--> |
 | `mailpit` | a container, the mail catcher, its web UI on port 8025 and SMTP on 1025 | `mailpit` |
+| <!--#endif--> |
 | <!--#if (files)--> |
 | `objectstore` | a container, SeaweedFS with its bucket, on port 9000 | `objectstore` |
 | <!--#endif--> |
@@ -83,7 +85,9 @@ The secrets are Aspire parameters, never values in the code:
 | <!--#if (files)--> |
 | `storage-secret-access-key` | the object store's secret key | generated on the first run |
 | <!--#endif--> |
+| <!--#if (sendsEmail)--> |
 | `email-password` | the SMTP password, which Mailpit does not ask for | empty |
+| <!--#endif--> |
 | <!--#if (externalAuth)--> |
 | `external-auth-authority`, `external-auth-audience` | your OpenID Connect provider and this API's identifier there | asked for by the dashboard |
 | `external-auth-interactive-client-id`, `external-auth-interactive-client-secret` | the client a portal or a server-rendered web app signs people in with | empty until you set them |

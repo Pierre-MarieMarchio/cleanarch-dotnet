@@ -3,6 +3,8 @@ using AppTemplate.Api.UnitTests.TestSupport;
 using AppTemplate.Application.Core.Common.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Routing;
 using Shouldly;
 using Xunit;
 
@@ -75,6 +77,20 @@ public sealed class ErrorMappingTests
         var result = Error.NotFound("todoList.notFound", "gone").ToActionResult(HttpContextFactory.Create());
 
         ((ObjectResult)result).ContentTypes.ShouldContain("application/problem+json");
+    }
+
+    [Fact]
+    public void AnInsufficientUserAuthentication_AnswersA401_ChallengingWithItsMaxAgeInSeconds()
+    {
+        var httpContext = HttpContextFactory.Create();
+        var error = Error.InsufficientUserAuthentication("auth.stale", "sign in again", TimeSpan.FromSeconds(90));
+
+        var result = (ObjectResult)error.ToActionResult(httpContext);
+        result.OnFormatting(new ActionContext(httpContext, new RouteData(), new ActionDescriptor()));
+
+        result.StatusCode.ShouldBe(StatusCodes.Status401Unauthorized);
+        httpContext.Response.Headers.WWWAuthenticate.ToString()
+            .ShouldBe("""Bearer error="insufficient_user_authentication", max_age=90""");
     }
 
     [Theory]

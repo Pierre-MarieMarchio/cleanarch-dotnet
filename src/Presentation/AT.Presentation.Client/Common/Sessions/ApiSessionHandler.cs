@@ -1,11 +1,12 @@
 ﻿using System.Net;
 using System.Net.Http.Headers;
+using AppTemplate.Presentation.Client.Common.Composition;
 
 namespace AppTemplate.Presentation.Client.Common.Sessions;
 
-internal sealed class ApiSessionHandler(ApiSession session) : DelegatingHandler
+internal sealed class ApiSessionHandler(ApiSession session, Uri baseAddress) : DelegatingHandler
 {
-    private static readonly string[] _sessionPaths =
+    internal static readonly string[] SessionPaths =
     [
         "/api/v1/auth/login",
         "/api/v1/auth/login/two-factor",
@@ -15,8 +16,15 @@ internal sealed class ApiSessionHandler(ApiSession session) : DelegatingHandler
         ApiSession.LogoutPath,
     ];
 
+    private const string _insufficientUserAuthentication = "insufficient_user_authentication";
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (!baseAddress.Serves(request.RequestUri))
+        {
+            return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+
         if (IsSessionPath(request.RequestUri))
         {
             if (session.Mode is RefreshTokenMode.Cookie)
@@ -33,7 +41,7 @@ internal sealed class ApiSessionHandler(ApiSession session) : DelegatingHandler
 
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        if (response.StatusCode is not HttpStatusCode.Unauthorized)
+        if (response.StatusCode is not HttpStatusCode.Unauthorized || AsksForANewSignIn(response))
         {
             return response;
         }
@@ -54,9 +62,13 @@ internal sealed class ApiSessionHandler(ApiSession session) : DelegatingHandler
         return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
+    private static bool AsksForANewSignIn(HttpResponseMessage response) =>
+        response.Headers.WwwAuthenticate.Any(challenge =>
+            challenge.Parameter?.Contains(_insufficientUserAuthentication, StringComparison.Ordinal) is true);
+
     private static bool IsSessionPath(Uri? requestUri) =>
         requestUri is not null
-        && _sessionPaths.Any(path => requestUri.AbsolutePath.EndsWith(path, StringComparison.OrdinalIgnoreCase));
+        && SessionPaths.Any(path => requestUri.AbsolutePath.EndsWith(path, StringComparison.OrdinalIgnoreCase));
 
     private static void Authorize(HttpRequestMessage request, string? accessToken) =>
         request.Headers.Authorization = accessToken is null ? null : new AuthenticationHeaderValue("Bearer", accessToken);

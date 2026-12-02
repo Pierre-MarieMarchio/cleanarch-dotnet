@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Options;
 
@@ -11,7 +12,8 @@ public sealed class EmailChangeOptions
     public TimeSpan TokenLifespan { get; set; } = TimeSpan.FromHours(1);
 }
 
-internal sealed class EmailChangeOptionsValidator : IValidateOptions<EmailChangeOptions>
+internal sealed class EmailChangeOptionsValidator(IHostEnvironment environment)
+    : IValidateOptions<EmailChangeOptions>
 {
     private static readonly TimeSpan _minimumLifespan = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan _maximumLifespan = TimeSpan.FromDays(1);
@@ -35,6 +37,13 @@ internal sealed class EmailChangeOptionsValidator : IValidateOptions<EmailChange
             {
                 failures.Add(
                     $"'{EmailChangeOptions.SectionName}:ConfirmEmailChangeUrl' must use the http or https scheme.");
+            }
+            else if (url.Scheme == Uri.UriSchemeHttp && !environment.IsDevelopment())
+            {
+                failures.Add(
+                    $"'{EmailChangeOptions.SectionName}:ConfirmEmailChangeUrl' is an http URL in the " +
+                    $"'{environment.EnvironmentName}' environment, so the token the mailed link carries would " +
+                    "cross the network in clear. Use https; http is accepted in Development only.");
             }
 
             if (url.IsAbsoluteUri && !string.IsNullOrEmpty(url.Fragment))

@@ -21,7 +21,7 @@ internal sealed class AccessKeysService(
         Guid userId,
         string name,
         IReadOnlyList<string> scopes,
-        DateTimeOffset? expiresAt,
+        DateTimeOffset expiresAt,
         CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow();
@@ -49,20 +49,6 @@ internal sealed class AccessKeysService(
         CancellationToken cancellationToken = default) =>
         await table.RevokeAsync(userId, accessKeyId, timeProvider.GetUtcNow(), cancellationToken);
 
-    public async Task<AccessKeyGrant?> FindAsync(string key, CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-
-        return await table.FindAsync(ComputeHash(key), cancellationToken);
-    }
-
-    public async Task RecordUseAsync(
-        Guid accessKeyId,
-        DateTimeOffset usedAt,
-        CancellationToken cancellationToken = default) =>
-        await table.MarkUsedAsync(
-            accessKeyId,
-            usedAt,
-            usedAt - AccessKeyPolicy.LastUseResolution,
-            cancellationToken);
+    public async Task RevokeAllAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        await table.RevokeAllAsync(userId, timeProvider.GetUtcNow(), cancellationToken);
 }

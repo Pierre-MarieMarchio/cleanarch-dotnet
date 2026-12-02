@@ -17,7 +17,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
         public IDictionary<string, object> AdditionalData { get; set; }
         /// <summary>When it was created.</summary>
         public DateTimeOffset? CreatedAt { get; set; }
-        /// <summary>When it stops working, or `null` when it lives until revoked.</summary>
+        /// <summary>When it stops working.</summary>
         public DateTimeOffset? ExpiresAt { get; set; }
         /// <summary>The key&apos;s id: what the revoke route takes.</summary>
         public Guid? Id { get; set; }

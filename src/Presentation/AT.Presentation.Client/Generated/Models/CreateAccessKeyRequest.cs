@@ -8,14 +8,14 @@ using System;
 namespace AppTemplate.Presentation.Client.Generated.Models
 {
     /// <summary>
-    /// A name, the scopes, an optional expiry and the current password for a new access key.
+    /// A name, the scopes, an optional expiry and the proof of a recent sign-in for a new access key.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class CreateAccessKeyRequest : IAdditionalDataHolder, IParsable
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
-        /// <summary>The account&apos;s password.</summary>
+        /// <summary>The account&apos;s password, when it has one.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? CurrentPassword { get; set; }
@@ -23,7 +23,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
 #else
         public string CurrentPassword { get; set; }
 #endif
-        /// <summary>When the key stops working, in the future; `null` for a key that lives until revoked.</summary>
+        /// <summary>When the key stops working: in the future, and within `AccessKeys:MaximumLifetimeInDays` of now; `null` for the latest the setting allows.</summary>
         public DateTimeOffset? ExpiresAt { get; set; }
         /// <summary>A label for the key, shown in the access key list.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
@@ -40,6 +40,14 @@ namespace AppTemplate.Presentation.Client.Generated.Models
 #nullable restore
 #else
         public List<string> Scopes { get; set; }
+#endif
+        /// <summary>A two-factor or recovery code, when the account has armed the second factor.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? TwoFactorCode { get; set; }
+#nullable restore
+#else
+        public string TwoFactorCode { get; set; }
 #endif
         /// <summary>
         /// Instantiates a new <see cref="global::AppTemplate.Presentation.Client.Generated.Models.CreateAccessKeyRequest"/> and sets the default values.
@@ -70,6 +78,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
                 { "expiresAt", n => { ExpiresAt = n.GetDateTimeOffsetValue(); } },
                 { "name", n => { Name = n.GetStringValue(); } },
                 { "scopes", n => { Scopes = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
+                { "twoFactorCode", n => { TwoFactorCode = n.GetStringValue(); } },
             };
         }
         /// <summary>
@@ -83,6 +92,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
             writer.WriteDateTimeOffsetValue("expiresAt", ExpiresAt);
             writer.WriteStringValue("name", Name);
             writer.WriteCollectionOfPrimitiveValues<string>("scopes", Scopes);
+            writer.WriteStringValue("twoFactorCode", TwoFactorCode);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

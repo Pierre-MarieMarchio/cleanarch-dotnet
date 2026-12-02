@@ -44,8 +44,18 @@ internal static class PasskeyTestSupport
         SendAsync(
             client,
             "passkeys/register",
-            new CompletePasskeyRegistrationRequest(credential, registrationState, name, currentPassword),
+            new CompletePasskeyRegistrationRequest(credential, registrationState, name, currentPassword, TwoFactorCode: null),
             originHeader,
+            cancellationToken);
+
+    public static Task<HttpResponseMessage> RemoveAsync(
+        HttpClient client,
+        string credentialId,
+        string? currentPassword,
+        CancellationToken cancellationToken) =>
+        client.PostAsJsonAsync(
+            $"{_authRoute}/passkeys/{credentialId}/remove",
+            new RemovePasskeyRequest(currentPassword, TwoFactorCode: null),
             cancellationToken);
 
     public static async Task<PasskeyResponse> RegisterAsync(

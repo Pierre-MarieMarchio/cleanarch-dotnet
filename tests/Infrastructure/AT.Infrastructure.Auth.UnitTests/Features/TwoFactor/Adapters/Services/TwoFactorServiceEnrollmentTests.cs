@@ -25,11 +25,10 @@ public sealed class TwoFactorServiceEnrollmentTests
             typeof(IUserAuthenticatorKeyStore<AppUser>),
             typeof(IUserTwoFactorRecoveryCodeStore<AppUser>),
             typeof(IUserSecurityStampStore<AppUser>),
-            typeof(IUserPasswordStore<AppUser>),
+            typeof(IUserAuthenticationTokenStore<AppUser>),
         ],
         []);
 
-    private readonly ConfigurableHasher _passwordHasher = new();
     private readonly IAppUserDirectory _directory = Substitute.For<IAppUserDirectory>();
 
     private string? _authenticatorKey;
@@ -115,7 +114,7 @@ public sealed class TwoFactorServiceEnrollmentTests
     {
         _directory.FindByIdAsync(_userId, Arg.Any<CancellationToken>()).Returns((AppUser?)null);
 
-        var confirmation = await CreateEnrollment().ConfirmSetupAsync(_userId, "correct horse battery", "123456", TestToken);
+        var confirmation = await CreateEnrollment().ConfirmSetupAsync(_userId, "123456", TestToken);
 
         confirmation.Status.ShouldBe(TwoFactorConfirmationStatus.NoSuchAccount);
         confirmation.RecoveryCodes.ShouldBeNull();
@@ -126,11 +125,10 @@ public sealed class TwoFactorServiceEnrollmentTests
     {
         GivenTheAccountExists();
         string sharedKey = await GivenAPendingKeyAsync();
-        _passwordHasher.NextVerification = PasswordVerificationResult.Success;
         GivenTheStoreRefusesUpdatesOnceTheFactorIsArmed();
 
         var confirmation = await CreateEnrollment().ConfirmSetupAsync(
-            _userId, "correct horse battery", AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
+            _userId, AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
 
         confirmation.Status.ShouldBe(TwoFactorConfirmationStatus.Rejected);
         confirmation.RecoveryCodes.ShouldBeNull();
@@ -141,11 +139,10 @@ public sealed class TwoFactorServiceEnrollmentTests
     {
         var user = GivenTheAccountExists();
         string sharedKey = await GivenAPendingKeyAsync();
-        _passwordHasher.NextVerification = PasswordVerificationResult.Success;
         GivenTheStoreRefusesTheNextUpdateAfterReplacingRecoveryCodes();
 
         var confirmation = await CreateEnrollment().ConfirmSetupAsync(
-            _userId, "correct horse battery", AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
+            _userId, AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
 
         confirmation.Status.ShouldBe(TwoFactorConfirmationStatus.Rejected);
         confirmation.RecoveryCodes.ShouldBeNull();
@@ -159,11 +156,10 @@ public sealed class TwoFactorServiceEnrollmentTests
         string sharedKey = await GivenAPendingKeyAsync();
         user.TwoFactorEnabled = true;
         _recoveryCodes = ["kept-1", "kept-2"];
-        _passwordHasher.NextVerification = PasswordVerificationResult.Success;
         GivenTheStoreRefusesTheSwitchOnWriteAfterSavingRecoveryCodes();
 
         var confirmation = await CreateEnrollment().ConfirmSetupAsync(
-            _userId, "correct horse battery", AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
+            _userId, AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
 
         _recoveryCodes.ShouldBe(["kept-1", "kept-2"]);
         confirmation.RecoveryCodes.ShouldBeNull();
@@ -171,15 +167,13 @@ public sealed class TwoFactorServiceEnrollmentTests
     }
 
     [Fact]
-    public async Task ConfirmSetupAsync_ARightPasswordAndCode_EnablesTwoFactor()
+    public async Task ConfirmSetupAsync_ARightCode_EnablesTwoFactor()
     {
         var user = GivenTheAccountExists();
         string sharedKey = await GivenAPendingKeyAsync();
-        _passwordHasher.NextVerification = PasswordVerificationResult.Success;
 
         var confirmation = await CreateEnrollment().ConfirmSetupAsync(
             _userId,
-            "correct horse battery",
             AuthenticatorCodes.CurrentCodeFor(sharedKey),
             TestToken);
 
@@ -188,15 +182,13 @@ public sealed class TwoFactorServiceEnrollmentTests
     }
 
     [Fact]
-    public async Task ConfirmSetupAsync_ARightPasswordAndCode_MintsTheConfiguredNumberOfRecoveryCodes()
+    public async Task ConfirmSetupAsync_ARightCode_MintsTheConfiguredNumberOfRecoveryCodes()
     {
         GivenTheAccountExists();
         string sharedKey = await GivenAPendingKeyAsync();
-        _passwordHasher.NextVerification = PasswordVerificationResult.Success;
 
         var confirmation = await CreateEnrollment(recoveryCodeCount: 6).ConfirmSetupAsync(
             _userId,
-            "correct horse battery",
             AuthenticatorCodes.CurrentCodeFor(sharedKey),
             TestToken);
 
@@ -205,96 +197,51 @@ public sealed class TwoFactorServiceEnrollmentTests
     }
 
     [Fact]
-    public async Task ConfirmSetupAsync_ARightPasswordAndCode_RotatesTheSecurityStampAgain()
+    public async Task ConfirmSetupAsync_ARightCode_RotatesTheSecurityStampAgain()
     {
         var user = GivenTheAccountExists();
         string sharedKey = await GivenAPendingKeyAsync();
         string stampAfterBegin = user.SecurityStamp!;
-        _passwordHasher.NextVerification = PasswordVerificationResult.Success;
 
         await CreateEnrollment().ConfirmSetupAsync(
-            _userId, "correct horse battery", AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
+            _userId, AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
 
         user.SecurityStamp.ShouldNotBe(stampAfterBegin);
     }
 
     [Fact]
-    public async Task ConfirmSetupAsync_ARightPasswordButAWrongCode_IsRefusedAndEnablesNothing()
+    public async Task ConfirmSetupAsync_AWrongCode_IsRefusedAndEnablesNothing()
     {
         var user = GivenTheAccountExists();
         string sharedKey = await GivenAPendingKeyAsync();
-        _passwordHasher.NextVerification = PasswordVerificationResult.Success;
 
         var confirmation = await CreateEnrollment().ConfirmSetupAsync(
-            _userId, "correct horse battery", AuthenticatorCodes.WrongCodeFor(sharedKey), TestToken);
+            _userId, AuthenticatorCodes.WrongCodeFor(sharedKey), TestToken);
 
         confirmation.Status.ShouldBe(TwoFactorConfirmationStatus.InvalidCode);
         user.TwoFactorEnabled.ShouldBeFalse();
     }
 
     [Fact]
-    public async Task ConfirmSetupAsync_AWrongPassword_IsRefusedAndEnablesNothingRegardlessOfTheCode()
-    {
-        var user = GivenTheAccountExists();
-        string sharedKey = await GivenAPendingKeyAsync();
-        _passwordHasher.NextVerification = PasswordVerificationResult.Failed;
-
-        var confirmation = await CreateEnrollment().ConfirmSetupAsync(
-            _userId, "wrong password", AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
-
-        confirmation.Status.ShouldBe(TwoFactorConfirmationStatus.IncorrectPassword);
-        user.TwoFactorEnabled.ShouldBeFalse();
-    }
-
-    [Fact]
-    public async Task ConfirmSetupAsync_AWrongPassword_DoesNotRotateTheSecurityStamp()
-    {
-        var user = GivenTheAccountExists();
-        string sharedKey = await GivenAPendingKeyAsync();
-        string stampAfterBegin = user.SecurityStamp!;
-        _passwordHasher.NextVerification = PasswordVerificationResult.Failed;
-
-        await CreateEnrollment().ConfirmSetupAsync(
-            _userId, "wrong password", AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
-
-        user.SecurityStamp.ShouldBe(stampAfterBegin);
-    }
-
-    [Fact]
-    public async Task ConfirmSetupAsync_AnAccountWithNoPasswordHash_IsReportedAsAnIncorrectPassword()
-    {
-        var user = GivenTheAccountExists();
-        user.PasswordHash = null;
-        string sharedKey = await GivenAPendingKeyAsync();
-
-        var confirmation = await CreateEnrollment().ConfirmSetupAsync(
-            _userId, "correct horse battery", AuthenticatorCodes.CurrentCodeFor(sharedKey), TestToken);
-
-        confirmation.Status.ShouldBe(TwoFactorConfirmationStatus.IncorrectPassword);
-    }
-
-    [Fact]
-    public async Task DisableAsync_ARightPassword_TurnsTwoFactorOff()
+    public async Task DisableAsync_TurnsTwoFactorOff()
     {
         var user = GivenTheAccountExists();
         user.TwoFactorEnabled = true;
-        _passwordHasher.NextVerification = PasswordVerificationResult.Success;
 
-        var disabled = await CreateEnrollment().DisableAsync(_userId, "correct horse battery", TestToken);
+        var disabled = await CreateEnrollment().DisableAsync(_userId, TestToken);
 
         disabled.ShouldBe(TwoFactorDisableStatus.Disabled);
         user.TwoFactorEnabled.ShouldBeFalse();
     }
 
     [Fact]
-    public async Task DisableAsync_ARightPassword_InvalidatesThePreviousSharedKey()
+    public async Task DisableAsync_InvalidatesThePreviousSharedKey()
     {
         var user = GivenTheAccountExists();
         string oldKey = await GivenAPendingKeyAsync();
         user.TwoFactorEnabled = true;
-        _passwordHasher.NextVerification = PasswordVerificationResult.Success;
 
-        await CreateEnrollment().DisableAsync(_userId, "correct horse battery", TestToken);
+        await CreateEnrollment().DisableAsync(_userId, TestToken);
 
         _authenticatorKey.ShouldNotBe(oldKey);
     }
@@ -305,26 +252,12 @@ public sealed class TwoFactorServiceEnrollmentTests
         var user = GivenTheAccountExists();
         string key = await GivenAPendingKeyAsync();
         user.TwoFactorEnabled = true;
-        _passwordHasher.NextVerification = PasswordVerificationResult.Success;
         GivenTheStoreRefusesUpdates();
 
-        var disabled = await CreateEnrollment().DisableAsync(_userId, "correct horse battery", TestToken);
+        var disabled = await CreateEnrollment().DisableAsync(_userId, TestToken);
 
         disabled.ShouldBe(TwoFactorDisableStatus.Rejected);
         _authenticatorKey.ShouldBe(key);
-    }
-
-    [Fact]
-    public async Task DisableAsync_AWrongPassword_LeavesTwoFactorOn()
-    {
-        var user = GivenTheAccountExists();
-        user.TwoFactorEnabled = true;
-        _passwordHasher.NextVerification = PasswordVerificationResult.Failed;
-
-        var disabled = await CreateEnrollment().DisableAsync(_userId, "wrong password", TestToken);
-
-        disabled.ShouldBe(TwoFactorDisableStatus.IncorrectPassword);
-        user.TwoFactorEnabled.ShouldBeTrue();
     }
 
     [Fact]
@@ -332,7 +265,7 @@ public sealed class TwoFactorServiceEnrollmentTests
     {
         _directory.FindByIdAsync(_userId, Arg.Any<CancellationToken>()).Returns((AppUser?)null);
 
-        var disabled = await CreateEnrollment().DisableAsync(_userId, "correct horse battery", TestToken);
+        var disabled = await CreateEnrollment().DisableAsync(_userId, TestToken);
 
         disabled.ShouldBe(TwoFactorDisableStatus.NoSuchAccount);
     }
@@ -398,7 +331,6 @@ public sealed class TwoFactorServiceEnrollmentTests
             UserName = "someone",
             Email = "someone@identity.test",
             SecurityStamp = Guid.CreateVersion7().ToString("N"),
-            PasswordHash = "stored-hash",
         };
 
         _directory.FindByIdAsync(_userId, Arg.Any<CancellationToken>()).Returns(user);
@@ -445,11 +377,6 @@ public sealed class TwoFactorServiceEnrollmentTests
                 return Task.CompletedTask;
             });
 
-        var passwordStore = (IUserPasswordStore<AppUser>)_store;
-        passwordStore.GetPasswordHashAsync(Arg.Any<AppUser>(), Arg.Any<CancellationToken>())
-            .Returns(callInfo => Task.FromResult(((AppUser)callInfo[0]!).PasswordHash));
-        passwordStore.HasPasswordAsync(Arg.Any<AppUser>(), Arg.Any<CancellationToken>()).Returns(true);
-
         return user;
     }
 
@@ -458,7 +385,7 @@ public sealed class TwoFactorServiceEnrollmentTests
         var userManager = new UserManager<AppUser>(
             _store,
             new OptionsWrapper<IdentityOptions>(new IdentityOptions()),
-            _passwordHasher,
+            Substitute.For<IPasswordHasher<AppUser>>(),
             [],
             [],
             new UpperInvariantLookupNormalizer(),
@@ -470,16 +397,13 @@ public sealed class TwoFactorServiceEnrollmentTests
 
         var options = new OptionsWrapper<TwoFactorOptions>(new TwoFactorOptions { RecoveryCodeCount = recoveryCodeCount });
 
-        return new TwoFactorService(userManager, _directory, new FakeTimeProvider(), options);
-    }
+        var clock = new FakeTimeProvider();
 
-    private sealed class ConfigurableHasher : IPasswordHasher<AppUser>
-    {
-        public PasswordVerificationResult NextVerification { get; set; } = PasswordVerificationResult.Failed;
-
-        public string HashPassword(AppUser user, string password) => $"hash-of-{password}";
-
-        public PasswordVerificationResult VerifyHashedPassword(AppUser user, string hashedPassword, string providedPassword) =>
-            NextVerification;
+        return new TwoFactorService(
+            userManager,
+            _directory,
+            new SecondFactorVerifier(userManager, _directory, clock),
+            clock,
+            options);
     }
 }

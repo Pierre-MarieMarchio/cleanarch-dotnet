@@ -281,7 +281,7 @@ public sealed class ContainerCompositionTests
             new KeyValuePair<string, string?>("Jwt:Key", "too-short"));
         /*#else
         var configuration = HostComposition.Configuration(
-            new KeyValuePair<string, string?>("Email:Host", ""));
+            new KeyValuePair<string, string?>("Email:Smtp:Host", ""));
         #endif*/
 
         var services = HostComposition.ComposeApi(configuration);
@@ -294,7 +294,7 @@ public sealed class ContainerCompositionTests
         /*#if (localAuth)*/
         exception.Message.ShouldContain("Jwt:Key");
         /*#else
-        exception.Message.ShouldContain("Email:Host");
+        exception.Message.ShouldContain("Email:Smtp:Host");
         #endif*/
     }
 

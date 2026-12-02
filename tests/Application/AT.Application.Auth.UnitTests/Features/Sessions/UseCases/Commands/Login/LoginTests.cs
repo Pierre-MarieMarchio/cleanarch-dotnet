@@ -4,6 +4,7 @@ using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using FluentValidation;
 using NSubstitute;
@@ -272,4 +273,13 @@ public sealed class LoginTests
     }
 
     private static readonly IssuedRefreshToken _refreshToken = new("refresh-token", _refreshTokenExpiry, Guid.CreateVersion7());
+
+    [Fact]
+    public void TheCommandsText_NamesThePasswordButNeverPrintsIt()
+    {
+        string printed = new LoginCommand("a@b.c", "secret").ToString();
+
+        printed.ShouldNotContain("secret");
+        printed.ShouldContain($"Password = {RedactedMembers.Mark}");
+    }
 }

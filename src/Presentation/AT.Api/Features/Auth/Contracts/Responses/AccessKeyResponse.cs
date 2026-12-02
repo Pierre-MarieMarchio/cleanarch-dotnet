@@ -7,7 +7,7 @@
 /// <param name="Scopes">What the key may do.</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="LastUsedAt">When it last authenticated a caller, to the minute, or <c>null</c> when it never did.</param>
-/// <param name="ExpiresAt">When it stops working, or <c>null</c> when it lives until revoked.</param>
+/// <param name="ExpiresAt">When it stops working.</param>
 public sealed record AccessKeyResponse(
     Guid Id,
     string Name,
@@ -15,4 +15,4 @@ public sealed record AccessKeyResponse(
     IReadOnlyList<string> Scopes,
     DateTimeOffset CreatedAt,
     DateTimeOffset? LastUsedAt,
-    DateTimeOffset? ExpiresAt);
+    DateTimeOffset ExpiresAt);

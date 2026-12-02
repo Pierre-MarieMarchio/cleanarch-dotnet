@@ -24,9 +24,8 @@ public sealed class PasskeyRemovalTests(ApiFixture fixture) : IntegrationTestBas
         byte[] credentialId = [1, 2, 3, 4, 5, 6, 7, 8];
         await SeedPasskeyAsync(session.UserId, credentialId);
 
-        using var removed = await client.DeleteAsync(
-            new Uri($"{AuthRoute}/passkeys/{Base64Url.EncodeToString(credentialId)}", UriKind.Relative),
-            TestToken);
+        using var removed = await PasskeyTestSupport.RemoveAsync(
+            client, Base64Url.EncodeToString(credentialId), user.Password, TestToken);
         removed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         using var after = await client.GetAsync(new Uri($"{AuthRoute}/me", UriKind.Relative), TestToken);
@@ -56,9 +55,8 @@ public sealed class PasskeyRemovalTests(ApiFixture fixture) : IntegrationTestBas
         var otherDevice = CreateClient();
         var otherTokens = await LoginAsync(otherDevice, user);
 
-        using var removed = await client.DeleteAsync(
-            new Uri($"{AuthRoute}/passkeys/{Base64Url.EncodeToString([9, 9, 9])}", UriKind.Relative),
-            TestToken);
+        using var removed = await PasskeyTestSupport.RemoveAsync(
+            client, Base64Url.EncodeToString([9, 9, 9]), user.Password, TestToken);
         removed.StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         using var after = await client.GetAsync(new Uri($"{AuthRoute}/me", UriKind.Relative), TestToken);

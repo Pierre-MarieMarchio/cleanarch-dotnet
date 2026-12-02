@@ -249,9 +249,11 @@ public sealed class ConfigurationSurfaceTests
             "guide is being read with the wrong heading shape.");
 
         bound.Values.Sum(facts => facts.Keys.Count).ShouldBeGreaterThanOrEqualTo(
-            /*#if (api)*/
+            /*#if (api && sendsEmail)*/
             42,
-            /*#else
+            /*#elseif (api)
+            41,
+            #else
             20,
             #endif*/
             "Far fewer bindable members were found than the options classes declare, so the member " +
@@ -259,7 +261,7 @@ public sealed class ConfigurationSurfaceTests
 
         /*#if (localAuth)*/
         bound["TwoFactor"].Keys.ShouldBe(
-            ["ChallengeLifetime", "Issuer", "MaxChallengeAttempts", "RecoveryCodeCount"],
+            ["ChallengeLifetime", "Issuer", "RecoveryCodeCount"],
             ignoreOrder: true,
             "TwoFactor is the section this rule was written for: bound and validated with these keys, " +
             "each of which needs its row in docs/reference/configuration.md like any other.");

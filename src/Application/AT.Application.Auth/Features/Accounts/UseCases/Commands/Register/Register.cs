@@ -1,22 +1,31 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 using Microsoft.Extensions.Logging;
 
 namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.Register;
 
-public sealed record RegisterCommand(string Email, string Password) : ICommand<Result>;
+public sealed record RegisterCommand(string Email, string Password) : ICommand<Result>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(Email), Email),
+            (nameof(Password), RedactedMembers.Mark));
+}
 
 public sealed class RegisterCommandHandler(
     IAccountsService accounts,
     IEmailTokensService emailTokens,
     IAccountEmailFactory emailFactory,
-    IEmailSender emailSender,
+    IBackgroundEmailSender backgroundEmails,
     ISecurityEventLog securityEventLog,
     ILogger<RegisterCommandHandler> logger) : ICommandHandler<RegisterCommand, Result>
 {
@@ -40,12 +49,12 @@ public sealed class RegisterCommandHandler(
             await securityEventLog.RecordAsync(SecurityEvent.Registered(registration.UserId));
         }
 
-        await TrySendAsync(request.Email, registration, cancellationToken);
+        await TryQueueAsync(request.Email, registration, cancellationToken);
 
         return Result.Success();
     }
 
-    private async Task TrySendAsync(
+    private async Task TryQueueAsync(
         string email,
         AccountRegistrationOutcome registration,
         CancellationToken cancellationToken)
@@ -58,16 +67,16 @@ public sealed class RegisterCommandHandler(
 
             if (message is not null)
             {
-                await emailSender.SendAsync(email, message.Subject, message.HtmlBody, cancellationToken);
+                backgroundEmails.Enqueue(email, message);
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogError(exception, "Failed to send a registration email.");
+            logger.LogError(exception, "Failed to compose a registration email.");
         }
     }
 
-    private async Task<AccountEmail?> CreateConfirmationAsync(string email, CancellationToken cancellationToken)
+    private async Task<EmailMessage?> CreateConfirmationAsync(string email, CancellationToken cancellationToken)
     {
         string? token = await emailTokens.IssueEmailConfirmationAsync(email, cancellationToken);
 

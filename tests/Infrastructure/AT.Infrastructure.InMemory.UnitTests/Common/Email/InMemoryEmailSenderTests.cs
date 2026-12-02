@@ -22,6 +22,7 @@ public sealed class InMemoryEmailSenderTests
         recorded.Recipient.ShouldBe("someone@example.invalid");
         recorded.Subject.ShouldBe("Confirm your email address");
         recorded.HtmlBody.ShouldBe("<p>https://localhost:5001/confirm-email?token=abc</p>");
+        recorded.TextBody.ShouldBe("Confirm your email address as text");
     }
 
     [Fact]

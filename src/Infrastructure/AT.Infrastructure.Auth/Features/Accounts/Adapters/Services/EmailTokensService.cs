@@ -103,11 +103,9 @@ internal sealed class EmailTokensService(
 
     public async Task<EmailChangeRequestOutcome> IssueEmailChangeAsync(
         Guid userId,
-        string currentPassword,
         string newEmail,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(currentPassword);
         ArgumentNullException.ThrowIfNull(newEmail);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -116,13 +114,6 @@ internal sealed class EmailTokensService(
         if (user is null)
         {
             return EmailChangeRequestOutcome.NoSuchAccount;
-        }
-
-        if (user.PasswordHash is not { } hash ||
-            userManager.PasswordHasher.VerifyHashedPassword(user, hash, currentPassword)
-                is PasswordVerificationResult.Failed)
-        {
-            return EmailChangeRequestOutcome.IncorrectCurrentPassword;
         }
 
         var existing = await userManager.FindByEmailAsync(newEmail);
@@ -153,13 +144,14 @@ internal sealed class EmailTokensService(
         }
 
         string? previousUserName = user.UserName;
+        string? previousEmail = user.Email;
         user.UserName = newEmail;
 
         var result = await userManager.ChangeEmailAsync(user, newEmail, token);
 
         if (result.Succeeded)
         {
-            return EmailChangeOutcome.Changed;
+            return EmailChangeOutcome.Changed(previousEmail);
         }
 
         user.UserName = previousUserName;

@@ -12,47 +12,53 @@ public sealed class CreateAccessKeyCommandValidatorTests
 
     [Fact]
     public void AWellFormedRequest_IsAccepted() =>
-        _validator.Validate(new CreateAccessKeyCommand("CI", ["read", "write"], null, "the password"))
+        _validator.Validate(new CreateAccessKeyCommand("CI", ["read", "write"], null, "the password", null))
             .IsValid.ShouldBeTrue();
 
     [Fact]
     public void NoPasswordAtAll_IsAccepted() =>
-        _validator.Validate(new CreateAccessKeyCommand("CI", ["read"], null, null)).IsValid.ShouldBeTrue();
+        _validator.Validate(new CreateAccessKeyCommand("CI", ["read"], null, null, null)).IsValid.ShouldBeTrue();
 
     [Fact]
     public void ANameAtTheBound_IsAccepted() =>
         _validator.Validate(new CreateAccessKeyCommand(
-            new string('x', AccessKeyPolicy.NameMaxLength), ["read"], null, null)).IsValid.ShouldBeTrue();
+            new string('x', AccessKeyPolicy.NameMaxLength), ["read"], null, null, null)).IsValid.ShouldBeTrue();
 
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
     public void ABlankName_IsRejected(string name) => ShouldRejectOn(
-        new CreateAccessKeyCommand(name, ["read"], null, null), "Name");
+        new CreateAccessKeyCommand(name, ["read"], null, null, null), "Name");
 
     [Fact]
     public void ANameLongerThanTheBound_IsRejected() => ShouldRejectOn(
-        new CreateAccessKeyCommand(new string('x', AccessKeyPolicy.NameMaxLength + 1), ["read"], null, null),
+        new CreateAccessKeyCommand(new string('x', AccessKeyPolicy.NameMaxLength + 1), ["read"], null, null, null),
         "Name");
 
     [Fact]
-    public void NoScope_IsRejected() => ShouldRejectOn(new CreateAccessKeyCommand("CI", [], null, null), "Scopes");
+    public void NoScope_IsRejected() => ShouldRejectOn(new CreateAccessKeyCommand("CI", [], null, null, null), "Scopes");
 
     [Fact]
     public void AScopeNamedTwice_IsRejected() => ShouldRejectOn(
-        new CreateAccessKeyCommand("CI", ["read", "read"], null, null), "Scopes");
+        new CreateAccessKeyCommand("CI", ["read", "read"], null, null, null), "Scopes");
 
     [Theory]
     [InlineData("admin")]
     [InlineData("Read")]
     [InlineData("")]
     public void AScopeThePolicyDoesNotKnow_IsRejected(string scope) => ShouldRejectOn(
-        new CreateAccessKeyCommand("CI", ["read", scope], null, null), "Scopes[1]");
+        new CreateAccessKeyCommand("CI", ["read", scope], null, null, null), "Scopes[1]");
 
     [Fact]
     public void APasswordLongerThanTheBound_IsRejected() => ShouldRejectOn(
-        new CreateAccessKeyCommand("CI", ["read"], null, new string('x', PasswordInputPolicy.MaximumLength + 1)),
+        new CreateAccessKeyCommand("CI", ["read"], null, new string('x', PasswordInputPolicy.MaximumLength + 1), null),
         "CurrentPassword");
+
+    [Fact]
+    public void ATwoFactorCodeLongerThanTheBound_IsRejected() => ShouldRejectOn(
+        new CreateAccessKeyCommand(
+            "CI", ["read"], null, null, new string('x', ReAuthenticationPolicy.TwoFactorCodeMaximumLength + 1)),
+        "TwoFactorCode");
 
     private void ShouldRejectOn(CreateAccessKeyCommand command, string propertyName)
     {

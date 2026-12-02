@@ -54,13 +54,14 @@ public sealed class HostCompositionTests
     }
 
     [Fact]
-    public async Task TheHost_RunsNoBackgroundWorkOfItsOwn()
+    public async Task TheHost_RunsNoJobOfItsOwn()
     {
         await using var host = new McpHost();
 
         host.Services.GetServices<IHostedService>()
             .Select(service => service.GetType())
             .Where(type => type.Assembly.GetName().Name!.StartsWith("AppTemplate.", StringComparison.Ordinal))
-            .ShouldBeEmpty("Jobs run in one host under a lease; a second host that ran them too would run every pass twice.");
+            .Where(type => type.Namespace?.EndsWith(".Jobs", StringComparison.Ordinal) == true)
+            .ShouldBeEmpty("Jobs, the hosted services under a Jobs folder, run in one host under a lease; a second host that ran them too would run every pass twice.");
     }
 }

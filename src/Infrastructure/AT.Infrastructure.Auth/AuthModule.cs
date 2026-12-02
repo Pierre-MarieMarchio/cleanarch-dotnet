@@ -1,4 +1,5 @@
 ﻿//#if (accessKeys)
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeyGrants;
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 //#endif
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
@@ -94,9 +95,11 @@ public static class AuthModule
         services.AddScoped<ISessionTokensService, SessionTokensService>();
         services.AddScoped<ISessionsService, SessionsService>();
         services.AddScoped<ITwoFactorService, TwoFactorService>();
+        services.AddScoped<SecondFactorVerifier>();
         services.AddScoped<IPasskeyService, PasskeyService>();
         //#if (accessKeys)
         services.AddScoped<IAccessKeysService, AccessKeysService>();
+        services.AddScoped<IAccessKeyGrants, AccessKeyGrantsService>();
         //#endif
         services.AddScoped<PasskeyCeremonyStateIssuer>();
         services.AddScoped<IAccountAdministrationService, AccountAdministrationService>();
@@ -116,7 +119,7 @@ public static class AuthModule
         AddExternalIdentityKeys(services);
         AddIdentityCore(services);
         AddJwtBearerAuthentication(services);
-        AddDataProtection(services);
+        AddDataProtection(services, configuration);
 
         return services;
     }
@@ -219,7 +222,8 @@ public static class AuthModule
     {
         services.AddIdentity<AppUser, AppRole>()
             .AddEntityFrameworkStores<AuthDbContext>()
-            .AddDefaultTokenProviders()
+            .AddTokenProvider<DataProtectorTokenProvider<AppUser>>(TokenOptions.DefaultProvider)
+            .AddTokenProvider<AuthenticatorTokenProvider<AppUser>>(TokenOptions.DefaultAuthenticatorProvider)
             .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProviderName.Value)
             .AddTokenProvider<EmailChangeTokenProvider>(EmailChangeTokenProviderName.Value);
 
@@ -266,11 +270,26 @@ public static class AuthModule
                 (identityPasskeys, passkeys) => identityPasskeys.ServerDomain = passkeys.Value.ServerDomain);
     }
 
-    private static void AddDataProtection(IServiceCollection services)
+    private static void AddDataProtection(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDataProtection()
+        var dataProtection = services.AddDataProtection()
             .PersistKeysToDbContext<AuthDbContext>()
             .SetApplicationName(DataProtectionApplicationName);
+
+        if (DataProtectionCertificates.Load(configuration) is not { } certificates)
+        {
+            return;
+        }
+
+        dataProtection.ProtectKeysWithCertificate(certificates.Current);
+
+        if (certificates.Previous is not null)
+        {
+            dataProtection.UnprotectKeysWithAnyCertificate(certificates.Previous);
+        }
+
+        services.AddHostedService(provider =>
+            ActivatorUtilities.CreateInstance<DataProtectionCertificateExpiryWarning>(provider, certificates.Current));
     }
 
     private static void AddJwtBearerAuthentication(IServiceCollection services)
@@ -283,5 +302,6 @@ public static class AuthModule
         }).AddJwtBearer();
 
         services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
+        services.AddScoped<SecurityStampVerifier>();
     }
 }

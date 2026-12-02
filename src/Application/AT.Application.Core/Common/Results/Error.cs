@@ -6,6 +6,8 @@ public sealed record Error(
     ErrorType Type,
     IReadOnlyDictionary<string, IReadOnlyList<string>>? Details = null)
 {
+    public TimeSpan? MaxAuthenticationAge { get; private init; }
+
     public static Error Validation(string code, string message) => new(code, message, ErrorType.Validation);
 
     public static Error Validation(
@@ -17,6 +19,9 @@ public sealed record Error(
     public static Error NotFound(string code, string message) => new(code, message, ErrorType.NotFound);
 
     public static Error Unauthorized(string code, string message) => new(code, message, ErrorType.Unauthorized);
+
+    public static Error InsufficientUserAuthentication(string code, string message, TimeSpan maxAuthenticationAge) =>
+        new(code, message, ErrorType.Unauthorized) { MaxAuthenticationAge = maxAuthenticationAge };
 
     public static Error Forbidden(string code, string message) => new(code, message, ErrorType.Forbidden);
 
@@ -33,6 +38,7 @@ public sealed record Error(
         && Code == other.Code
         && Message == other.Message
         && Type == other.Type
+        && MaxAuthenticationAge == other.MaxAuthenticationAge
         && DetailsEqual(Details, other.Details);
 
     public override int GetHashCode()
@@ -42,6 +48,7 @@ public sealed record Error(
         hash.Add(Code);
         hash.Add(Message);
         hash.Add(Type);
+        hash.Add(MaxAuthenticationAge);
 
         if (Details is not null)
         {

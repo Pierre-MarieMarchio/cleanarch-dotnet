@@ -190,6 +190,6 @@ public sealed class PasskeyCeremonyStateTests(ApiFixture fixture) : IntegrationT
         string password) =>
         client.PostAsJsonAsync(
             $"{AuthRoute}/passkeys/register",
-            new CompletePasskeyRegistrationRequest(userId.ToString(), state, "A key", password),
+            new CompletePasskeyRegistrationRequest(userId.ToString(), state, "A key", password, TwoFactorCode: null),
             TestToken);
 }

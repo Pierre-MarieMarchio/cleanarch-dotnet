@@ -10,16 +10,9 @@ public sealed class DisableTwoFactorCommandValidatorTests
 
     [Fact]
     public void AWellFormedRequest_IsAccepted() =>
-        _validator.Validate(new DisableTwoFactorCommand("correct horse battery")).IsValid.ShouldBeTrue();
+        _validator.Validate(new DisableTwoFactorCommand("correct horse battery", "123456")).IsValid.ShouldBeTrue();
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void ABlankCurrentPassword_IsRejected(string currentPassword)
-    {
-        var result = _validator.Validate(new DisableTwoFactorCommand(currentPassword));
-
-        result.IsValid.ShouldBeFalse();
-        result.Errors.ShouldContain(failure => failure.PropertyName == "CurrentPassword");
-    }
+    [Fact]
+    public void AMissingProof_IsLeftToTheReAuthenticationPolicy() =>
+        _validator.Validate(new DisableTwoFactorCommand(null, null)).IsValid.ShouldBeTrue();
 }

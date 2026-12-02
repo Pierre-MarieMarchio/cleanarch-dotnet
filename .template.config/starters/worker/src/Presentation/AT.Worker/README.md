@@ -440,10 +440,11 @@ the other passes are idempotent. The edits, to make by hand where the command st
                   "Idempotency",
   ```
 
-- in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the line:
+- in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the lines:
 
   ```csharp
-              ["Jobs", "Localization", "Observability", "Outbound", "Security"],
+                  "Jobs", "Localization", "Observability", "Outbound", "Security",
+              ],
   ```
 
   add:

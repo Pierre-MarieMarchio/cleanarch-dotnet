@@ -6,13 +6,17 @@ internal sealed class InMemoryEmailSender(RecordedEmails recorded, TimeProvider 
 {
     public Task SendAsync(
         string recipient,
-        string subject,
-        string htmlBody,
+        EmailMessage message,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        recorded.Record(new SentEmail(recipient, subject, htmlBody, timeProvider.GetUtcNow()));
+        recorded.Record(new SentEmail(
+            recipient,
+            message.Subject,
+            message.HtmlBody,
+            message.TextBody,
+            timeProvider.GetUtcNow()));
 
         return Task.CompletedTask;
     }

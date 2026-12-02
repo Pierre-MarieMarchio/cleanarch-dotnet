@@ -10,21 +10,19 @@ public sealed class RequestEmailChangeCommandValidatorTests
 
     [Fact]
     public void AWellFormedRequest_IsAccepted() =>
-        _validator.Validate(new RequestEmailChangeCommand("correct horse battery", "someone@example.com"))
+        _validator.Validate(new RequestEmailChangeCommand("correct horse battery", "someone@example.com", null))
             .IsValid.ShouldBeTrue();
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void ABlankCurrentPassword_IsRejected(string currentPassword) =>
-        _validator.Validate(new RequestEmailChangeCommand(currentPassword, "someone@example.com"))
-            .IsValid.ShouldBeFalse();
+    [Fact]
+    public void AMissingProof_IsLeftToTheReAuthenticationPolicy() =>
+        _validator.Validate(new RequestEmailChangeCommand(null, "someone@example.com", null))
+            .IsValid.ShouldBeTrue();
 
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("not-an-email")]
     public void AMalformedNewEmail_IsRejected(string newEmail) =>
-        _validator.Validate(new RequestEmailChangeCommand("correct horse battery", newEmail))
+        _validator.Validate(new RequestEmailChangeCommand("correct horse battery", newEmail, null))
             .IsValid.ShouldBeFalse();
 }

@@ -1,13 +1,18 @@
-﻿using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
+﻿using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeyGrants;
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Features.AccessKeys.Rows.Configurations;
 using AppTemplate.Infrastructure.Auth.Features.AccessKeys.Rows.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Auth.Features.AccessKeys.Access.Tables;
 
-internal sealed class AccessKeyTable(AuthDbContext context) : IAccessKeyTable
+internal sealed class AccessKeyTable(AuthDbContext context, IOptions<AccessKeysOptions> options) : IAccessKeyTable
 {
+    private TimeSpan MaximumLifetime => options.Value.MaximumLifetime;
+
     public Guid Add(
         Guid userId,
         string name,
@@ -15,7 +20,7 @@ internal sealed class AccessKeyTable(AuthDbContext context) : IAccessKeyTable
         string prefix,
         IReadOnlyList<string> scopes,
         DateTimeOffset createdAt,
-        DateTimeOffset? expiresAt)
+        DateTimeOffset expiresAt)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(keyHash);
@@ -74,7 +79,7 @@ internal sealed class AccessKeyTable(AuthDbContext context) : IAccessKeyTable
                 ScopesOf(row.Scopes),
                 row.CreatedAt,
                 row.LastUsedAt,
-                row.ExpiresAt)),
+                ExpiryOf(row.ExpiresAt, row.CreatedAt))),
         ];
     }
 
@@ -89,6 +94,16 @@ internal sealed class AccessKeyTable(AuthDbContext context) : IAccessKeyTable
                 setters => setters.SetProperty(accessKey => accessKey.RevokedAt, revokedAt),
                 cancellationToken) > 0;
 
+    public async Task RevokeAllAsync(
+        Guid userId,
+        DateTimeOffset revokedAt,
+        CancellationToken cancellationToken = default) =>
+        await context.AccessKeys
+            .Where(accessKey => accessKey.UserId == userId && accessKey.RevokedAt == null)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(accessKey => accessKey.RevokedAt, revokedAt),
+                cancellationToken);
+
     public async Task<AccessKeyGrant?> FindAsync(string keyHash, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(keyHash);
@@ -101,6 +116,7 @@ internal sealed class AccessKeyTable(AuthDbContext context) : IAccessKeyTable
                 accessKey.Id,
                 accessKey.UserId,
                 accessKey.Scopes,
+                accessKey.CreatedAt,
                 accessKey.ExpiresAt,
                 accessKey.RevokedAt,
                 accessKey.LastUsedAt,
@@ -113,7 +129,7 @@ internal sealed class AccessKeyTable(AuthDbContext context) : IAccessKeyTable
                 row.Id,
                 row.UserId,
                 ScopesOf(row.Scopes),
-                row.ExpiresAt,
+                ExpiryOf(row.ExpiresAt, row.CreatedAt),
                 row.RevokedAt,
                 row.LastUsedAt);
     }
@@ -130,10 +146,18 @@ internal sealed class AccessKeyTable(AuthDbContext context) : IAccessKeyTable
                 setters => setters.SetProperty(accessKey => accessKey.LastUsedAt, usedAt),
                 cancellationToken);
 
-    private IQueryable<AccessKeyRecord> LiveKeysOf(Guid userId, DateTimeOffset asOf) =>
-        context.AccessKeys.Where(accessKey => accessKey.UserId == userId
+    private IQueryable<AccessKeyRecord> LiveKeysOf(Guid userId, DateTimeOffset asOf)
+    {
+        var unboundedKeysCreatedAfter = asOf - MaximumLifetime;
+
+        return context.AccessKeys.Where(accessKey => accessKey.UserId == userId
             && accessKey.RevokedAt == null
-            && (accessKey.ExpiresAt == null || accessKey.ExpiresAt > asOf));
+            && (accessKey.ExpiresAt > asOf
+                || (accessKey.ExpiresAt == null && accessKey.CreatedAt > unboundedKeysCreatedAfter)));
+    }
+
+    private DateTimeOffset ExpiryOf(DateTimeOffset? expiresAt, DateTimeOffset createdAt) =>
+        expiresAt ?? createdAt + MaximumLifetime;
 
     private static string[] ScopesOf(string scopes) =>
         scopes.Split(AccessKeyConfiguration.ScopeSeparator, StringSplitOptions.RemoveEmptyEntries);

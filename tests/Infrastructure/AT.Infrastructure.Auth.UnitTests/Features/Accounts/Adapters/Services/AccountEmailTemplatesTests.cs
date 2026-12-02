@@ -36,8 +36,8 @@ public sealed class AccountEmailTemplatesTests
         var french = new EmailTemplate(_module, "RegisterEmailTemplate").Render("fr", _placeholders);
 
         french.Subject.ShouldBe("Confirmez votre adresse e-mail");
-        french.Body.ShouldContain("Bienvenue");
-        french.Body.ShouldNotContain(
+        french.HtmlBody.ShouldContain("Bienvenue");
+        french.HtmlBody.ShouldNotContain(
             "Thank you for signing up",
             Case.Sensitive,
             "a French subject over an English body is the defect this arrangement exists to prevent");

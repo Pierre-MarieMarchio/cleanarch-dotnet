@@ -23,6 +23,16 @@ internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshT
         return family.Id;
     }
 
+    public async Task<DateTimeOffset?> FindCreatedAtAsync(
+        Guid userId,
+        Guid familyId,
+        CancellationToken cancellationToken = default) =>
+        await context.RefreshTokenFamilies
+            .AsNoTracking()
+            .Where(family => family.UserId == userId && family.Id == familyId)
+            .Select(family => (DateTimeOffset?)family.CreatedAt)
+            .SingleOrDefaultAsync(cancellationToken);
+
     public async Task MarkUsedAsync(
         Guid familyId,
         string? userAgent,

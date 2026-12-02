@@ -7,4 +7,6 @@ public enum TwoFactorRedemptionStatus
     InvalidChallenge,
 
     InvalidCode,
+
+    LockedOut,
 }

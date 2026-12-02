@@ -1,14 +1,15 @@
 ﻿import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http';
 import { bearer, grantPaths, logoutPath, refreshPath } from '../protocol.ts';
-import { answerUncached } from './answers.ts';
+import { answerProblem, answerUncached } from './answers.ts';
 import { clearedCookie } from './cookies.ts';
-import { apiOrigin, forwardedHeaders } from './relay.ts';
+import { answerApiFailure, apiUpstream, forwardedHeaders, type RelayOptions } from './relay.ts';
 import { browserCredentials, sessionServer, type ServerSessions, type SessionRoute } from './router.ts';
-import { sessionCookie, sessionStore, type Grant, type Renewal } from './store.ts';
+import { memorySessionStore, sessionCookie, sessions, type Grant, type Renewal, type SessionStore } from './store.ts';
 
 export type { ServerSessions } from './router.ts';
 
-export interface ServerSessionsOptions {
+export interface ServerSessionsOptions extends RelayOptions {
+  readonly store?: SessionStore;
   readonly refreshAhead?: number;
   readonly now?: () => number;
 }
@@ -21,8 +22,14 @@ const unrelayedAnswerHeaders = new Set(['connection', 'content-encoding', 'conte
 
 const unsentCallHeaders = new Set(['accept-encoding', 'content-length', 'host', ...browserCredentials]);
 
+const bodyLimit = 64 * 1024;
+
 export function serverSessions(upstream: string, options: ServerSessionsOptions = {}): ServerSessions {
-  const target = apiOrigin(upstream);
+  const api = apiUpstream(upstream, options);
+
+  function post(path: string, headers: Record<string, string>, body: BodyInit): Promise<Response> {
+    return fetch(new URL(path, api.target), { method: 'POST', headers, body, signal: AbortSignal.timeout(api.timeout) });
+  }
 
   function call(path: string, request: IncomingMessage, body: string, accessToken?: string): Promise<Response> {
     const headers = callHeaders(request);
@@ -32,46 +39,56 @@ export function serverSessions(upstream: string, options: ServerSessionsOptions 
       headers['authorization'] = bearer(accessToken);
     }
 
-    return fetch(new URL(path, target), { method: 'POST', headers, body });
+    return post(path, headers, body);
   }
 
   async function refresh(grant: LocalGrant, request: IncomingMessage): Promise<Renewal<LocalGrant>> {
-    let answer: Response;
-
     try {
-      answer = await call(refreshPath, request, JSON.stringify({ refreshToken: grant.refreshToken }));
-    } catch {
+      const answer = await call(refreshPath, request, JSON.stringify({ refreshToken: grant.refreshToken }));
+
+      if (answer.status >= 500) {
+        api.onError(new Error(`The API answered ${String(answer.status)} to a refresh.`));
+        return 'kept';
+      }
+
+      return (answer.ok ? readGrant(await readJson(answer)) : undefined) ?? 'ended';
+    } catch (error) {
+      api.onError(error);
       return 'kept';
     }
-
-    if (answer.status >= 500) {
-      return 'kept';
-    }
-
-    return (answer.ok ? readGrant(await readJson(answer)) : undefined) ?? 'ended';
   }
 
-  const store = sessionStore(refresh, { refreshAhead: options.refreshAhead, now: options.now ?? Date.now });
+  const now = options.now ?? Date.now;
+  const store = sessions(refresh, { store: options.store ?? memorySessionStore(now), refreshAhead: options.refreshAhead, now });
 
   async function signIn(grantPath: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
     const headers = callHeaders(request);
-    const body = await readBody(request);
+    const body = await readBody(request, bodyLimit);
+
+    if (body === undefined) {
+      const detail = `A sign-in body holds ${String(bodyLimit)} bytes at most.`;
+      answerProblem(response, 413, 'Content Too Large', detail, 'request.tooLarge', { connection: 'close' });
+      return;
+    }
+
     let answer: Response;
+    let text: string;
 
     try {
-      answer = await fetch(new URL(grantPath, target), { method: 'POST', headers, body });
-    } catch {
-      answerUncached(response, 502);
+      answer = await post(grantPath, headers, body);
+      text = await answer.text();
+    } catch (error) {
+      api.onError(error);
+      answerApiFailure(response, error);
       return;
     }
 
     const answered = answerHeaders(answer);
-    let text = await answer.text();
     const parsed = answer.ok ? parseJson(text) : undefined;
     const grant = readGrant(isRecord(parsed) && 'tokens' in parsed ? parsed['tokens'] : parsed);
 
     if (grant !== undefined) {
-      answered['set-cookie'] = store.open(request, grant);
+      answered['set-cookie'] = await store.open(request, grant);
       text = JSON.stringify(withoutSecrets(parsed));
     }
 
@@ -81,11 +98,11 @@ export function serverSessions(upstream: string, options: ServerSessionsOptions 
   }
 
   async function signOut(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    await readBody(request);
-    const grant = store.end(request);
+    request.resume();
+    const grant = await store.end(request);
 
     if (grant !== undefined) {
-      await call(logoutPath, request, JSON.stringify({ refreshToken: grant.refreshToken }), grant.accessToken).catch(() => undefined);
+      await call(logoutPath, request, JSON.stringify({ refreshToken: grant.refreshToken }), grant.accessToken).catch(api.onError);
     }
 
     answerUncached(response, 204, { 'set-cookie': clearedCookie(sessionCookie) });
@@ -99,7 +116,7 @@ export function serverSessions(upstream: string, options: ServerSessionsOptions 
     routes[grantPath] = { method: 'POST', handle: (request, response) => signIn(grantPath, request, response) };
   }
 
-  return sessionServer(target, store, routes);
+  return sessionServer(api, store, routes);
 }
 
 function callHeaders(request: IncomingMessage): Record<string, string> {
@@ -122,14 +139,25 @@ function answerHeaders(answer: Response): OutgoingHttpHeaders {
   return headers;
 }
 
-async function readBody(request: IncomingMessage): Promise<Uint8Array<ArrayBuffer>> {
-  const chunks: Buffer[] = [];
+function readBody(request: IncomingMessage, limit: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
 
-  for await (const chunk of request) {
-    chunks.push(chunk as Buffer);
-  }
+    request.on('data', (chunk: Buffer) => {
+      size += chunk.length;
 
-  return new Uint8Array(Buffer.concat(chunks));
+      if (size > limit) {
+        resolve(undefined);
+      } else {
+        chunks.push(chunk);
+      }
+    });
+    request.on('end', () => {
+      resolve(size > limit ? undefined : new Uint8Array(Buffer.concat(chunks)));
+    });
+    request.on('error', reject);
+  });
 }
 
 async function readJson(answer: Response): Promise<unknown> {

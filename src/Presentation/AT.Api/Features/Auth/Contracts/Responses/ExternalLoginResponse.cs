@@ -1,4 +1,6 @@
-﻿using System.Text.Json.Serialization;
+﻿using System.Text;
+using System.Text.Json.Serialization;
+using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Api.Features.Auth.Contracts.Responses;
 
@@ -21,5 +23,11 @@ public abstract record ExternalLoginResponse
 
     /// <summary>The account has a second factor armed, and the provider does not stand in for it.</summary>
     /// <param name="ChallengeToken">Identifies the pending sign-in.</param>
-    public sealed record TwoFactorRequired(string ChallengeToken) : ExternalLoginResponse;
+    public sealed record TwoFactorRequired(string ChallengeToken) : ExternalLoginResponse
+    {
+        protected override bool PrintMembers(StringBuilder builder) =>
+            RedactedMembers.Print(
+                builder,
+                (nameof(ChallengeToken), RedactedMembers.Mark));
+    }
 }

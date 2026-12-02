@@ -112,7 +112,6 @@ public static class HttpPipelineModule
         app.UseCors(CorsExtensions.Default);
         app.UseRateLimiter();
 
-        app.UseRequestLanguage();
         app.UseApiRequestTimeouts();
 
         return app;

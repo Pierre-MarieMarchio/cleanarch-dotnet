@@ -8,14 +8,14 @@ using System;
 namespace AppTemplate.Presentation.Client.Generated.Models
 {
     /// <summary>
-    /// The new address and the current password of the authenticated caller&apos;s own account.
+    /// The new address and the proof of a recent sign-in of the authenticated caller&apos;s own account.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class RequestEmailChangeRequest : IAdditionalDataHolder, IParsable
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
-        /// <summary>The currentPassword property</summary>
+        /// <summary>The account&apos;s password, when it has one.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? CurrentPassword { get; set; }
@@ -23,13 +23,21 @@ namespace AppTemplate.Presentation.Client.Generated.Models
 #else
         public string CurrentPassword { get; set; }
 #endif
-        /// <summary>The newEmail property</summary>
+        /// <summary>The address to move the account to.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? NewEmail { get; set; }
 #nullable restore
 #else
         public string NewEmail { get; set; }
+#endif
+        /// <summary>A two-factor or recovery code, when the account has armed the second factor.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? TwoFactorCode { get; set; }
+#nullable restore
+#else
+        public string TwoFactorCode { get; set; }
 #endif
         /// <summary>
         /// Instantiates a new <see cref="global::AppTemplate.Presentation.Client.Generated.Models.RequestEmailChangeRequest"/> and sets the default values.
@@ -58,6 +66,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
             {
                 { "currentPassword", n => { CurrentPassword = n.GetStringValue(); } },
                 { "newEmail", n => { NewEmail = n.GetStringValue(); } },
+                { "twoFactorCode", n => { TwoFactorCode = n.GetStringValue(); } },
             };
         }
         /// <summary>
@@ -69,6 +78,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("currentPassword", CurrentPassword);
             writer.WriteStringValue("newEmail", NewEmail);
+            writer.WriteStringValue("twoFactorCode", TwoFactorCode);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

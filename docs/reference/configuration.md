@@ -81,6 +81,14 @@ The Default column is what a deployment gets. `appsettings.Development.json` on 
 | `LifetimeInDays` | int | `7` | 1–90. |
 | `RetentionInDays` | int | `7` | 1–90. How long an expired grant's row is kept, so a late replay is still recognised, before the maintenance job purges it. |
 
+<!--#if (accessKeys)-->
+### `AccessKeys`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `MaximumLifetimeInDays` | int | `90` | 1–365. The longest an access key lives: a request without an expiry gets it, one beyond it is refused, and a key stored without an expiry expires at its creation plus it. |
+
+<!--#endif-->
 ### `Identity`
 
 | Key | Type | Default | Notes |
@@ -91,7 +99,7 @@ The Default column is what a deployment gets. `appsettings.Development.json` on 
 | `PasswordRequireLowercase` | bool | `true` | |
 | `PasswordRequireUppercase` | bool | `true` | |
 | `PasswordRequireNonAlphanumeric` | bool | `true` | |
-| `LockoutEnabled` | bool | `true` | What bounds password guessing. |
+| `LockoutEnabled` | bool | `true` | What bounds guessing a password or a second-factor code. |
 | `LockoutMaxFailedAccessAttempts` | int | `5` | 1–20. |
 | `LockoutDurationInMinutes` | int | `15` | At least 1. |
 | `RequireConfirmedEmail` | bool | `true` | `false` is refused. |
@@ -103,7 +111,6 @@ The Default column is what a deployment gets. `appsettings.Development.json` on 
 |---|---|---|---|
 | `ChallengeLifetime` | timespan | `00:05:00` | 1–30 minutes. |
 | `RecoveryCodeCount` | int | `10` | 1–20. |
-| `MaxChallengeAttempts` | int | `5` | 1–20. Wrong codes one challenge tolerates: the only bound on guessing a code. |
 | `Issuer` | string | `AppTemplate` | Not blank. The label an authenticator app shows. |
 
 ### `Passkey`
@@ -144,6 +151,20 @@ The Default column is what a deployment gets. `appsettings.Development.json` on 
 | `Enabled` | bool | `false` | Creates an administrator at start-up. Throws outside Development. |
 | `AdminEmail` | string | `""` | Required when enabled. |
 | `AdminPassword` | string | `""` | **Required when enabled, secret.** No default. |
+
+### `DataProtection`
+
+Read by every host that composes the identity module; they share one key ring in the database and
+carry the same values. Unset, the keys are stored in clear, as
+[Deployment](../guides/deployment.md#the-key-ring-at-rest) says. A file that is absent, does not
+open with its password or holds no RSA private key stops the host at start and names the key.
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `CertificatePath` | string | `""` | An absolute path to a PKCS#12 (`.pfx`) file holding a certificate and its RSA private key, which encrypts every new key of the ring. Past its expiry date it still encrypts, and the host logs a warning at start. |
+| `CertificatePassword` | string | — | **Secret.** The file's password; blank for a file without one. Requires `CertificatePath`. |
+| `PreviousCertificatePath` | string | `""` | The certificate `CertificatePath` replaced; it only decrypts the keys it protected. Requires `CertificatePath`. |
+| `PreviousCertificatePassword` | string | — | **Secret.** That file's password. Requires `PreviousCertificatePath`. |
 
 <!--#endif-->
 <!--#if (externalAuth)-->
@@ -272,7 +293,7 @@ the same places as `Api` (`SignIn__ClientId`, `--SignIn:ClientId=<id>`); the API
 | `ForcePathStyle` | bool | `false` | `true` for a store addressed by host and port. |
 | `AccessKeyId` | string | `""` | Empty in production: the SDK resolves an instance role. |
 | `SecretAccessKey` | string | `""` | Secret. Exactly one of the pair is refused. |
-| `AllowInsecureTransport` | bool | `false` | For a plain-HTTP local endpoint only. |
+| `AllowInsecureTransport` | bool | `false` | For a plain-HTTP local endpoint only; `true` is refused outside Development. |
 | `MaxGrantLifetime` | timespan | `00:30:00` | How long a signed URL is a bearer right. |
 
 ### `Files:Storage:FileSystem`
@@ -336,24 +357,37 @@ in `.env`. The API never reads it.
 
 | Value | Adapter | Reads |
 |---|---|---|
-| `Smtp` (default) | MailKit over SMTP | the SMTP keys of `Email` |
-| `Postmark` | Postmark's HTTP API | `Postmark` |
-| any other | none: start-up stops | |
+| `Smtp` (default) | MailKit over SMTP | `Email:Smtp` |
+| `Postmark` | Postmark's HTTP API | `Email:Postmark` |
+| `None` | none: start-up asks for no relay and no sender, and the first mail sent throws, naming `Email:Transport` | nothing |
+| any other | none: start-up stops, naming the transports there are | |
 
 ### `Email`
 
+What every transport reads.
+
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `Host` | string | `""` | **Required for `Smtp`.** |
-| `Port` | int | `587` | 1–65535. |
-| `Security` | enum | `StartTls` | `None`, `Auto`, `SslOnConnect`, `StartTls`, `StartTlsWhenAvailable`. Against a host other than loopback, `None`, `Auto` and `StartTlsWhenAvailable` need `AllowInsecureTransport`. |
-| `AllowInsecureTransport` | bool | `false` | Explicit opt-in to an unencrypted relay, such as Mailpit under Compose. |
-| `UserName` | string | `null` | |
-| `Password` | string | `null` | Secret. |
-| `FromAddress` | string | `""` | **Required.** A mailbox address. |
+| `FromAddress` | string | `""` | **Required** unless `Email:Transport` is `None`. A mailbox address. |
 | `FromName` | string | `""` | |
 
-### `Postmark`
+### `Email:Smtp`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `Host` | string | `""` | **Required** when `Email:Transport` is `Smtp`. |
+| `Port` | int | `587` | 1–65535. |
+| `Security` | enum | `StartTls` | `None`, `Auto`, `SslOnConnect`, `StartTls`, `StartTlsWhenAvailable`. Against a host other than loopback, `None`, `Auto` and `StartTlsWhenAvailable` need `AllowInsecureTransport`. |
+| <!--#if (sendsEmail)--> |
+| `AllowInsecureTransport` | bool | `false` | Explicit opt-in to an unencrypted relay, such as Mailpit under Compose; `true` is refused outside Development. |
+| <!--#endif--> |
+| <!--#if (!sendsEmail)--> |
+| `AllowInsecureTransport` | bool | `false` | Explicit opt-in to an unencrypted relay; `true` is refused outside Development. |
+| <!--#endif--> |
+| `UserName` | string | `null` | |
+| `Password` | string | `null` | Secret. |
+
+### `Email:Postmark`
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
@@ -361,18 +395,25 @@ in `.env`. The API never reads it.
 | `ApiBaseUrl` | string | `https://api.postmarkapp.com/` | Absolute; plain `http` only against loopback. |
 | `MessageStream` | string | `outbound` | Not blank. |
 
+### Renamed mail keys
+
+A host that sets one of the old mail keys
+[upgrading](../guides/upgrading.md#a-project-that-sets-the-old-mail-keys) lists, in a file or in
+the environment, stops at start-up and names the key that replaces it, rather than reading nothing
+and sending nowhere.
+
 ### `Localization`
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `DefaultCulture` | string | `en` | A culture tag: the language of a mail when no request names one. |
+| `DefaultCulture` | string | `en` | A language tag: the language of a mail when no request names one, and of every mail a job sends. Read by every host. |
 
 <!--#if (localAuth)-->
 ### `EmailConfirmation`
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `ConfirmEmailUrl` | URI | — | **Required.** The confirmation page: absolute, no fragment, reachable from a browser. |
+| `ConfirmEmailUrl` | URI | — | **Required.** The confirmation page: absolute, no fragment, reachable from a browser, `https` outside Development. |
 
 ### `PasswordReset`
 

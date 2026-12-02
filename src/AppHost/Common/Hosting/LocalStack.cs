@@ -16,8 +16,10 @@ internal sealed partial class LocalStack
     private readonly IResourceBuilder<IResource> _database;
     //#endif
     private readonly ReferenceExpression _connectionString;
+    //#if (sendsEmail)
     private readonly IResourceBuilder<ContainerResource> _mailCatcher;
     private readonly IResourceBuilder<ParameterResource> _emailPassword;
+    //#endif
     //#if (files)
     private readonly IResourceBuilder<ContainerResource> _objectStore;
     private readonly IResourceBuilder<ParameterResource> _storageSecretKey;
@@ -59,6 +61,7 @@ internal sealed partial class LocalStack
         _connectionString = ReferenceExpression.Create(
             $"{database.Resource.ConnectionStringExpression};Database=appdb;Include Error Detail=true;Gss Encryption Mode=Disable");
         //#endif
+        //#if (sendsEmail)
 
         _mailCatcher = builder.AddContainer("mailpit", "axllent/mailpit")
             .WithComposeImage(images)
@@ -69,6 +72,7 @@ internal sealed partial class LocalStack
             .WithEndpoint(port: 1025, targetPort: 1025, scheme: "tcp", name: "smtp");
 
         _emailPassword = builder.AddParameter("email-password", string.Empty, secret: true).AsOptional();
+        //#endif
 
         //#if (files)
         _storageSecretKey = builder.AddParameter("storage-secret-access-key", Generated(), secret: true, persist: true);
@@ -193,7 +197,9 @@ internal sealed partial class LocalStack
         //#if (serverDatabase)
         host.WaitFor(_database);
         //#endif
+        //#if (sendsEmail)
         host.WaitForStart(_mailCatcher);
+        //#endif
         //#if (files)
         host.WaitFor(_objectStore);
         //#endif
@@ -318,18 +324,20 @@ internal sealed partial class LocalStack
             .WithEnvironment("Files__Storage__S3__AccessKeyId", "app-template-dev")
             .WithEnvironment("Files__Storage__S3__SecretAccessKey", _storageSecretKey);
         //#endif
+        //#if (sendsEmail)
 
         var smtp = _mailCatcher.GetEndpoint("smtp");
 
         project
-            .WithEnvironment("Email__Host", $"{smtp.Property(EndpointProperty.Host)}")
-            .WithEnvironment("Email__Port", $"{smtp.Property(EndpointProperty.Port)}")
-            .WithEnvironment("Email__Security", "None")
-            .WithEnvironment("Email__AllowInsecureTransport", "true")
-            .WithEnvironment("Email__UserName", string.Empty)
-            .WithEnvironment("Email__Password", _emailPassword)
+            .WithEnvironment("Email__Smtp__Host", $"{smtp.Property(EndpointProperty.Host)}")
+            .WithEnvironment("Email__Smtp__Port", $"{smtp.Property(EndpointProperty.Port)}")
+            .WithEnvironment("Email__Smtp__Security", "None")
+            .WithEnvironment("Email__Smtp__AllowInsecureTransport", "true")
+            .WithEnvironment("Email__Smtp__UserName", string.Empty)
+            .WithEnvironment("Email__Smtp__Password", _emailPassword)
             .WithEnvironment("Email__FromAddress", "no-reply@localhost")
             .WithEnvironment("Email__FromName", "AppTemplate (dev)");
+        //#endif
         //#if (api)
 
         project.WithEnvironment("Cors__AllowedOrigins__0", string.Empty);

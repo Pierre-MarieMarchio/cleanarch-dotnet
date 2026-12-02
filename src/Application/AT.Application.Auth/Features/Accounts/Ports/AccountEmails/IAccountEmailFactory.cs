@@ -1,12 +1,16 @@
-﻿namespace AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
+﻿using AppTemplate.Application.Core.Common.Ports;
+
+namespace AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 
 public interface IAccountEmailFactory
 {
-    AccountEmail CreateConfirmation(string email, string token);
+    EmailMessage CreateConfirmation(string email, string token);
 
-    AccountEmail CreatePasswordReset(string email, string token);
+    EmailMessage CreatePasswordReset(string email, string token);
 
-    AccountEmail CreateEmailChange(string newEmail, string token);
+    EmailMessage CreateEmailChange(string newEmail, string token);
 
-    AccountEmail CreateAlreadyRegistered(string email);
+    EmailMessage CreateAlreadyRegistered(string email);
+
+    EmailMessage CreateAddressChanged(DateTimeOffset changedAt);
 }

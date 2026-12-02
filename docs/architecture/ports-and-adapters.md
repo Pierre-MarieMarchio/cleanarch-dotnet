@@ -32,7 +32,11 @@ The cross-cutting ports, and what implements each:
 |---|---|
 | `IUnitOfWork` | `EfUnitOfWork` over the business context |
 | `IEmailSender` | `MailKitEmailSender` or `PostmarkEmailSender`, chosen by configuration |
-| `ICurrentUser`, `ICurrentAccessToken` | the host, from the request's claims |
+| <!--#if (localAuth)--> |
+| `IBackgroundEmailSender` | `BackgroundEmailSender`, a bounded in-process queue `EmailDelivery` drains through `IEmailSender` |
+| <!--#endif--> |
+| `ICurrentUser` | the host, from the request's claims |
+| `ICurrentLanguage` | the host, from the request's `Accept-Language` where it reads one, else `Localization:DefaultCulture` |
 | <!--#if (postgreSql)--> |
 | `ILeaderLease` | `LeaderLease`, a session-level advisory lock |
 | <!--#endif--> |
@@ -49,6 +53,10 @@ The cross-cutting ports, and what implements each:
 | `IUserAccountDirectory` | the host, over the accounts it knows |
 | `IDeletedAccountDataPolicy` | each feature that owns user data |
 <!--#endif-->
+
+`ICurrentLanguage` is beside its subject, in `Common/Localization` next to `CurrentLanguage`, rather
+than in `Common/Ports`: it is a contract of localization that adapters read to render a mail, not a
+port a use case calls, and each host implements it, as it implements `ICurrentUser`.
 
 A port and a use case answer differently. A port answers with what the adapter observed: an
 `…Outcome` record, or a `…Status` enum that closes the set of ways the call can go. A use case

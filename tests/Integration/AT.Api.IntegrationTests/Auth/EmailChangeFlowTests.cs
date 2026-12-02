@@ -24,11 +24,11 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
 
         using var requested = await client.PostAsJsonAsync(
             $"{AuthRoute}/change-email",
-            new RequestEmailChangeRequest(user.Password, newEmail),
+            new RequestEmailChangeRequest(user.Password, newEmail, TwoFactorCode: null),
             TestToken);
         requested.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        var sent = RequireLastEmailTo(newEmail);
+        var sent = await RequireLastEmailToAsync(newEmail);
         sent.Subject.ShouldBe("Confirm your new email address");
         Emails.LastTo(user.Email).ShouldBeNull();
 
@@ -77,7 +77,7 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
 
         using var rejected = await client.PostAsJsonAsync(
             $"{AuthRoute}/change-email",
-            new RequestEmailChangeRequest("Definitely-Not-It1", NewAddress()),
+            new RequestEmailChangeRequest("Definitely-Not-It1", NewAddress(), TwoFactorCode: null),
             TestToken);
 
         rejected.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -94,6 +94,58 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
     }
 
     [Fact]
+    public async Task ChangeEmail_OnAnAccountWithoutAPassword_SignedInRecently_IsMailedAndConfirmed()
+    {
+        var client = CreateClient();
+        var tokens = await PasskeyTestSupport.SignInExternallyAsync(Fixture, client, TestToken);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+        string newEmail = NewAddress();
+        Emails.Clear();
+
+        using var requested = await client.PostAsJsonAsync(
+            $"{AuthRoute}/change-email",
+            new RequestEmailChangeRequest(CurrentPassword: null, newEmail, TwoFactorCode: null),
+            TestToken);
+        requested.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var (confirmedEmail, token) = ReadEmailLink(await RequireLastEmailToAsync(newEmail));
+        using var confirmed = await client.PostAsJsonAsync(
+            $"{AuthRoute}/confirm-email-change",
+            new ConfirmEmailChangeRequest(confirmedEmail, token),
+            TestToken);
+        confirmed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task ChangeEmail_OnAnArmedAccount_WithoutItsCode_IsRejectedAndMailsNothing()
+    {
+        var (client, user, session) = await SignInAsync();
+        var (sharedKey, _) = await TwoFactorTestSupport.EnableTwoFactorAsync(client, user, session, TestToken);
+        var armed = CreateClient();
+        var challenge = await TwoFactorTestSupport.LoginExpectingChallengeAsync(armed, user, TestToken);
+        using (var verified = await armed.PostAsJsonAsync(
+            $"{AuthRoute}/login/two-factor",
+            new VerifyTwoFactorRequest(challenge.ChallengeToken, AuthenticatorCodes.CurrentCodeFor(sharedKey)),
+            TestToken))
+        {
+            var tokens = (await ApiJson.ReadAsync<LoginResponse>(verified, TestToken))
+                .ShouldBeOfType<LoginResponse.Authenticated>().Tokens;
+            armed.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+        }
+
+        Emails.Clear();
+
+        using var rejected = await armed.PostAsJsonAsync(
+            $"{AuthRoute}/change-email",
+            new RequestEmailChangeRequest(user.Password, NewAddress(), TwoFactorCode: null),
+            TestToken);
+
+        rejected.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ApiJson.ReadProblemAsync(rejected, TestToken)).Body.ShouldContain("twoFactorCode", Case.Sensitive);
+        Emails.Snapshot().ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task RequestEmailChange_ToAnAlreadyRegisteredAddress_AnswersIdentically_AndMailsTheNoticeThere()
     {
         var registrationClient = CreateClient();
@@ -104,16 +156,16 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
 
         using var toFreeAddress = await client.PostAsJsonAsync(
             $"{AuthRoute}/change-email",
-            new RequestEmailChangeRequest(user.Password, freeAddress),
+            new RequestEmailChangeRequest(user.Password, freeAddress, TwoFactorCode: null),
             TestToken);
         toFreeAddress.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        RequireLastEmailTo(freeAddress).Subject.ShouldBe("Confirm your new email address");
+        (await RequireLastEmailToAsync(freeAddress)).Subject.ShouldBe("Confirm your new email address");
         Emails.Clear();
 
         using var toTakenAddress = await client.PostAsJsonAsync(
             $"{AuthRoute}/change-email",
-            new RequestEmailChangeRequest(user.Password, target.Email),
+            new RequestEmailChangeRequest(user.Password, target.Email, TwoFactorCode: null),
             TestToken);
 
         toTakenAddress.StatusCode.ShouldBe(toFreeAddress.StatusCode);
@@ -121,7 +173,7 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
             .ShouldBe(await toFreeAddress.Content.ReadAsStringAsync(TestToken));
 
         Emails.Snapshot().ShouldHaveSingleItem().Recipient.ShouldBe(target.Email);
-        RequireLastEmailTo(target.Email).Subject.ShouldBe("You already have an account");
+        (await RequireLastEmailToAsync(target.Email)).Subject.ShouldBe("You already have an account");
 
         Fixture.Logs.Snapshot()
             .Where(record => record.Message.Contains(target.Email, StringComparison.Ordinal))
@@ -178,7 +230,7 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
 
         using var response = await client.PostAsJsonAsync(
             $"{AuthRoute}/change-email",
-            new RequestEmailChangeRequest("whatever", NewAddress()),
+            new RequestEmailChangeRequest("whatever", NewAddress(), TwoFactorCode: null),
             TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -203,7 +255,7 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
 
         using var requested = await client.PostAsJsonAsync(
             $"{AuthRoute}/change-email",
-            new RequestEmailChangeRequest(password, newEmail),
+            new RequestEmailChangeRequest(password, newEmail, TwoFactorCode: null),
             TestToken);
 
         if (requested.StatusCode != HttpStatusCode.NoContent)
@@ -213,7 +265,7 @@ public sealed class EmailChangeFlowTests(ApiFixture fixture) : IntegrationTestBa
                 await requested.Content.ReadAsStringAsync(TestToken));
         }
 
-        return ReadEmailLink(RequireLastEmailTo(newEmail));
+        return ReadEmailLink(await RequireLastEmailToAsync(newEmail));
     }
 
     private static string NewAddress() => $"changed-{Guid.CreateVersion7():N}@integration.test";
