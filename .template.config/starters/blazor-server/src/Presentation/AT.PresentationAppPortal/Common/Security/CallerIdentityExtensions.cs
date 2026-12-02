@@ -12,6 +12,7 @@ internal static class CallerIdentityExtensions
 
         services.AddHttpContextAccessor();
         services.AddScoped<CallerPrincipal>();
+        services.AddScoped<CallerOrigin>();
         services.AddScoped<OperationScope>();
 
         services.AddScoped<ICurrentUser, CurrentUser>();
@@ -19,5 +20,17 @@ internal static class CallerIdentityExtensions
         services.AddScoped<IChildScopeFactory, PortalChildScopeFactory>();
 
         return services;
+    }
+
+    internal static IApplicationBuilder UseCallerOrigin(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        return app.Use((context, next) =>
+        {
+            context.RequestServices.GetRequiredService<CallerOrigin>().CaptureFrom(context);
+
+            return next(context);
+        });
     }
 }

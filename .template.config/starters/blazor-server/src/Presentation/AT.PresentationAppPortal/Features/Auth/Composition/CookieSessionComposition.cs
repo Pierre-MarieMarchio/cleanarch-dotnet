@@ -37,7 +37,7 @@ internal static class CookieSessionComposition
 
         services.AddAuthApplication();
 
-        services.AddScoped<ISecurityEventOriginProvider, HttpContextSecurityEventOriginProvider>();
+        services.AddScoped<ISecurityEventOriginProvider, CallerSecurityEventOriginProvider>();
         services.AddScoped<ICurrentSession, CurrentSession>();
 
         services.AddAccountsCore(configuration);

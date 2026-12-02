@@ -24,6 +24,7 @@ using AppTemplate.PresentationAppPortal.Features.ExternalIdentity.Composition;
 //#if (!publicApi)
 using Microsoft.AspNetCore.Authorization;
 //#endif
+using Microsoft.AspNetCore.Components.Web;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
@@ -93,11 +94,13 @@ builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>(name: "database", tags: [HealthEndpoints.ReadyTag]);
 
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents()
+    .RegisterPersistentService<CallerOrigin>(RenderMode.InteractiveServer);
 
 var app = builder.Build();
 
 app.UseTrustedForwardedHeaders();
+app.UseCallerOrigin();
 app.UsePortalSecurityHeaders();
 
 if (!app.Environment.IsDevelopment())

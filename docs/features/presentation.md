@@ -136,6 +136,17 @@ it. A page rendered statically, a sign-in form among them, can inject `ISender` 
 request is the scope, and its user is the caller. A use case sent from anywhere else refuses to
 answer who calls it, rather than guess.
 
+The scope carries the circuit's origin too, the address and the user agent a security event records.
+A circuit has no request to read them from: `IHttpContextAccessor` holds none in it, or a stale one.
+Each request records them in `CallerOrigin`, once the forwarded headers are applied, and the
+framework restores the values the prerendering request recorded into the circuit's own
+`CallerOrigin`, protected like the rest of the circuit's persisted state. `OperationScope` and
+`PortalChildScopeFactory` hand them on as they hand on the caller; a circuit started without a
+prerendered page has none, and its events record no origin. `CallerOriginTests` holds it.
+The protection keeps the values from being forged, not from being replayed: a client that starts a
+circuit from a page it kept from an earlier request brings that request's address and user agent, so
+a circuit's events say where its page was rendered, not where the circuit connects from.
+
 ### Portal sign-in
 <!--#if (!publicApi)-->
 
@@ -269,7 +280,8 @@ Its test host keeps the data-protection key ring in memory: the host loads the r
 and from the database it composes, which a unit test does not run, the execution strategy's retries
 would hold each host for some twenty seconds.
 `CookieSessionTests` and `ActiveSessionProviderTests` hold the sign-in, the sign-out and the
-revalidation.
+revalidation, `CallerSecurityEventOriginProviderTests` that a security event names the circuit's
+origin.
 <!--#endif-->
 <!--#if (externalAuth)-->
 `ExternalSignInMappingTests` holds the mapping of the provider's subject and both role sources,
