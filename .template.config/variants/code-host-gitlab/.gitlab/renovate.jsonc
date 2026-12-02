@@ -39,13 +39,12 @@
       "matchDepTypes": ["dotnet-sdk"],
       "enabled": false,
     },
-    // The 10.0.x runtime band, one merge request per servicing release.
+    // The 10.0.x runtime band, one merge request per servicing release; Microsoft.IdentityModel.* moves with the JwtBearer that depends on it.
     {
       "groupName": "microsoft-runtime",
       "matchManagers": ["nuget"],
       "matchPackageNames": [
         "Microsoft.*",
-        "!Microsoft.IdentityModel.*",
         "!Microsoft.Testing.*",
         "!Microsoft.Kiota.*",
         "!Microsoft.OpenApi.Kiota",
@@ -58,13 +57,6 @@
       "matchPackageNames": [
         "Microsoft.Kiota.*",
         "Microsoft.OpenApi.Kiota",
-      ],
-    },
-    {
-      "groupName": "identity-model",
-      "matchManagers": ["nuget"],
-      "matchPackageNames": [
-        "Microsoft.IdentityModel.*",
       ],
     },
     {
@@ -140,6 +132,12 @@
     {
       "matchManagers": ["dockerfile"],
       "matchFileNames": [
+        //#if (presentationBlazorServer)
+        "src/Presentation/AT.PresentationAppPortal/*",
+        //#endif
+        //#if (presentationMcp)
+        "src/Presentation/AT.PresentationAppMcp/*",
+        //#endif
         //#if (api)
         "src/Presentation/AT.Api/*",
         //#endif

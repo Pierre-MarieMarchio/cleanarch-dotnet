@@ -91,15 +91,15 @@ Two facts decide the subdirectory shape:
 
 <!--#endif-->
 <!--#if (githubCi)-->
-4. Merge `.github/dependabot.yml` into the host's, at the git root, each `directory` prefixed with
-   the subdirectory. Dependabot reads that one file only.
+4. Merge `.github/dependabot.yml` into the host's, at the git root, each `directory` and each
+   entry of `directories` prefixed with the subdirectory. Dependabot reads that one file only.
 
 5. Keep Compose in the subdirectory. Its build contexts are relative to the compose file, so nothing
    needs re-pointing; copy `.env.example` to `.env` beside it.
 <!--#endif-->
 <!--#if (githubHost && !ci)-->
-3. Merge `.github/dependabot.yml` into the host's, at the git root, each `directory` prefixed with
-   the subdirectory. Dependabot reads that one file only.
+3. Merge `.github/dependabot.yml` into the host's, at the git root, each `directory` and each
+   entry of `directories` prefixed with the subdirectory. Dependabot reads that one file only.
 
 4. Keep Compose in the subdirectory. Its build contexts are relative to the compose file, so nothing
    needs re-pointing; copy `.env.example` to `.env` beside it.
@@ -115,12 +115,13 @@ Two facts decide the subdirectory shape:
    mv services/api/.gitlab-ci.yml .gitlab-ci.yml
    ```
 
-   If the host has a `.gitlab-ci.yml` of its own, the last line moves this one to `.gitlab/ci/api.yml`
-   instead, and the host's includes it; its `local:` includes keep their paths:
+   If the host has a `.gitlab-ci.yml` of its own, the last line moves this one to
+   `.gitlab/ci/<project>.yml` instead, and the host's includes it; its `local:` includes keep their
+   paths:
 
    ```yaml
    include:
-     - local: .gitlab/ci/api.yml
+     - local: .gitlab/ci/<project>.yml
    ```
 
    A project runs one pipeline, so the host's then holds `stages:`, `workflow:` and GitLab's SAST and

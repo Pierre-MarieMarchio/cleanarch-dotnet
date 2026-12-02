@@ -51,13 +51,12 @@ updates:
       - dependency-name: Microsoft.CodeAnalysis.CSharp
 
     groups:
-      # The 10.0.x runtime band, one pull request per servicing release.
+      # The 10.0.x runtime band, one pull request per servicing release; Microsoft.IdentityModel.* moves with the JwtBearer that depends on it.
       microsoft-runtime:
         applies-to: version-updates
         patterns:
           - Microsoft.*
         exclude-patterns:
-          - Microsoft.IdentityModel.*
           - Microsoft.Testing.*
           - Microsoft.Kiota.*
           - Microsoft.OpenApi.Kiota
@@ -68,11 +67,6 @@ updates:
         patterns:
           - Microsoft.Kiota.*
           - Microsoft.OpenApi.Kiota
-
-      identity-model:
-        applies-to: version-updates
-        patterns:
-          - Microsoft.IdentityModel.*
 
       test-tooling:
         applies-to: version-updates
@@ -142,6 +136,12 @@ updates:
     target-branch: develop
     #endif
     directories:
+      #if (presentationBlazorServer)
+      - /src/Presentation/AT.PresentationAppPortal
+      #endif
+      #if (presentationMcp)
+      - /src/Presentation/AT.PresentationAppMcp
+      #endif
       #if (api)
       - /src/Presentation/AT.Api
       #endif

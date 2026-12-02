@@ -255,7 +255,7 @@ It then creates the app as above; commit it. The edits, to make by hand where th
 - in `Directory.Packages.props`, before the line:
 
   ```xml
-    <!-- One 1.18.x band. -->
+    <!-- Every OpenTelemetry package moves together. -->
   ```
 
   add:

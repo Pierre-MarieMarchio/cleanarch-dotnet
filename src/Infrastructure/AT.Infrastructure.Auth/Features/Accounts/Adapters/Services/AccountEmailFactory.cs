@@ -29,66 +29,41 @@ internal sealed class AccountEmailFactory(
         typeof(AccountEmailFactory).Assembly,
         "AlreadyRegisteredEmailTemplate");
 
-    public Task<EmailMessage> CreateConfirmationAsync(
-        string email,
-        string token,
-        CancellationToken cancellationToken = default)
+    public EmailMessage CreateConfirmation(string email, string token)
     {
         var page = confirmationOptions.Value.ConfirmEmailUrl
             ?? throw new InvalidOperationException(
                 $"'{EmailConfirmationOptions.SectionName}:ConfirmEmailUrl' is not configured.");
 
-        return RenderAsync(_confirmationTemplate, "ConfirmationLink", page, email, token, cancellationToken);
+        return Render(_confirmationTemplate, "ConfirmationLink", page, email, token);
     }
 
-    public Task<EmailMessage> CreatePasswordResetAsync(
-        string email,
-        string token,
-        CancellationToken cancellationToken = default)
+    public EmailMessage CreatePasswordReset(string email, string token)
     {
         var page = passwordResetOptions.Value.ResetPasswordUrl
             ?? throw new InvalidOperationException(
                 $"'{PasswordResetOptions.SectionName}:ResetPasswordUrl' is not configured.");
 
-        return RenderAsync(_passwordResetTemplate, "ResetLink", page, email, token, cancellationToken);
+        return Render(_passwordResetTemplate, "ResetLink", page, email, token);
     }
 
-    public Task<EmailMessage> CreateEmailChangeAsync(
-        string newEmail,
-        string token,
-        CancellationToken cancellationToken = default)
+    public EmailMessage CreateEmailChange(string newEmail, string token)
     {
         var page = emailChangeOptions.Value.ConfirmEmailChangeUrl
             ?? throw new InvalidOperationException(
                 $"'{EmailChangeOptions.SectionName}:ConfirmEmailChangeUrl' is not configured.");
 
-        return RenderAsync(_emailChangeTemplate, "ConfirmationLink", page, newEmail, token, cancellationToken);
+        return Render(_emailChangeTemplate, "ConfirmationLink", page, newEmail, token);
     }
 
-    public Task<EmailMessage> CreateAlreadyRegisteredAsync(string email, CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
+    public EmailMessage CreateAlreadyRegistered(string email) =>
+        _alreadyRegisteredTemplate.Render(currentLanguage.Tag, new Dictionary<string, string>(StringComparer.Ordinal));
 
-        return Task.FromResult(_alreadyRegisteredTemplate.Render(
-            currentLanguage.Tag,
-            new Dictionary<string, string>(StringComparer.Ordinal)));
-    }
-
-    private Task<EmailMessage> RenderAsync(
-        EmailTemplate template,
-        string linkPlaceholder,
-        Uri page,
-        string email,
-        string token,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        return Task.FromResult(template.Render(
+    private EmailMessage Render(EmailTemplate template, string linkPlaceholder, Uri page, string email, string token) =>
+        template.Render(
             currentLanguage.Tag,
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [linkPlaceholder] = EmailLinkFactory.Create(page, email, token),
-            }));
-    }
+            });
 }

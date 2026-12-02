@@ -111,12 +111,12 @@ the first off itself: Sonar reports its findings as warnings for its quality gat
 targets file is read after the scanner's own, which define `SonarQubeTempPath`. A diagnostic is
 silenced only by a row of the table below, whatever the form: a `#pragma warning disable`, a
 `[SuppressMessage]`, a `#nullable disable`, a `<NoWarn>` or a `<WarningsNotAsErrors>`, a severity
-lowered to `none`, `silent` or `suggestion`, a `generated_code` section, a test's `Skip`, or a build
-told not to fail on its warnings. Anything else is fixed in the code. A diagnostic wrong for one file
-gets a section of `.editorconfig` naming that file, and its row here. `SilencedDiagnosticTests` finds
-each one in the tree and fails on one without its row, on a row that silences nothing, and on a
-section that names a file the tree does not hold. Inside a `generated_code` section, the code is the
-tool's and keeps the directives the tool writes.
+lowered to `none`, `silent` or `suggestion`, a `generated_code` section, a test's `Skip` or its
+`Assert.Skip`, or a build told not to fail on its warnings. Anything else is fixed in the code. A
+diagnostic wrong for one file gets a section of `.editorconfig` naming that file, and its row here.
+`SilencedDiagnosticTests` finds each one in the tree and fails on one without its row, on a row that
+silences nothing, and on a section that names a file the tree does not hold. Inside a
+`generated_code` section, the code is the tool's and keeps the directives the tool writes.
 
 | Diagnostic | Where | Why |
 |---|---|---|
@@ -132,13 +132,11 @@ tool's and keeps the directives the tool writes.
 | <!--#endif--> |
 | `CA1716` | `.editorconfig` `src/Application/AT.Application.Core/Common/Results/Error.cs` | A C#-only API, and `Error` is the Result pattern's name for the concept; the rule guards a Visual Basic keyword. |
 | `CA1000` | `.editorconfig` `src/Application/AT.Application.Core/Common/Results/Result.cs` | `Result<TValue>.Failure` implements the static abstract `IFailable<TSelf>.Failure` the pipeline behaviours call, and the type-inferring `Result.Success` and `Result.Failure` serve every other caller. |
-| `S4136` | `.editorconfig` `src/Application/AT.Application.Core/Common/Results/Result.cs` | The non-generic and generic overloads are paired, each beside its counterpart. |
 | <!--#if (reminders)--> |
 | `S107` | `.editorconfig` `src/Application/AT.Application/Features/Reminders/UseCases/Commands/FireDueReminders/FireDueReminders.cs` | Nine distinct collaborators, each needed once; a parameter object would only rename the constructor. |
 | <!--#endif--> |
 | `S4035` | `.editorconfig` `src/Domain/AT.Domain.Core/Common/Primitives/Entity.cs` | The abstract base of every aggregate, whose `Equals` compares the runtime type first. |
 | <!--#if (files)--> |
-| `S3267` | `.editorconfig` `src/Domain/AT.Domain/Features/Files/Model/ValueObjects/Sha256Checksum.cs` | The loop refuses on the first bad character; a `Where` would collect them all first. |
 | `S3267` | `.editorconfig` `src/Domain/AT.Domain/Features/Files/Model/ValueObjects/StoredFileName.cs` | The loop refuses on the first control character; a `Where` would collect them all first. |
 | <!--#endif--> |
 | <!--#if (localAuth)--> |
@@ -147,7 +145,6 @@ tool's and keeps the directives the tool writes.
 | <!--#endif--> |
 | `S2068` | `.editorconfig` `src/Infrastructure/AT.Infrastructure.Core/Common/Contexts/DefaultConnectionString.cs` | The local Compose database's design-time fallback, not a secret. |
 | `S2326` | `.editorconfig` `src/Infrastructure/AT.Infrastructure.Core/Common/Saving/IContextUnitOfWork.cs` | `TContext` is a marker that makes one closed generic per context. |
-| `S3267` | `.editorconfig` `src/Infrastructure/AT.Infrastructure.Core/Common/Saving/Tracking/AggregateTracker.cs` | The loop drains and clears each aggregate's events; a projection would do neither. |
 | <!--#if (files)--> |
 | `S3267` | `.editorconfig` `src/Infrastructure/AT.Infrastructure.Persistence/Features/Files/Rows/Mapping/StoredFileMapper.cs` | A reconciliation with two side effects, not a filter. |
 | <!--#endif--> |
@@ -156,7 +153,6 @@ tool's and keeps the directives the tool writes.
 | <!--#endif--> |
 | <!--#if (api)--> |
 | `S2139` | `.editorconfig` `src/Presentation/AT.Api/Common/Hosting/DevelopmentDatabaseExtensions.cs` | The development database bootstrap logs critically once, then fails the start. |
-| `S4136` | `.editorconfig` `src/Presentation/AT.Api/Common/Controllers/ApiControllerBase.cs` | The private helper sits under its only caller, between the overloads. |
 | `S1075` | `.editorconfig` `src/Presentation/AT.Api/Common/Errors/ProblemTypes.cs` | The default problem-type base, on the reserved `.example` domain; `ProblemTypeOptions.BaseUri` replaces it. |
 | <!--#endif--> |
 | `generated_code`, `IDE0005` | `.editorconfig` `**/Migrations/*.cs` | `dotnet ef` writes the migrations, and one a database has applied is never rewritten. |
@@ -487,6 +483,19 @@ computes a checksum.
 No bot proposes a newer Node.js: a patch, a minor or a major is taken by hand, and
 `src/Web/.node-version`, `engines.node`, `@types/node` and every `FROM node:` move together, or
 `NodeVersionTests` fails.
+<!--#endif-->
+<!--#if (githubHost)-->
+
+Dependabot updates the base images of every Dockerfile the project holds: the `docker` ecosystem
+of `.github/dependabot.yml` names the folder of each, and no folder without one, which
+`DockerfileUpdateTests` holds, so a host added later with its own Dockerfile fails the gate until its
+folder joins the list.
+<!--#endif-->
+<!--#if (gitlabHost)-->
+
+Renovate updates the base images of every Dockerfile the project holds: the `dockerfile` rule of
+`.gitlab/renovate.jsonc` enables the folder of each, which `RenovateConfigurationTests` holds, so a
+host added later with its own Dockerfile fails the gate until its folder joins the list.
 <!--#endif-->
 <!--#if (gitlabHost)-->
 

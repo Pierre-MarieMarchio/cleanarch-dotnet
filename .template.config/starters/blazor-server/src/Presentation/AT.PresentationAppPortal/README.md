@@ -26,8 +26,8 @@ A project generated without this presentation project takes it later, at the pro
 dotnet new cleanarch-presentation -n PresentationAppPortal --framework blazor-server --project-name AppTemplate
 ```
 
-Pass the project's `--auth`, `--examples`, `--files`, `--database`, `--agent-files` and `--has-api` too
-when they are not the defaults: the project's files are written for them.
+Pass the project's `--auth`, `--examples`, `--files`, `--database`, `--code-host`, `--agent-files` and
+`--has-api` too when they are not the defaults: the project's files are written for them.
 
 It writes this folder, its tests and `docs/features/presentation.md`. The lines `--presentation`
 writes in files the item template cannot edit are listed below, each placed by the lines it goes
@@ -54,6 +54,35 @@ the command stops:
   !src/Presentation/AT.PresentationAppPortal/appsettings.json
   ```
 
+<!--#if (githubHost)-->
+- in `.github/dependabot.yml`, after the line:
+
+  ```yaml
+      directories:
+  ```
+
+  add:
+
+  ```yaml
+        - /src/Presentation/AT.PresentationAppPortal
+  ```
+
+<!--#endif-->
+<!--#if (gitlabHost)-->
+- in `.gitlab/renovate.jsonc`, after the lines:
+
+  ```jsonc
+        "matchManagers": ["dockerfile"],
+        "matchFileNames": [
+  ```
+
+  add:
+
+  ```jsonc
+          "src/Presentation/AT.PresentationAppPortal/*",
+  ```
+
+<!--#endif-->
 <!--#if (sendsEmail)-->
 - in `.env.example`, before the line:
 

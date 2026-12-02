@@ -1,6 +1,5 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
-using AppTemplate.Api.Features.TodoLists.Contracts.Requests;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
@@ -9,12 +8,14 @@ namespace AppTemplate.Api.IntegrationTests.Caching;
 
 public sealed class CacheHeaderTests(ApiFixture fixture) : IntegrationTestBase(fixture)
 {
+    private static readonly Uri _list = new(ProbesController.Route, UriKind.Relative);
+
+    private static readonly Uri _item = new($"{ProbesController.Route}/{ProbesController.KnownId}", UriKind.Relative);
+
     [Fact]
     public async Task AGetOfAList_CarriesTheCacheHeader()
     {
-        var (client, _, _) = await SignInAsync();
-
-        using var response = await client.GetAsync(new Uri(TodoListsRoute, UriKind.Relative), TestToken);
+        using var response = await CreateProbeClient().GetAsync(_list, TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         AssertRevalidateOnly(response);
@@ -23,12 +24,7 @@ public sealed class CacheHeaderTests(ApiFixture fixture) : IntegrationTestBase(f
     [Fact]
     public async Task AGetOfAnItem_CarriesTheCacheHeader()
     {
-        var (client, _, _) = await SignInAsync();
-        var listId = await CreateTodoListAsync(client, "Groceries");
-
-        using var response = await client.GetAsync(
-            new Uri($"{TodoListsRoute}/{listId}", UriKind.Relative),
-            TestToken);
+        using var response = await CreateProbeClient().GetAsync(_item, TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         AssertRevalidateOnly(response);
@@ -37,11 +33,10 @@ public sealed class CacheHeaderTests(ApiFixture fixture) : IntegrationTestBase(f
     [Fact]
     public async Task A304Revalidation_CarriesTheCacheHeaderToo()
     {
-        var (client, _, _) = await SignInAsync();
-        var listId = await CreateTodoListAsync(client, "Groceries");
-        string tag = await ReadETagAsync(client, listId);
+        var client = CreateProbeClient();
+        string tag = await ReadETagAsync(client);
 
-        var request = new HttpRequestMessage(HttpMethod.Get, $"{TodoListsRoute}/{listId}");
+        using var request = new HttpRequestMessage(HttpMethod.Get, _item);
         request.Headers.TryAddWithoutValidation("If-None-Match", tag);
 
         using var response = await client.SendAsync(request, TestToken);
@@ -53,12 +48,7 @@ public sealed class CacheHeaderTests(ApiFixture fixture) : IntegrationTestBase(f
     [Fact]
     public async Task ACreate_DoesNotCarryTheCacheHeader()
     {
-        var (client, _, _) = await SignInAsync();
-
-        using var response = await client.PostAsJsonAsync(
-            TodoListsRoute,
-            new CreateTodoListRequest("Groceries"),
-            TestToken);
+        using var response = await CreateProbeClient().PostAsJsonAsync(_list, new ProbeBody("Created"), TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         response.Headers.Contains("Cache-Control").ShouldBeFalse(
@@ -66,12 +56,9 @@ public sealed class CacheHeaderTests(ApiFixture fixture) : IntegrationTestBase(f
     }
 
     [Fact]
-    public async Task ARename_DoesNotCarryTheCacheHeader()
+    public async Task AnUpdate_DoesNotCarryTheCacheHeader()
     {
-        var (client, _, _) = await SignInAsync();
-        var listId = await CreateTodoListAsync(client, "Groceries");
-
-        using var response = await RenameAsync(client, listId, "Renamed", await ReadETagAsync(client, listId));
+        using var response = await CreateProbeClient().PutAsJsonAsync(_item, new ProbeBody("Updated"), TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Headers.Contains("Cache-Control").ShouldBeFalse();
@@ -80,15 +67,18 @@ public sealed class CacheHeaderTests(ApiFixture fixture) : IntegrationTestBase(f
     [Fact]
     public async Task ADelete_DoesNotCarryTheCacheHeader()
     {
-        var (client, _, _) = await SignInAsync();
-        var listId = await CreateTodoListAsync(client, "Groceries");
-
-        using var response = await client.DeleteAsync(
-            new Uri($"{TodoListsRoute}/{listId}", UriKind.Relative),
-            TestToken);
+        using var response = await CreateProbeClient().DeleteAsync(_item, TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         response.Headers.Contains("Cache-Control").ShouldBeFalse();
+    }
+
+    private static async Task<string> ReadETagAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync(_item, TestToken);
+
+        return response.Headers.ETag?.ToString()
+            ?? throw new InvalidOperationException("The probe published no ETag.");
     }
 
     private static void AssertRevalidateOnly(HttpResponseMessage response)

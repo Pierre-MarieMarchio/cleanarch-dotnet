@@ -46,8 +46,8 @@ public sealed class MailLanguageTests
         await using var host = LanguageHost.Build(defaultCulture);
         await using var request = host.RequestScope(acceptLanguage);
 
-        var mail = await request.ServiceProvider.GetRequiredService<IAccountEmailFactory>()
-            .CreateAlreadyRegisteredAsync("someone@example.test", TestToken);
+        var mail = request.ServiceProvider.GetRequiredService<IAccountEmailFactory>()
+            .CreateAlreadyRegistered("someone@example.test");
 
         mail.Subject.ShouldBe(subject);
     }

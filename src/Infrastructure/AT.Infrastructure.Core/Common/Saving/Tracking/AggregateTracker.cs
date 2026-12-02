@@ -57,13 +57,8 @@ public abstract class AggregateTracker<TAggregate, TRecord>(Func<TRecord, uint> 
 
     public void RefreshFromStore()
     {
-        foreach (var tracked in _tracked.Values)
+        foreach (var tracked in _tracked.Values.Where(tracked => !tracked.IsRemoved))
         {
-            if (tracked.IsRemoved)
-            {
-                continue;
-            }
-
             var record = tracked.Record;
 
             ((IVersioned)tracked.Aggregate).SetVersion(version(record));
@@ -87,17 +82,16 @@ public abstract class AggregateTracker<TAggregate, TRecord>(Func<TRecord, uint> 
             _restored.Clear();
         }
 
-        foreach (var tracked in _tracked.Values)
+        var raising = _tracked.Values
+            .Select(tracked => tracked.Aggregate)
+            .Where(aggregate => aggregate.DomainEvents.Count > 0);
+
+        foreach (var aggregate in raising)
         {
-            if (tracked.Aggregate.DomainEvents.Count == 0)
-            {
-                continue;
-            }
-
             drained ??= [];
-            drained.AddRange(tracked.Aggregate.DomainEvents);
+            drained.AddRange(aggregate.DomainEvents);
 
-            tracked.Aggregate.ClearDomainEvents();
+            aggregate.ClearDomainEvents();
         }
 
         return drained ?? [];

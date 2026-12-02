@@ -142,7 +142,7 @@ the command stops:
 - in `Directory.Packages.props`, before the line:
 
   ```xml
-    <!-- One 1.18.x band. -->
+    <!-- Every OpenTelemetry package moves together. -->
   ```
 
   add:

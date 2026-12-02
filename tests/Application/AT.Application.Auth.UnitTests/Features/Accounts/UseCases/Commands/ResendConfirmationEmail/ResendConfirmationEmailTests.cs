@@ -53,10 +53,7 @@ public sealed class ResendConfirmationEmailTests
 
         result.IsSuccess.ShouldBeTrue();
 
-        await _emailFactory.Received(1).CreateConfirmationAsync(
-            "someone@example.com",
-            "confirmation-token",
-            Arg.Any<CancellationToken>());
+        _emailFactory.Received(1).CreateConfirmation("someone@example.com", "confirmation-token");
 
         _emails.Received(1).Enqueue(
             "someone@example.com",
@@ -96,9 +93,7 @@ public sealed class ResendConfirmationEmailTests
     [Fact]
     public async Task ACancelledRequest_Propagates()
     {
-        GivenAnAccountIsAwaitingConfirmation();
-
-        _emailFactory.CreateConfirmationAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _emailTokens.IssueEmailConfirmationAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new OperationCanceledException());
 
         await Should.ThrowAsync<OperationCanceledException>(() => _useCase.Handle(ARequest(), TestToken).AsTask());
@@ -111,10 +106,9 @@ public sealed class ResendConfirmationEmailTests
         _emailTokens.IssueEmailConfirmationAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns("confirmation-token");
 
-        _emailFactory.CreateConfirmationAsync(
+        _emailFactory.CreateConfirmation(
                 Arg.Any<string>(),
-                Arg.Any<string>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<string>())
             .Returns(new EmailMessage("Confirm your email address", "<html>the body</html>", "the text"));
     }
 }

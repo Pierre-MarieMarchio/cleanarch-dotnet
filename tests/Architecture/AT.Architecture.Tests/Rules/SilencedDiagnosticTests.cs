@@ -40,7 +40,7 @@ public sealed class SilencedDiagnosticTests
         _timeout);
 
     private static readonly Regex _skippedTest = new(
-        @"^[ \t]*\[(?:Fact|Theory|InlineData)\b[^\r\n]*\bSkip[ \t]*=",
+        @"^[ \t]*\[(?:Fact|Theory|InlineData)\b[^\r\n]*\bSkip[ \t]*=|(?:^|=>|[{;])[ \t]*Assert\.Skip(?:When|Unless)?[ \t]*\(",
         RegexOptions.Multiline,
         _timeout);
 
@@ -161,6 +161,12 @@ public sealed class SilencedDiagnosticTests
         _skippedTest.IsMatch("    [Fact(Skip = \"later\")]").ShouldBeTrue();
         _skippedTest.IsMatch("    [InlineData(1, Skip = \"later\")]").ShouldBeTrue();
         _skippedTest.IsMatch("    [Fact]").ShouldBeFalse();
+        _skippedTest.IsMatch("            Assert.Skip(\"later\");").ShouldBeTrue();
+        _skippedTest.IsMatch("        Assert.SkipWhen(condition, \"later\");").ShouldBeTrue();
+        _skippedTest.IsMatch("        Assert.Single(items);").ShouldBeFalse();
+        const string arrow = "=>";
+        _skippedTest.IsMatch($"    internal static void Later() {arrow} Assert.Skip(\"later\");").ShouldBeTrue();
+        _skippedTest.IsMatch("        var text = \"Assert.Skip(\";").ShouldBeFalse();
 
         DiagnosticsIn(_fileBasedProperty, "#:property NoWarn=CS1591;CA1848").ShouldBe(["CS1591", "CA1848"]);
         DiagnosticsIn(_fileBasedProperty, "#:property TreatWarningsAsErrors=false").ShouldBe(["TreatWarningsAsErrors"]);

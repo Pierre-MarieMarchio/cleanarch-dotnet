@@ -11,13 +11,7 @@ public sealed class EmailTemplateCoverageTests
 
     private const string _mailFiles = "*EmailTemplate.*.html";
 
-    private static readonly string[] _templateFolders =
-    [
-        "src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Resources/Templates",
-        //#if (reminders)
-        "src/Infrastructure/AT.Infrastructure.Email/Features/Reminders",
-        //#endif
-    ];
+    private static readonly string[] _skippedDirectories = ["bin", "obj", "node_modules"];
 
     private static readonly Regex _templateName = new(
         @"^(?<mail>[A-Za-z]+EmailTemplate)\.(?<culture>[A-Za-z]{2}(?:-[A-Za-z]{2})?)\.html$",
@@ -28,39 +22,6 @@ public sealed class EmailTemplateCoverageTests
         @"<title>(?<subject>.*?)</title>",
         RegexOptions.Singleline | RegexOptions.IgnoreCase,
         TimeSpan.FromSeconds(5));
-
-    [Fact]
-    public void TheWalk_FindsEveryMailThisTemplateSends()
-    {
-        var families = Families();
-
-        families.Keys.Order(StringComparer.Ordinal).ToList().ShouldBe(
-            [
-                "AlreadyRegisteredEmailTemplate",
-                "EmailChangeEmailTemplate",
-                "PasswordResetEmailTemplate",
-                "RegisterEmailTemplate",
-                //#if (reminders)
-                "ReminderEmailTemplate",
-                //#endif
-            ],
-            customMessage:
-            "These are the mails this template sends. A mail that stopped being found here is "
-            + "one no rule below is checking any more.");
-    }
-
-    [Fact]
-    public void EveryFolderOfMailsUnderSrc_IsOneTheRulesRead()
-    {
-        var mails = MailFilesUnderSrc();
-
-        mails.ShouldNotBeEmpty($"No {_mailFiles} file was found under src, so the walk cannot tell a folder the rules miss.");
-
-        FoldersTheRulesMiss(mails).ShouldBeEmpty(
-            "Every rule in this class reads the folders in _templateFolders only, so a folder of mails "
-            + "it does not name is judged by none of them. Add each folder named here to _templateFolders "
-            + "in this file, and its mails to the list in TheWalk_FindsEveryMailThisTemplateSends.");
-    }
 
     [Fact]
     public void EveryMail_ShipsTheSameLanguagesAsEveryOther()
@@ -123,44 +84,34 @@ public sealed class EmailTemplateCoverageTests
         return families;
     }
 
-    private static List<string> MailFilesUnderSrc()
+    private static List<string> FoldersOfMailsUnderSrc()
     {
-        string root = ProjectReferenceGraph.RepositoryRoot;
-
-        return
+        List<string> folders =
         [
-            .. Directory.EnumerateFiles(Path.Combine(root, "src"), _mailFiles, SearchOption.AllDirectories)
-                .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                    && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-                .Select(file => Path.GetRelativePath(root, file).Replace(Path.DirectorySeparatorChar, '/')),
+            .. RepositoryTree.SourceFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src"), _mailFiles, _skippedDirectories)
+                .Select(file => Path.GetDirectoryName(file)!)
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal),
         ];
-    }
 
-    private static List<string> FoldersTheRulesMiss(IEnumerable<string> mailFiles) =>
-        [.. mailFiles
-            .Select(file => file[..file.LastIndexOf('/')])
-            .Distinct(StringComparer.Ordinal)
-            .Except(_templateFolders, StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal)];
+        folders.ShouldNotBeEmpty($"No {_mailFiles} file was found under src, so every rule in this class would judge an empty set.");
+
+        return folders;
+    }
 
     private static List<TemplateFile> Templates()
     {
         var found = new List<TemplateFile>();
 
-        foreach (string folder in _templateFolders)
+        foreach (string folder in FoldersOfMailsUnderSrc())
         {
-            string path = Path.Combine(ProjectReferenceGraph.RepositoryRoot, folder);
-
-            Directory.Exists(path).ShouldBeTrue(
-                $"'{folder}' does not exist, so every rule in this class would judge an empty set.");
-
-            foreach (string file in Directory.EnumerateFiles(path, "*.html"))
+            foreach (string file in Directory.EnumerateFiles(folder, "*.html"))
             {
                 string name = Path.GetFileName(file);
                 var parsed = _templateName.Match(name);
 
                 parsed.Success.ShouldBeTrue(
-                    $"'{folder}/{name}' is not named <Mail>EmailTemplate.<culture>.html. Both "
+                    $"'{RepositoryTree.Relative(file)}' is not named <Mail>EmailTemplate.<culture>.html. Both "
                     + "renderers read the culture out of that name, so one that does not match is a "
                     + "file nothing will ever send.");
 
@@ -237,22 +188,6 @@ public sealed class EmailTemplateCoverageTests
         SharedSubjects([(english, "Welcome"), (french, "welcome")])
             .ShouldBe(["RegisterEmailTemplate: 'Welcome' is the subject of en and fr"]);
         SharedSubjects([(english, "Welcome"), (french, "Bienvenue")]).ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void TheFolderWalk_IsSensitive_AndSeesAFolderOfMailsTheRulesDoNotName()
-    {
-        FoldersTheRulesMiss(
-            [
-                "src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Resources/Templates/RegisterEmailTemplate.en.html",
-                "src/Infrastructure/AT.Infrastructure.Email/Features/Invoices/InvoiceEmailTemplate.en.html",
-                "src/Infrastructure/AT.Infrastructure.Email/Features/Invoices/InvoiceEmailTemplate.fr.html",
-            ])
-            .ShouldBe(["src/Infrastructure/AT.Infrastructure.Email/Features/Invoices"]);
-
-        FoldersTheRulesMiss(
-                ["src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Resources/Templates/RegisterEmailTemplate.en.html"])
-            .ShouldBeEmpty("A folder the rules name is not a folder they miss.");
     }
 
     [Theory]

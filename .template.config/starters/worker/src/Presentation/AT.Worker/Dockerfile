@@ -51,14 +51,8 @@ ARG TARGETARCH
 ARG TARGETPLATFORM
 
 LABEL org.opencontainers.image.title="AppTemplate.Worker" \
-      org.opencontainers.image.description="Clean Architecture .NET template — worker" \
-      org.opencontainers.image.licenses="MIT" \
       io.apptemplate.target-platform="${TARGETPLATFORM}" \
       io.apptemplate.target-arch="${TARGETARCH}"
-
-# No port: the worker serves no HTTP.
-ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
-    DOTNET_NOLOGO=1
 
 WORKDIR /app
 COPY --from=build /app/publish .

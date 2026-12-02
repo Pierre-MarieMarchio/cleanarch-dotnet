@@ -43,8 +43,8 @@ public sealed class RegisterTests
             new RegisterCommandValidator());
 
         _emailTokens.IssueEmailConfirmationAsync(_email, Arg.Any<CancellationToken>()).Returns(_token);
-        _emailFactory.CreateConfirmationAsync(_email, _token, Arg.Any<CancellationToken>()).Returns(_confirmation);
-        _emailFactory.CreateAlreadyRegisteredAsync(_email, Arg.Any<CancellationToken>()).Returns(_notice);
+        _emailFactory.CreateConfirmation(_email, _token).Returns(_confirmation);
+        _emailFactory.CreateAlreadyRegistered(_email).Returns(_notice);
     }
 
     public enum AddressState
@@ -68,7 +68,7 @@ public sealed class RegisterTests
         result.IsSuccess.ShouldBeTrue();
         await _securityEventLog.Received(1).RecordAsync(SecurityEvent.Registered(userId));
         _emails.Received(1).Enqueue(_email, _confirmation);
-        await _emailFactory.DidNotReceive().CreateAlreadyRegisteredAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _emailFactory.DidNotReceive().CreateAlreadyRegistered(Arg.Any<string>());
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class RegisterTests
 
         result.IsSuccess.ShouldBeTrue();
         _emails.Received(1).Enqueue(_email, _confirmation);
-        await _emailFactory.DidNotReceive().CreateAlreadyRegisteredAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _emailFactory.DidNotReceive().CreateAlreadyRegistered(Arg.Any<string>());
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
@@ -128,10 +128,10 @@ public sealed class RegisterTests
     public async Task AFailureWhileComposingTheMessage_NeverChangesTheAnswer(AddressState state)
     {
         GivenTheAddressIs(state);
-        _emailFactory.CreateConfirmationAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("The template is missing."));
-        _emailFactory.CreateAlreadyRegisteredAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("The template is missing."));
+        _emailFactory.CreateConfirmation(Arg.Any<string>(), Arg.Any<string>())
+            .Throws(new InvalidOperationException("The template is missing."));
+        _emailFactory.CreateAlreadyRegistered(Arg.Any<string>())
+            .Throws(new InvalidOperationException("The template is missing."));
 
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
@@ -152,13 +152,12 @@ public sealed class RegisterTests
     }
 
     [Theory]
-    [MemberData(nameof(EveryState))]
-    public async Task ACancelledRequest_Propagates(AddressState state)
+    [InlineData(AddressState.Unknown)]
+    [InlineData(AddressState.TakenAndUnconfirmed)]
+    public async Task ACancelledTokenIssue_Propagates(AddressState state)
     {
         GivenTheAddressIs(state);
-        _emailFactory.CreateConfirmationAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new OperationCanceledException());
-        _emailFactory.CreateAlreadyRegisteredAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _emailTokens.IssueEmailConfirmationAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new OperationCanceledException());
 
         await Should.ThrowAsync<OperationCanceledException>(() => _useCase.Handle(AValidRequest(), TestToken).AsTask());
@@ -175,7 +174,7 @@ public sealed class RegisterTests
         {
             _accounts.RegisterAsync(_email, _password, Arg.Any<CancellationToken>());
             _emailTokens.IssueEmailConfirmationAsync(_email, Arg.Any<CancellationToken>());
-            _emailFactory.CreateConfirmationAsync(_email, _token, Arg.Any<CancellationToken>());
+            _emailFactory.CreateConfirmation(_email, _token);
             _emails.Enqueue(_email, Arg.Any<EmailMessage>());
         });
     }

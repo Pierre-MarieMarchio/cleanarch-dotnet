@@ -89,7 +89,6 @@ dotnet_diagnostic.CA1716.severity = none
 
 [src/Application/AT.Application.Core/Common/Results/Result.cs]
 dotnet_diagnostic.CA1000.severity = none
-dotnet_diagnostic.S4136.severity = none
 
 #if (reminders)
 [src/Application/AT.Application/Features/Reminders/UseCases/Commands/FireDueReminders/FireDueReminders.cs]
@@ -100,9 +99,6 @@ dotnet_diagnostic.S107.severity = none
 dotnet_diagnostic.S4035.severity = none
 
 #if (files)
-[src/Domain/AT.Domain/Features/Files/Model/ValueObjects/Sha256Checksum.cs]
-dotnet_diagnostic.S3267.severity = none
-
 [src/Domain/AT.Domain/Features/Files/Model/ValueObjects/StoredFileName.cs]
 dotnet_diagnostic.S3267.severity = none
 
@@ -121,9 +117,6 @@ dotnet_diagnostic.S2068.severity = none
 [src/Infrastructure/AT.Infrastructure.Core/Common/Saving/IContextUnitOfWork.cs]
 dotnet_diagnostic.S2326.severity = none
 
-[src/Infrastructure/AT.Infrastructure.Core/Common/Saving/Tracking/AggregateTracker.cs]
-dotnet_diagnostic.S3267.severity = none
-
 #if (files)
 [src/Infrastructure/AT.Infrastructure.Persistence/Features/Files/Rows/Mapping/StoredFileMapper.cs]
 dotnet_diagnostic.S3267.severity = none
@@ -137,9 +130,6 @@ dotnet_diagnostic.S3267.severity = none
 #if (api)
 [src/Presentation/AT.Api/Common/Hosting/DevelopmentDatabaseExtensions.cs]
 dotnet_diagnostic.S2139.severity = none
-
-[src/Presentation/AT.Api/Common/Controllers/ApiControllerBase.cs]
-dotnet_diagnostic.S4136.severity = none
 
 [src/Presentation/AT.Api/Common/Errors/ProblemTypes.cs]
 dotnet_diagnostic.S1075.severity = none

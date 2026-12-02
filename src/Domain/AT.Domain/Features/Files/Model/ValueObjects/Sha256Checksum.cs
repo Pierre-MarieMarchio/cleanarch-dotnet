@@ -24,12 +24,9 @@ public sealed record Sha256Checksum
             throw new DomainException($"A SHA-256 checksum is exactly {Length} hexadecimal characters.");
         }
 
-        foreach (char character in normalised)
+        if (!normalised.All(char.IsAsciiHexDigitLower))
         {
-            if (!char.IsAsciiHexDigitLower(character))
-            {
-                throw new DomainException("A SHA-256 checksum may only contain hexadecimal characters.");
-            }
+            throw new DomainException("A SHA-256 checksum may only contain hexadecimal characters.");
         }
 
         return new Sha256Checksum(normalised);

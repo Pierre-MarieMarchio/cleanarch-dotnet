@@ -123,18 +123,21 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    protected HttpClient CreateClient()
+    protected HttpClient CreateClient() => CreateClientWithAddress(NextClientAddress());
+
+    protected HttpClient CreateClientWithAddress(string address) => Tracked(Fixture.Factory.CreateClient(), address);
+
+    protected HttpClient CreateProbeClient() => Tracked(Fixture.ProbeHost.CreateClient(), NextClientAddress());
+
+    private static string NextClientAddress()
     {
         int index = Interlocked.Increment(ref _clientAddressCounter);
 
-        return CreateClientWithAddress(
-            string.Create(CultureInfo.InvariantCulture, $"10.10.{(index / 250) % 250}.{(index % 250) + 1}"));
+        return string.Create(CultureInfo.InvariantCulture, $"10.10.{(index / 250) % 250}.{(index % 250) + 1}");
     }
 
-    protected HttpClient CreateClientWithAddress(string address)
+    private HttpClient Tracked(HttpClient client, string address)
     {
-        var client = Fixture.Factory.CreateClient();
-
         client.DefaultRequestHeaders.Add(TestClientAddressStartupFilter.HeaderName, address);
 
         _clients.Add(client);

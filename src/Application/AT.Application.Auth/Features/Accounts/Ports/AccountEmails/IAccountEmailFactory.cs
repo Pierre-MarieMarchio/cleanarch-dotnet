@@ -4,20 +4,11 @@ namespace AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 
 public interface IAccountEmailFactory
 {
-    Task<EmailMessage> CreateConfirmationAsync(
-        string email,
-        string token,
-        CancellationToken cancellationToken = default);
+    EmailMessage CreateConfirmation(string email, string token);
 
-    Task<EmailMessage> CreatePasswordResetAsync(
-        string email,
-        string token,
-        CancellationToken cancellationToken = default);
+    EmailMessage CreatePasswordReset(string email, string token);
 
-    Task<EmailMessage> CreateEmailChangeAsync(
-        string newEmail,
-        string token,
-        CancellationToken cancellationToken = default);
+    EmailMessage CreateEmailChange(string newEmail, string token);
 
-    Task<EmailMessage> CreateAlreadyRegisteredAsync(string email, CancellationToken cancellationToken = default);
+    EmailMessage CreateAlreadyRegistered(string email);
 }

@@ -3,9 +3,8 @@
 # a later layer deletes it. Treat this file as a security control, not as a
 # build-speed optimisation.
 #
-# Order matters: a later pattern overrides an earlier one. The negations that the
-# Visual Studio scaffold put at the bottom of this file (re-including .git/config,
-# which routinely holds a remote URL with an embedded PAT) have been removed.
+# Order matters: a later pattern overrides an earlier one. Nothing here re-includes
+# .git/config, which routinely holds a remote URL with credentials in it.
 
 # ---------------------------------------------------------------------------
 # Secrets and local configuration — MUST come first and MUST NOT be re-included.

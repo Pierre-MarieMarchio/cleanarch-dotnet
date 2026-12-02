@@ -119,5 +119,9 @@ public sealed class OrphanSweepCoverageTests
         _checkpoint,
         new StubLeaderLease(),
         NullLogger<ReclaimOrphanedContentCommandHandler>.Instance,
-        new ReclaimOrphanedContentCommandHandler.SweepBudget(_pageSize, _maxPagesPerPass));
+        FilesSettings.With(options =>
+        {
+            options.OrphanSweep.PageSize = _pageSize;
+            options.OrphanSweep.MaxPagesPerPass = _maxPagesPerPass;
+        }).AsOptions());
 }

@@ -370,7 +370,7 @@
         { "choice": "gitlab", "description": "The project was generated with --code-host gitlab." },
         { "choice": "none", "description": "The project was generated with --code-host none." }
       ],
-      "description": "The project's --code-host value: the worker's lines to add name the code host's files only where the project has them."
+      "description": "The project's --code-host value: the lines a starter's README asks to add name the code host's files only where the project has them."
     },
     "githubHost": {
       "type": "computed",

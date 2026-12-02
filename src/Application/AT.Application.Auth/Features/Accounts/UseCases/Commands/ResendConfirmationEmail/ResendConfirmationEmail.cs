@@ -25,24 +25,21 @@ public sealed class ResendConfirmationEmailCommandHandler(
 
         if (token is not null)
         {
-            await TryQueueAsync(request.Email, token, cancellationToken);
+            TryQueue(request.Email, token);
         }
 
         return Result.Success();
     }
 
-    private async Task TryQueueAsync(
-        string email,
-        string token,
-        CancellationToken cancellationToken)
+    private void TryQueue(string email, string token)
     {
         try
         {
-            var message = await emailFactory.CreateConfirmationAsync(email, token, cancellationToken);
+            var message = emailFactory.CreateConfirmation(email, token);
 
             backgroundEmails.Enqueue(email, message);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception)
         {
             logger.LogError(exception, "Failed to compose a confirmation email.");
         }

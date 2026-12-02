@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
+using AppTemplate.Application.Features.Files.Configuration.Options;
 using AppTemplate.Application.Features.Files.Ports.FileContentInventory;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Application.Features.Files.Ports.OrphanSweepCheckpoint;
@@ -7,6 +8,7 @@ using AppTemplate.Application.Features.Files.Ports.StoredFileQueries;
 using AppTemplate.Domain.Features.Files.Model.ValueObjects;
 using Mediator;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Application.Features.Files.UseCases.Commands.ReclaimOrphanedContent;
 
@@ -24,7 +26,7 @@ public sealed class ReclaimOrphanedContentCommandHandler : ICommandHandler<Recla
     private readonly IOrphanSweepCheckpoint _checkpoint;
     private readonly ILeaderLease _lease;
     private readonly ILogger<ReclaimOrphanedContentCommandHandler> _logger;
-    private readonly SweepBudget _budget;
+    private readonly OrphanSweepOptions _budget;
 
     public ReclaimOrphanedContentCommandHandler(
         IFileContentInventory inventory,
@@ -32,19 +34,8 @@ public sealed class ReclaimOrphanedContentCommandHandler : ICommandHandler<Recla
         IStoredFileQueries queries,
         IOrphanSweepCheckpoint checkpoint,
         ILeaderLease lease,
-        ILogger<ReclaimOrphanedContentCommandHandler> logger)
-        : this(inventory, content, queries, checkpoint, lease, logger, SweepBudget.Default)
-    {
-    }
-
-    internal ReclaimOrphanedContentCommandHandler(
-        IFileContentInventory inventory,
-        IFileContentStore content,
-        IStoredFileQueries queries,
-        IOrphanSweepCheckpoint checkpoint,
-        ILeaderLease lease,
         ILogger<ReclaimOrphanedContentCommandHandler> logger,
-        SweepBudget budget)
+        IOptions<FilesOptions> options)
     {
         _inventory = inventory;
         _content = content;
@@ -52,7 +43,7 @@ public sealed class ReclaimOrphanedContentCommandHandler : ICommandHandler<Recla
         _checkpoint = checkpoint;
         _lease = lease;
         _logger = logger;
-        _budget = budget;
+        _budget = options.Value.OrphanSweep;
     }
 
     public async ValueTask<Result<int>> Handle(ReclaimOrphanedContentCommand command, CancellationToken cancellationToken)
@@ -129,23 +120,5 @@ public sealed class ReclaimOrphanedContentCommandHandler : ICommandHandler<Recla
         }
 
         return reclaimed;
-    }
-
-    internal sealed record SweepBudget
-    {
-        internal static readonly SweepBudget Default = new(pageSize: 500, maxPagesPerPass: 500);
-
-        internal SweepBudget(int pageSize, int maxPagesPerPass)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxPagesPerPass);
-
-            PageSize = pageSize;
-            MaxPagesPerPass = maxPagesPerPass;
-        }
-
-        public int PageSize { get; }
-
-        public int MaxPagesPerPass { get; }
     }
 }
