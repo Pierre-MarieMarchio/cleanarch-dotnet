@@ -182,10 +182,10 @@ CR, and `format` removes both.
 |---|---|---|
 | <!--#endif--> |
 | <!--#if (githubCi && api)--> |
-| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the `verify` gates; the vulnerability listing; the API image, unprivileged and exposing 8080 only; the Compose manifest; the end-to-end suite against the stack, then the browser smoke with a web app; the load smoke |
+| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the `verify` gates; the vulnerability listing; the API image, unprivileged and exposing 8080 only; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, the end-to-end suite against it and the browser smoke with a web app; the load smoke |
 | <!--#endif--> |
 | <!--#if (githubCi && !api)--> |
-| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the `verify` gates; the vulnerability listing; the Compose manifest |
+| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the `verify` gates; the vulnerability listing; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, each host that serves HTTP answering `/health` |
 | <!--#endif--> |
 | <!--#if (githubCi && serverDatabase && api)--> |
 | `.github/workflows/release.yml` | a `v*.*.*` tag | the gate again, the migration bundles, and the API's image, with the worker's when the project holds one, pushed to GHCR |
@@ -253,7 +253,12 @@ below.
 | <!--#if (api)--> |
 | `docker` | the API image, built and never pushed, unprivileged and exposing 8080 only |
 | `load` | the load smoke against the stack started from `.env.example`; it never fails the pipeline |
-| `end-to-end` | once `compose` passes, the end-to-end suite against the stack, then the browser smoke with a web app |
+| <!--#endif--> |
+| <!--#if (api)--> |
+| `end-to-end` | once `compose` passes, every image Compose builds, each host's unprivileged and exposing 8080 only, then the end-to-end suite against the stack, then the browser smoke with a web app |
+| <!--#endif--> |
+| <!--#if (!api)--> |
+| `end-to-end` | once `compose` passes, every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, each host that serves HTTP answering `/health` |
 | <!--#endif--> |
 | `compose` | the Compose manifest against `.env.example` |
 | <!--#if (anyWeb)--> |
@@ -274,7 +279,11 @@ host name, `docker`: `build-test` sets `TESTCONTAINERS_HOST_OVERRIDE` for the in
 ports on every address of the service, and `STACK_HOST` to `docker`, the host the end-to-end suite
 and k6 reach them on, and the browser smoke with a web app.
 <!--#endif-->
-<!--#if (api && files)-->
+<!--#if (!api)-->
+`end-to-end` sets `STACK_PUBLISH_ADDRESS` to `0.0.0.0`, so that the stack publishes its ports on
+every address of the service, and `STACK_HOST` to `docker`, the host it probes each `/health` on.
+<!--#endif-->
+<!--#if (files)-->
 `end-to-end` also sets `STORAGE_PUBLIC_ENDPOINT`, since the object store's signed URLs name the host
 they are reached on.
 <!--#endif-->
@@ -296,6 +305,10 @@ Every image is pinned to a digest, and the .NET jobs run the SDK image every Doc
 <!--#if (api)-->
 Docker's command-line client with its Compose and Buildx plugins, and k6, are pinned to a version
 and its checksum.
+<!--#endif-->
+<!--#if (!api)-->
+Docker's command-line client with its Compose and Buildx plugins is pinned to a version and its
+checksum.
 <!--#endif-->
 <!--#if (anyWeb)-->
 Node.js is pinned the same way, and pnpm comes from corepack, at the version and checksum

@@ -352,7 +352,9 @@ load:
       k6 version
     - k6 run -e BASE_URL=http://$STACK_HOST:8080 tests/Load/smoke.js
 
-# Blocking: the stack as shipped, built and started from .env.example; the task prints the stack's logs on a failure, and .gitlab/ci/web.yml adds the browser it drives when the project holds a web app.
+#endif
+
+# Blocking: every image Compose builds, each host's checked, then the stack as shipped, started from .env.example; the task prints the stack's logs on a failure, and .gitlab/ci/web.yml adds the browser it drives when the project holds a web app.
 end-to-end:
   extends:
     - .gate
@@ -370,7 +372,6 @@ end-to-end:
   script:
     - dotnet tool restore
     - dotnet cleanarch end-to-end
-#endif
 
 compose:
   extends: .gate
