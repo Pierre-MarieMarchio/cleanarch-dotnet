@@ -106,11 +106,12 @@ A deposited file becomes readable only after the inspection pass. It refuses, by
 markup in any category, whatever was declared, since nothing here sanitises it; leading bytes that
 disagree with the declared type, or a declared type with no signature to check, when the category
 verifies signatures; and content a `clamd` daemon flags, when the category scans. Scanning is off
-by default (`Files:Scanning:Enabled`), and a category may scan only once it is on. A scanner that
-cannot be reached leaves the file `deposited` and retries later: no verdict is never a pass, and an
-answer the scanner sends that cannot be parsed is no verdict either. The refusal does not say which
-check tripped; the log does. The verdict is taken once, at inspection: a file already available
-stays so when these rules tighten.
+by default (`Files:Scanning:Enabled`), and a category may scan only once it is on. A file whose
+category left the configuration is scanned and verified all the same; with scanning off, nothing
+vouches for it and it is quarantined. A scanner that cannot be reached leaves the file `deposited`
+and retries later: no verdict is never a pass, and an answer the scanner sends that cannot be parsed
+is no verdict either. The refusal does not say which check tripped; the log does. The verdict is
+taken once, at inspection: a file already available stays so when these rules tighten.
 
 The type comes from the file's leading bytes, never from its extension or the declared type, which
 the caller controls. `StoredFileContentPolicy` decides from a table of signatures: a signature is

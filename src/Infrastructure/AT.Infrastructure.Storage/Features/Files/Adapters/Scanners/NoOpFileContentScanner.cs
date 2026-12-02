@@ -14,6 +14,6 @@ internal sealed class NoOpFileContentScanner : IFileContentScanner
         ArgumentNullException.ThrowIfNull(content);
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult(FileScanOutcome.Clean);
+        return Task.FromResult(FileScanOutcome.NotInspectable);
     }
 }
