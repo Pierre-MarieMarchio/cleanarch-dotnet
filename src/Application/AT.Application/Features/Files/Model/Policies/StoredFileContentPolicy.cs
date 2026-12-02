@@ -33,6 +33,14 @@ public static class StoredFileContentPolicy
         return verifySignature ? DecideFromSignature(declared, head) : ContentDecision.Release;
     }
 
+    public static bool CanVerifySignatureOf(DeclaredMediaType mediaType)
+    {
+        ArgumentNullException.ThrowIfNull(mediaType);
+
+        return MediaTypeSignatures.IsRecognisable(mediaType.Value)
+            || MediaTypeSignatures.IsWithoutSignature(mediaType.Value);
+    }
+
     private static ContentDecision DecideFromSignature(DeclaredMediaType declared, ReadOnlySpan<byte> head)
     {
         if (MediaTypeSignatures.DetectedMediaTypeOf(head) is { } detected)
@@ -42,8 +50,8 @@ public static class StoredFileContentPolicy
                 : ContentDecision.Quarantine;
         }
 
-        return MediaTypeSignatures.IsRecognisable(declared.Value)
-            ? ContentDecision.Quarantine
-            : ContentDecision.Release;
+        return MediaTypeSignatures.IsWithoutSignature(declared.Value)
+            ? ContentDecision.Release
+            : ContentDecision.Quarantine;
     }
 }

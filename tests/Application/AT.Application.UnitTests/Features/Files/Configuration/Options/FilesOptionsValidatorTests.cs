@@ -45,6 +45,27 @@ public sealed class FilesOptionsValidatorTests
     public void AWildcardOrMalformedMediaType_IsRefused(string mediaType) =>
         Refused(options => Image(options).AllowedMediaTypes.Add(mediaType), "AllowedMediaTypes");
 
+    [Fact]
+    public void ATypeWithNoSignatureToVerify_IsRefusedWhileTheCategoryVerifiesSignatures() =>
+        Refused(options => Image(options).AllowedMediaTypes.Add("image/heic"), "'image/heic'");
+
+    [Fact]
+    public void ATextType_IsAcceptedWhileTheCategoryVerifiesSignatures() =>
+        _validator.Validate(null, FilesSettings.With(options => Image(options).AllowedMediaTypes.Add("text/markdown")))
+            .Succeeded.ShouldBeTrue();
+
+    [Fact]
+    public void ATypeWithNoSignatureToVerify_IsAcceptedOnceTheCategoryStopsVerifying()
+    {
+        var options = FilesSettings.With(options =>
+        {
+            Image(options).AllowedMediaTypes.Add("image/heic");
+            Image(options).VerifySignature = false;
+        });
+
+        _validator.Validate(null, options).Succeeded.ShouldBeTrue();
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(FileSize.MaxBytes + 1)]

@@ -1,4 +1,5 @@
-﻿using AppTemplate.Domain.Core.Common.Exceptions;
+﻿using AppTemplate.Application.Features.Files.Model.Policies;
+using AppTemplate.Domain.Core.Common.Exceptions;
 using AppTemplate.Domain.Features.Files.Model.ValueObjects;
 using Microsoft.Extensions.Options;
 
@@ -99,14 +100,7 @@ internal sealed class FilesOptionsValidator : IValidateOptions<FilesOptions>
 
         foreach (string mediaType in category.AllowedMediaTypes)
         {
-            try
-            {
-                DeclaredMediaType.Create(mediaType);
-            }
-            catch (DomainException exception)
-            {
-                failures.Add($"'{key}:AllowedMediaTypes' holds '{mediaType}': {exception.Message}");
-            }
+            ValidateMediaType(key, mediaType, category.VerifySignature, failures);
         }
 
         if (category.MaxSizeInBytes is < FileSize.MinBytes or > FileSize.MaxBytes)
@@ -135,6 +129,33 @@ internal sealed class FilesOptionsValidator : IValidateOptions<FilesOptions>
         }
 
         ValidateQuota($"{key}:Quota", category.Quota, failures);
+    }
+
+    private static void ValidateMediaType(
+        string key,
+        string mediaType,
+        bool verifiesSignature,
+        List<string> failures)
+    {
+        DeclaredMediaType declared;
+
+        try
+        {
+            declared = DeclaredMediaType.Create(mediaType);
+        }
+        catch (DomainException exception)
+        {
+            failures.Add($"'{key}:AllowedMediaTypes' holds '{mediaType}': {exception.Message}");
+
+            return;
+        }
+
+        if (verifiesSignature && !StoredFileContentPolicy.CanVerifySignatureOf(declared))
+        {
+            failures.Add(
+                $"'{key}:VerifySignature' is true, but '{declared.Value}' has no signature to verify: add " +
+                "its signature to StoredFileContentPolicy, or set VerifySignature to false for this category.");
+        }
     }
 
     private static void ValidateQuota(string key, FileCategoryQuotaOptions quota, List<string> failures)
