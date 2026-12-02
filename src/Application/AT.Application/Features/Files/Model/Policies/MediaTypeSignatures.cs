@@ -4,17 +4,20 @@ namespace AppTemplate.Application.Features.Files.Model.Policies;
 
 internal static class MediaTypeSignatures
 {
-    private static readonly (byte[] Magic, string MediaType)[] _signatures =
+    private const string _textTypePrefix = "text/";
+
+    private static readonly Signature[] _signatures =
     [
-        ([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A], "image/png"),
-        ([(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7', (byte)'a'], "image/gif"),
-        ([(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'9', (byte)'a'], "image/gif"),
-        ([(byte)'%', (byte)'P', (byte)'D', (byte)'F', (byte)'-'], "application/pdf"),
-        ([(byte)'O', (byte)'g', (byte)'g', (byte)'S'], "audio/ogg"),
-        ([(byte)'f', (byte)'L', (byte)'a', (byte)'C'], "audio/flac"),
-        ([0xFF, 0xD8, 0xFF], "image/jpeg"),
-        ([(byte)'I', (byte)'D', (byte)'3'], "audio/mpeg"),
-        ([(byte)'B', (byte)'M'], "image/bmp"),
+        new("image/png", new Part(0, [0x89, .. "PNG"u8, 0x0D, 0x0A, 0x1A, 0x0A])),
+        new("image/gif", new Part(0, "GIF87a"u8.ToArray())),
+        new("image/gif", new Part(0, "GIF89a"u8.ToArray())),
+        new("image/webp", new Part(0, "RIFF"u8.ToArray()), new Part(8, "WEBP"u8.ToArray())),
+        new("application/pdf", new Part(0, "%PDF-"u8.ToArray())),
+        new("audio/ogg", new Part(0, "OggS"u8.ToArray())),
+        new("audio/flac", new Part(0, "fLaC"u8.ToArray())),
+        new("image/jpeg", new Part(0, [0xFF, 0xD8, 0xFF])),
+        new("audio/mpeg", new Part(0, "ID3"u8.ToArray())),
+        new("image/bmp", new Part(0, "BM"u8.ToArray()), new Part(6, [0x00, 0x00, 0x00, 0x00])),
     ];
 
     private static readonly string[] _scriptContainerMarkup =
@@ -27,11 +30,11 @@ internal static class MediaTypeSignatures
 
     internal static string? DetectedMediaTypeOf(ReadOnlySpan<byte> head)
     {
-        foreach ((byte[] magic, string mediaType) in _signatures)
+        foreach (var signature in _signatures)
         {
-            if (head.StartsWith(magic))
+            if (signature.IsFoundIn(head))
             {
-                return mediaType;
+                return signature.MediaType;
             }
         }
 
@@ -40,6 +43,9 @@ internal static class MediaTypeSignatures
 
     internal static bool IsRecognisable(string mediaType) =>
         Array.Exists(_signatures, signature => string.Equals(signature.MediaType, mediaType, StringComparison.Ordinal));
+
+    internal static bool IsWithoutSignature(string mediaType) =>
+        mediaType.StartsWith(_textTypePrefix, StringComparison.Ordinal);
 
     internal static bool IsScriptContainer(ReadOnlySpan<byte> head)
     {
@@ -94,4 +100,25 @@ internal static class MediaTypeSignatures
         [0xFF, 0xFE],
         [0xFE, 0xFF],
     ];
+
+    private sealed record Signature(string MediaType, params Part[] Parts)
+    {
+        public bool IsFoundIn(ReadOnlySpan<byte> head)
+        {
+            foreach (var part in Parts)
+            {
+                if (!part.IsFoundIn(head))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    private readonly record struct Part(int Offset, byte[] Magic)
+    {
+        public bool IsFoundIn(ReadOnlySpan<byte> head) => head.Length >= Offset && head[Offset..].StartsWith(Magic);
+    }
 }

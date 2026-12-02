@@ -261,7 +261,7 @@ the same places as `Api` (`SignIn__ClientId`, `--SignIn:ClientId=<id>`); the API
 | `Categories:<name>:AllowedMediaTypes` | string[] | — | At least one exact `type/subtype`. At least one category; `<name>` is a lower-case slug of 1–64 characters. |
 | `Categories:<name>:MaxSizeInBytes` | long | — | **Required.** 1 byte–5 GiB. |
 | `Categories:<name>:Scan` | bool | `false` | Refused while `Files:Scanning:Enabled` is false. |
-| `Categories:<name>:VerifySignature` | bool | `true` | Leading bytes must match the declared type. Markup is refused either way. |
+| `Categories:<name>:VerifySignature` | bool | `true` | Leading bytes must match the declared type. While `true`, every allowed type other than `text/*` must have a signature in `StoredFileContentPolicy`, or the app refuses to start. Markup is refused either way. |
 | `Categories:<name>:Visibility` | string | `Private` | `Private` or `Authenticated` (any signed-in caller reads an available file's content). |
 | `Categories:<name>:UploadModes` | string[] | — | At least one of `Direct` and `Api`. `Direct` alone is refused with the `FileSystem` provider. |
 | `Categories:<name>:Quota:Mode` | string | `Strict` | `Strict` (a lock on the owner and category) or `Indicative`. |

@@ -104,19 +104,28 @@ the key from being altered between the row and the aggregate.
 
 A deposited file becomes readable only after the inspection pass. It refuses, by quarantine:
 markup in any category, whatever was declared, since nothing here sanitises it; leading bytes that
-disagree with the declared type, when the category verifies signatures; and content a `clamd`
-daemon flags, when the category scans. Scanning is off by default (`Files:Scanning:Enabled`), and
-a category may scan only once it is on. A scanner that cannot be reached leaves the file
-`deposited` and retries later: no verdict is never a pass, and an answer the scanner sends that
-cannot be parsed is no verdict either. The refusal does not say which check tripped; the log does.
+disagree with the declared type, or a declared type with no signature to check, when the category
+verifies signatures; and content a `clamd` daemon flags, when the category scans. Scanning is off
+by default (`Files:Scanning:Enabled`), and a category may scan only once it is on. A scanner that
+cannot be reached leaves the file `deposited` and retries later: no verdict is never a pass, and an
+answer the scanner sends that cannot be parsed is no verdict either. The refusal does not say which
+check tripped; the log does. The verdict is taken once, at inspection: a file already available
+stays so when these rules tighten.
 
 The type comes from the file's leading bytes, never from its extension or the declared type, which
-the caller controls. A type with no signature, such as CSV or JSON, is released: that is the limit of
-what the leading bytes decide. A project that must accept XML or SVG changes the tests that refuse
-markup, and owes a sanitiser first. A refused file keeps its bytes for an investigation: deleting it
-is the one path that reclaims them, so the orphan sweep can trust that a key no row names is
-garbage. Turning scanning on is a deployment's duty. `StoredFileNameTests`,
-`StoredFileContentPolicyTests` and `ClamAvScannerTests` hold these rules.
+the caller controls. `StoredFileContentPolicy` decides from a table of signatures: a signature is
+one or more runs of bytes, each at its offset, that must all match, and a type may have several.
+WebP is `RIFF` at offset 0 with `WEBP` at offset 8; GIF is `GIF87a` or `GIF89a`; BMP is `BM` with
+four zero bytes at offset 6, so a CSV that starts with `BM` is not taken for a bitmap. A `text/*`
+type has no signature and is exempt, whichever a category lists; markup in it is refused all the
+same. When the category verifies signatures, any other declared type the table does not know is
+quarantined, and the categories' validator refuses it at start, naming it: add its signature to the
+table, or set `VerifySignature` to `false` for that category. A project that must accept XML or SVG
+changes the tests that refuse markup, and owes a sanitiser first. A refused file keeps its bytes for
+an investigation: deleting it is the one path that reclaims them, so the orphan sweep can trust that
+a key no row names is garbage. Turning scanning on is a deployment's duty.
+`StoredFileNameTests`, `StoredFileContentPolicyTests`, `FilesOptionsValidatorTests` and
+`ClamAvScannerTests` hold these rules.
 
 The inspection interval (`Jobs:Files:InspectDepositedFilesInterval`, one minute) is a latency
 users feel: `availableAt` stays `null` until then.

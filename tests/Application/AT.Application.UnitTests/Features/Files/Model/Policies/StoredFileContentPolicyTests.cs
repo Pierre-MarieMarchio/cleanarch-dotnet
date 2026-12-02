@@ -12,6 +12,9 @@ public sealed class StoredFileContentPolicyTests
     private static readonly byte[] _png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00];
     private static readonly byte[] _jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
     private static readonly byte[] _gif = Encoding.ASCII.GetBytes("GIF89a....");
+    private static readonly byte[] _webp = [.. "RIFF"u8, 0x24, 0x00, 0x00, 0x00, .. "WEBPVP8 "u8];
+    private static readonly byte[] _wav = [.. "RIFF"u8, 0x24, 0x00, 0x00, 0x00, .. "WAVEfmt "u8];
+    private static readonly byte[] _bmp = [.. "BM"u8, 0x46, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x36, 0x00];
     private static readonly byte[] _pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n%\xE2\xE3\xCF\xD3");
     private static readonly byte[] _zip = [(byte)'P', (byte)'K', 0x03, 0x04, 0x14, 0x00];
     private static readonly byte[] _csv = Encoding.ASCII.GetBytes("id,name,total\n1,widget,9.99\n");
@@ -24,6 +27,8 @@ public sealed class StoredFileContentPolicyTests
     [InlineData("image/png")]
     [InlineData("image/jpeg")]
     [InlineData("image/gif")]
+    [InlineData("image/webp")]
+    [InlineData("image/bmp")]
     [InlineData("application/pdf")]
     public void ContentThatIsWhatItSaysItIs_IsReleased(string declared) =>
         Decide(declared, HeadFor(declared)).ShouldBe(ContentDecision.Release);
@@ -41,11 +46,28 @@ public sealed class StoredFileContentPolicyTests
         Decide("text/csv", _csv).ShouldBe(ContentDecision.Release);
 
     [Fact]
-    public void AZipBasedDocumentFormat_IsNotRefusedForBeingAZip() =>
+    public void ACsvThatHappensToBeginLikeABitmap_IsReleased() =>
+        Decide("text/csv", Encoding.ASCII.GetBytes("BMW,model,year\nBMW,320i,2026\n"))
+            .ShouldBe(ContentDecision.Release);
+
+    [Fact]
+    public void AnyTextTypeACategoryLists_IsExemptFromSignatures() =>
+        Decide("text/markdown", Encoding.ASCII.GetBytes("# Release notes\n\nNothing to report.\n"))
+            .ShouldBe(ContentDecision.Release);
+
+    [Fact]
+    public void ContentDeclaredAsATypeTheTableDoesNotKnow_IsQuarantined() =>
         Decide(
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 _zip)
-            .ShouldBe(ContentDecision.Release);
+            .ShouldBe(ContentDecision.Quarantine);
+
+    [Theory]
+    [MemberData(nameof(HeadsThatAreNotWebP))]
+    public void ContentDeclaredAsWebPThatIsNotWebP_IsQuarantined(byte[] head) =>
+        Decide("image/webp", head).ShouldBe(ContentDecision.Quarantine);
+
+    public static TheoryData<byte[]> HeadsThatAreNotWebP() => new(_pdf, _wav, "RIFF"u8.ToArray());
 
     [Fact]
     public void AZipDeclaredAsAnImage_IsStillQuarantined() =>
@@ -204,6 +226,8 @@ public sealed class StoredFileContentPolicyTests
         "image/png" => _png,
         "image/jpeg" => _jpeg,
         "image/gif" => _gif,
+        "image/webp" => _webp,
+        "image/bmp" => _bmp,
         "application/pdf" => _pdf,
         _ => throw new ArgumentOutOfRangeException(nameof(mediaType), mediaType, "No sample for that type."),
     };
