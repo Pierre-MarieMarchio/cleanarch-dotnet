@@ -1,10 +1,10 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http';
 import * as oidc from 'openid-client';
 import { answerProblem, answerUncached } from './answers.ts';
 import { clearedCookie, cookie, newId, readCookie } from './cookies.ts';
 import { apiUpstream, type RelayOptions } from './relay.ts';
 import { sessionServer, type ServerSessions } from './router.ts';
-import { evictExpired, sessionCookie, sessionStore, type Grant, type Renewal } from './store.ts';
+import { memorySessionStore, parsed, sessionCookie, sessions, type Grant, type Renewal, type SessionStore } from './store.ts';
 
 export const signInPath = '/session/sign-in';
 export const callbackPath = '/session/callback';
@@ -12,6 +12,7 @@ export const signOutPath = '/session/sign-out';
 export const signInCookie = '__Host-sign-in';
 
 export const providerUnreachableCode = 'session.providerUnreachable';
+export const providerTimeoutCode = 'session.providerTimeout';
 export const signInStateInvalidCode = 'session.signInStateInvalid';
 export const signInFailedCode = 'session.signInFailed';
 
@@ -23,6 +24,7 @@ export interface ProviderSessionsOptions extends RelayOptions {
   readonly refreshAhead?: number;
   readonly now?: () => number;
   readonly fetch?: oidc.CustomFetch;
+  readonly store?: SessionStore;
 }
 
 interface ProviderGrant extends Grant {
@@ -60,9 +62,9 @@ export function providerSessions(upstream: string, settings: ProviderSettings, o
   const onError =
     options.onError ??
     ((error: unknown) => {
-      console.error('Signing in at the provider failed:', error);
+      console.error('Calling the identity provider failed:', error);
     });
-  const pending = new Map<string, PendingSignIn>();
+  const signIns = options.store ?? memorySessionStore(now, pendingSignInLimit);
 
   let configuration: Promise<oidc.Configuration> | undefined;
 
@@ -74,7 +76,10 @@ export function providerSessions(upstream: string, settings: ProviderSettings, o
 
   function discovered(): Promise<oidc.Configuration> {
     const { authority, clientId, clientSecret } = configured();
-    const reaching = options.fetch === undefined ? undefined : { [oidc.customFetch]: options.fetch };
+    const reaching: oidc.DiscoveryRequestOptions = {
+      ...(options.fetch === undefined ? {} : { [oidc.customFetch]: options.fetch }),
+      ...(options.timeout === undefined ? {} : { timeout: options.timeout / 1000 }),
+    };
 
     configuration ??= oidc
       .discovery(authority, clientId, clientSecret, undefined, reaching)
@@ -107,11 +112,16 @@ export function providerSessions(upstream: string, settings: ProviderSettings, o
     try {
       return grantOf(await oidc.refreshTokenGrant(await discovered(), grant.refreshToken), grant);
     } catch (error) {
-      return error instanceof oidc.ResponseBodyError ? 'ended' : 'kept';
+      if (error instanceof oidc.ResponseBodyError) {
+        return 'ended';
+      }
+
+      onError(error);
+      return 'kept';
     }
   }
 
-  const store = sessionStore(refresh, { refreshAhead: options.refreshAhead, now });
+  const store = sessions(refresh, { store: options.store ?? memorySessionStore(now), refreshAhead: options.refreshAhead, now });
 
   async function signIn(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const { origin, scope } = configured();
@@ -121,7 +131,7 @@ export function providerSessions(upstream: string, settings: ProviderSettings, o
       config = await discovered();
     } catch (error) {
       onError(error);
-      answerProblem(response, 502, 'Bad Gateway', 'The identity provider could not be reached.', providerUnreachableCode);
+      answerProviderFailure(response, error);
       return;
     }
 
@@ -135,8 +145,7 @@ export function providerSessions(upstream: string, settings: ProviderSettings, o
     };
     const id = newId();
 
-    evictExpired(pending, now(), (entry) => entry.expiresAt, pendingSignInLimit);
-    pending.set(id, signingIn);
+    await signIns.open(signInKey(id), JSON.stringify(signingIn), signingIn.expiresAt);
 
     const location = oidc.buildAuthorizationUrl(config, {
       ...options.authorizationParameters,
@@ -154,13 +163,9 @@ export function providerSessions(upstream: string, settings: ProviderSettings, o
   async function callback(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const { origin } = configured();
     const id = readCookie(request, signInCookie);
-    const signingIn = id === undefined ? undefined : pending.get(id);
+    const signingIn = id === undefined ? undefined : (parsed(await signIns.end(signInKey(id))) as PendingSignIn | undefined);
     const answered = new URL(request.url ?? '/', origin);
     const forgetSignIn = { 'set-cookie': clearedCookie(signInCookie) };
-
-    if (id !== undefined) {
-      pending.delete(id);
-    }
 
     if (signingIn === undefined || signingIn.expiresAt <= now() || answered.searchParams.get('state') !== signingIn.state) {
       const detail = 'This sign-in was not started by this browser, or has expired: sign in again.';
@@ -181,8 +186,8 @@ export function providerSessions(upstream: string, settings: ProviderSettings, o
     } catch (error) {
       onError(error);
 
-      if (error instanceof TypeError) {
-        answerProblem(response, 502, 'Bad Gateway', 'The identity provider could not be reached.', providerUnreachableCode, forgetSignIn);
+      if (error instanceof TypeError || isTimeout(error)) {
+        answerProviderFailure(response, error, forgetSignIn);
       } else {
         answerProblem(response, 400, 'Bad Request', 'The identity provider did not sign this browser in.', signInFailedCode, forgetSignIn);
       }
@@ -190,13 +195,13 @@ export function providerSessions(upstream: string, settings: ProviderSettings, o
       return;
     }
 
-    answerUncached(response, 302, { location: signingIn.returnTo, 'set-cookie': [store.open(request, grant), clearedCookie(signInCookie)] });
+    answerUncached(response, 302, { location: signingIn.returnTo, 'set-cookie': [await store.open(request, grant), clearedCookie(signInCookie)] });
   }
 
   async function signOut(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const { origin } = configured();
     request.resume();
-    const grant = store.end(request);
+    const grant = await store.end(request);
     let location = '/';
 
     if (grant !== undefined && configuration !== undefined) {
@@ -222,6 +227,22 @@ export function providerSessions(upstream: string, settings: ProviderSettings, o
 
 export function checkProviderSettings(settings: ProviderSettings): void {
   readClient(settings);
+}
+
+function isTimeout(error: unknown): boolean {
+  return error instanceof oidc.ClientError && error.code === 'OAUTH_TIMEOUT';
+}
+
+function answerProviderFailure(response: ServerResponse, error: unknown, headers: OutgoingHttpHeaders = {}): void {
+  if (isTimeout(error)) {
+    answerProblem(response, 504, 'Gateway Timeout', 'The identity provider did not answer in time.', providerTimeoutCode, headers);
+  } else {
+    answerProblem(response, 502, 'Bad Gateway', 'The identity provider could not be reached.', providerUnreachableCode, headers);
+  }
+}
+
+function signInKey(id: string): string {
+  return `sign-in:${id}`;
 }
 
 function readClient(settings: ProviderSettings): Client {

@@ -2,7 +2,7 @@ import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:
 import { bearer, csrfHeader, csrfHeaderKey, csrfHeaderName, refreshTokenModeHeaderKey } from '../protocol.ts';
 import { answerProblem, answerUncached } from './answers.ts';
 import { forward, isRelayedToApi, pathOf, type ApiRelay, type Upstream } from './relay.ts';
-import type { Grant, SessionStore } from './store.ts';
+import type { Grant, Sessions } from './store.ts';
 
 export const csrfRefusalCode = 'session.csrfHeaderRequired';
 
@@ -22,7 +22,7 @@ const safeMethods = new Set(['GET', 'HEAD']);
 
 export function sessionServer<G extends Grant>(
   api: Upstream,
-  store: SessionStore<G>,
+  store: Sessions<G>,
   routes: Readonly<Record<string, SessionRoute>>,
 ): ServerSessions {
   const routed = new Map(Object.entries(routes).map(([path, route]) => [routeKey(path), route]));
@@ -94,7 +94,7 @@ function refusedWithoutCsrfHeader(request: IncomingMessage, response: ServerResp
   return true;
 }
 
-async function relayWithSession<G extends Grant>(api: Upstream, store: SessionStore<G>, request: IncomingMessage, response: ServerResponse): Promise<void> {
+async function relayWithSession<G extends Grant>(api: Upstream, store: Sessions<G>, request: IncomingMessage, response: ServerResponse): Promise<void> {
   const found = await store.find(request);
   const answered: OutgoingHttpHeaders = found.cookie === undefined ? {} : { 'set-cookie': found.cookie };
   const add: Record<string, string> = found.grant === undefined ? {} : { authorization: bearer(found.grant.accessToken) };
@@ -102,7 +102,7 @@ async function relayWithSession<G extends Grant>(api: Upstream, store: SessionSt
   forward(api, request, response, { drop: browserCredentials, add, answer: answered });
 }
 
-async function accessTokenOf<G extends Grant>(store: SessionStore<G>, request: IncomingMessage, response?: ServerResponse): Promise<string | undefined> {
+async function accessTokenOf<G extends Grant>(store: Sessions<G>, request: IncomingMessage, response?: ServerResponse): Promise<string | undefined> {
   const found = await store.find(request);
 
   if (found.cookie !== undefined && response !== undefined && !response.headersSent) {

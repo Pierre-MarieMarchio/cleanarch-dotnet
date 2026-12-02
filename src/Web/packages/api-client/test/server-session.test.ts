@@ -1,7 +1,8 @@
 ﻿import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { apiTimeoutCode, apiUnreachableCode, csrfRefusalCode, serverSessions, type ServerSessions } from '../src/server.ts';
+import { sentLine } from './raw-http.ts';
+import { apiTimeoutCode, apiUnreachableCode, csrfRefusalCode, serverSessions, type ServerSessions, type SessionStore } from '../src/server.ts';
 
 interface Received {
   readonly method: string;
@@ -19,12 +20,14 @@ let clock: number;
 let received: Received[];
 let issued: number;
 let refusingRefresh: boolean;
+let failingRefresh: boolean;
 
 beforeEach(() => {
   clock = Date.parse('2026-10-29T12:00:00Z');
   received = [];
   issued = 0;
   refusingRefresh = false;
+  failingRefresh = false;
 });
 
 afterEach(async () => {
@@ -68,6 +71,8 @@ function api(): Promise<string> {
         if (path === '/api/v1/auth/login' && request.method === 'POST') {
           const { password } = JSON.parse(body) as { password: string };
           answer(200, password === 'second-factor' ? { status: 'twoFactorRequired', challengeToken: 'challenge' } : { status: 'authenticated', tokens: tokens() });
+        } else if (path === '/api/v1/auth/refresh' && failingRefresh) {
+          answer(503, { status: 503, code: 'unavailable' });
         } else if (path === '/api/v1/auth/refresh') {
           setTimeout(() => {
             answer(refusingRefresh ? 401 : 200, refusingRefresh ? { status: 401, code: 'auth.required' } : tokens());
@@ -140,6 +145,71 @@ async function closedOrigin(): Promise<string> {
   return origin;
 }
 
+function sharedStore(): { readonly store: SessionStore; readonly keys: () => string[] } {
+  const entries = new Map<string, string>();
+  const store: SessionStore = {
+    open: (id, value) => {
+      entries.set(id, value);
+      return Promise.resolve();
+    },
+    find: (id) => Promise.resolve(entries.get(id)),
+    end: (id) => {
+      const value = entries.get(id);
+      entries.delete(id);
+      return Promise.resolve(value);
+    },
+  };
+
+  return { store, keys: () => [...entries.keys()] };
+}
+
+interface Hold {
+  readonly held: Promise<undefined>;
+  readonly release: () => void;
+}
+
+function gate(): { readonly opened: Promise<undefined>; readonly open: () => void } {
+  let open: () => void = () => undefined;
+  const opened = new Promise<undefined>((resolve) => {
+    open = () => {
+      resolve(undefined);
+    };
+  });
+
+  return { opened, open };
+}
+
+function laggingStore(): { readonly store: SessionStore; readonly hold: () => Hold } {
+  const { store: shared } = sharedStore();
+  let holding: { readonly reached: () => void; readonly released: Promise<undefined> } | undefined;
+
+  const store: SessionStore = {
+    ...shared,
+    find: async (id) => {
+      const value = await shared.find(id);
+      const lag = holding;
+      holding = undefined;
+
+      if (lag !== undefined) {
+        lag.reached();
+        await lag.released;
+      }
+
+      return value;
+    },
+  };
+
+  const hold = (): Hold => {
+    const reached = gate();
+    const released = gate();
+    holding = { reached: reached.open, released: released.opened };
+
+    return { held: reached.opened, release: released.open };
+  };
+
+  return { store, hold };
+}
+
 async function stack(): Promise<string> {
   return site(serverSessions(await api(), { now: () => clock }));
 }
@@ -193,6 +263,13 @@ describe('serverSessions', () => {
       expect(answer.cookies, path).toEqual([expect.stringMatching(cookiePattern)]);
     }
     expect(received.map((request) => request.path)).toEqual(Array.from({ length: 4 }, () => '/api/v1/auth/login'));
+  });
+
+  it('leaves a request whose target is no URL to the next handler', async () => {
+    const base = await stack();
+
+    expect(await sentLine(base, 'GET //[ HTTP/1.1')).toContain('signed out');
+    expect(received).toHaveLength(0);
   });
 
   it('relays a sign-in route called with another method than POST to the API, opening no session', async () => {
@@ -317,6 +394,39 @@ describe('serverSessions', () => {
     ]);
   });
 
+  it('refreshes no session another request renewed after this one read it, and sends the renewed token', async () => {
+    const { store, hold } = laggingStore();
+    const base = await site(serverSessions(await api(), { now: () => clock, store }));
+    const cookie = await signedIn(base);
+    clock += minute - 10_000;
+
+    const { held, release } = hold();
+    const late = fetch(`${base}/api/v1/notes`, { headers: { Cookie: cookie } });
+    await held;
+    const first = await fetch(`${base}/api/v1/notes`, { headers: { Cookie: cookie } });
+    release();
+    const second = await late;
+
+    const refreshes = received.filter((call) => call.path === '/api/v1/auth/refresh').map((call) => call.body);
+    expect(refreshes).toEqual(['{"refreshToken":"refresh-1"}']);
+    expect(await first.json()).toEqual({ authorization: 'Bearer access-2' });
+    expect(await second.json()).toEqual({ authorization: 'Bearer access-2' });
+  });
+
+  it('keeps the session, and logs once, when the API fails its refresh', async () => {
+    const logged: unknown[] = [];
+    const base = await site(serverSessions(await api(), { now: () => clock, onError: (error: unknown) => logged.push(error) }));
+    const cookie = await signedIn(base);
+    clock += minute - 10_000;
+    failingRefresh = true;
+
+    const answer = await fetch(`${base}/api/v1/notes`, { headers: { Cookie: cookie } });
+
+    expect(await answer.json()).toEqual({ authorization: 'Bearer access-1' });
+    expect(answer.headers.getSetCookie()).toEqual([]);
+    expect(logged.map(String)).toEqual([expect.stringContaining('503')]);
+  });
+
   it('ends the session when the API refuses its refresh, and clears the cookie', async () => {
     const base = await stack();
     const cookie = await signedIn(base);
@@ -361,6 +471,22 @@ describe('serverSessions', () => {
 
     expect(second.headers.getSetCookie()[0]?.split(';', 1)[0]).not.toBe(first);
     expect(await after.json()).toEqual({ authorization: null });
+  });
+
+  it('opens and ends sessions in the store it is given, which another server reads', async () => {
+    const { store, keys } = sharedStore();
+    const upstream = await api();
+    const first = await site(serverSessions(upstream, { now: () => clock, store }));
+    const second = await site(serverSessions(upstream, { now: () => clock, store }));
+    const cookie = await signedIn(first);
+
+    expect(keys()).toEqual([`session:${cookie.split('=', 2)[1] ?? ''}`]);
+    expect(await (await fetch(`${second}/api/v1/notes`, { headers: { Cookie: cookie } })).json()).toEqual({ authorization: 'Bearer access-1' });
+
+    await fetch(`${second}/api/v1/auth/logout`, { method: 'POST', headers: { Cookie: cookie, 'X-CSRF': '1' } });
+
+    expect(keys()).toEqual([]);
+    expect(received.find((call) => call.path === '/api/v1/auth/logout')?.body).toBe('{"refreshToken":"refresh-1"}');
   });
 
   it("gives a page rendered for a signed-in browser the session's token, and none otherwise", async () => {

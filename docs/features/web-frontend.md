@@ -257,11 +257,19 @@ variable nor the refresh-token cookie scoped to `/api/v1/auth`, and the server n
 before any script runs; rendering for an anonymous caller instead would render every signed-in page
 signed out. The tokens live in the server's memory rather than in an encrypted cookie, since two
 requests of one page would each rotate the refresh token and the API would read the second as a
-replay that ends every session of the account. A shared session store would survive a restart and
-serve several instances, at the cost of one more service every project runs before one needs it;
-the server therefore runs as one instance, and a restart signs everyone out. The cookie is
-`SameSite=Lax`, not `Strict`, so a person following a link from another site sees the first page
-signed in; the `X-CSRF` header guards every request that changes state.
+replay that ends every session of the account. The cookie is `SameSite=Lax`, not `Strict`, so a
+person following a link from another site sees the first page signed in; the `X-CSRF` header guards
+every request that changes state.
+
+The server runs as one instance and keeps its sessions in its memory, so a restart signs everyone
+out. `serverSessions(apiUpstream, { store })` keeps them in another store instead, which outlives a
+restart; this project ships none, since a shared store is one more service every project would run
+before one needs it. A `SessionStore` keeps strings under keys: `open(id, value, expiresAt)` writes
+one, replacing it, `find(id)` reads it and `end(id)` removes it and returns it. The store forgets
+each key at its `expiresAt`, in milliseconds since the epoch, since the server ends no session a
+browser abandons. Several instances would need such a store and each browser kept on one
+instance: the server refreshes a session once per instance, and two instances refreshing it at once
+would rotate its refresh token twice, which the API reads as a replay.
 <!--#endif-->
 <!--#if (externalAuth)-->
 ### External provider
@@ -314,10 +322,14 @@ policy's `form-action 'self'` refuses a form whose answer redirects to the provi
 `/session/sign-out` forgets the tokens and answers where to send the browser: the provider's
 sign-out when its discovery document names one, which ends the provider's session too, or `/`.
 The server refreshes the access token before it expires when the provider issued a refresh token,
-once for all the requests of a session; without one, the session ends with the access token. A
-page rendered on the server reads the session's token from the context its server hands the
-framework with each request, Angular's request context or React Router's load context:
-`accessToken()`, beside `apiUpstream`.
+once for all the requests of a session; without one, the session ends with the access token. Each
+call to the provider, its discovery, the code grant and the refresh, gives up after 30 seconds,
+`openid-client`'s default, or after the `timeout` given to `providerSessions`. A sign-in the
+provider leaves that long unanswered gets `504` `session.providerTimeout`, one it cannot reach
+`502` `session.providerUnreachable`, and a refresh that fails keeps the session as it was; each
+such failure is logged once, through `onError`. A page rendered on the server reads the session's
+token from the context its server hands the framework with each request, Angular's request context
+or React Router's load context: `accessToken()`, beside `apiUpstream`.
 
 The app's `README.md` gives the client to register at the provider; its settings are in
 [the configuration reference](../reference/configuration.md#a-server-rendered-web-app).
@@ -330,9 +342,21 @@ requests of one page would each refresh, which a provider rotating its refresh t
 replay. The flow runs on `openid-client`, a certified relying-party library loaded only by the
 server, since the state, the nonce, PKCE and the identity token's checks are where code written by
 hand goes wrong. The callback is a redirect, not `response_mode=form_post`, whose cross-site post
-`SameSite=Lax` would withhold the sign-in cookie from. A shared session store would survive a restart
-and serve several instances, at the cost of one more service every project runs before one needs
-it; the server therefore runs as one instance, and a restart signs everyone out.
+`SameSite=Lax` would withhold the sign-in cookie from.
+
+The server runs as one instance and keeps its sessions and the sign-ins in progress in its memory,
+so a restart signs everyone out. `providerSessions(apiUpstream, process.env, { store })` keeps both
+in another store instead, which outlives a restart; this project ships none, since a shared store is
+one more service every project would run before one needs it. A `SessionStore` keeps strings under
+keys: `open(id, value, expiresAt)` writes one, replacing it, `find(id)` reads it and `end(id)`
+removes it and returns it. The store forgets each key at its `expiresAt`, in milliseconds since the
+epoch, since the server ends no session a browser abandons and no sign-in it never finishes. A
+given store bounds the sign-ins in progress only by their ten minutes and the rate they start at,
+which a rate limit where the server is hosted keeps in check; the default keeps 10,000 at most, in
+a store of their own, so that they never push a session out. Several instances would need such a
+store and each browser kept on one instance: the server refreshes a session once per instance, and
+two instances refreshing it at once would each spend the refresh token, which a provider rotating
+its refresh tokens reads as a replay.
 <!--#endif-->
 <!--#if (publicApi)-->
 ### No accounts
@@ -521,22 +545,23 @@ no hash computed when the image is built can know; nginx in front of it would ma
 services for a nonce the Node server writes anyway, and prerendering for nginx renders no request's
 data. The server calls the API at `API_UPSTREAM` directly, never through its own relay, a hop that
 call never needs. The relay decides on the path with its dot segments resolved and forwards that
-path, so `/api/../openapi/v1.json` reaches the app, never the API with the session's token. It
-gives up on an API silent for five minutes, the API's own
-`RequestTimeouts:Default`, so that it never cuts a request the API may still finish, and answers
-`504` `relay.apiTimeout`; an API it cannot reach is `502` `relay.apiUnreachable`. It logs each such
-failure once, on standard error; the `timeout`, in milliseconds, and `onError` options of
-`relayToApi`, `serverSessions` and `providerSessions` change either. The server's build bundles its
-dependencies, so the image holds the build output alone. Angular's server answers `400` to a host
-`NG_ALLOWED_HOSTS` does not list: the image allows `localhost` and `127.0.0.1`, and a deployment
-adds the host its users reach, since that list is Angular's defence against server-side request
-forgery. The API's rate limits see the browser's address once `ReverseProxy` names the web server,
-as for nginx. The server tests of the `api-client` package hold the relay and the session, and
-`WebAppTests` holds, for every web app in the stack, that an inline script runs only by its hash or
-by its response's nonce, and that no two responses share a nonce.
+path, so `/api/../openapi/v1.json` reaches the app, never an API endpoint outside `/api`. It
+gives up on an API silent for five minutes and ten seconds, the API's own `RequestTimeouts:Default`
+and a margin, so that the API answers its own timeout first and the relay never cuts a request the
+API may still finish, and answers `504` `relay.apiTimeout`; an API it cannot reach is `502`
+`relay.apiUnreachable`. It logs each such failure once, on standard error; the `timeout`, in
+milliseconds, and `onError` options of `relayToApi`, `serverSessions` and `providerSessions` change
+either. The server's build bundles its dependencies, so the image holds the build output alone.
+Angular's server answers `400` to a host `NG_ALLOWED_HOSTS` does not list: the image allows
+`localhost` and `127.0.0.1`, and a deployment adds the host its users reach, since that list is
+Angular's defence against server-side request forgery. The API's rate limits see the browser's
+address once `ReverseProxy` names the web server, as for nginx. The server tests of the
+`api-client` package hold the relay and the session, and `WebAppTests` holds, for every web app in
+the stack, that an inline script runs only by its hash or by its response's nonce, and that no two
+responses share a nonce.
 <!--#if (accounts)-->
-It keeps its sessions in its own memory, so it runs as one instance, and a restart signs everyone
-out.
+It runs as one instance; its sessions live in its own memory, so a restart signs everyone out,
+unless it is given a `store` ([signing in](#signing-in)).
 <!--#endif-->
 <!--#if (publicApi)-->
 It keeps no session, and runs as one instance.
