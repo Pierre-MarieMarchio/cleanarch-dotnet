@@ -2,6 +2,7 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Architecture.Tests.Fixtures;
 using Shouldly;
@@ -24,6 +25,10 @@ public sealed class SecretPrintingTests
 
     private const string _secondFactor = "TwoFactor";
 
+    private const string _bareValue = "Value";
+
+    private const string _sentinel = "sentinel-secret-value";
+
     [Fact]
     public void ARecordThatCarriesASecret_PrintsItsMembersItself()
     {
@@ -43,15 +48,38 @@ public sealed class SecretPrintingTests
     }
 
     [Fact]
+    public void ARecordThatCarriesASecret_PrintsTheRedactionMarkInsteadOfIt()
+    {
+        var records = RecordsOfTheApplicationAndPresentationLayers()
+            .Where(record => SecretMembersOf(record).Any())
+            .ToList();
+
+        records.ShouldNotBeEmpty("No record carries a secret, so this rule prints nothing.");
+
+        records
+            .Select(record => (record.FullName, Printed: PrintedWithSentinels(record)))
+            .Where(record => record.Printed.Contains(_sentinel, StringComparison.Ordinal)
+                || !record.Printed.Contains(RedactedMembers.Mark, StringComparison.Ordinal))
+            .Select(record => $"{record.FullName}: {record.Printed}")
+            .Order(StringComparer.Ordinal)
+            .ShouldBeEmpty(
+                "Each secret member of these records held a sentinel, and ToString printed it or printed " +
+                "no redaction mark. Print each secret member as RedactedMembers.Mark in PrintMembers.");
+    }
+
+    [Fact]
     public void TheSecretRule_IsSensitive_AndTellsAGeneratedPrintMembersFromAWrittenOne()
     {
         SecretMembersOf(typeof(GeneratedPrinting)).ShouldBe(["Password", "RefreshToken", "TwoFactorCode", "RecoveryCodes", "Key"]);
         SecretMembersOf(typeof(Error)).ShouldBeEmpty();
         SecretMembersOf(typeof(VerifyTwoFactorProbe)).ShouldBe(["ChallengeToken", "Code"]);
         SecretMembersOf(typeof(InvoiceProbe)).ShouldBeEmpty();
+        SecretMembersOf(typeof(IssuedProbeToken)).ShouldBe(["Value"]);
         DeclaresItsOwnPrintMembers(typeof(GeneratedPrinting)).ShouldBeFalse();
         DeclaresItsOwnPrintMembers(typeof(WrittenPrinting)).ShouldBeTrue();
         DeclaresItsOwnPrintMembers(typeof(WrittenOverride)).ShouldBeTrue();
+        PrintedWithSentinels(typeof(GeneratedPrinting)).ShouldContain(_sentinel);
+        PrintedWithSentinels(typeof(WrittenPrinting)).ShouldNotContain(_sentinel);
     }
 
     private static List<Type> RecordsOfTheApplicationAndPresentationLayers() =>
@@ -72,7 +100,51 @@ public sealed class SecretPrintingTests
 
     private static bool IsSecret(Type record, string member) =>
         _secretName.IsMatch(member)
-        || (member == _bareCode && record.Name.Contains(_secondFactor, StringComparison.Ordinal));
+        || (member == _bareCode && record.Name.Contains(_secondFactor, StringComparison.Ordinal))
+        || (member == _bareValue && _secretName.IsMatch(record.Name));
+
+    private static string PrintedWithSentinels(Type record)
+    {
+        object instance = RuntimeHelpers.GetUninitializedObject(record);
+
+        foreach (string member in SecretMembersOf(record))
+        {
+            FieldInfo storage = StorageOf(record, member);
+            storage.SetValue(instance, SentinelOf(storage.FieldType));
+        }
+
+        return instance.ToString() ?? "";
+    }
+
+    private static FieldInfo StorageOf(Type record, string member) =>
+        record.GetField(member, _printed)
+        ?? record.GetField($"<{member}>k__BackingField", _declared)
+        ?? throw new InvalidOperationException(
+            $"{record.FullName}.{member} computes its value, so no field can hold a sentinel for it.");
+
+    private static object SentinelOf(Type type) =>
+        TextSentinelOf(type)
+        ?? (type.IsClass && !type.IsAbstract
+            ? WithEveryTextAsSentinel(RuntimeHelpers.GetUninitializedObject(type))
+            : throw new InvalidOperationException($"A {type} can hold no sentinel."));
+
+    private static object WithEveryTextAsSentinel(object holder)
+    {
+        foreach (FieldInfo field in holder.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+        {
+            if (TextSentinelOf(field.FieldType) is { } sentinel)
+            {
+                field.SetValue(holder, sentinel);
+            }
+        }
+
+        return holder;
+    }
+
+    private static object? TextSentinelOf(Type type) =>
+        type.IsAssignableFrom(typeof(string)) ? _sentinel
+        : type.IsAssignableFrom(typeof(string[])) ? new[] { _sentinel }
+        : null;
 
     private static bool DeclaresItsOwnPrintMembers(Type record) =>
         PrintMembersOf(record)?.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false) == false;
@@ -92,7 +164,9 @@ public sealed class SecretPrintingTests
 
     private sealed record VerifyTwoFactorProbe(string ChallengeToken, string Code);
 
-    private sealed record InvoiceProbe(string Code);
+    private sealed record InvoiceProbe(string Code, string Value);
+
+    private sealed record IssuedProbeToken(string Value, string Label);
 
     private sealed record WrittenPrinting(string Password)
     {
