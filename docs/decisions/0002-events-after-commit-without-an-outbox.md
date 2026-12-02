@@ -31,7 +31,14 @@ and one raised in a job runs with no caller, as the job does. A host whose calle
 the call carries it over to the consumer's scope.
 
 Under an explicit transaction, the commit that counts is that transaction's: the events of a save
-inside it are held until it commits, and dropped if it rolls back or fails. Publishing awaits every
+inside it are held until it commits. A rollback drops them, even one that fails, since it abandons
+the work and the scope goes on without it, and a failed savepoint leaves them held. A failed commit
+hands them to the aggregate tracker, for the next save of the scope: that save writes nothing, the
+save inside the transaction having accepted its changes, and publishes them, which is right when
+only the commit's acknowledgement was lost and wrong when the commit truly failed, a known limit. A
+retry of the whole transaction therefore starts over from a fresh scope and replays all the work,
+which raises its own events while those handed back go with the old scope; emptying the change
+tracker alone leaves the aggregate trackers serving the aggregates they hold. Publishing awaits every
 consumer, so the business context refuses the synchronous `SaveChanges`, and a transaction holding
 events refuses the synchronous `Commit`, rather than block a thread on them.
 

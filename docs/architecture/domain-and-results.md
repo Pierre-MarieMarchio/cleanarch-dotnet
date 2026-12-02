@@ -44,11 +44,30 @@ every tagged aggregate shares, held once, sit in `TagSet` xs `Common/Tagging/`.
 
 A root raises an event with `RaiseDomainEvent`, and the event waits on the aggregate. The dispatch
 interceptor collects the events of the aggregates staged on the context being saved as the save
-begins, and publishes them once that save has committed. Inside an explicit transaction, it holds
-them until that transaction commits and drops them if it rolls back. An event is therefore never
-observed for a transaction that rolled back; a failed save hands its events back, so the retry
-publishes them. Publishing is awaited, so the business context refuses the synchronous
-`SaveChanges()`, and a transaction holding events refuses the synchronous `Commit()`.
+begins, publishes them once that save has committed, and hands them back if the save fails. Inside
+an explicit transaction, it holds them until that transaction commits, drops them if it rolls back,
+even when the rollback itself fails, and hands them back if its commit fails; a savepoint that fails
+leaves them held for the commit or the rollback that follows. An event is therefore never observed
+for a transaction that rolled back: a rollback abandons the work, and what comes next in the scope
+does not carry its events. A transaction that is only disposed, as `await using` does when a
+statement after a save throws, rolls back without an event an interceptor sees, and the events that
+save held are never published either.
+
+What is handed back goes to the aggregate tracker, which gives it to the next save of the scope.
+After a failed save, the changes are still staged: that next save writes them and publishes the
+events once, and a save that replays the operation on the aggregate still tracked raises the event a
+second time beside the one handed back, so both are published. After a failed commit, the save
+inside the transaction has already accepted its changes: the next save of the scope writes nothing
+and still publishes the events handed back. That is right when the commit happened and only its
+acknowledgement was lost, and wrong when it truly failed; the interceptor cannot tell the two apart,
+a known limit. A retry of a failed commit therefore never saves again in the same scope: a retry
+starts over from a fresh scope and replays all the work, so the events handed back go with the old
+scope and the replay raises its own. Emptying the change tracker is not enough: the aggregate
+trackers keep serving the aggregates they hold, whose rows the context no longer tracks, and the
+replay writes nothing.
+
+Publishing is awaited, so the business context refuses the synchronous `SaveChanges()`, and a
+transaction holding events refuses the synchronous `Commit()`.
 
 A fact no aggregate carries, such as an operation's own outcome, is published through
 `IDomainEventPublisher` by the use case that made it true, after its own commit.

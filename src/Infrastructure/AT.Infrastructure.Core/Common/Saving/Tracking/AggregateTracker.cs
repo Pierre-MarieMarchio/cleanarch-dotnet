@@ -49,8 +49,8 @@ public abstract class AggregateTracker<TAggregate, TRecord>(Func<TRecord, uint> 
         ArgumentNullException.ThrowIfNull(context);
 
         return context.Model.FindEntityType(typeof(TRecord)) is not null
-            && _tracked.Values.Any(
-                tracked => context.Entry(tracked.Record).State != EntityState.Detached);
+            && (_restored.Count > 0
+                || _tracked.Values.Any(tracked => context.Entry(tracked.Record).State != EntityState.Detached));
     }
 
     public abstract void FlushTo(DbContext context);

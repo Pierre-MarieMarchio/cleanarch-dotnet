@@ -11,6 +11,9 @@ public sealed class DomainEventDispatchSaveChangesInterceptor(
     IEnumerable<IDomainEventSource> sources,
     ILogger<DomainEventDispatchSaveChangesInterceptor> logger) : SaveChangesInterceptor, IDbTransactionInterceptor
 {
+    private const string _commit = "Commit";
+    private const string _rollback = "Rollback";
+
     private readonly IDomainEventSource[] _sources = [.. sources];
     private readonly List<PendingEvent> _pendingEvents = [];
     private readonly List<HeldEvent> _heldEvents = [];
@@ -41,11 +44,11 @@ public sealed class DomainEventDispatchSaveChangesInterceptor(
     {
         ArgumentNullException.ThrowIfNull(eventData);
 
-        var saved = TakePending(eventData.Context);
+        var saved = RemovePending(eventData.Context);
 
         if (eventData.Context?.Database.CurrentTransaction is { } transaction)
         {
-            Hold(eventData.Context, transaction.TransactionId, saved);
+            Hold(transaction.TransactionId, saved);
         }
         else
         {
@@ -61,7 +64,7 @@ public sealed class DomainEventDispatchSaveChangesInterceptor(
     {
         ArgumentNullException.ThrowIfNull(eventData);
 
-        RestorePending(eventData.Context);
+        Restore(RemovePending(eventData.Context));
 
         return base.SaveChangesFailedAsync(eventData, cancellationToken);
     }
@@ -92,7 +95,7 @@ public sealed class DomainEventDispatchSaveChangesInterceptor(
 
         var committed = Release(eventData.Context, eventData.TransactionId);
 
-        if (committed.Length == 0)
+        if (committed.Count == 0)
         {
             return;
         }
@@ -122,7 +125,15 @@ public sealed class DomainEventDispatchSaveChangesInterceptor(
     {
         ArgumentNullException.ThrowIfNull(eventData);
 
-        Release(eventData.Context, eventData.TransactionId);
+        switch (eventData.Action)
+        {
+            case _commit:
+                Restore(Release(eventData.Context, eventData.TransactionId));
+                break;
+            case _rollback:
+                Release(eventData.Context, eventData.TransactionId);
+                break;
+        }
     }
 
     public Task TransactionFailedAsync(
@@ -146,9 +157,9 @@ public sealed class DomainEventDispatchSaveChangesInterceptor(
         }
     }
 
-    private async Task PublishAsync(IDomainEvent[] domainEvents)
+    private async Task PublishAsync(List<PendingEvent> pendingEvents)
     {
-        foreach (var domainEvent in domainEvents)
+        foreach (var domainEvent in pendingEvents.Select(pending => pending.Event))
         {
             try
             {
@@ -177,12 +188,9 @@ public sealed class DomainEventDispatchSaveChangesInterceptor(
         }
     }
 
-    private IDomainEvent[] TakePending(DbContext? context) =>
-        [.. RemovePending(context).Select(pending => pending.Event)];
-
-    private void RestorePending(DbContext? context)
+    private static void Restore(List<PendingEvent> pendingEvents)
     {
-        foreach (var bySource in RemovePending(context).GroupBy(pending => pending.Source))
+        foreach (var bySource in pendingEvents.GroupBy(pending => pending.Source))
         {
             bySource.Key.Restore([.. bySource.Select(pending => pending.Event)]);
         }
@@ -196,20 +204,18 @@ public sealed class DomainEventDispatchSaveChangesInterceptor(
         return taken;
     }
 
-    private void Hold(DbContext context, Guid transactionId, IDomainEvent[] domainEvents) =>
-        _heldEvents.AddRange(domainEvents.Select(domainEvent => new HeldEvent(context, transactionId, domainEvent)));
+    private void Hold(Guid transactionId, List<PendingEvent> pendingEvents) =>
+        _heldEvents.AddRange(pendingEvents.Select(pending => new HeldEvent(transactionId, pending)));
 
     private bool IsHolding(DbContext? context, Guid transactionId) =>
         _heldEvents.Exists(held => held.IsFor(context, transactionId));
 
-    private IDomainEvent[] Release(DbContext? context, Guid transactionId)
+    private List<PendingEvent> Release(DbContext? context, Guid transactionId)
     {
-        IDomainEvent[] released = [.. _heldEvents
-            .Where(held => held.IsFor(context, transactionId))
-            .Select(held => held.Event)];
+        var released = _heldEvents.FindAll(held => held.IsFor(context, transactionId));
         _heldEvents.RemoveAll(held => held.IsFor(context, transactionId));
 
-        return released;
+        return [.. released.Select(held => held.Pending)];
     }
 
     private void LogDispatchFailure(IDomainEvent domainEvent, Exception exception) =>
@@ -222,9 +228,9 @@ public sealed class DomainEventDispatchSaveChangesInterceptor(
 
     private sealed record PendingEvent(DbContext Context, IDomainEventSource Source, IDomainEvent Event);
 
-    private sealed record HeldEvent(DbContext Context, Guid TransactionId, IDomainEvent Event)
+    private sealed record HeldEvent(Guid TransactionId, PendingEvent Pending)
     {
         public bool IsFor(DbContext? context, Guid transactionId) =>
-            ReferenceEquals(Context, context) && TransactionId == transactionId;
+            ReferenceEquals(Pending.Context, context) && TransactionId == transactionId;
     }
 }
