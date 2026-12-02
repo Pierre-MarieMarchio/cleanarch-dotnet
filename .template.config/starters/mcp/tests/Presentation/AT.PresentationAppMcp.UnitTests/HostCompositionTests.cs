@@ -8,6 +8,9 @@ using AppTemplate.Infrastructure.Auth;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 //#endif
 using AppTemplate.PresentationAppMcp.UnitTests.TestSupport;
+//#if (localAuth)
+using Microsoft.Extensions.Configuration;
+//#endif
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 //#if (localAuth)
@@ -33,19 +36,16 @@ public sealed class HostCompositionTests
 
     //#if (localAuth)
     [Fact]
-    public async Task TheHost_StartsWithoutASigningKey_AndRefusesToIssueASession()
+    public async Task TheHost_StartsFromSettingsWithoutASigningKey_AndRefusesToIssueASession()
     {
-        await using var host = new McpHost(overrides: new Dictionary<string, string?>(StringComparer.Ordinal)
-        {
-            ["Jwt:Key"] = string.Empty,
-            ["Jwt:Issuer"] = string.Empty,
-            ["Jwt:Audience"] = string.Empty,
-        });
+        await using var host = new McpHost();
         await using var request = host.Services.CreateAsyncScope();
 
+        ShippedSettings(host.Services.GetRequiredService<IHostEnvironment>()).GetSection(JwtOptions.SectionName).Exists().ShouldBeFalse(
+            "The server checks access keys and issues no session: a key that signs one, in its settings, would let " +
+            "whoever compromises it forge tokens for the API.");
         host.Services.GetServices<IValidateOptions<JwtOptions>>().ShouldBeEmpty(
-            "The server checks access keys and issues no session: the key that signs one would let whoever " +
-            "compromises it forge tokens for the API.");
+            "The server composes nothing that reads the Jwt section, so it starts without one.");
         var refusal = await Should.ThrowAsync<NotSupportedException>(() => request.ServiceProvider
             .GetRequiredService<IAccessTokenIssuer>()
             .IssueAsync(Guid.NewGuid(), Guid.NewGuid(), TestContext.Current.CancellationToken));
@@ -96,4 +96,13 @@ public sealed class HostCompositionTests
             .Where(type => type.Namespace?.EndsWith(".Jobs", StringComparison.Ordinal) == true)
             .ShouldBeEmpty("Jobs, the hosted services under a Jobs folder, run in one host under a lease; a second host that ran them too would run every pass twice.");
     }
+    //#if (localAuth)
+
+    private static IConfiguration ShippedSettings(IHostEnvironment environment) =>
+        new ConfigurationBuilder()
+            .SetBasePath(environment.ContentRootPath)
+            .AddJsonFile("appsettings.json", optional: false, reloadOnChange: false)
+            .AddJsonFile($"appsettings.{environment.EnvironmentName}.json", optional: false, reloadOnChange: false)
+            .Build();
+    //#endif
 }

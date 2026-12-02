@@ -12,7 +12,8 @@ The key that signs access tokens, `Jwt:Key`, is replaced: on a schedule, when so
 leaves, or because it leaked. At the end, every new access token is signed with the new key, and no
 signed-in caller was refused on the way.
 
-An access token is an HS256 JWT signed with `Jwt:Key`. Every host that composes authentication
+An access token is an HS256 JWT signed with `Jwt:Key`. Every host that issues sessions
+([the hosts that hold the signing key](../features/authentication.md#the-hosts-that-hold-the-signing-key))
 accepts a token signed with `Jwt:Key` or with one of `Jwt:PreviousKeys`, and signs only with
 `Jwt:Key`; [the configuration reference](../reference/configuration.md#jwt) holds the rules each key
 is held to.
@@ -39,7 +40,7 @@ token signed with the new key, since the leak exposed no refresh token.
 ## Steps
 
 1. Generate the new key, 32 bytes at least: `openssl rand -base64 48`.
-2. On every host that composes authentication, set `Jwt__Key` to the new key and
+2. On every host that issues sessions, set `Jwt__Key` to the new key and
    `Jwt__PreviousKeys__0` to the old one, from the secret store the deployment reads, then restart
    the hosts: options are read once, at start. A host refuses to start when a previous key is shorter
    than 32 bytes, is the development key outside Development, equals `Jwt:Key` or repeats another
@@ -55,7 +56,7 @@ step 2: set `Jwt__PreviousKeys__0` to the new key on every instance, keep `Jwt__
 restart them all. Every instance then accepts the new key before any signs with it.
 
 The local stack sets no previous key: for a rotation there, add `Jwt__PreviousKeys__0` beside
-`Jwt__Key` under `x-host-environment` in `docker-compose.yml`, and remove it afterwards.
+`Jwt__Key` in each service of `docker-compose.yml` that holds it, and remove it afterwards.
 
 ## Check
 

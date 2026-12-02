@@ -77,7 +77,7 @@ Required:
    trusting everyone; the API refuses to start that way.
 <!--#if (localAuth)-->
 3. **Supply `Jwt:Key`, `ConnectionStrings:Default` and the mail credentials from a secret manager**,
-   the key with real entropy, rotated, given to the API alone.
+   the key with real entropy, rotated, given only to the hosts that issue sessions.
 <!--#endif-->
 <!--#if (externalAuth)-->
 3. **Supply `ConnectionStrings:Default` and the mail credentials from a secret manager**, and

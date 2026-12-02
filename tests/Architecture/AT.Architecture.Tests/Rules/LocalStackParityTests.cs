@@ -219,6 +219,30 @@ public sealed class LocalStackParityTests
     }
 
     [Fact]
+    public async Task TheAppHost_GivesTheSigningKey_ToTheHostsThatIssueSessions_AndToNoOther()
+    {
+        var hosts = AppHostResources().OfType<DotnetProjectResource>().ToList();
+        var mismatched = new List<string>();
+
+        hosts.ShouldNotBeEmpty("The app host starts at least one host of src/Presentation; a model that holds none is broken.");
+
+        foreach (var host in hosts)
+        {
+            bool issues = SessionIssuingHosts.IssuesSessions(Path.GetDirectoryName(host.GetProjectMetadata().ProjectPath)!);
+            bool given = (await EnvironmentOf(host)).Contains(SessionIssuingHosts.SigningKey);
+
+            if (issues != given)
+            {
+                mismatched.Add(issues
+                    ? $"{host.Name} composes AddSessionTokens, and the app host gives it no {SessionIssuingHosts.SigningKey}"
+                    : $"{host.Name} issues no session, and the app host gives it {SessionIssuingHosts.SigningKey}");
+            }
+        }
+
+        mismatched.ShouldBeEmpty($"{SigningKeyHolderTests.Why} Give the Jwt settings to each host that issues sessions alone, as Compose does.");
+    }
+
+    [Fact]
     public async Task AWebAssemblyAppTheProjectRecords_IsBuiltFromTheRoot_AndSignsInAtTheProviderTheApiTrusts()
     {
         var root = Directory.CreateTempSubdirectory("local-stack-");
@@ -283,14 +307,14 @@ public sealed class LocalStackParityTests
         return [.. builder.Resources.Where(resource => resource is DotnetProjectResource or ContainerResource)];
     }
 
-    private static async Task<HashSet<string>> EnvironmentOf(ContainerResource container)
+    private static async Task<HashSet<string>> EnvironmentOf(IResource resource)
     {
         var context = new EnvironmentCallbackContext(
             new DistributedApplicationExecutionContext(DistributedApplicationOperation.Run),
-            container,
+            resource,
             cancellationToken: TestContext.Current.CancellationToken);
 
-        foreach (var annotation in container.Annotations.OfType<EnvironmentCallbackAnnotation>())
+        foreach (var annotation in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
         {
             await annotation.Callback(context);
         }

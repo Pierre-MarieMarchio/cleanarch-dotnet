@@ -197,7 +197,9 @@ A deployment supplies every blank of `appsettings.json` as an environment variab
 `__`: `ConnectionStrings__Default`.
 <!--#endif-->
 <!--#if (localAuth)-->
-`Jwt__Key` is one of them.
+`Jwt__Key` is one of them, on the hosts that issue sessions alone: leave it out of the deployment of
+a host that only checks a credential it did not issue or only runs the jobs
+([the hosts that hold the signing key](../features/authentication.md#the-hosts-that-hold-the-signing-key)).
 <!--#endif-->
 <!--#if (externalAuth)-->
 `Authentication__External__Authority` and `Authentication__External__Audience` are two of them.

@@ -143,6 +143,9 @@ internal sealed partial class LocalStack
             .WithHttpHealthCheck(_healthPath);
 
         WaitForTheServices(api);
+        //#if (localAuth)
+        WithSessionTokens(api);
+        //#endif
 
         return runsTheJobs ? WithJobs(api) : api;
     }
@@ -154,6 +157,9 @@ internal sealed partial class LocalStack
             .WithHttpHealthCheck(_healthPath);
 
         WaitForTheApiOrTheServices(portal, api);
+        //#if (localAuth)
+        WithSessionTokens(portal);
+        //#endif
         /*#if (externalAuth)
 
         portal
@@ -233,6 +239,16 @@ internal sealed partial class LocalStack
         return host;
     }
 
+    //#if (localAuth)
+    private void WithSessionTokens(IResourceBuilder<DotnetProjectResource> host) =>
+        host
+            .WithEnvironment("Jwt__Key", _jwtKey)
+            .WithEnvironment("Jwt__Issuer", "AppTemplate.Api.Development")
+            .WithEnvironment("Jwt__Audience", "AppTemplate.Client.Development")
+            .WithEnvironment("Jwt__RequireHttpsMetadata", "false")
+            .WithEnvironment("Jwt__AccessTokenLifetimeInMinutes", "60");
+
+    //#endif
     private void AddWebApp(WebApp app, IResourceBuilder<DotnetProjectResource> api)
     {
         string workspace = Path.Combine(_project.Root, "src", "Web");
@@ -280,11 +296,6 @@ internal sealed partial class LocalStack
 
         //#if (localAuth)
         project
-            .WithEnvironment("Jwt__Key", _jwtKey)
-            .WithEnvironment("Jwt__Issuer", "AppTemplate.Api.Development")
-            .WithEnvironment("Jwt__Audience", "AppTemplate.Client.Development")
-            .WithEnvironment("Jwt__RequireHttpsMetadata", "false")
-            .WithEnvironment("Jwt__AccessTokenLifetimeInMinutes", "60")
             .WithEnvironment("RefreshToken__LifetimeInDays", "7")
             .WithEnvironment("Identity__PasswordRequiredLength", "8")
             .WithEnvironment("Identity__PasswordRequiredUniqueChars", "1")
