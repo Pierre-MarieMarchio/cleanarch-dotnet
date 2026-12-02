@@ -52,7 +52,8 @@ A category's `UploadModes` allows one way or both.
 1. `POST /api/v1/files` with the metadata: `category`, `name`, `declaredMediaType`,
    `sizeInBytes` and `checksum` (SHA-256 in hexadecimal). The answer carries the file's `id` and an
    upload grant: a signed `url`, its `method`, the `requiredHeaders` to send back unchanged, and
-   `expiresAt`. Send an `Idempotency-Key`: a retry without one creates a second file.
+   `expiresAt`, `Files:UploadWindow` (30 minutes) after the request. Send an `Idempotency-Key`: a
+   retry without one creates a second file.
 2. Send the bytes to the grant's URL. The signature covers the type, the length and the digest, so
    the store refuses any other content.
 3. `POST /api/v1/files/{fileId}/confirm`. The API asks the store what it holds and moves the file
@@ -73,8 +74,9 @@ file registered before a rule tightened still loads under its name.
 
 ## Downloading
 
-`GET /api/v1/files/{fileId}/content` answers `302` to a short-lived signed URL, so an `<img>` or
-`curl -L` follows it with no client code. That URL is a bearer right: the response is
+`GET /api/v1/files/{fileId}/content` answers `302` to a signed URL that lasts `Files:DownloadWindow`
+(5 minutes), so an `<img>` or `curl -L` follows it with no client code. That URL is a bearer
+right: the response is
 `Cache-Control: no-store`, and the URL must not be logged or shared. With the `FileSystem` store
 the same request answers `200` with the bytes as an attachment. Content without a verdict yet is
 `409` `storedFile.notAvailable`; refused content is `409` `storedFile.quarantined`.
@@ -98,7 +100,9 @@ walk ordered, and `t0` is a reserved partition. An upload carries its declared S
 and the store keeps the whole object or nothing; the file-system store hashes as it writes and
 publishes only a match. A grant is a narrow bearer right: signed for the host the client uses
 (`Files:Storage:S3:PublicEndpoint`), for exactly the declared bytes, with every header signed, and
-for no longer than `Files:Storage:S3:MaxGrantLifetime`. Files served through the API itself, or a
+for no longer than `Files:Storage:S3:MaxGrantLifetime`; the app refuses to start when either window
+exceeds it, since every grant would be cut short of what the window promises
+(`FilesGrantWindowsValidatorTests`). Files served through the API itself, or a
 tenant partition in place of `t0`, would reopen these choices. `ObjectKeyTests`,
 `SignedGrantTests` and `PublicEndpointTests` hold them, and `StoredFileMapperObjectKeyTests` keeps
 the key from being altered between the row and the aggregate.

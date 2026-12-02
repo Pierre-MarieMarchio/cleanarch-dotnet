@@ -13,6 +13,15 @@ public sealed class FilesOptionsValidatorTests
     public void TheTestSettings_AreValid() =>
         _validator.Validate(null, FilesSettings.Default()).Succeeded.ShouldBeTrue();
 
+    [Theory]
+    [InlineData("00:00:59")]
+    [InlineData("1.00:00:01")]
+    public void AWindowOutsideItsBounds_IsRefused(string window)
+    {
+        Refused(options => options.UploadWindow = TimeSpan.Parse(window), "Files:UploadWindow");
+        Refused(options => options.DownloadWindow = TimeSpan.Parse(window), "Files:DownloadWindow");
+    }
+
     [Fact]
     public void NoCategory_IsRefused() =>
         Refused(options => options.Categories.Clear(), "at least one category");

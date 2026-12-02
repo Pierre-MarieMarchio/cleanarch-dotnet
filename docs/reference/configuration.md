@@ -258,6 +258,8 @@ the same places as `Api` (`SignIn__ClientId`, `--SignIn:ClientId=<id>`); the API
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `ApiUploadMaxBytes` | long | `10485760` | 1 KiB–30 MiB. Largest file uploaded through `POST /api/v1/files/uploads`. |
+| `UploadWindow` | timespan | `00:30:00` | 1 minute–1 day. How long a direct upload grant lasts. With the `S3` provider, at most `Files:Storage:S3:MaxGrantLifetime`, or the app refuses to start. |
+| `DownloadWindow` | timespan | `00:05:00` | 1 minute–1 day. How long a signed download URL lasts. With the `S3` provider, at most `Files:Storage:S3:MaxGrantLifetime`, or the app refuses to start. |
 | `Categories:<name>:AllowedMediaTypes` | string[] | — | At least one exact `type/subtype`. At least one category; `<name>` is a lower-case slug of 1–64 characters. |
 | `Categories:<name>:MaxSizeInBytes` | long | — | **Required.** 1 byte–5 GiB. |
 | `Categories:<name>:Scan` | bool | `false` | Refused while `Files:Scanning:Enabled` is false, and on a category whose `MaxSizeInBytes` exceeds `Files:Scanning:MaxScannableBytes`. |
@@ -294,7 +296,7 @@ the same places as `Api` (`SignIn__ClientId`, `--SignIn:ClientId=<id>`); the API
 | `AccessKeyId` | string | `""` | Empty in production: the SDK resolves an instance role. |
 | `SecretAccessKey` | string | `""` | Secret. Exactly one of the pair is refused. |
 | `AllowInsecureTransport` | bool | `false` | For a plain-HTTP local endpoint only; `true` is refused outside Development. |
-| `MaxGrantLifetime` | timespan | `00:30:00` | How long a signed URL is a bearer right. |
+| `MaxGrantLifetime` | timespan | `00:30:00` | How long a signed URL is a bearer right: at least `Files:UploadWindow` and `Files:DownloadWindow`, at most 7 days. |
 
 ### `Files:Storage:FileSystem`
 

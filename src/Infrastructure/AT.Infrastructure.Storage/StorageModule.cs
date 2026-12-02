@@ -62,6 +62,8 @@ public static class StorageModule
             .Bind(configuration.GetSection(FilesStorageS3Options.SectionName))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<FilesStorageS3Options>, FilesStorageS3OptionsValidator>();
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IValidateOptions<FilesOptions>, FilesGrantWindowsValidator>());
 
         services.AddSingleton<IAmazonS3>(provider =>
             BucketClientFactory.Create(provider.GetRequiredService<IOptions<FilesStorageS3Options>>().Value));
