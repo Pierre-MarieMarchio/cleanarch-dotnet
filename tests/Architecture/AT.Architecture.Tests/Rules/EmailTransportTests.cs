@@ -11,7 +11,13 @@ public sealed class EmailTransportTests
 {
     private const string _sendsNothing = "None";
 
-    private static readonly Type[] _mailSenders = [typeof(IEmailSender), typeof(IBackgroundEmailSender)];
+    private static readonly Type[] _mailSenders =
+    [
+        typeof(IEmailSender),
+        //#if (localAuth)
+        typeof(IBackgroundEmailSender),
+        //#endif
+    ];
 
     [Fact]
     public void NoHostSetsTheTransportThatSendsNothing_WhileATypeTakesAMailSender()
@@ -21,7 +27,7 @@ public sealed class EmailTransportTests
 
         (senders.Length == 0 || silenced.Length == 0).ShouldBeTrue(
             $"{string.Join(", ", silenced)} set Email:Transport to '{_sendsNothing}', whose sender fails every mail, " +
-            $"while {string.Join(", ", senders)} take an {nameof(IEmailSender)} or an {nameof(IBackgroundEmailSender)}. " +
+            $"while {string.Join(", ", senders)} take an {string.Join(" or an ", _mailSenders.Select(sender => sender.Name))}. " +
             "Set Email:Transport to a transport that sends, with its settings, as docs/features/email.md says.");
     }
 
