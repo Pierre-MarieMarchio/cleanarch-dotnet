@@ -74,6 +74,12 @@ public abstract class AggregateTracker<TAggregate, TRecord>(Func<TRecord, uint> 
         }
     }
 
+    public void Clear()
+    {
+        _tracked.Clear();
+        _restored.Clear();
+    }
+
     public IReadOnlyCollection<IDomainEvent> DrainDomainEvents()
     {
         List<IDomainEvent>? drained = null;

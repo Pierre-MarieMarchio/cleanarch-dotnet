@@ -3,14 +3,14 @@ using System.Globalization;
 using AppTemplate.Application.Features.Files.Ports.OwnerQuotaLock;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.Files.Model.ValueObjects;
-using AppTemplate.Infrastructure.Core.Common.Contexts;
+using AppTemplate.Infrastructure.Core.Common.Saving.Tracking;
+using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.Logging;
+using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.Files.Adapters.Locks;
 
-internal sealed class OwnerQuotaLock(string connectionString, ILogger<OwnerQuotaLock> logger)
-    : IOwnerQuotaLock
+internal sealed class OwnerQuotaLock(AppDbContext context, IEnumerable<IAggregateFlusher> trackers) : IOwnerQuotaLock
 {
     internal static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
 
@@ -21,21 +21,14 @@ internal sealed class OwnerQuotaLock(string connectionString, ILogger<OwnerQuota
     private const int _timedOut = -1;
 
     private const string _acquireSql = """
-        DECLARE @result int;
         EXEC @result = sp_getapplock
             @Resource = @resource,
             @LockMode = 'Exclusive',
-            @LockOwner = 'Session',
+            @LockOwner = 'Transaction',
             @LockTimeout = @timeout;
-        SELECT @result;
         """;
 
-    private const string _releaseSql = "EXEC sp_releaseapplock @Resource = @resource, @LockOwner = 'Session';";
-
-    private readonly string _connectionString =
-        DatabaseProvider.DedicatedConnectionString(connectionString);
-
-    public async Task<T> RunExclusivelyAsync<T>(
+    public Task<T> RunExclusivelyAsync<T>(
         UserId owner,
         FileCategory category,
         Func<CancellationToken, Task<T>> work,
@@ -48,18 +41,21 @@ internal sealed class OwnerQuotaLock(string connectionString, ILogger<OwnerQuota
         string key = KeyOf(owner, category);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(key.Length, _resourceMaxLength);
 
-        await using var connection = new SqlConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken);
-        await AcquireAsync(connection, key, cancellationToken);
+        bool retrying = false;
 
-        try
-        {
-            return await work(cancellationToken);
-        }
-        finally
-        {
-            await ReleaseAsync(connection, key);
-        }
+        return context.Database.CreateExecutionStrategy().ExecuteAsync(
+            token =>
+            {
+                if (retrying)
+                {
+                    ForgetTheFailedAttempt();
+                }
+
+                retrying = true;
+
+                return AttemptAsync(key, work, token);
+            },
+            cancellationToken);
     }
 
     internal static string KeyOf(UserId owner, FileCategory category) =>
@@ -67,14 +63,44 @@ internal sealed class OwnerQuotaLock(string connectionString, ILogger<OwnerQuota
             CultureInfo.InvariantCulture,
             $"{_keyNamespace}:{owner.Value:D}:{category.Value}");
 
-    private static async Task AcquireAsync(SqlConnection connection, string key, CancellationToken cancellationToken)
+    private async Task<T> AttemptAsync<T>(string key, Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
-        await using var acquire = CommandFor(connection, _acquireSql, key);
-        acquire.Parameters.Add("@timeout", SqlDbType.Int).Value = (int)WaitLimit.TotalMilliseconds;
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await AcquireAsync(key, cancellationToken);
 
-        int result = (int)(await acquire.ExecuteScalarAsync(cancellationToken));
+        T result = await work(cancellationToken);
 
-        if (result == _timedOut)
+        await transaction.CommitAsync(cancellationToken);
+
+        return result;
+    }
+
+    private void ForgetTheFailedAttempt()
+    {
+        context.ChangeTracker.Clear();
+
+        foreach (var tracker in trackers)
+        {
+            tracker.Clear();
+        }
+    }
+
+    private async Task AcquireAsync(string key, CancellationToken cancellationToken)
+    {
+        var result = new SqlParameter("@result", SqlDbType.Int) { Direction = ParameterDirection.Output };
+
+        await context.Database.ExecuteSqlRawAsync(
+            _acquireSql,
+            [
+                new SqlParameter("@resource", SqlDbType.NVarChar, _resourceMaxLength) { Value = key },
+                new SqlParameter("@timeout", SqlDbType.Int) { Value = (int)WaitLimit.TotalMilliseconds },
+                result,
+            ],
+            cancellationToken);
+
+        int code = (int)result.Value;
+
+        if (code == _timedOut)
         {
             throw new OwnerQuotaLockTimeoutException(
                 string.Create(
@@ -82,33 +108,10 @@ internal sealed class OwnerQuotaLock(string connectionString, ILogger<OwnerQuota
                     $"The owner's quota lock was not obtained within {WaitLimit.TotalSeconds:0} seconds."));
         }
 
-        if (result < 0)
+        if (code < 0)
         {
             throw new InvalidOperationException(
-                string.Create(CultureInfo.InvariantCulture, $"sp_getapplock refused the owner's quota lock with code {result}."));
+                string.Create(CultureInfo.InvariantCulture, $"sp_getapplock refused the owner's quota lock with code {code}."));
         }
-    }
-
-    private async Task ReleaseAsync(SqlConnection connection, string key)
-    {
-        try
-        {
-            await using var command = CommandFor(connection, _releaseSql, key);
-            await command.ExecuteNonQueryAsync(CancellationToken.None);
-        }
-        catch (SqlException exception)
-        {
-            logger.LogWarning(
-                exception,
-                "Releasing an owner's quota lock failed; it goes when the session closes.");
-        }
-    }
-
-    private static SqlCommand CommandFor(SqlConnection connection, string sql, string key)
-    {
-        var command = new SqlCommand(sql, connection);
-        command.Parameters.Add("@resource", SqlDbType.NVarChar, _resourceMaxLength).Value = key;
-
-        return command;
     }
 }

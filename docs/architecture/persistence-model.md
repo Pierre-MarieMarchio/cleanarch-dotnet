@@ -94,14 +94,26 @@ column, and an aggregate's owner is a `UserId` in a project that knows neither E
 identity provider.
 
 <!--#if (postgreSql)-->
-All contexts built on the one connection string share one Npgsql pool, bounded once by
+All contexts built on the one connection string share one Npgsql pool, bounded by
 `Database:MaxPoolSize`; [the configuration reference](../reference/configuration.md) says how to size
-it against replicas.
+it against replicas. Only `ILeaderLease` holds connections outside it, one per job pass in progress,
+as [background jobs](../features/background-jobs.md#leases) says.
 <!--#endif-->
 <!--#if (sqlServer)-->
-All contexts built on the one connection string share one SqlClient pool, bounded once by
+All contexts built on the one connection string share one SqlClient pool, bounded by
 `Database:MaxPoolSize`; [the configuration reference](../reference/configuration.md) says how to size
-it against replicas.
+it against replicas. Only `ILeaderLease` holds connections outside it, one per job pass in progress,
+as [background jobs](../features/background-jobs.md#leases) says.
+<!--#endif-->
+<!--#if (files && serverDatabase)-->
+The owner's quota lock opens no connection of its own: it is a transaction lock, taken on the pooled
+connection of the transaction that checks the quota and inserts the file. The execution strategy
+retries that transaction whole: a first attempt commits whatever the request had staged, and a retry
+starts from an empty change tracker and empty aggregate trackers (`OwnerQuotaLockTransactionTests`).
+A registration is built once, before the first attempt, so a retry after a commit whose
+acknowledgement was lost meets its own row: the caller is refused, by the quota or with `409`
+`uniqueness.conflict`, and the row, `pending` and unknown to the caller, goes with the abandoned
+registrations.
 <!--#endif-->
 <!--#if (sqlite)-->
 SQLite keeps no server-side connection limit, so `Database:MaxPoolSize` has no effect;

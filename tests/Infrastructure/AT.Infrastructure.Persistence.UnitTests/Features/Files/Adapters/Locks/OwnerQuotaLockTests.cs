@@ -1,9 +1,6 @@
-﻿using AppTemplate.Application.Features.Files.Ports.OwnerQuotaLock;
-using AppTemplate.Domain.Core.Common.Primitives;
+﻿using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.Files.Model.ValueObjects;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Adapters.Locks;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
 
@@ -25,26 +22,5 @@ public sealed class OwnerQuotaLockTests
 
         OwnerQuotaLock.KeyOf(_owner, FileCategory.Create("image")).ShouldNotBe(key);
         OwnerQuotaLock.KeyOf(UserId.Create(Guid.CreateVersion7()), _document).ShouldNotBe(key);
-    }
-
-    [Fact]
-    public void ThePersistenceModule_RegistersOneLockForTheWholeProcess()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
-            {
-                ["ConnectionStrings:Default"] = "Host=localhost;Database=unused;Username=unused;Password=unused",
-            })
-            .Build();
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddPersistenceModule(configuration);
-
-        using var provider = services.BuildServiceProvider(validateScopes: true);
-
-        provider.GetRequiredService<IOwnerQuotaLock>()
-            .ShouldBeOfType<OwnerQuotaLock>()
-            .ShouldBeSameAs(provider.GetRequiredService<IOwnerQuotaLock>());
     }
 }

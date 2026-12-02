@@ -48,6 +48,12 @@ public sealed class DatabaseServer(string database) : IAsyncDisposable
 
     internal static string Literal(DateTimeOffset value) => $"'{value:O}'";
 
+    internal static string SessionsSql(string applicationName) =>
+        $"SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE login_name = SUSER_SNAME() AND program_name = N'{applicationName}'";
+
+    internal static Exception TransientFault() =>
+        new TimeoutException("Injected: the connection was lost.");
+
     internal static string SchemasSql =>
         "SELECT DISTINCT table_schema FROM information_schema.tables WHERE table_type = 'BASE TABLE'";
 

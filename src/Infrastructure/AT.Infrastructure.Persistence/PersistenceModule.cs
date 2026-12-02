@@ -76,9 +76,6 @@ using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Tracking;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-//#if (files)
-using Microsoft.Extensions.Logging;
-//#endif
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Persistence;
@@ -112,7 +109,7 @@ public static class PersistenceModule
         AddRemindersFeature(services);
         //#endif
         //#if (files)
-        AddFilesFeature(services, connectionString);
+        AddFilesFeature(services);
         //#endif
         //#if (notes)
         AddNotesFeature(services);
@@ -193,11 +190,9 @@ public static class PersistenceModule
 
     //#endif
     //#if (files)
-    private static void AddFilesFeature(IServiceCollection services, string connectionString)
+    private static void AddFilesFeature(IServiceCollection services)
     {
-        services.TryAddSingleton<IOwnerQuotaLock>(provider => new OwnerQuotaLock(
-            connectionString,
-            provider.GetRequiredService<ILogger<OwnerQuotaLock>>()));
+        services.TryAddScoped<IOwnerQuotaLock, OwnerQuotaLock>();
 
         services.TryAddSingleton<IStoredFileMapper, StoredFileMapper>();
 

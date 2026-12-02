@@ -1,4 +1,5 @@
-﻿using Testcontainers.PostgreSql;
+﻿using Npgsql;
+using Testcontainers.PostgreSql;
 
 namespace AppTemplate.Api.IntegrationTests.Infrastructure;
 
@@ -28,6 +29,12 @@ public sealed class DatabaseServer(string database) : IAsyncDisposable
     internal static string Literal(Guid value) => $"'{value}'";
 
     internal static string Literal(DateTimeOffset value) => $"'{value:O}'";
+
+    internal static string SessionsSql(string applicationName) =>
+        $"SELECT count(*) FROM pg_stat_activity WHERE usename = current_user AND application_name = '{applicationName}'";
+
+    internal static Exception TransientFault() =>
+        new NpgsqlException("Injected: the connection was lost.", new TimeoutException());
 
     internal static string SchemasSql =>
         "SELECT DISTINCT table_schema FROM information_schema.tables WHERE table_type = 'BASE TABLE'";

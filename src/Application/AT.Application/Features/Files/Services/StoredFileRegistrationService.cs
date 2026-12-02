@@ -37,6 +37,21 @@ internal sealed class StoredFileRegistrationService(
         var quota = (options.Value.Find(category)
             ?? throw new InvalidOperationException($"Category '{category.Value}' is not declared.")).Quota;
 
+        var registration = DomainGuard.Try(() => StoredFile.Register(
+            owner,
+            category,
+            StoredFileDeclaration.Create(
+                StoredFileName.Create(name),
+                DeclaredMediaType.Create(mediaType),
+                FileSize.Create(sizeInBytes),
+                Sha256Checksum.Create(checksum)),
+            timeProvider.GetUtcNow()));
+
+        if (registration.IsFailure)
+        {
+            return registration;
+        }
+
         async Task<Result<StoredFile>> CheckQuotaAndCommitAsync(CancellationToken token)
         {
             var usage = await queries.GetUsageForOwnerAsync(owner, category, token);
@@ -45,21 +60,6 @@ internal sealed class StoredFileRegistrationService(
             if (room.IsFailure)
             {
                 return room.To<StoredFile>();
-            }
-
-            var registration = DomainGuard.Try(() => StoredFile.Register(
-                owner,
-                category,
-                StoredFileDeclaration.Create(
-                    StoredFileName.Create(name),
-                    DeclaredMediaType.Create(mediaType),
-                    FileSize.Create(sizeInBytes),
-                    Sha256Checksum.Create(checksum)),
-                timeProvider.GetUtcNow()));
-
-            if (registration.IsFailure)
-            {
-                return registration;
             }
 
             repository.Add(registration.Value);

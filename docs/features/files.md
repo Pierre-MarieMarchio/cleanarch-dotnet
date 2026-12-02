@@ -138,10 +138,12 @@ waiting for their bytes (20); going over any is `409` `storedFile.quotaExceeded`
 the default, the check and the insert run under a lock on (owner, category); a registration that waits
 more than 10 seconds for it is `409` `storedFile.quotaBusy`.
 <!--#if (postgreSql)-->
-The lock is a PostgreSQL advisory lock, so the bound holds across every instance.
+The lock is a PostgreSQL advisory lock held by the registration's transaction, so the bound holds
+across every instance.
 <!--#endif-->
 <!--#if (sqlServer)-->
-The lock is a SQL Server application lock, so the bound holds across every instance.
+The lock is a SQL Server application lock held by the registration's transaction, so the bound
+holds across every instance.
 <!--#endif-->
 <!--#if (sqlite)-->
 The lock is held in the process, so the bound holds inside the one instance this project runs.
