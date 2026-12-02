@@ -1,6 +1,6 @@
 ﻿import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http';
 import { bearer, grantPaths, logoutPath, refreshPath } from '../protocol.ts';
-import { answerUncached } from './answers.ts';
+import { answerProblem, answerUncached } from './answers.ts';
 import { clearedCookie } from './cookies.ts';
 import { apiOrigin, forwardedHeaders } from './relay.ts';
 import { browserCredentials, sessionServer, type ServerSessions, type SessionRoute } from './router.ts';
@@ -20,6 +20,8 @@ interface LocalGrant extends Grant {
 const unrelayedAnswerHeaders = new Set(['connection', 'content-encoding', 'content-length', 'keep-alive', 'set-cookie', 'transfer-encoding']);
 
 const unsentCallHeaders = new Set(['accept-encoding', 'content-length', 'host', ...browserCredentials]);
+
+const bodyLimit = 64 * 1024;
 
 export function serverSessions(upstream: string, options: ServerSessionsOptions = {}): ServerSessions {
   const target = apiOrigin(upstream);
@@ -55,7 +57,14 @@ export function serverSessions(upstream: string, options: ServerSessionsOptions 
 
   async function signIn(grantPath: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
     const headers = callHeaders(request);
-    const body = await readBody(request);
+    const body = await readBody(request, bodyLimit);
+
+    if (body === undefined) {
+      const detail = `A sign-in body holds ${String(bodyLimit)} bytes at most.`;
+      answerProblem(response, 413, 'Content Too Large', detail, 'request.tooLarge', { connection: 'close' });
+      return;
+    }
+
     let answer: Response;
 
     try {
@@ -81,7 +90,7 @@ export function serverSessions(upstream: string, options: ServerSessionsOptions 
   }
 
   async function signOut(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    await readBody(request);
+    request.resume();
     const grant = store.end(request);
 
     if (grant !== undefined) {
@@ -122,14 +131,25 @@ function answerHeaders(answer: Response): OutgoingHttpHeaders {
   return headers;
 }
 
-async function readBody(request: IncomingMessage): Promise<Uint8Array<ArrayBuffer>> {
-  const chunks: Buffer[] = [];
+function readBody(request: IncomingMessage, limit: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
 
-  for await (const chunk of request) {
-    chunks.push(chunk as Buffer);
-  }
+    request.on('data', (chunk: Buffer) => {
+      size += chunk.length;
 
-  return new Uint8Array(Buffer.concat(chunks));
+      if (size > limit) {
+        resolve(undefined);
+      } else {
+        chunks.push(chunk);
+      }
+    });
+    request.on('end', () => {
+      resolve(size > limit ? undefined : new Uint8Array(Buffer.concat(chunks)));
+    });
+    request.on('error', reject);
+  });
 }
 
 async function readJson(answer: Response): Promise<unknown> {

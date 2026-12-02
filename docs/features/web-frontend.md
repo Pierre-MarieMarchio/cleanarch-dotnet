@@ -244,7 +244,9 @@ if (answer.status === 'twoFactorRequired') {
 await api.POST('/api/v1/auth/logout');
 ```
 
-The server refreshes the access token before it expires, once for all the requests of a session,
+The server reads a sign-in body of 64 KiB at most, the default of the API's
+`RequestLimits:MaxRequestBodyBytes`, and answers `413` `request.tooLarge` past it without calling
+the API. It refreshes the access token before it expires, once for all the requests of a session,
 and a refused refresh ends the session. A page rendered on the server reads the session's token
 from the context its server hands the framework with each request, Angular's request context or
 React Router's load context: `accessToken()`, beside `apiUpstream`, the API's address for a call
