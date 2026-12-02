@@ -25,6 +25,8 @@ export function sessionServer<G extends Grant>(
   store: SessionStore<G>,
   routes: Readonly<Record<string, SessionRoute>>,
 ): ServerSessions {
+  const routed = new Map(Object.entries(routes).map(([path, route]) => [routeKey(path), route]));
+
   function handled(request: IncomingMessage, response: ServerResponse, url: string, route: SessionRoute | undefined): Promise<void> {
     if (route?.method === methodOf(request)) {
       return route.handle(request, response);
@@ -42,7 +44,7 @@ export function sessionServer<G extends Grant>(
   const relay: ApiRelay = (request, response, next) => {
     const url = request.url ?? '/';
     const path = pathOf(url);
-    const route = Object.hasOwn(routes, path) ? routes[path] : undefined;
+    const route = path === undefined ? undefined : routed.get(routeKey(path));
 
     if (route === undefined && !isRelayedToApi(url)) {
       next();
@@ -60,6 +62,21 @@ export function sessionServer<G extends Grant>(
     relay,
     accessToken: (request, response) => accessTokenOf(store, request, response),
   };
+}
+
+// As the API's routing reads it: Kestrel decodes every escape but %2F, and routes ignore case and a final slash.
+function routeKey(path: string): string {
+  let decoded: string;
+
+  try {
+    decoded = decodeURIComponent(path.replace(/%2f/gi, '%252F'));
+  } catch {
+    decoded = path;
+  }
+
+  const key = decoded.toLowerCase();
+
+  return key.length > 1 && key.endsWith('/') ? key.slice(0, -1) : key;
 }
 
 function methodOf(request: IncomingMessage): string {

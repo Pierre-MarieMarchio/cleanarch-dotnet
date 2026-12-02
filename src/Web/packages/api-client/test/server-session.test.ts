@@ -1,4 +1,4 @@
-﻿import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
+﻿import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { apiTimeoutCode, apiUnreachableCode, csrfRefusalCode, serverSessions, type ServerSessions } from '../src/server.ts';
@@ -108,6 +108,29 @@ async function signedIn(base: string): Promise<string> {
   return (answer.headers.getSetCookie()[0] ?? '').split(';', 1)[0] ?? '';
 }
 
+interface RawAnswer {
+  readonly text: string;
+  readonly cookies: string[];
+}
+
+function sentRaw(base: string, path: string, body: string): Promise<RawAnswer> {
+  const { hostname, port } = new URL(base);
+  const headers = { 'Content-Type': 'application/json', 'X-CSRF': '1' };
+
+  return new Promise((resolve, reject) => {
+    request({ hostname, port, path, method: 'POST', headers }, (answer) => {
+      answer.setEncoding('utf8');
+      let text = '';
+      answer.on('data', (chunk: string) => (text += chunk));
+      answer.on('end', () => {
+        resolve({ text, cookies: answer.headers['set-cookie'] ?? [] });
+      });
+    })
+      .on('error', reject)
+      .end(body);
+  });
+}
+
 async function closedOrigin(): Promise<string> {
   const server = createServer();
   const origin = await listen(server);
@@ -157,6 +180,19 @@ describe('serverSessions', () => {
 
     expect(answer.status).toBe(200);
     expect(received.map((request) => request.path)).toEqual(['/api/v1/auth/login']);
+  });
+
+  it('keeps the tokens of a sign-in whose path the API reads as its route, whatever its case, escapes, dot segments or final slash', async () => {
+    const base = await stack();
+    const credentials = JSON.stringify({ email: 'ada@example.com', password: 'secret' });
+
+    for (const path of ['/api/V1/Auth/LOGIN', '/api/v1/auth/login/', '/api/v1/auth/%6Cogin', '/api/v2/../v1/auth/login']) {
+      const answer = await sentRaw(base, path, credentials);
+
+      expect(answer.text, path).not.toContain('access-');
+      expect(answer.cookies, path).toEqual([expect.stringMatching(cookiePattern)]);
+    }
+    expect(received.map((request) => request.path)).toEqual(Array.from({ length: 4 }, () => '/api/v1/auth/login'));
   });
 
   it('relays a sign-in route called with another method than POST to the API, opening no session', async () => {
