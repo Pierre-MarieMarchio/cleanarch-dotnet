@@ -139,6 +139,10 @@ its value, so a duplicate is impossible in the database, and reconciliation is a
 A simple feature has no mapper, no tracker and no aggregate. Its store loads the owner's row tracked,
 checks the caller's version against it, and stages the edit on the row itself. The same unit of work
 commits it, and the save interceptors find nothing of it to flush, stamp or publish.
+
+It stamps when a row changed but not who changed it, because the author of an owner's row is the owner,
+already in `OwnerId`; an architecture rule keeps `CreatedBy` and the other `*By` columns on `IAuditable`
+records, where the audit stamping writes them.
 <!--#endif-->
 
 ## The save pipeline
