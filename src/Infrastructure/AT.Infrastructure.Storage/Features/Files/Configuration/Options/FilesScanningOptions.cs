@@ -59,18 +59,30 @@ internal sealed class FilesCategoriesScanningValidator(IOptions<FilesScanningOpt
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        if (scanning.Value.Enabled)
-        {
-            return ValidateOptionsResult.Success;
-        }
-
         var failures = options.Categories
             .Where(category => category.Value is { Scan: true })
-            .Select(category =>
-                $"'{FilesOptions.SectionName}:Categories:{category.Key}:Scan' is true while " +
-                $"'{FilesScanningOptions.SectionName}:Enabled' is false.")
+            .SelectMany(category => Refusals(category.Key, category.Value))
             .ToList();
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+
+    private IEnumerable<string> Refusals(string categoryName, FileCategoryOptions category)
+    {
+        string key = $"{FilesOptions.SectionName}:Categories:{categoryName}";
+
+        if (!scanning.Value.Enabled)
+        {
+            yield return $"'{key}:Scan' is true while '{FilesScanningOptions.SectionName}:Enabled' is false.";
+        }
+
+        if (category.MaxSizeInBytes > scanning.Value.MaxScannableBytes)
+        {
+            yield return
+                $"'{key}:MaxSizeInBytes' ({category.MaxSizeInBytes}) exceeds " +
+                $"'{FilesScanningOptions.SectionName}:MaxScannableBytes' ({scanning.Value.MaxScannableBytes}) " +
+                "while the category scans: a file above the ceiling cannot be inspected and is quarantined. " +
+                "Raise the ceiling or lower the category's size.";
+        }
     }
 }

@@ -109,7 +109,12 @@ A deposited file becomes readable only after the inspection pass. It refuses, by
 markup in any category, whatever was declared, since nothing here sanitises it; leading bytes that
 disagree with the declared type, or a declared type with no signature to check, when the category
 verifies signatures; and content a `clamd` daemon flags, when the category scans. Scanning is off
-by default (`Files:Scanning:Enabled`), and a category may scan only once it is on. A file whose
+by default (`Files:Scanning:Enabled`), and a category may scan only once it is on. The daemon reads
+at most `Files:Scanning:MaxScannableBytes` (25 MiB), and a larger file cannot be inspected, so is
+quarantined: a category that scans must not accept more, and the app refuses to start when its
+`MaxSizeInBytes` exceeds that ceiling, naming both keys. The shipped `document` category takes
+50 MiB: scanning it means raising the ceiling, with the daemon's `StreamMaxLength`, or lowering the
+category's size. A file whose
 category left the configuration is scanned and verified all the same; with scanning off, nothing
 vouches for it and it is quarantined. A scanner that cannot be reached leaves the file `deposited`
 and retries later: no verdict is never a pass, and an answer the scanner sends that cannot be parsed
@@ -128,8 +133,8 @@ table, or set `VerifySignature` to `false` for that category. A project that mus
 changes the tests that refuse markup, and owes a sanitiser first. A refused file keeps its bytes for
 an investigation: deleting it is the one path that reclaims them, so the orphan sweep can trust that
 a key no row names is garbage. Turning scanning on is a deployment's duty.
-`StoredFileNameTests`, `StoredFileContentPolicyTests`, `FilesOptionsValidatorTests` and
-`ClamAvScannerTests` hold these rules.
+`StoredFileNameTests`, `StoredFileContentPolicyTests`, `FilesOptionsValidatorTests`,
+`FilesCategoriesValidatorTests` and `ClamAvScannerTests` hold these rules.
 
 The inspection interval (`Jobs:Files:InspectDepositedFilesInterval`, one minute) is a latency
 users feel: `availableAt` stays `null` until then.
