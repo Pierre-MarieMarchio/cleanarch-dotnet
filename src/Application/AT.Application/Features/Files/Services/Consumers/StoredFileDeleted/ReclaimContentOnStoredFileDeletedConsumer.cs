@@ -16,6 +16,11 @@ internal sealed class ReclaimContentOnStoredFileDeletedConsumer(
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
 
+        if (domainEvent.OwnerDeleted)
+        {
+            return;
+        }
+
         try
         {
             await content.DeleteAsync(domainEvent.ObjectKey.Value, cancellationToken);

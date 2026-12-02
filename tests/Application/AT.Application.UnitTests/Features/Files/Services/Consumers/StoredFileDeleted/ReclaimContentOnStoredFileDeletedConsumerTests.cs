@@ -20,8 +20,8 @@ public sealed class ReclaimContentOnStoredFileDeletedConsumerTests
     private ReclaimContentOnStoredFileDeletedConsumer Consumer =>
         new(_content, NullLogger<ReclaimContentOnStoredFileDeletedConsumer>.Instance);
 
-    private static StoredFileDeletedDomainEvent AnEvent(ObjectKey key) =>
-        new(Guid.CreateVersion7(), UserId.Create(Guid.CreateVersion7()), key, DateTimeOffset.UtcNow);
+    private static StoredFileDeletedDomainEvent AnEvent(ObjectKey key, bool ownerDeleted = false) =>
+        new(Guid.CreateVersion7(), UserId.Create(Guid.CreateVersion7()), key, ownerDeleted, DateTimeOffset.UtcNow);
 
     [Fact]
     public async Task ItDeletes_TheObjectTheEventNames()
@@ -31,6 +31,14 @@ public sealed class ReclaimContentOnStoredFileDeletedConsumerTests
         await Consumer.ConsumeAsync(AnEvent(key), TestToken);
 
         await _content.Received(1).DeleteAsync(key.Value, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ItLeavesTheObjectOfAFileDeletedWithItsOwner_ToTheAccountsBatch()
+    {
+        await Consumer.ConsumeAsync(AnEvent(ObjectKey.New(DateTimeOffset.UtcNow), ownerDeleted: true), TestToken);
+
+        await _content.DidNotReceiveWithAnyArgs().DeleteAsync(default!, TestToken);
     }
 
     [Fact]

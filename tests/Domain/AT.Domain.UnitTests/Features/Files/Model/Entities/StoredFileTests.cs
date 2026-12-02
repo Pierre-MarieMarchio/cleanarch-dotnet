@@ -395,7 +395,21 @@ public sealed class StoredFileTests
         raised.StoredFileId.ShouldBe(file.Id);
         raised.OwnerId.ShouldBe(_ownerId);
         raised.ObjectKey.ShouldBe(file.ObjectKey);
+        raised.OwnerDeleted.ShouldBeFalse();
         raised.OccurredOn.ShouldBe(deletedAt);
+    }
+
+    [Fact]
+    public void DeleteWithOwner_RaisesADeletedEvent_ThatSaysTheOwnerWentFirst()
+    {
+        var file = AnAvailableFile();
+
+        file.DeleteWithOwner(_now.AddHours(1));
+
+        file.DomainEvents.ShouldHaveSingleItem()
+            .ShouldBeOfType<StoredFileDeletedDomainEvent>()
+            .OwnerDeleted.ShouldBeTrue();
+        Should.Throw<DomainException>(() => file.Delete(_now.AddHours(2)));
     }
 
     [Fact]

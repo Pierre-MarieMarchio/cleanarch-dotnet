@@ -271,6 +271,49 @@ public sealed class S3FileContentStoreTests
             Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(1000, 1)]
+    [InlineData(2001, 3)]
+    public async Task DeleteManyAsync_SendsOneRequestPerThousandKeys(int keys, int requests)
+    {
+        var client = Substitute.For<IAmazonS3>();
+        var batches = new List<DeleteObjectsRequest>();
+        client.DeleteObjectsAsync(Arg.Do<DeleteObjectsRequest>(batches.Add), Arg.Any<CancellationToken>())
+            .Returns(new DeleteObjectsResponse());
+
+        await Store(client).DeleteManyAsync(
+            [.. Enumerable.Range(0, keys).Select(index => $"t0/202608/{index:D6}")],
+            TestContext.Current.CancellationToken);
+
+        batches.Count.ShouldBe(requests);
+        batches.ShouldAllBe(batch => batch.BucketName == StorageFixture.Bucket && batch.Objects.Count <= 1000);
+        batches.Sum(batch => batch.Objects.Count).ShouldBe(keys);
+    }
+
+    [Fact]
+    public async Task DeleteManyAsync_SendsEveryBatch_ThenReportsTheRefusedOnesTogether()
+    {
+        var client = Substitute.For<IAmazonS3>();
+        var batches = new List<DeleteObjectsRequest>();
+        var refusal = new DeleteObjectsException(new DeleteObjectsResponse
+        {
+            DeleteErrors = [new DeleteError { Key = "t0/202608/000000", Code = "AccessDenied" }],
+        });
+        client.DeleteObjectsAsync(Arg.Do<DeleteObjectsRequest>(batches.Add), Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromException<DeleteObjectsResponse>(refusal),
+                Task.FromResult(new DeleteObjectsResponse()),
+                Task.FromResult(new DeleteObjectsResponse()));
+
+        var failure = await Should.ThrowAsync<AggregateException>(() => Store(client).DeleteManyAsync(
+            [.. Enumerable.Range(0, 2001).Select(index => $"t0/202608/{index:D6}")],
+            TestContext.Current.CancellationToken));
+
+        batches.Count.ShouldBe(3, "a refused batch does not keep the later ones from being sent.");
+        failure.InnerExceptions.ShouldHaveSingleItem().InnerException.ShouldBeSameAs(refusal);
+    }
+
     private static S3FileContentStore Store(IAmazonS3 client, IAmazonS3? writer = null) =>
         new(client, writer ?? client, StorageFixture.Wrap(StorageFixture.Options()));
 

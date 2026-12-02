@@ -80,4 +80,16 @@ internal sealed class InMemoryFileContentStore(StoredObjects objects) : IFileCon
 
         return Task.CompletedTask;
     }
+
+    public async Task DeleteManyAsync(
+        IReadOnlyCollection<string> objectKeys,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(objectKeys);
+
+        foreach (string objectKey in objectKeys)
+        {
+            await DeleteAsync(objectKey, cancellationToken);
+        }
+    }
 }

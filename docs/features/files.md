@@ -203,8 +203,12 @@ lease, each with its own interval and switch under `Jobs:Files`:
 | Orphaned content | deletes objects no row references, walking up to 250 000 keys per pass from a saved checkpoint | every object present when a walk starts is visited within a bounded number of passes, across restarts |
 
 Deleting a file removes its row at once and its bytes on the event that follows; the orphan sweep
-is the guarantee behind that event, so never switch it off. Switching inspection off stops the
-feature: nothing becomes readable.
+is the guarantee behind that event, so never switch it off. Deleting an account raises that event
+for each of its files too, marked `OwnerDeleted`, and reclaims their bytes in one call once the rows
+are gone: S3 sends one `DeleteObjects` per 1,000 keys, every one of them even when an earlier one is
+refused (`S3FileContentStoreTests`, `DeleteStoredFilesOnAccountDeletedConsumerTests`). A failure is
+logged and left to the orphan sweep. Switching inspection off stops the feature: nothing becomes
+readable.
 
 ## Configure
 

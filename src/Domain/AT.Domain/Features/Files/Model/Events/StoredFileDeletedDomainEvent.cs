@@ -8,4 +8,5 @@ public sealed record StoredFileDeletedDomainEvent(
     Guid StoredFileId,
     UserId OwnerId,
     ObjectKey ObjectKey,
+    bool OwnerDeleted,
     DateTimeOffset OccurredOn) : IDomainEvent;

@@ -40,6 +40,13 @@ internal sealed class InMemoryBucket : IFileContentInventory, IFileContentStore
         return Task.CompletedTask;
     }
 
+    public Task DeleteManyAsync(IReadOnlyCollection<string> objectKeys, CancellationToken cancellationToken = default)
+    {
+        _keys.ExceptWith(objectKeys);
+
+        return Task.CompletedTask;
+    }
+
     public Task<ContentWriteOutcome> WriteAsync(
         string objectKey,
         Stream content,

@@ -186,15 +186,9 @@ public sealed class StoredFile : AuditableAggregateRoot<Guid>, IOwnedAggregate
         NextInspectionAt = now + RetryBackoff.After(InspectionAttempts);
     }
 
-    public void Delete(DateTimeOffset now)
-    {
-        if (DomainEvents.OfType<StoredFileDeletedDomainEvent>().Any())
-        {
-            throw new DomainException("This stored file has already been deleted in this unit of work.");
-        }
+    public void Delete(DateTimeOffset now) => RaiseDeleted(ownerDeleted: false, now);
 
-        RaiseDomainEvent(new StoredFileDeletedDomainEvent(Id, OwnerId, ObjectKey, now));
-    }
+    public void DeleteWithOwner(DateTimeOffset now) => RaiseDeleted(ownerDeleted: true, now);
 
     public bool IsAbandoned(DateTimeOffset now, TimeSpan abandonedAfter) =>
         State == StoredFileState.Pending && now - RegisteredAt >= abandonedAfter;
@@ -204,5 +198,15 @@ public sealed class StoredFile : AuditableAggregateRoot<Guid>, IOwnedAggregate
         ArgumentNullException.ThrowIfNull(tags);
 
         _tags.Replace(tags.Select(Tag.Create));
+    }
+
+    private void RaiseDeleted(bool ownerDeleted, DateTimeOffset now)
+    {
+        if (DomainEvents.OfType<StoredFileDeletedDomainEvent>().Any())
+        {
+            throw new DomainException("This stored file has already been deleted in this unit of work.");
+        }
+
+        RaiseDomainEvent(new StoredFileDeletedDomainEvent(Id, OwnerId, ObjectKey, ownerDeleted, now));
     }
 }
