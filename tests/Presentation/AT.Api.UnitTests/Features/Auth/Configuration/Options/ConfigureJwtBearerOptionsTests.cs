@@ -53,7 +53,7 @@ public sealed class ConfigureJwtBearerOptionsTests
         });
         var options = new JwtBearerOptions();
 
-        new ConfigureJwtBearerOptions(jwt, new SessionTokenVerifier(jwt)).Configure(options);
+        new ConfigureJwtBearerOptions(new SessionTokenVerifier(jwt)).Configure(options);
 
         return options;
     }

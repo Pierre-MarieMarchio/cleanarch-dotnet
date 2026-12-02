@@ -56,7 +56,6 @@ internal static class HostComposition
             ["Jwt:Key"] = JwtKey,
             ["Jwt:Issuer"] = "https://localhost/app-template",
             ["Jwt:Audience"] = "app-template-api",
-            ["Jwt:RequireHttpsMetadata"] = "false",
             ["Jwt:AccessTokenLifetimeInMinutes"] = "15",
 
             ["RefreshToken:LifetimeInDays"] = "7",

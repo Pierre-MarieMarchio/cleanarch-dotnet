@@ -69,7 +69,7 @@ each of their values trades safety for a start that needs nothing. A deployment 
 | <!--#endif--> |
 | <!--#if (localAuth)--> |
 | the public development signing key, which the hosts refuse outside Development | a key of your own from the secret store; [rotating the signing key](rotating-the-signing-key.md) replaces it later |
-| passwords of 8 characters with no class required, a lockout of 1 minute after 10 failures, access tokens of 60 minutes, `JWT_REQUIRE_HTTPS_METADATA=false` | the defaults of [the configuration reference](../reference/configuration.md#identity-and-tokens), which `.env.example` overrides |
+| passwords of 8 characters with no class required, a lockout of 1 minute after 10 failures, access tokens of 60 minutes | the defaults of [the configuration reference](../reference/configuration.md#identity-and-tokens), which `.env.example` overrides |
 | mailed links that open `http://localhost:8080`; the hosts refuse an `http` link outside Development | the `https` pages of your own front end |
 | a Data Protection key ring stored in clear in the database | keys encrypted with a certificate of your own, as [the key ring at rest](#the-key-ring-at-rest) says |
 | <!--#endif--> |

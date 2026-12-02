@@ -21,8 +21,6 @@ public sealed class JwtOptions
 
     public string Audience { get; set; } = string.Empty;
 
-    public bool RequireHttpsMetadata { get; set; } = true;
-
     public int AccessTokenLifetimeInMinutes { get; set; } = 15;
 
     internal SymmetricSecurityKey CreateSigningKey() => CreateKey(Key);

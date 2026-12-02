@@ -131,7 +131,6 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             [$"{JwtOptions.SectionName}__Key"] = SigningKey,
             [$"{JwtOptions.SectionName}__Issuer"] = "AppTemplate.Api.IntegrationTests",
             [$"{JwtOptions.SectionName}__Audience"] = "AppTemplate.Client.IntegrationTests",
-            [$"{JwtOptions.SectionName}__RequireHttpsMetadata"] = "false",
             [$"{JwtOptions.SectionName}__AccessTokenLifetimeInMinutes"] = "15",
 
             [$"{RefreshTokenOptions.SectionName}__LifetimeInDays"] = "7",
