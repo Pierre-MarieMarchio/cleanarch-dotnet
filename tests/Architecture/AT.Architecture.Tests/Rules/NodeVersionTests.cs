@@ -60,7 +60,7 @@ public sealed class NodeVersionTests
 
         (text.EndsWith('\n') && _version.IsMatch(text[..^1])).ShouldBeTrue(
             $"src/Web/.node-version holds '{text.ReplaceLineEndings("\\n")}': write one exact version, such as 26.13.0, then a line feed, "
-            + "which is the form setup-node reads and the alignment workflow writes.");
+            + "which is the form setup-node reads.");
     }
 
     [Fact]
@@ -74,9 +74,10 @@ public sealed class NodeVersionTests
         string expected = File.ReadAllText(NodeVersionFile).Trim();
 
         NodeImageOffenders(WebAppDockerfiles(), expected).ShouldBeEmpty(
-            $"src/Web/.node-version names Node.js {expected}, and every FROM node: of a web app's Dockerfile must run exactly that version, "
-            + "as node:<version>-<variant>@sha256:<digest>, so CI tests what the image ships. Align the Dockerfiles and "
-            + "src/Web/.node-version on one version.");
+            $"Line 1 of src/Web/.node-version names Node.js {expected}, and every FROM node: of a web app's Dockerfile must run exactly that version, "
+            + "as node:<version>-<variant>@sha256:<digest>, so CI tests what the image ships. Each line above shows the version its Dockerfile asks for: "
+            + "write that version in line 1 of src/Web/.node-version when it is on the same major line, in the pull request that moves the image; "
+            + $"a new major is made by hand, or put the Dockerfiles back on {expected}.");
     }
 
     [Fact]

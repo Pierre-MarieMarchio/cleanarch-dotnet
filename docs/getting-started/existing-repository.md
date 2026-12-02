@@ -82,7 +82,7 @@ Two facts decide the subdirectory shape:
 
 <!--#endif-->
 <!--#if (githubCi && anyWeb)-->
-   Move `web.yml` and `web-node-version.yml` the same way.
+   Move `web.yml` the same way.
 
 <!--#endif-->
 <!--#if (githubCi)-->

@@ -199,7 +199,6 @@ CR, and `format` removes both.
 | <!--#endif--> |
 | <!--#if (githubCi && anyWeb)--> |
 | `.github/workflows/web.yml` | push to `main`, pull request to `main` or `develop`, and a manual run | in `src/Web`: frozen install, lint, test, build, and a failure when the API client differs from the API's document; one image per app |
-| `.github/workflows/web-node-version.yml` | a failed run of `ci.yml` on a Dependabot pull request of the Dockerfiles | commits the web images' Node.js version to `src/Web/.node-version`, read from the pull request's Dockerfiles through the API; refuses a new major |
 <!--#endif-->
 <!--#if (githubCi)-->
 
@@ -474,16 +473,9 @@ in `src/Web/package.json` and every `@types/node` of the workspace name its majo
 naming the line of `src/Web/pnpm-workspace.yaml` to remove, once an override matches no installed
 dependency or the `@redocly/openapi-core` patch serves nothing any more.
 <!--#endif-->
-<!--#if (anyWeb && githubCi)-->
-A patch or a minor arrives in Dependabot's pull request on the images, and
-`.github/workflows/web-node-version.yml` commits its version to `src/Web/.node-version` once CI fails
-on the difference; update the branch, or close and reopen the pull request, to run the checks again.
-<!--#endif-->
-<!--#if (anyWeb && githubHost && !ci)-->
-A patch or a minor arrives in Dependabot's pull request on the images; write its version to
-`src/Web/.node-version` in that pull request.
-<!--#endif-->
 <!--#if (anyWeb && githubHost)-->
+A patch or a minor arrives in Dependabot's pull request on the images; write its version to
+`src/Web/.node-version` in that pull request, which `NodeVersionTests` fails on until then.
 A new major arrives from Dependabot too, and stays red, held by `NodeVersionTests`, until it is done
 by hand: `src/Web/.node-version`, `engines.node`, `@types/node` and every `FROM node:` move together.
 <!--#endif-->

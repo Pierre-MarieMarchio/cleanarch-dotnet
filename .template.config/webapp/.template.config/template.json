@@ -609,8 +609,7 @@
       "target": "./.github/workflows/",
       "condition": "(workspace && githubCi)",
       "include": [
-        "web.yml",
-        "web-node-version.yml"
+        "web.yml"
       ]
     },
     {
