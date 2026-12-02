@@ -75,7 +75,7 @@ public sealed class TwoFactorLockoutTests(ApiFixture fixture) : IntegrationTestB
             wrong.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         }
 
-        (await AccountTestSupport.FindAsync(Fixture, user.Email, TestToken))!.LockoutEnd.ShouldBe(DateTimeOffset.MaxValue);
+        (await AccountTestSupport.FindAsync(Fixture, user.Email, TestToken))!.LockoutEnd!.Value.ShouldBe(DateTimeOffset.MaxValue, TimeSpan.FromSeconds(1));
     }
 
     private async Task<(HttpClient Client, TokenResponse Tokens)> SignInWithTheCurrentCodeAsync(

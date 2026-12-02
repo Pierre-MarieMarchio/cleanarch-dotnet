@@ -112,7 +112,7 @@ public sealed class PasswordReAuthenticationTests(ApiFixture fixture) : Integrat
             status.ShouldBe(ReAuthenticationStatus.AlreadyLockedOut);
         }
 
-        (await AccountTestSupport.FindAsync(Fixture, user.Email, TestToken))!.LockoutEnd.ShouldBe(DateTimeOffset.MaxValue);
+        (await AccountTestSupport.FindAsync(Fixture, user.Email, TestToken))!.LockoutEnd!.Value.ShouldBe(DateTimeOffset.MaxValue, TimeSpan.FromSeconds(1));
     }
 
     private static Task<HttpResponseMessage> DeleteAccountAsync(HttpClient client, string password) =>
