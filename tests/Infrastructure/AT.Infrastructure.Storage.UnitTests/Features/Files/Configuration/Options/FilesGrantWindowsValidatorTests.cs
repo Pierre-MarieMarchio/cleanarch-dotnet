@@ -1,5 +1,4 @@
 ﻿using AppTemplate.Application.Features.Files.Configuration.Options;
-using AppTemplate.Infrastructure.Storage.Common.Options;
 using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 using Microsoft.Extensions.Options;
 using Shouldly;

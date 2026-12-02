@@ -126,9 +126,10 @@ src/Infrastructure/
 <!--#endif-->
   AT.Infrastructure.Email               Common/{Http,Options,Smtp} Features/<F>/, files side by side
 <!--#if (files)-->
-  AT.Infrastructure.Storage             Common/{Budgets,Factories,Options}
+  AT.Infrastructure.Storage             Common/Budgets
                                         Features/Files/{Access/Stores,
-                                                        Adapters/{Inventories,Scanners,Transfers},
+                                                        Adapters/{Inventories,Providers,Scanners,
+                                                                  Services,Transfers},
                                                         Configuration/Options}
 <!--#endif-->
   AT.Infrastructure.InMemory            Common/Email             Features/<F>/, files side by side

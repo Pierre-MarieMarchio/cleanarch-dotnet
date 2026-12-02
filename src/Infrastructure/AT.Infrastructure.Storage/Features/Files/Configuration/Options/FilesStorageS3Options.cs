@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
-namespace AppTemplate.Infrastructure.Storage.Common.Options;
+namespace AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 
 public sealed class FilesStorageS3Options
 {

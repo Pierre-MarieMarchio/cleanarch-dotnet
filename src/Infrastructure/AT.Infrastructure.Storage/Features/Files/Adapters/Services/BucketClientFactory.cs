@@ -2,9 +2,9 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using AppTemplate.Infrastructure.Storage.Common.Budgets;
-using AppTemplate.Infrastructure.Storage.Common.Options;
+using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 
-namespace AppTemplate.Infrastructure.Storage.Common.Factories;
+namespace AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Services;
 
 internal static class BucketClientFactory
 {

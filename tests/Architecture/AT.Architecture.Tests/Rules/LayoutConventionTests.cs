@@ -71,7 +71,8 @@ public sealed class LayoutConventionTests
         //#if (files)
         ["src/Infrastructure/AT.Infrastructure.Storage"] =
             ["Access/Stores",
-             "Adapters/Inventories", "Adapters/Scanners", "Adapters/Transfers",
+             "Adapters/Inventories", "Adapters/Providers", "Adapters/Scanners", "Adapters/Services",
+             "Adapters/Transfers",
              "Configuration/Options"],
         //#endif
 
@@ -179,8 +180,7 @@ public sealed class LayoutConventionTests
         ["src/Infrastructure/AT.Infrastructure.Persistence"] =
             ["Contexts", "Idempotency", "Leases"],
         //#if (files)
-        ["src/Infrastructure/AT.Infrastructure.Storage"] =
-            ["Budgets", "Factories", "Options"],
+        ["src/Infrastructure/AT.Infrastructure.Storage"] = ["Budgets"],
         //#endif
         //#if (api)
         ["src/Presentation/AT.Api"] =

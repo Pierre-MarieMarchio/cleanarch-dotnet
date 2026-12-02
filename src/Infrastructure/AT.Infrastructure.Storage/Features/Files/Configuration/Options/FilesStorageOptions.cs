@@ -1,5 +1,5 @@
 ﻿using AppTemplate.Application.Features.Files.Configuration.Options;
-using AppTemplate.Infrastructure.Storage.Common.Options;
+using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Providers;
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
@@ -8,55 +8,35 @@ public sealed class FilesStorageOptions
 {
     public const string SectionName = "Files:Storage";
 
-    public const string S3Provider = "S3";
-
-    public const string FileSystemProvider = "FileSystem";
-
-    public string Provider { get; set; } = S3Provider;
-
-    internal bool UsesFileSystem => string.Equals(Provider, FileSystemProvider, StringComparison.OrdinalIgnoreCase);
+    public string Provider { get; set; } = S3FileStoreProvider.Name;
 }
 
-internal sealed class FilesStorageOptionsValidator : IValidateOptions<FilesStorageOptions>
-{
-    public ValidateOptionsResult Validate(string? name, FilesStorageOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-
-        return options.UsesFileSystem
-            || string.Equals(options.Provider, FilesStorageOptions.S3Provider, StringComparison.OrdinalIgnoreCase)
-            ? ValidateOptionsResult.Success
-            : ValidateOptionsResult.Fail(
-                $"'{FilesStorageOptions.SectionName}:Provider' must be '{FilesStorageOptions.S3Provider}' or " +
-                $"'{FilesStorageOptions.FileSystemProvider}'.");
-    }
-}
-
-internal sealed class FilesCategoriesStorageValidator(IOptions<FilesStorageOptions> storage)
-    : IValidateOptions<FilesOptions>
+internal sealed class FilesCategoriesStorageValidator(FileStoreProvider store) : IValidateOptions<FilesOptions>
 {
     public ValidateOptionsResult Validate(string? name, FilesOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        if (!storage.Value.UsesFileSystem)
+        if (store.SignsUrls)
         {
             return ValidateOptionsResult.Success;
         }
 
         var failures = options.Categories
-            .Where(category => category.Value is { } settings
-                && settings.UploadModes.Count > 0
-                && settings.UploadModes.All(mode =>
-                    string.Equals(mode, FileCategoryOptions.DirectUploadMode, StringComparison.OrdinalIgnoreCase)))
+            .Where(category => category.Value is { } settings && IsDirectOnly(settings))
             .Select(category =>
                 $"'{FilesOptions.SectionName}:Categories:{category.Key}:UploadModes' allows only " +
-                $"'{FileCategoryOptions.DirectUploadMode}', which the '{FilesStorageOptions.FileSystemProvider}' " +
-                $"store cannot sign. Add '{FileCategoryOptions.ApiUploadMode}'.")
+                $"'{FileCategoryOptions.DirectUploadMode}', which the '{store.Name}' store cannot sign. " +
+                $"Add '{FileCategoryOptions.ApiUploadMode}'.")
             .ToList();
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
+
+    private static bool IsDirectOnly(FileCategoryOptions category) =>
+        category.UploadModes.Count > 0
+        && category.UploadModes.All(mode =>
+            string.Equals(mode, FileCategoryOptions.DirectUploadMode, StringComparison.OrdinalIgnoreCase));
 }
 
 internal sealed class FilesGrantWindowsValidator(IOptions<FilesStorageS3Options> s3) : IValidateOptions<FilesOptions>

@@ -6,7 +6,7 @@ using AppTemplate.Application.Features.Files.Ports.FileContentInventory;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Application.Features.Files.Ports.FileDirectTransfer;
 using AppTemplate.Infrastructure.Storage;
-using AppTemplate.Infrastructure.Storage.Common.Options;
+using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Microsoft.Extensions.Configuration;

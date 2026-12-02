@@ -88,6 +88,13 @@ the same request answers `200` with the bytes as an attachment. Content without 
 | `S3` (default) | signed grants | `302` to a signed URL | AWS S3, SeaweedFS, MinIO, R2 |
 | `FileSystem` | refused (`409` `storedFile.directUploadUnavailable`) | `200`, streamed by the API | one host, a mounted disk |
 
+A provider registers itself in one method beside its adapters, `AddS3FileStore` or
+`AddFileSystemFileStore` in `src/Infrastructure/AT.Infrastructure.Storage/Features/Files/Adapters/Providers/`,
+and `StorageModule` maps `Files:Storage:Provider` to it; another name stops the app at startup. Each
+method also registers what its store can do: a store that cannot sign makes the app refuse to start
+on a category that allows only direct uploads, whatever the store's name
+(`FilesCategoriesValidatorTests`).
+
 Locally, Compose runs SeaweedFS as `objectstore`, reached by the API at `objectstore:9000` and by a
 browser at `localhost:9000`; `Files:Storage:S3:PublicEndpoint` is the name signed into every URL.
 The bucket, or the root directory, belongs to this feature alone: the orphan sweep deletes

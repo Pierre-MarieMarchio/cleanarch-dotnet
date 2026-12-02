@@ -1,11 +1,11 @@
-﻿using AppTemplate.Infrastructure.Storage.Common.Options;
+﻿using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 using AppTemplate.Infrastructure.Storage.UnitTests.Fixtures;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Infrastructure.Storage.UnitTests.Common.Options;
+namespace AppTemplate.Infrastructure.Storage.UnitTests.Features.Files.Configuration.Options;
 
 public sealed class FilesStorageS3OptionsValidatorTests
 {

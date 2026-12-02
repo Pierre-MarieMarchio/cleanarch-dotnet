@@ -4,31 +4,8 @@ using Xunit;
 
 namespace AppTemplate.Infrastructure.Storage.UnitTests.Features.Files.Configuration.Options;
 
-public sealed class FilesStorageOptionsValidatorTests
+public sealed class FilesStorageFileSystemOptionsValidatorTests
 {
-    [Fact]
-    public void TheDefaultProvider_IsS3() =>
-        new FilesStorageOptions().Provider.ShouldBe("S3");
-
-    [Theory]
-    [InlineData("S3")]
-    [InlineData("FileSystem")]
-    [InlineData("filesystem")]
-    public void AKnownProvider_IsValid(string provider) =>
-        new FilesStorageOptionsValidator()
-            .Validate(null, new FilesStorageOptions { Provider = provider })
-            .Succeeded.ShouldBeTrue();
-
-    [Fact]
-    public void AnUndefinedProvider_IsRefused()
-    {
-        var result = new FilesStorageOptionsValidator()
-            .Validate(null, new FilesStorageOptions { Provider = "Ftp" });
-
-        result.Failed.ShouldBeTrue();
-        result.FailureMessage.ShouldContain("Files:Storage:Provider");
-    }
-
     [Fact]
     public void AnAbsoluteRoot_IsValid() =>
         new FilesStorageFileSystemOptionsValidator()

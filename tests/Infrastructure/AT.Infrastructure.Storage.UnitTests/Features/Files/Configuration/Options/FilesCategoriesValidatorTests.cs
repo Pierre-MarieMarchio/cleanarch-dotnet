@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Application.Features.Files.Configuration.Options;
+using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Providers;
 using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 using Shouldly;
 using Xunit;
@@ -42,32 +43,32 @@ public sealed class FilesCategoriesValidatorTests
         ScanningValidator(enabled: false).Validate(null, Categories(scan: false)).Succeeded.ShouldBeTrue();
 
     [Fact]
-    public void ADirectOnlyCategory_IsRefusedByTheFileSystemStore()
+    public void ADirectOnlyCategory_IsRefusedByAStoreThatCannotSign()
     {
-        var result = StorageValidator(FilesStorageOptions.FileSystemProvider)
+        var result = StorageValidator(new FileStoreProvider("Archive", SignsUrls: false))
             .Validate(null, Categories(modes: [FileCategoryOptions.DirectUploadMode]));
 
         result.Failed.ShouldBeTrue();
         result.FailureMessage.ShouldContain("Files:Categories:document:UploadModes");
+        result.FailureMessage.ShouldContain("'Archive' store");
     }
 
     [Fact]
-    public void ACategoryAlsoUploadedThroughTheApi_IsAcceptedByTheFileSystemStore() =>
-        StorageValidator(FilesStorageOptions.FileSystemProvider)
+    public void ACategoryAlsoUploadedThroughTheApi_IsAcceptedByAStoreThatCannotSign() =>
+        StorageValidator(new FileStoreProvider("Archive", SignsUrls: false))
             .Validate(null, Categories(modes: [FileCategoryOptions.DirectUploadMode, FileCategoryOptions.ApiUploadMode]))
             .Succeeded.ShouldBeTrue();
 
     [Fact]
-    public void ADirectOnlyCategory_IsAcceptedByTheS3Store() =>
-        StorageValidator(FilesStorageOptions.S3Provider)
+    public void ADirectOnlyCategory_IsAcceptedByAStoreThatSigns() =>
+        StorageValidator(new FileStoreProvider("Archive", SignsUrls: true))
             .Validate(null, Categories(modes: [FileCategoryOptions.DirectUploadMode]))
             .Succeeded.ShouldBeTrue();
 
     private static FilesCategoriesScanningValidator ScanningValidator(bool enabled) =>
         new(Microsoft.Extensions.Options.Options.Create(new FilesScanningOptions { Enabled = enabled, Host = "clamav" }));
 
-    private static FilesCategoriesStorageValidator StorageValidator(string provider) =>
-        new(Microsoft.Extensions.Options.Options.Create(new FilesStorageOptions { Provider = provider }));
+    private static FilesCategoriesStorageValidator StorageValidator(FileStoreProvider store) => new(store);
 
     private static FilesOptions Categories(bool scan = false, string[]? modes = null, long maxSizeInBytes = 1024)
     {

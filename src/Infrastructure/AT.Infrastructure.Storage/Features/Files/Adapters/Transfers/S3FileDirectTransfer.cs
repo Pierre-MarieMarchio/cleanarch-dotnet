@@ -2,9 +2,10 @@
 using Amazon.S3.Model;
 using AppTemplate.Application.Features.Files.Model.Policies;
 using AppTemplate.Application.Features.Files.Ports.FileDirectTransfer;
-using AppTemplate.Infrastructure.Storage.Common.Factories;
-using AppTemplate.Infrastructure.Storage.Common.Options;
 using AppTemplate.Infrastructure.Storage.Features.Files.Access.Stores;
+using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Providers;
+using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Services;
+using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -13,13 +14,14 @@ namespace AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Transfers;
 internal sealed class S3FileDirectTransfer(
     [FromKeyedServices(BucketClientFactory.SigningClientKey)] IAmazonS3 signer,
     IOptions<FilesStorageS3Options> options,
-    TimeProvider timeProvider) : IFileDirectTransfer
+    TimeProvider timeProvider,
+    FileStoreProvider store) : IFileDirectTransfer
 {
     private const string _checksumHeader = "x-amz-checksum-sha256";
 
     private const string _uploadMethod = "PUT";
 
-    public bool IsSupported => true;
+    public bool IsSupported => store.SignsUrls;
 
     public async Task<IssuedUploadGrant> CreateUploadGrantAsync(
         string objectKey,

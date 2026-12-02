@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Options;
+﻿using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Providers;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 
@@ -19,7 +20,7 @@ internal sealed class FilesStorageFileSystemOptionsValidator : IValidateOptions<
         {
             return ValidateOptionsResult.Fail(
                 $"'{FilesStorageFileSystemOptions.SectionName}:RootPath' is required when " +
-                $"'{FilesStorageOptions.SectionName}:Provider' is '{FilesStorageOptions.FileSystemProvider}'.");
+                $"'{FilesStorageOptions.SectionName}:Provider' is '{FileSystemFileStoreProvider.Name}'.");
         }
 
         return Path.IsPathFullyQualified(options.RootPath)

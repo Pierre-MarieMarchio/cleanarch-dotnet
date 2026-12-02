@@ -3,7 +3,7 @@ using Amazon.S3.Model;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Application.Features.Files.Ports.FileContentInventory;
 using AppTemplate.Infrastructure.Storage.Common.Budgets;
-using AppTemplate.Infrastructure.Storage.Common.Options;
+using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Inventories;
