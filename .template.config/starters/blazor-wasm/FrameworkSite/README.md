@@ -418,6 +418,27 @@ It then creates the app as above; commit it. The edits, to make by hand where th
   stay in `Generated/`; `openapi --check` fails when the folder drifts from the OpenAPI reference, as
   [the gate](../guides/build-and-ci.md#the-gate) says. A change to the contract is then a compile error
   in every .NET client that relied on the old one.
+  <!--#if (accounts)-->
+
+  The client sends the caller's access token only to the origin of its base address: a request whose
+  scheme, host or port differs, a raw URL or a link the API returns, leaves without `Authorization`
+  (`ARequestToAnotherOrigin_CarriesNoAccessToken`). An app that calls another host uses an `HttpClient`
+  of its own for it.
+  <!--#endif-->
+  <!--#if (localAuth)-->
+
+  The routes that open or close a session, which carry no access token and the refresh-token mode
+  header instead, are those of the OpenAPI reference that accept that header
+  (`TheSessionPaths_AreTheOperationsOfTheApiReferenceThatAcceptTheModeHeader`).
+  <!--#endif-->
+
+  `ApiClientFactory.Create`, given an `IAccessTokenProvider`, sends its token only to the origin of the
+  `HttpClient`'s base address, and refuses an `HttpClient` without one.
+
+  `Generated/` follows the Kiota that `.config/dotnet-tools.json` pins, and a newer Kiota rewrites the
+  whole folder. Taking one is a change of its own: bump the tool in the manifest, run
+  `dotnet cleanarch openapi`, review the diff of `Generated/`, and see `dotnet cleanarch openapi --check`
+  pass.
 
   ```
 

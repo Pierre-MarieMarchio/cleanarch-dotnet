@@ -23,6 +23,21 @@ public sealed class AccessTokenHandlerTests
         api.SentTo(_probe).Single().Authorization.ShouldBe("Bearer a1");
     }
 
+    [Theory]
+    [InlineData("https://elsewhere.test")]
+    [InlineData("http://api.test")]
+    [InlineData("https://api.test:8443")]
+    public async Task ARequestToAnotherOrigin_CarriesNoAccessToken(string origin)
+    {
+        var api = new StubApi(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+        using var harness = new ClientHarness(api);
+        harness.AccessTokens.AccessToken = "a1";
+
+        using var response = await harness.Http.GetAsync(new Uri(origin + _probe), Cancellation);
+
+        api.SentTo(_probe).Single().Authorization.ShouldBeNull();
+    }
+
     [Fact]
     public async Task ARequest_CarriesNoAuthorization_WhileTheSourceHasNoToken_AndTheTokenOnceItHasOne()
     {
