@@ -268,8 +268,9 @@ factor still applies.
 
 A client sending `X-Refresh-Token-Mode: cookie` on `login`, `login/two-factor`, `login/external`,
 `passkeys/sign-in`, `refresh` and `logout` receives the refresh token as the `refresh_token`
-cookie (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth`) instead of in the body.
-The cookie is read only beside that header, which is the defence against cross-site requests;
+cookie (`HttpOnly`, `Secure`, `SameSite=Strict`) instead of in the body. Its path is the auth routes
+of the version the request came in on, `/api/v1/auth` for version 1, so a client of a later version
+refreshes under that version's routes. The cookie is read only beside that header, which is the defence against cross-site requests;
 `refresh` and `logout` then take no body. Every local-accounts project answers the header, web app
 or not, and a client that never sends it works as above.
 

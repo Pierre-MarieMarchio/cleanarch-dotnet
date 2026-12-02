@@ -16,7 +16,7 @@ public sealed class BrowserSessionTests
     [Fact]
     public void AProviderSignInInCookieMode_HoldsTheTokenInTheCookie_AndKeepsTheRestOfTheAnswer()
     {
-        var httpContext = new DefaultHttpContext();
+        var httpContext = ARequestUnderVersion("1");
 
         var delivered = BrowserSession.Deliver(
             httpContext,
@@ -41,7 +41,7 @@ public sealed class BrowserSessionTests
     [Fact]
     public void ASignInInBodyMode_IsLeftAsItWas_AndSetsNoCookie()
     {
-        var httpContext = new DefaultHttpContext();
+        var httpContext = ARequestUnderVersion("1");
         var result = Result.Success<LoginResponse>(new LoginResponse.Authenticated(ATokenPair()));
 
         BrowserSession.Deliver(httpContext, mode: null, result).ShouldBeSameAs(result);
@@ -52,7 +52,7 @@ public sealed class BrowserSessionTests
     [Fact]
     public void AChallenge_SetsNoCookie_EvenInCookieMode()
     {
-        var httpContext = new DefaultHttpContext();
+        var httpContext = ARequestUnderVersion("1");
         var result = Result.Success<ExternalLoginResponse>(new ExternalLoginResponse.TwoFactorRequired("the-challenge"));
 
         BrowserSession.Deliver(httpContext, BrowserSession.CookieMode, result).ShouldBeSameAs(result);
@@ -63,7 +63,7 @@ public sealed class BrowserSessionTests
     [Fact]
     public void ARefusedRefresh_ClearsTheCookie_OnTheSamePathWithTheSameFlags()
     {
-        var httpContext = new DefaultHttpContext();
+        var httpContext = ARequestUnderVersion("1");
 
         BrowserSession.Rotate(httpContext, Result.Failure<TokenResponse>(SessionsErrors.InvalidRefreshToken));
 
@@ -78,7 +78,7 @@ public sealed class BrowserSessionTests
     [Fact]
     public void ARefreshThatFailedForAnotherReason_KeepsTheCookie()
     {
-        var httpContext = new DefaultHttpContext();
+        var httpContext = ARequestUnderVersion("1");
 
         BrowserSession.Rotate(
             httpContext,
@@ -91,7 +91,7 @@ public sealed class BrowserSessionTests
     [Fact]
     public void ThePath_FollowsThePathBaseTheApiIsServedUnder()
     {
-        var httpContext = new DefaultHttpContext();
+        var httpContext = ARequestUnderVersion("1");
         httpContext.Request.PathBase = "/gateway";
 
         BrowserSession.Clear(httpContext);
@@ -99,12 +99,28 @@ public sealed class BrowserSessionTests
         TheCookieSetOn(httpContext).Path.ToString().ShouldBe("/gateway/api/v1/auth");
     }
 
+    [Fact]
+    public void ThePath_FollowsTheVersionOfTheRouteThatAnswered()
+    {
+        var httpContext = ARequestUnderVersion("2");
+
+        BrowserSession.Clear(httpContext);
+
+        TheCookieSetOn(httpContext).Path.ToString().ShouldBe(
+            "/api/v2/auth",
+            "a client of a later version refreshes under that version's routes, where a cookie scoped to v1 is never sent.");
+    }
+
+    [Fact]
+    public void ARequestOutsideAVersionedRoute_IsRefusedRatherThanGivenACookieForNoRoute() =>
+        Should.Throw<InvalidOperationException>(() => BrowserSession.Clear(new DefaultHttpContext()));
+
     [Theory]
     [InlineData("another=cookie")]
     [InlineData("refresh_token=")]
     public void AnAbsentOrEmptyCookie_PresentsNothing(string header)
     {
-        var httpContext = new DefaultHttpContext();
+        var httpContext = ARequestUnderVersion("1");
         httpContext.Request.Headers.Cookie = header;
 
         BrowserSession.Presented(httpContext.Request).ShouldBeNull();
@@ -116,6 +132,14 @@ public sealed class BrowserSessionTests
     [InlineData(null, false)]
     public void OnlyTheExactWordCookie_AsksForCookieMode(string? mode, bool requested) =>
         BrowserSession.IsRequested(mode).ShouldBe(requested);
+
+    private static DefaultHttpContext ARequestUnderVersion(string version)
+    {
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.RouteValues[BrowserSession.VersionRouteValue] = version;
+
+        return httpContext;
+    }
 
     private static TokenResponse ATokenPair() =>
         new("access", _refreshExpiry.AddDays(-7), "refresh", _refreshExpiry);

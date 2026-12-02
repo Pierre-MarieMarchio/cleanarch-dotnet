@@ -1,5 +1,7 @@
-﻿using AppTemplate.Api.Features.Auth.Contracts.Responses;
+﻿using System.Globalization;
+using AppTemplate.Api.Features.Auth.Contracts.Responses;
 using AppTemplate.Api.Features.Auth.Controllers;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -10,7 +12,7 @@ internal static class BrowserSessionComposition
 {
     private const string _refreshTokenProperty = "refreshToken";
 
-    private const string _cookieAttributes = "HttpOnly; Secure; SameSite=Strict; Path=" + BrowserSession.Path;
+    private const string _versionFormat = "VVV";
 
     private static readonly string[] _cookieReaders =
     [
@@ -48,6 +50,7 @@ internal static class BrowserSessionComposition
             return Task.CompletedTask;
         }
 
+        string attributes = CookieAttributesFor(context.Description);
         bool readsCookie = context.Description.ActionDescriptor is ControllerActionDescriptor action
             && _cookieReaders.Contains(action.ActionName, StringComparer.Ordinal);
 
@@ -56,7 +59,7 @@ internal static class BrowserSessionComposition
                 + $"'{BrowserSession.Name}' cookie instead of the body; the cookie is read only "
                 + "when this header is sent, which is what refuses a request forged from another site."
             : $"Send '{BrowserSession.CookieMode}' to receive the refresh token in the "
-                + $"'{BrowserSession.Name}' cookie ({_cookieAttributes}) instead of the body, "
+                + $"'{BrowserSession.Name}' cookie ({attributes}) instead of the body, "
                 + "which then omits refreshToken.";
 
         if (readsCookie)
@@ -83,12 +86,21 @@ internal static class BrowserSessionComposition
             response.Headers["Set-Cookie"] = new OpenApiHeader
             {
                 Description = $"In cookie mode, sets or clears the '{BrowserSession.Name}' cookie "
-                    + $"({_cookieAttributes}), expiring with the refresh token.",
+                    + $"({attributes}), expiring with the refresh token.",
                 Schema = new OpenApiSchema { Type = JsonSchemaType.String },
             };
         }
 
         return Task.CompletedTask;
+    }
+
+    private static string CookieAttributesFor(ApiDescription description)
+    {
+        string version = description.ApiVersion?.ToString(_versionFormat, CultureInfo.InvariantCulture)
+            ?? throw new InvalidOperationException(
+                $"'{description.RelativePath}' takes {BrowserSession.ModeHeader} and belongs to no API version.");
+
+        return $"HttpOnly; Secure; SameSite=Strict; Path={BrowserSession.PathFor(version)}";
     }
 
     private static Task DescribeSchemaAsync(
