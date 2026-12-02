@@ -183,6 +183,26 @@ describe('serverSessions', () => {
     expect(answer.headers.getSetCookie()).toEqual([]);
   });
 
+  it('reads a sign-in body of 64 KiB, and answers 413 problem+json past it without calling the API', async () => {
+    const base = await stack();
+    const body = (size: number) => {
+      const frame = JSON.stringify({ email: 'ada@example.com', password: '' });
+
+      return JSON.stringify({ email: 'ada@example.com', password: 'x'.repeat(size - frame.length) });
+    };
+    const post = (text: string) =>
+      fetch(`${base}/api/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': '1' }, body: text });
+
+    const largest = await post(body(64 * 1024));
+    const tooLarge = await post(body(64 * 1024 + 1));
+
+    expect(largest.status).toBe(200);
+    expect(tooLarge.status).toBe(413);
+    expect(tooLarge.headers.get('content-type')).toBe('application/problem+json');
+    expect(await tooLarge.json()).toMatchObject({ status: 413, code: 'request.tooLarge' });
+    expect(received).toHaveLength(1);
+  });
+
   it('opens no session on a two-factor challenge, which it passes through', async () => {
     const base = await stack();
 
