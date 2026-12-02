@@ -49,6 +49,7 @@ The cross-cutting ports, and what implements each:
 | `IIdempotencyStore` | `IdempotencyStore`, over the `platform.IdempotencyKeys` table |
 | `ICacheStore` | `HybridCacheStore` |
 | `IDomainEventPublisher` | `DomainEventPublisher` |
+| `IIsolatedRegistrationRunner` | `IsolatedRegistrationRunner`, a scope per run from the host's `IChildScopeFactory` |
 | <!--#if (anyFeature)--> |
 | `IUserAccountDirectory` | the host, over the accounts it knows |
 | `IDeletedAccountDataPolicy` | each feature that owns user data |

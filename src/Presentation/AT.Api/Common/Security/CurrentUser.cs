@@ -2,6 +2,7 @@
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
+using AppTemplate.Infrastructure.Core.Common.Saving.DomainEvents;
 using AppTemplate.Presentation.Core.Common.Jobs;
 using AppTemplate.Presentation.Core.Common.Security;
 
@@ -40,6 +41,8 @@ internal static class CurrentUserExtensions
             provider.GetRequiredService<BackgroundScope>().IsActive
                 ? new BackgroundAuditActor()
                 : new CurrentUserAuditActor(provider.GetRequiredService<ICurrentUser>()));
+
+        services.AddScoped<IChildScopeFactory, ApiChildScopeFactory>();
 
         return services;
     }

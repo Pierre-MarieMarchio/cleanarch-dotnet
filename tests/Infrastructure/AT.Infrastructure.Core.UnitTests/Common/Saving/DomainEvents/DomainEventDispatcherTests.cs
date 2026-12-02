@@ -65,6 +65,27 @@ public sealed class DomainEventDispatcherTests
     }
 
     [Fact]
+    public async Task DispatchAsync_LeavesNothingOfAConsumerThatFailedAtItsSave_ToTheNextConsumer()
+    {
+        var services = new ServiceCollection();
+        services.AddScoped<ConflictingContext>();
+        services.AddScoped<IDomainEventConsumer<SomethingHappenedDomainEvent>, StagingThenConflictingConsumer>();
+        services.AddScoped<IDomainEventConsumer<SomethingHappenedDomainEvent>, SavingConsumer>();
+        services.AddSingleton<SavedRows>();
+
+        await using var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        await using var caller = provider.CreateAsyncScope();
+
+        await Dispatcher(caller.ServiceProvider).DispatchAsync(_created, TestContext.Current.CancellationToken);
+
+        provider.GetRequiredService<SavedRows>().Written.ShouldBe(
+            [0],
+            "the second consumer saved on a context of its own, which held nothing the first one staged");
+        _logger.Entries.ShouldHaveSingleItem().Message.ShouldContain(nameof(StagingThenConflictingConsumer));
+    }
+
+    [Fact]
     public async Task DispatchAsync_LogsAThrowingConsumer_WithTheEventAndConsumerType()
     {
         var failure = new InvalidOperationException("the consumer could not reach the mail relay");
@@ -108,16 +129,54 @@ public sealed class DomainEventDispatcherTests
             async () => await Dispatcher(provider).DispatchAsync(_created, TestContext.Current.CancellationToken));
     }
 
-    private DomainEventDispatcher Dispatcher(IServiceProvider provider) => new(provider, _logger);
+    private DomainEventDispatcher Dispatcher(IServiceProvider provider) =>
+        new(provider, new ChildScopeFactory(provider.GetRequiredService<IServiceScopeFactory>()), _logger);
 
     private sealed record SomethingHappenedDomainEvent(Guid ThingId, DateTimeOffset OccurredOn) : IDomainEvent;
 
-    private sealed class MisconfiguredServiceProvider : IServiceProvider
+    private sealed class MisconfiguredServiceProvider : IServiceProvider, IServiceScopeFactory
     {
-        public object? GetService(Type serviceType) =>
-            serviceType.IsGenericType && serviceType.GetGenericTypeDefinition() == typeof(IEnumerable<>)
+        public object? GetService(Type serviceType)
+        {
+            if (serviceType == typeof(IServiceScopeFactory))
+            {
+                return this;
+            }
+
+            return serviceType.IsGenericType && serviceType.GetGenericTypeDefinition() == typeof(IEnumerable<>)
                 ? new object[] { new object() }
                 : null;
+        }
+
+        public IServiceScope CreateScope() =>
+            throw new NotSupportedException("the misconfiguration is refused before any consumer's scope opens");
+    }
+
+    private sealed class SavedRows
+    {
+        internal List<int> Written { get; } = [];
+    }
+
+    private sealed class StagingThenConflictingConsumer(ConflictingContext context)
+        : IDomainEventConsumer<SomethingHappenedDomainEvent>
+    {
+        public async Task ConsumeAsync(
+            SomethingHappenedDomainEvent domainEvent,
+            CancellationToken cancellationToken = default)
+        {
+            context.Probes.Add(new ProbeRecord());
+
+            await context.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    private sealed class SavingConsumer(ConflictingContext context, SavedRows saved)
+        : IDomainEventConsumer<SomethingHappenedDomainEvent>
+    {
+        public async Task ConsumeAsync(
+            SomethingHappenedDomainEvent domainEvent,
+            CancellationToken cancellationToken = default) =>
+            saved.Written.Add(await context.SaveChangesAsync(cancellationToken));
     }
 
     private sealed class CountingConsumer : IDomainEventConsumer<SomethingHappenedDomainEvent>

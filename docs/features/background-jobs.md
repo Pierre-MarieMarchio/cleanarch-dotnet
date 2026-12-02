@@ -122,6 +122,15 @@ A pass opens its own scope with `CreateBackgroundScope()`. In that scope `ICurre
 throws, since no one is calling, and the audit actor records nobody, since no one made the write.
 A use case that needs a caller fails loudly there instead of acting for no one.
 
+A pass whose items must not share a context runs each one through `IIsolatedRegistrationRunner`,
+which resolves the registration of a service at a given position in a scope of its own, with no
+caller as the pass has none, so an item that fails leaves nothing staged for the next.
+`IsolatedRegistrationRunnerTests` holds it.
+<!--#if (anyFeature)-->
+The deleted-account sweep applies each policy to each owner this way: a policy that fails for one
+owner touches neither the next owner nor the next policy.
+<!--#endif-->
+
 ## Leases
 
 <!--#if (postgreSql)-->

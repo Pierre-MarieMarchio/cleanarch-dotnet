@@ -114,3 +114,12 @@ with no author rather than failing.
 A job opens each pass with `CreateBackgroundScope()`, which marks the scope so both ports answer the
 background way. `EveryBackgroundService_OpensItsScopeAsABackgroundScope` holds it. A process with no
 requests at all composes `AddNoCallerIdentity()` from `AppTemplate.Presentation.Core`.
+
+A domain event consumer runs in a scope of its own, opened through `IChildScopeFactory`, which runs
+as the caller of the scope that raised the event: a request's consumer reads that request, which
+flows with the call, and a job's consumer runs with no caller, as the job does. A host whose caller
+does not flow with the call composes a factory that carries it over to the consumer's scope.
+<!--#if (api)-->
+The API, whose scopes are of either kind, composes a factory that carries the background mark over;
+`ApiChildScopeFactoryTests` holds both cases.
+<!--#endif-->

@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
+using AppTemplate.Domain.Core.Common.Primitives;
 using Mediator;
 using Microsoft.Extensions.Logging;
 
@@ -9,6 +10,7 @@ public sealed record SweepDeletedAccountDataCommand : ICommand<Result<int>>;
 
 public sealed class SweepDeletedAccountDataCommandHandler(
     IEnumerable<IDeletedAccountDataPolicy> policies,
+    IIsolatedRegistrationRunner isolation,
     ILeaderLease lease,
     ILogger<SweepDeletedAccountDataCommandHandler> logger) : ICommandHandler<SweepDeletedAccountDataCommand, Result<int>>
 {
@@ -37,35 +39,49 @@ public sealed class SweepDeletedAccountDataCommandHandler(
     {
         int swept = 0;
 
-        foreach (var policy in policies)
+        foreach (var (position, policy) in policies.Index())
         {
             var owners = await policy.ListDataOwnerIdsAsync(cancellationToken);
 
             foreach (var owner in owners)
             {
-                try
+                if (await TryApplyAsync(position, policy, owner, cancellationToken))
                 {
-                    if (await policy.ApplyAsync(owner, cancellationToken))
-                    {
-                        swept++;
-                    }
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception exception)
-                {
-                    logger.LogError(
-                        exception,
-                        "Sweeping the data of deleted account {Owner} through {Policy} failed; "
-                        + "the owner is skipped and retried at the next pass.",
-                        owner.Value,
-                        policy.GetType().Name);
+                    swept++;
                 }
             }
         }
 
         return swept;
+    }
+
+    private async Task<bool> TryApplyAsync(
+        int position,
+        IDeletedAccountDataPolicy policy,
+        UserId owner,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await isolation.RunAsync<IDeletedAccountDataPolicy, bool>(
+                position,
+                (isolated, token) => isolated.ApplyAsync(owner, token),
+                cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(
+                exception,
+                "Sweeping the data of deleted account {Owner} through {Policy} failed; "
+                + "the owner is skipped and retried at the next pass.",
+                owner.Value,
+                policy.GetType().Name);
+
+            return false;
+        }
     }
 }

@@ -68,6 +68,7 @@ public sealed class PortConventionTests
         #endif*/
         /*#if (anyFeature)*/
         /*#else
+        "IIsolatedRegistrationRunner",
         "IUnitOfWork",
         #endif*/
         /*#if (localAuth)*/

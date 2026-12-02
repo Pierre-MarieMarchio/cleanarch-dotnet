@@ -15,4 +15,6 @@ internal sealed class CallerPrincipal(IHttpContextAccessor httpContextAccessor)
                 + "which gives its scope the caller of the circuit.");
         set => _principal = value;
     }
+
+    internal void FlowTo(CallerPrincipal child) => child._principal = _principal;
 }

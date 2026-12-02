@@ -260,7 +260,7 @@ public sealed class ContextScopedSavingTests
             .GetAsync(UserId.Create(_caller), reminderId, Token);
         reminder!.State.ShouldBe(
             ReminderState.Cancelled,
-            "the reminders consumer saved on the same context once the explicit transaction committed");
+            "the reminders consumer saved on a context of its own once the explicit transaction committed");
     }
 
     [Fact]

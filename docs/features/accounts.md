@@ -159,8 +159,9 @@ The account module deletes nothing but the account: the rest lives in features i
 in transactions it does not share. `UserAccountDeleted` is declared in the application core, so a
 feature consumes it without naming the module that deleted the account. The consumer asks
 `IUserAccountDirectory` whether the account is really gone and commits in a transaction of its own;
-the sweep asks each feature which owner ids still hold data and applies the same policy, so a fact
-that never reached a consumer costs an interval, not the data's fate. A feature added later joins
+the sweep asks each feature which owner ids still hold data and applies the same policy to each
+owner in a scope of its own, so a fact that never reached a consumer costs an interval, not the
+data's fate, and an owner whose policy fails holds up no other. A feature added later joins
 with one consumer and one sweep query. `SweepDeletedAccountDataTests` holds the sweep, and each
 feature's consumer has its own test. A generated feature states its choice with
 `add feature --deletion delete|anonymise` ([Adding a feature](../guides/adding-a-feature.md)).

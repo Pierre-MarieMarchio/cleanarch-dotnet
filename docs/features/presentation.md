@@ -129,10 +129,12 @@ them. A component therefore sends each message in a scope of its own, through `O
 ```
 
 The scope it opens carries the circuit's caller, so `ICurrentUser` names the person signed in and
-ownership stays in the query ([ADR 0004](../decisions/0004-ownership-is-in-the-query.md)). A page
-rendered statically, a sign-in form among them, can inject `ISender` directly: its request is the
-scope, and its user is the caller. A use case sent from anywhere else refuses to answer who calls
-it, rather than guess.
+ownership stays in the query ([ADR 0004](../decisions/0004-ownership-is-in-the-query.md)). A domain
+event consumer the use case sets off runs in a scope of its own, which `PortalChildScopeFactory`
+gives the same caller since a circuit has no request for it to read; `HostCompositionTests` holds
+it. A page rendered statically, a sign-in form among them, can inject `ISender` directly: its
+request is the scope, and its user is the caller. A use case sent from anywhere else refuses to
+answer who calls it, rather than guess.
 
 ### Portal sign-in
 <!--#if (!publicApi)-->
