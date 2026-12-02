@@ -520,7 +520,9 @@ because each response is written anew and the framework adds inline scripts whil
 no hash computed when the image is built can know; nginx in front of it would make each app two
 services for a nonce the Node server writes anyway, and prerendering for nginx renders no request's
 data. The server calls the API at `API_UPSTREAM` directly, never through its own relay, a hop that
-call never needs. The relay gives up on an API silent for five minutes, the API's own
+call never needs. The relay decides on the path with its dot segments resolved and forwards that
+path, so `/api/../openapi/v1.json` reaches the app, never the API with the session's token. It
+gives up on an API silent for five minutes, the API's own
 `RequestTimeouts:Default`, so that it never cuts a request the API may still finish, and answers
 `504` `relay.apiTimeout`; an API it cannot reach is `502` `relay.apiUnreachable`. It logs each such
 failure once, on standard error; the `timeout`, in milliseconds, and `onError` options of

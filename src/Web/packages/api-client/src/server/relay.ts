@@ -43,14 +43,26 @@ const hopByHopHeaders = new Set([
   'upgrade',
 ]);
 
-export function pathOf(url: string): string {
-  return url.split('?', 1)[0] ?? '';
+const anyOrigin = 'http://relay.invalid';
+
+export function pathOf(url: string): string | undefined {
+  try {
+    return new URL(url, anyOrigin).pathname;
+  } catch {
+    return undefined;
+  }
+}
+
+function normalised(url: string): string {
+  const { pathname, search } = new URL(url, anyOrigin);
+
+  return `${pathname}${search}`;
 }
 
 export function isRelayedToApi(url: string): boolean {
   const path = pathOf(url);
 
-  return path.startsWith('/api/') || path === '/health';
+  return path !== undefined && (path.startsWith('/api/') || path === '/health');
 }
 
 export function apiOrigin(upstream: string): URL {
@@ -119,7 +131,7 @@ export function forward(api: Upstream, request: IncomingMessage, response: Serve
       hostname: target.hostname,
       port: target.port,
       method: request.method ?? 'GET',
-      path: request.url ?? '/',
+      path: normalised(request.url ?? '/'),
       headers,
       timeout,
     },

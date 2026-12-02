@@ -1,6 +1,7 @@
 import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import { sentLine } from './raw-http.ts';
 import { apiTimeoutCode, apiUnreachableCode, isRelayedToApi, relayToApi, type RelayOptions } from '../src/server.ts';
 
 interface Received {
@@ -123,6 +124,39 @@ describe('relayToApi', () => {
       expect(await answer.text()).toBe('<html>page</html>');
     }
 
+    expect(received).toHaveLength(0);
+  });
+
+  it('decides and forwards on the path with its dot segments resolved', async () => {
+    const received: Received[] = [];
+    const base = await site(await api(received));
+    const sent = (path: string) =>
+      new Promise<string>((resolve, reject) => {
+        request({ host: new URL(base).hostname, port: new URL(base).port, path }, (answer) => {
+          answer.setEncoding('utf8');
+          let text = '';
+          answer.on('data', (chunk: string) => (text += chunk));
+          answer.on('end', () => {
+            resolve(text);
+          });
+        })
+          .on('error', reject)
+          .end();
+      });
+
+    expect(await sent('/api/../openapi/v1.json')).toBe('<html>page</html>');
+    expect(await sent('/api/%2e%2e/openapi/v1.json')).toBe('<html>page</html>');
+    expect(await sent('/api/v2/../v1/notes?page=2')).toBe('{"code":"relayed"}');
+    expect(received.map((call) => call.url)).toEqual(['/api/v1/notes?page=2']);
+  });
+
+  it('leaves a request whose target is no URL to the next handler', async () => {
+    const received: Received[] = [];
+    const base = await site(await api(received));
+
+    const answer = await sentLine(base, 'GET //[ HTTP/1.1');
+
+    expect(answer).toContain('<html>page</html>');
     expect(received).toHaveLength(0);
   });
 
