@@ -176,30 +176,37 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  image:
-    name: Container image (${{ matrix.component }})
+  # One image per service Compose builds, each host's and each web app's, named after the service: bake reads each one's context, Dockerfile and arguments from the Compose file.
+  images:
+    name: Images
     needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      images: ${{ steps.images.outputs.images }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: List the images Compose builds
+        id: images
+        run: |
+          set -euo pipefail
+          docker compose --env-file .env.example config > release-compose.yml
+          images=$(docker buildx bake --file release-compose.yml --print | jq -c --arg root "$PWD" '[.target | to_entries[] | (.value.context | if . == $root then "." else ltrimstr($root + "/") end) as $context | {service: .key, context: $context, file: ($context + "/" + .value.dockerfile), "build-args": ((.value.args // {}) | to_entries | map("\(.key)=\(.value)") | join("\n"))}]')
+          echo "images=${images}" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Container image (${{ matrix.service }})
+    needs: [verify, images]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
-    #if (api && jobsWorker)
-    # Two images from one commit: the API, and the worker that runs the periodic jobs.
-    #elseif (api)
-    # One image, the API, which also runs the periodic jobs.
-    #else
-    # One image, the worker that runs the periodic jobs.
-    #endif
     strategy:
       fail-fast: false
       matrix:
-        include:
-          #if (api)
-          - component: api
-            project: src/Presentation/AT.Api
-          #endif
-          #if (jobsWorker)
-          - component: worker
-            project: src/Presentation/AT.Worker
-          #endif
+        include: ${{ fromJSON(needs.images.outputs.images) }}
     permissions:
       contents: read
       packages: write        # push to GHCR
@@ -233,7 +240,7 @@ jobs:
       # Lowercase, as the registry requires.
       - name: Compute image name
         id: name
-        run: echo "image=${REGISTRY}/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')/${{ matrix.component }}" >> "$GITHUB_OUTPUT"
+        run: echo "image=${REGISTRY}/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')/${{ matrix.service }}" >> "$GITHUB_OUTPUT"
 
       - name: Compute tags and labels
         id: meta
@@ -250,8 +257,9 @@ jobs:
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
-          build-args: PROJECT=${{ matrix.project }}
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          build-args: ${{ matrix.build-args }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -259,8 +267,8 @@ jobs:
           # The SBOM scanner image, pinned and bumped by hand like the two above.
           sbom: generator=docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315
           provenance: mode=max
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
 
       # Signed provenance, verifiable with gh attestation verify.
       - name: Attest provenance

@@ -2,6 +2,14 @@
 
 internal static class RepositoryTree
 {
+    /*#if (templateMaintenance)*/
+    internal static IEnumerable<string> ProjectRoots =>
+        Directory.EnumerateDirectories(Path.Combine(ProjectReferenceGraph.RepositoryRoot, ".template.config", "starters"))
+            .Prepend(ProjectReferenceGraph.RepositoryRoot);
+    /*#else
+    internal static IEnumerable<string> ProjectRoots => [ProjectReferenceGraph.RepositoryRoot];
+    #endif*/
+
     internal static string Relative(string file) => Relative(ProjectReferenceGraph.RepositoryRoot, file);
 
     internal static string Relative(string root, string file) =>

@@ -9,17 +9,23 @@ description: How to ship this project to an environment other than your machine,
 ## When
 
 <!--#if (serverDatabase && !jobsWorker)-->
-The API goes to an environment other than your machine. It ships as one image that serves HTTP and
-runs the periodic jobs; the schema changes in a step of its own before the image starts.
+The API goes to an environment other than your machine. Its image serves HTTP and runs the periodic
+jobs; the schema changes in a step of its own before it starts.
 <!--#endif-->
 <!--#if (api && jobsWorker)-->
-The API goes to an environment other than your machine. It ships as two images from one commit: the
-API's, which serves HTTP, and the worker's, which runs the periodic jobs; the schema changes in a step
-of its own before either starts.
+The API goes to an environment other than your machine. Its image serves HTTP and the worker's runs
+the periodic jobs; the schema changes in a step of its own before either starts.
 <!--#endif-->
 <!--#if (!api)-->
-This project holds no API. Its hosts go to an environment other than your machine, each as an image
-of its own from one commit; the schema changes in a step of its own before any of them starts.
+This project holds no API. Its hosts go to an environment other than your machine; the schema
+changes in a step of its own before any of them starts.
+<!--#endif-->
+<!--#if (serverDatabase)-->
+Each host and each web app ships as an image of its own, from one commit, built as the service
+`docker-compose.yml` declares for it.
+<!--#endif-->
+<!--#if (serverDatabase && (githubCi || gitlabCi))-->
+A release publishes one image per service Compose builds, named after the service.
 <!--#endif-->
 <!--#if (sqlite)-->
 This project is not deployed. It runs on SQLite, a development database, and the API refuses to start
@@ -387,10 +393,10 @@ identity of the workflow run that built it, and attaches BuildKit's SBOM and pro
 itself. Before deploying an image, check that this repository's release built it:
 
 ```bash
-gh attestation verify oci://ghcr.io/<owner>/<repository>/<component>@<digest> --repo <owner>/<repository>
+gh attestation verify oci://ghcr.io/<owner>/<repository>/<service>@<digest> --repo <owner>/<repository>
 ```
 
-`<component>` is the image's name in the release matrix of `.github/workflows/release.yml`, and
+`<service>` is the service of `docker-compose.yml` that builds the image, and
 `<digest>` the digest the release's summary prints, with the exact command. The check answers with
 the workflow and the commit that built the image, and fails for an image this repository's workflow
 did not attest. A private package needs `docker login ghcr.io` first. Deploy by digest, which a tag
@@ -406,12 +412,12 @@ and provenance to the image itself, under the signed digest. Before deploying an
 this project's release built it:
 
 ```bash
-cosign verify <registry>/<group>/<project>/<component>@<digest> \
+cosign verify <registry>/<group>/<project>/<service>@<digest> \
   --certificate-identity "https://<gitlab host>/<group>/<project>//.gitlab-ci.yml@refs/tags/<tag>" \
   --certificate-oidc-issuer https://<gitlab host>
 ```
 
-`<component>` is the image's name in the `container-image` matrix of `.gitlab/ci/release.yml`, and
+`<service>` is the service of `docker-compose.yml` that builds the image, and
 `<digest>` the digest the job's log prints, with the exact command. The check answers with the
 pipeline and the commit that built the image, and fails for an image this project's pipeline did not
 sign. A private registry needs `docker login <registry>` first. Deploy by digest, which a tag moved

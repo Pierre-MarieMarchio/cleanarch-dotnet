@@ -44,23 +44,8 @@ public sealed class LocalStackParityTests
         //#endif
     };
 
-    private static readonly Regex _topLevelKey = new(
-        @"^(?<key>[a-z][a-z0-9_-]*):",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
-
-    private static readonly Regex _service = new(
-        @"^  (?<name>[a-z0-9][a-z0-9_-]*):\s*$",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
-
     private static readonly Regex _image = new(
         @"^    image:\s*(?<ref>\S+)\s*$",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
-
-    private static readonly Regex _include = new(
-        @"^\s+-\s+(?:path:\s*)?(?<path>\S+compose\.ya?ml)\s*$",
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
@@ -133,7 +118,7 @@ public sealed class LocalStackParityTests
     {
         var published = new Dictionary<string, int?>(StringComparer.Ordinal);
 
-        foreach ((string service, string line) in ServiceLines(ServiceFiles()))
+        foreach ((string service, string line) in ComposeFiles.ServiceLines(ComposeFiles.ServiceFiles()))
         {
             if (_publishedPort.Match(line) is { Success: true } port)
             {
@@ -180,7 +165,7 @@ public sealed class LocalStackParityTests
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Select(File.ReadAllText));
 
-        var settings = ComposeFiles()
+        var settings = ComposeFiles.WithTheDatabase()
             .SelectMany(File.ReadAllLines)
             .Select(line => _setting.Match(line))
             .Where(match => match.Success)
@@ -379,7 +364,7 @@ public sealed class LocalStackParityTests
             }
             """);
 
-        foreach (string file in ComposeFiles().Where(file => Path.GetDirectoryName(file) == ProjectReferenceGraph.RepositoryRoot))
+        foreach (string file in ComposeFiles.WithTheDatabase().Where(file => Path.GetDirectoryName(file) == ProjectReferenceGraph.RepositoryRoot))
         {
             File.Copy(file, Path.Combine(root, Path.GetFileName(file)));
         }
@@ -399,7 +384,7 @@ public sealed class LocalStackParityTests
     {
         var services = new Dictionary<string, string?>(StringComparer.Ordinal);
 
-        foreach ((string service, string line) in ServiceLines(ServiceFiles()))
+        foreach ((string service, string line) in ComposeFiles.ServiceLines(ComposeFiles.ServiceFiles()))
         {
             services.TryAdd(service, null);
 
@@ -427,11 +412,11 @@ public sealed class LocalStackParityTests
     {
         var builds = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        foreach (string file in ServiceFiles())
+        foreach (string file in ComposeFiles.ServiceFiles())
         {
             var paths = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
 
-            foreach ((string service, string line) in ServiceLines([file]))
+            foreach ((string service, string line) in ComposeFiles.ServiceLines([file]))
             {
                 if (_buildPath.Match(line) is { Success: true } path)
                 {
@@ -456,7 +441,7 @@ public sealed class LocalStackParityTests
         var environments = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         string? inEnvironment = null;
 
-        foreach ((string service, string line) in ServiceLines(ComposeFiles()))
+        foreach ((string service, string line) in ComposeFiles.ServiceLines(ComposeFiles.WithTheDatabase()))
         {
             environments.TryAdd(service, new HashSet<string>(StringComparer.Ordinal));
 
@@ -464,7 +449,7 @@ public sealed class LocalStackParityTests
             {
                 inEnvironment = service;
             }
-            else if (inEnvironment != service || _serviceKey.IsMatch(line) || _service.IsMatch(line))
+            else if (inEnvironment != service || _serviceKey.IsMatch(line) || ComposeFiles.StartsAService(line))
             {
                 inEnvironment = null;
             }
@@ -475,51 +460,5 @@ public sealed class LocalStackParityTests
         }
 
         return environments;
-    }
-
-    private static IEnumerable<(string Service, string Line)> ServiceLines(IEnumerable<string> files)
-    {
-        foreach (string file in files)
-        {
-            bool inServices = false;
-            string? current = null;
-
-            foreach (string line in File.ReadAllLines(file))
-            {
-                if (_topLevelKey.Match(line) is { Success: true } key)
-                {
-                    inServices = key.Groups["key"].Value == "services";
-                    current = null;
-                }
-                else if (inServices && _service.Match(line) is { Success: true } service)
-                {
-                    current = service.Groups["name"].Value;
-                    yield return (current, line);
-                }
-                else if (current is not null)
-                {
-                    yield return (current, line);
-                }
-            }
-        }
-    }
-
-    private static IEnumerable<string> ComposeFiles() =>
-        ServiceFiles().Append(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "docker-compose.database.yml")).Where(File.Exists);
-
-    private static List<string> ServiceFiles()
-    {
-        string root = ProjectReferenceGraph.RepositoryRoot;
-        string compose = Path.Combine(root, "docker-compose.yml");
-
-        return
-        [
-            compose,
-            .. File.ReadAllLines(compose)
-                .Select(line => _include.Match(line))
-                .Where(match => match.Success)
-                .Select(match => Path.Combine(root, match.Groups["path"].Value))
-                .Where(File.Exists),
-        ];
     }
 }

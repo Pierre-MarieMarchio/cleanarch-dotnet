@@ -69,64 +69,6 @@ the other passes are idempotent. The edits, to make by hand where the command st
   !src/Presentation/AT.Worker/appsettings.json
   ```
 
-<!--#if (githubCi)-->
-- in `.github/workflows/release.yml`, replace the line:
-
-  ```yaml
-      # One image, the API, which also runs the periodic jobs.
-  ```
-
-  with:
-
-  ```yaml
-      # Two images from one commit: the API, and the worker that runs the periodic jobs.
-  ```
-
-<!--#endif-->
-<!--#if (githubCi)-->
-- in `.github/workflows/release.yml`, after the line:
-
-  ```yaml
-              project: src/Presentation/AT.Api
-  ```
-
-  add:
-
-  ```yaml
-            - component: worker
-              project: src/Presentation/AT.Worker
-  ```
-
-<!--#endif-->
-<!--#if (gitlabCi)-->
-- in `.gitlab/ci/release.yml`, replace the line:
-
-  ```yaml
-    # One image, the API, which also runs the periodic jobs.
-  ```
-
-  with:
-
-  ```yaml
-    # Two images from one commit: the API, and the worker that runs the periodic jobs.
-  ```
-
-<!--#endif-->
-<!--#if (gitlabCi)-->
-- in `.gitlab/ci/release.yml`, after the line:
-
-  ```yaml
-          PROJECT: src/Presentation/AT.Api
-  ```
-
-  add:
-
-  ```yaml
-        - COMPONENT: worker
-          PROJECT: src/Presentation/AT.Worker
-  ```
-
-<!--#endif-->
 - in `docker-compose.yml`, remove the lines:
 
   ```yaml
@@ -664,16 +606,15 @@ the other passes are idempotent. The edits, to make by hand where the command st
 - in `docs/guides/deployment.md`, replace the lines:
 
   ```markdown
-  The API goes to an environment other than your machine. It ships as one image that serves HTTP and
-  runs the periodic jobs; the schema changes in a step of its own before the image starts.
+  The API goes to an environment other than your machine. Its image serves HTTP and runs the periodic
+  jobs; the schema changes in a step of its own before it starts.
   ```
 
   with:
 
   ```markdown
-  The API goes to an environment other than your machine. It ships as two images from one commit: the
-  API's, which serves HTTP, and the worker's, which runs the periodic jobs; the schema changes in a step
-  of its own before either starts.
+  The API goes to an environment other than your machine. Its image serves HTTP and the worker's runs
+  the periodic jobs; the schema changes in a step of its own before either starts.
   ```
 
 - in `docs/guides/deployment.md`, before the line:
