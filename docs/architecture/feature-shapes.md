@@ -92,8 +92,8 @@ The generator writes either shape: `add feature --model record` the simple one, 
 A simple feature that acquires a rule now has a state to protect. Promotion is the only bridge
 between the shapes, and it changes the inside of the feature, not its surface:
 
-1. Extract the aggregate into the domain, with a factory and a rehydration path that run the same
-   invariants, and declare its repository contract beside it.
+1. Extract the aggregate into the domain, with a factory that runs the invariants and a rehydration
+   path that checks structure only, and declare its repository contract beside it.
 2. Replace the store with a repository. The record stays; add the mapper and the tracker. The write
    half of the store moves into the repository, and the queries port stays.
 3. Split the service into use cases, one folder per operation. Keep a service only when the

@@ -20,6 +20,15 @@ public sealed class TodoItem : Entity<Guid>
         Description = NormaliseDescription(description);
     }
 
+    private TodoItem(Guid id, Guid todoListId, TodoItemTitle title, string? description, DateTimeOffset? completedAt)
+        : base(id)
+    {
+        TodoListId = todoListId;
+        Title = title;
+        Description = description;
+        CompletedAt = completedAt;
+    }
+
     public static TodoItem Rehydrate(
         Guid id,
         Guid todoListId,
@@ -40,15 +49,8 @@ public sealed class TodoItem : Entity<Guid>
             throw new DomainException("A stored to-do item must belong to a list.");
         }
 
-        var item = new TodoItem(id, todoListId, title, description)
-        {
-            CompletedAt = completedAt,
-        };
-
-        foreach (string tag in tags)
-        {
-            item.AddTag(Tag.Create(tag));
-        }
+        var item = new TodoItem(id, todoListId, TodoItemTitle.FromStored(title), description, completedAt);
+        item._tags.Load(tags.Select(Tag.FromStored));
 
         return item;
     }
@@ -100,7 +102,7 @@ public sealed class TodoItem : Entity<Guid>
 
     internal void AddTag(Tag tag) => _tags.Add(tag);
 
-    internal void RemoveTag(Tag tag) => _tags.Remove(tag);
+    internal void RemoveTag(string name) => _tags.Remove(name);
 
     internal void ReplaceTags(IEnumerable<Tag> tags) => _tags.Replace(tags);
 

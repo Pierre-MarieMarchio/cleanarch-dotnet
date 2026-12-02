@@ -45,11 +45,11 @@ public sealed class TodoList : AuditableAggregateRoot<Guid>, IOwnedAggregate
             throw new DomainException("A stored to-do list must have an id.");
         }
 
-        var list = new TodoList(id, ownerId, TodoListName.Create(name));
+        var list = new TodoList(id, ownerId, TodoListName.FromStored(name));
 
         foreach (var item in items)
         {
-            list.Accept(item);
+            list.Load(item);
         }
 
         return list;
@@ -109,9 +109,9 @@ public sealed class TodoList : AuditableAggregateRoot<Guid>, IOwnedAggregate
 
     public void AddTagToItem(Guid itemId, string tag) => RequireItem(itemId).AddTag(Tag.Create(tag));
 
-    public void RemoveTagFromItem(Guid itemId, string tag) => RequireItem(itemId).RemoveTag(Tag.Create(tag));
+    public void RemoveTagFromItem(Guid itemId, string tag) => RequireItem(itemId).RemoveTag(tag);
 
-    private void Accept(TodoItem item)
+    private void Load(TodoItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
 
@@ -121,6 +121,16 @@ public sealed class TodoList : AuditableAggregateRoot<Guid>, IOwnedAggregate
                 $"Item '{item.Id}' belongs to list '{item.TodoListId}', not to list '{Id}'.");
         }
 
+        if (_items.Exists(existing => existing.Id == item.Id))
+        {
+            throw new DomainException($"Item '{item.Id}' appears twice in list '{Id}'.");
+        }
+
+        _items.Add(item);
+    }
+
+    private void Accept(TodoItem item)
+    {
         EnsureTitleIsFree(item.Title.Value, item.Id);
 
         if (_items.Count >= MaxItems)

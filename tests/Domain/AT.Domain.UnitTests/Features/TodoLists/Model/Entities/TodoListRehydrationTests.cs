@@ -1,8 +1,10 @@
 ﻿using System.Globalization;
+using AppTemplate.Domain.Common.Tagging;
 using AppTemplate.Domain.Core.Common.Abstractions;
 using AppTemplate.Domain.Core.Common.Exceptions;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.TodoLists.Model.Entities;
+using AppTemplate.Domain.Features.TodoLists.Model.ValueObjects;
 using Shouldly;
 using Xunit;
 
@@ -62,8 +64,16 @@ public sealed class TodoListRehydrationTests
     }
 
     [Fact]
-    public void Rehydrate_RefusesAStoredNameThatViolatesTheInvariant() =>
-        Should.Throw<DomainException>(() => TodoList.Rehydrate(_listId, _ownerId, "   ", []));
+    public void Rehydrate_RefusesAnEmptyStoredName() =>
+        Should.Throw<DomainException>(() => TodoList.Rehydrate(_listId, _ownerId, string.Empty, []));
+
+    [Fact]
+    public void Rehydrate_LoadsANameLongerThanTodaysLimit()
+    {
+        string stored = new('n', TodoListName.MaxLength + 1);
+
+        TodoList.Rehydrate(_listId, _ownerId, stored, []).Name.Value.ShouldBe(stored);
+    }
 
     [Fact]
     public void Rehydrate_RefusesAnEmptyId() =>
@@ -84,13 +94,50 @@ public sealed class TodoListRehydrationTests
     }
 
     [Fact]
-    public void RehydrateItem_NormalisesTagsLikeALiveItemWould()
-    {
-        var item = TodoItem.Rehydrate(_itemId, _listId, " Buy milk ", "  ", null, [" URGENT "]);
+    public void RehydrateItem_RefusesAnEmptyStoredTitle() =>
+        Should.Throw<DomainException>(
+            () => TodoItem.Rehydrate(_itemId, _listId, string.Empty, null, null, []));
 
-        item.Title.Value.ShouldBe("Buy milk");
-        item.Description.ShouldBeNull();
-        item.Tags.ShouldHaveSingleItem().Value.ShouldBe("urgent");
+    [Fact]
+    public void RehydrateItem_RefusesAnEmptyStoredTag() =>
+        Should.Throw<DomainException>(
+            () => TodoItem.Rehydrate(_itemId, _listId, "Buy milk", null, null, [string.Empty]));
+
+    [Fact]
+    public void RehydrateItem_LoadsATitleADescriptionAndATagLongerThanTodaysLimits()
+    {
+        string title = new('t', TodoItemTitle.MaxLength + 1);
+        string description = new('d', TodoItem.MaxDescriptionLength + 1);
+        string tag = new('g', Tag.MaxLength + 1);
+
+        var item = TodoItem.Rehydrate(_itemId, _listId, title, description, null, [tag]);
+
+        item.Title.Value.ShouldBe(title);
+        item.Description.ShouldBe(description);
+        item.Tags.ShouldHaveSingleItem().Value.ShouldBe(tag);
+    }
+
+    [Fact]
+    public void RehydrateItem_LoadsMoreTagsThanTheCap_AndRefusesANewOne()
+    {
+        var item = TodoItem.Rehydrate(_itemId, _listId, "Buy milk", null, null, TagsNumbering(TodoItem.MaxTags + 1));
+        var list = TodoList.Rehydrate(_listId, _ownerId, "Groceries", [item]);
+
+        item.Tags.Count.ShouldBe(TodoItem.MaxTags + 1);
+        Should.Throw<DomainException>(() => list.AddTagToItem(_itemId, "one-more"));
+    }
+
+    [Fact]
+    public void RemoveTagFromItem_RemovesALoadedTagByItsName_WhateverTodaysInputRule()
+    {
+        string overlong = new('g', Tag.MaxLength + 1);
+        var item = TodoItem.Rehydrate(_itemId, _listId, "Buy milk", null, null, ["Urgent", overlong, "home"]);
+        var list = TodoList.Rehydrate(_listId, _ownerId, "Groceries", [item]);
+
+        list.RemoveTagFromItem(_itemId, "Urgent");
+        list.RemoveTagFromItem(_itemId, overlong);
+
+        item.Tags.Select(tag => tag.Value).ShouldBe(["home"]);
     }
 
     [Fact]
@@ -103,34 +150,33 @@ public sealed class TodoListRehydrationTests
     }
 
     [Fact]
-    public void Rehydrate_RefusesMoreItemsThanTheCap()
+    public void Rehydrate_LoadsMoreItemsThanTheCap_AndAddItemStillRefuses()
     {
-        var items = ItemsNumbering(TodoList.MaxItems + 1);
+        var list = TodoList.Rehydrate(_listId, _ownerId, "Groceries", ItemsNumbering(TodoList.MaxItems + 1));
 
-        var exception = Should.Throw<DomainException>(
-            () => TodoList.Rehydrate(_listId, _ownerId, "Groceries", items));
-
-        exception.Message.ShouldContain(TodoList.MaxItems.ToString(CultureInfo.InvariantCulture));
+        list.Items.Count.ShouldBe(TodoList.MaxItems + 1);
+        Should.Throw<DomainException>(() => list.AddItem("one more", null))
+            .Message.ShouldContain(TodoList.MaxItems.ToString(CultureInfo.InvariantCulture));
     }
 
     [Fact]
-    public void Rehydrate_Accepts_ExactlyTheCap() =>
-        TodoList.Rehydrate(_listId, _ownerId, "Groceries", ItemsNumbering(TodoList.MaxItems))
-            .Items.Count.ShouldBe(TodoList.MaxItems);
-
-    [Theory]
-    [InlineData("buy milk")]
-    [InlineData("BUY MILK")]
-    [InlineData("  Buy milk  ")]
-    public void Rehydrate_RefusesTwoItemsWhoseTitlesOnlyDifferByCaseOrPadding(string duplicate)
+    public void Rehydrate_LoadsTwoItemsWhoseTitlesOnlyDifferByCase()
     {
-        var first = AnItemTitled("Buy milk");
-        var second = AnItemTitled(duplicate);
+        var list = TodoList.Rehydrate(_listId, _ownerId, "Groceries", [AnItemTitled("Buy milk"), AnItemTitled("buy milk")]);
+
+        list.Items.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Rehydrate_RefusesTheSameItemIdTwice()
+    {
+        var first = TodoItem.Rehydrate(_itemId, _listId, "Buy milk", null, null, []);
+        var second = TodoItem.Rehydrate(_itemId, _listId, "Buy bread", null, null, []);
 
         var exception = Should.Throw<DomainException>(
             () => TodoList.Rehydrate(_listId, _ownerId, "Groceries", [first, second]));
 
-        exception.Message.ShouldContain("already contains");
+        exception.Message.ShouldContain(_itemId.ToString());
     }
 
     [Fact]
@@ -188,6 +234,9 @@ public sealed class TodoListRehydrationTests
 
     private static TodoItem AnItemTitled(string title) =>
         TodoItem.Rehydrate(Guid.CreateVersion7(), _listId, title, null, null, []);
+
+    private static List<string> TagsNumbering(int count) =>
+        [.. Enumerable.Range(0, count).Select(index => $"tag-{index}")];
 
     private static List<TodoItem> ItemsNumbering(int count) =>
         [.. Enumerable.Range(0, count).Select(index => AnItemTitled($"item-{index}"))];

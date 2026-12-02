@@ -27,5 +27,15 @@ public sealed record TodoItemTitle
         return new TodoItemTitle(trimmed);
     }
 
+    internal static TodoItemTitle FromStored(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            throw new DomainException("A stored to-do item title cannot be empty.");
+        }
+
+        return new TodoItemTitle(value);
+    }
+
     public override string ToString() => Value;
 }

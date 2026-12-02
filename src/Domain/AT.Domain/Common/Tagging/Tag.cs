@@ -12,12 +12,7 @@ public sealed record Tag
 
     public static Tag Create(string value)
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            throw new DomainException("A tag cannot be empty.");
-        }
-
-        string normalised = value.Trim().ToLowerInvariant();
+        string normalised = Normalise(value);
 
         if (normalised.Length > MaxLength)
         {
@@ -27,5 +22,30 @@ public sealed record Tag
         return new Tag(normalised);
     }
 
+    internal static Tag FromStored(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            throw new DomainException("A stored tag cannot be empty.");
+        }
+
+        return new Tag(value);
+    }
+
+    internal static string Normalise(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new DomainException("A tag cannot be empty.");
+        }
+
+        return Fold(value);
+    }
+
+    internal bool IsNamed(string normalisedName) =>
+        string.Equals(Fold(Value), normalisedName, StringComparison.Ordinal);
+
     public override string ToString() => Value;
+
+    private static string Fold(string value) => value.Trim().ToLowerInvariant();
 }

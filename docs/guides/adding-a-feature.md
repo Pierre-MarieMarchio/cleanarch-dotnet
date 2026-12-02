@@ -184,8 +184,10 @@ The generator writes the shape; the rules are yours. Each step below has a test 
 
 ### Domain
 
-For `aggregate` only: the invariants, in the factory and in the rehydration path alike, the value
-objects, and the domain events the feature raises. [Domain and results](../architecture/domain-and-results.md)
+For `aggregate` only: the invariants, in the factory and in each operation that changes state, the
+value objects, and the domain events the feature raises. The rehydration path checks structure only,
+such as ids and children that belong to the root: a rule that guards input never runs on load, so
+tightening it never makes stored rows unloadable. [Domain and results](../architecture/domain-and-results.md)
 says how a rule fails.
 
 ### Application
@@ -319,8 +321,9 @@ This project authenticates nobody, so no feature here comes from `add feature`, 
 by hand, in each place below:
 <!--#endif-->
 
-- the aggregate: its property, its constants, its invariant in the factory, the rehydration and the
-  update, with its message; or, for a record feature, the input policy's constants;
+- the aggregate: its property, its constants, its invariant in the factory and the update, with its
+  message, and the stored value assigned as is in the rehydration; or, for a record feature, the
+  input policy's constants;
 - the commands or the content DTO, the DTOs, the summary when it holds the field, the validator's
   rule with the same message, and the mapping from the aggregate or the record;
 - the record's property, its column in the EF configuration with its length or precision, and the
