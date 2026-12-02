@@ -11,6 +11,7 @@ export {
   callbackPath,
   checkProviderSettings,
   providerSessions,
+  providerTimeoutCode,
   providerUnreachableCode,
   signInCookie,
   signInFailedCode,
@@ -22,4 +23,4 @@ export {
 } from './server/provider.ts';
 export { serverSessions, type ServerSessions, type ServerSessionsOptions } from './server/session.ts';
 export { csrfRefusalCode } from './server/router.ts';
-export { sessionCookie } from './server/store.ts';
+export { sessionCookie, type SessionStore } from './server/store.ts';

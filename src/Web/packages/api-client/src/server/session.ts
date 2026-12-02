@@ -4,11 +4,12 @@ import { answerProblem, answerUncached } from './answers.ts';
 import { clearedCookie } from './cookies.ts';
 import { answerApiFailure, apiUpstream, forwardedHeaders, type RelayOptions } from './relay.ts';
 import { browserCredentials, sessionServer, type ServerSessions, type SessionRoute } from './router.ts';
-import { sessionCookie, sessionStore, type Grant, type Renewal } from './store.ts';
+import { memorySessionStore, sessionCookie, sessions, type Grant, type Renewal, type SessionStore } from './store.ts';
 
 export type { ServerSessions } from './router.ts';
 
 export interface ServerSessionsOptions extends RelayOptions {
+  readonly store?: SessionStore;
   readonly refreshAhead?: number;
   readonly now?: () => number;
 }
@@ -46,6 +47,7 @@ export function serverSessions(upstream: string, options: ServerSessionsOptions 
       const answer = await call(refreshPath, request, JSON.stringify({ refreshToken: grant.refreshToken }));
 
       if (answer.status >= 500) {
+        api.onError(new Error(`The API answered ${String(answer.status)} to a refresh.`));
         return 'kept';
       }
 
@@ -56,7 +58,8 @@ export function serverSessions(upstream: string, options: ServerSessionsOptions 
     }
   }
 
-  const store = sessionStore(refresh, { refreshAhead: options.refreshAhead, now: options.now ?? Date.now });
+  const now = options.now ?? Date.now;
+  const store = sessions(refresh, { store: options.store ?? memorySessionStore(now), refreshAhead: options.refreshAhead, now });
 
   async function signIn(grantPath: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
     const headers = callHeaders(request);
@@ -85,7 +88,7 @@ export function serverSessions(upstream: string, options: ServerSessionsOptions 
     const grant = readGrant(isRecord(parsed) && 'tokens' in parsed ? parsed['tokens'] : parsed);
 
     if (grant !== undefined) {
-      answered['set-cookie'] = store.open(request, grant);
+      answered['set-cookie'] = await store.open(request, grant);
       text = JSON.stringify(withoutSecrets(parsed));
     }
 
@@ -96,7 +99,7 @@ export function serverSessions(upstream: string, options: ServerSessionsOptions 
 
   async function signOut(request: IncomingMessage, response: ServerResponse): Promise<void> {
     request.resume();
-    const grant = store.end(request);
+    const grant = await store.end(request);
 
     if (grant !== undefined) {
       await call(logoutPath, request, JSON.stringify({ refreshToken: grant.refreshToken }), grant.accessToken).catch(api.onError);

@@ -919,6 +919,23 @@ its `pnpm-lock.yaml`.
 
   ```
 
+- in `docs/guides/deployment.md`, after the line:
+
+  ```markdown
+  | Cache | `HybridCache` is in process; a shared level is an `IDistributedCache` registration |
+  ```
+
+  add:
+
+  ```markdown
+  <!--#if (accounts)-->
+  | Web instances | run one of a server-rendered app: its sessions live in its memory; several would need a `store` they share and each browser kept on one instance, since each refreshes a session on its own ([the web front end](../features/web-frontend.md#signing-in)) |
+  <!--#endif-->
+  <!--#if (!accounts)-->
+  | Web instances | a web app keeps no session, and a server-rendered app is run as one instance |
+  <!--#endif-->
+  ```
+
 - in `docs/guides/testing.md`, after the line:
 
   ```markdown
