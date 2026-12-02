@@ -290,7 +290,7 @@ the same places as `Api` (`SignIn__ClientId`, `--SignIn:ClientId=<id>`); the API
 |---|---|---|---|
 | `BucketName` | string | `""` | **Required.** Exclusive to this feature: the orphan sweep deletes what no row names. |
 | `Region` | string | `us-east-1` | |
-| `Endpoint` | string | `""` | Empty for AWS S3; set for SeaweedFS, MinIO, R2. |
+| `Endpoint` | string | `""` | Empty for AWS S3; set for SeaweedFS or another store that meets [the S3-compatible condition](../features/files.md#storage). |
 | `PublicEndpoint` | string | `Endpoint` | The name a client resolves, signed into every URL. |
 | `ForcePathStyle` | bool | `false` | `true` for a store addressed by host and port. |
 | `AccessKeyId` | string | `""` | Empty in production: the SDK resolves an instance role. |
