@@ -130,6 +130,14 @@ It serves no port: its log and its loops' `iterations` counter say it runs
 so a pass and the route that shares its lease spell the lease's name the same.
 
 <!--#endif-->
+<!--#if (jobsWorker)-->
+The worker serves no HTTP, so nothing probes it: its process is its liveness. A pass that fails is
+logged and runs again at its next interval, but an exception that escapes a background service stops
+the host, as .NET's default `BackgroundServiceExceptionBehavior.StopHost` has it: the process exits,
+and whatever runs the container starts it again, as `restart: unless-stopped` does under Compose.
+Give the worker such a restart policy wherever it runs. `WorkerCompositionTests` holds the default.
+
+<!--#endif-->
 <!--#if (serverDatabase)-->
 ## Migrations at release
 

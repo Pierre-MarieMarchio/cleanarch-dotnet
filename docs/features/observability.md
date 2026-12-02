@@ -136,6 +136,10 @@ Readiness turns unhealthy the moment shutdown starts, so an orchestrator stops s
 `Shutdown:Timeout` drains what arrived. Liveness touches no dependency, so a brief database outage
 never restarts a healthy process.
 Neither says whether the jobs run: the `iterations` counters do.
+<!--#if (jobsWorker)-->
+The worker serves neither: its process is its liveness, since a background service that fails stops
+it, as [the image](../guides/deployment.md#the-image) says.
+<!--#endif-->
 <!--#if (aspire)-->
 
 ## In the Aspire dashboard
