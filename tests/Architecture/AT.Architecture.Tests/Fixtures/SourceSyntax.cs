@@ -24,6 +24,15 @@ internal static class SourceSyntax
             .OfType<InvocationExpressionSyntax>()
             .Count(invocation => string.Equals(InvokedName(invocation.Expression), member, StringComparison.Ordinal));
 
+    internal static IEnumerable<string> EntitiesWhoseConfigurationCalls(string source, string member) =>
+        Parse(source)
+            .DescendantNodes()
+            .OfType<ClassDeclarationSyntax>()
+            .Where(configuration => configuration.DescendantNodes()
+                .OfType<InvocationExpressionSyntax>()
+                .Any(invocation => string.Equals(InvokedName(invocation.Expression), member, StringComparison.Ordinal)))
+            .SelectMany(ConfiguredEntities);
+
     internal static IEnumerable<string> NamesUsedInCode(string source) =>
         Parse(source)
             .DescendantNodes(node => node is not UsingDirectiveSyntax && !IsNameof(node))
@@ -62,6 +71,14 @@ internal static class SourceSyntax
         SimpleNameSyntax simple => simple.Identifier.ValueText,
         _ => null,
     };
+
+    private static IEnumerable<string> ConfiguredEntities(ClassDeclarationSyntax configuration) =>
+        (configuration.BaseList?.Types ?? default)
+            .Select(baseType => baseType.Type)
+            .OfType<GenericNameSyntax>()
+            .Where(contract => string.Equals(contract.Identifier.ValueText, "IEntityTypeConfiguration", StringComparison.Ordinal))
+            .SelectMany(contract => contract.TypeArgumentList.Arguments.OfType<NameSyntax>())
+            .Select(RightmostName);
 
     private static bool IsNameof(SyntaxNode node) =>
         node is InvocationExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "nameof" } };
