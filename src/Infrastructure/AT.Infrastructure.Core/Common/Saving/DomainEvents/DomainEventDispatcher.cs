@@ -1,4 +1,6 @@
-﻿using AppTemplate.Application.Core.Common.Events;
+﻿using System.Diagnostics;
+using AppTemplate.Application.Core.Common.Events;
+using AppTemplate.Application.Core.Common.UseCases;
 using AppTemplate.Domain.Core.Common.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -43,22 +45,46 @@ public sealed class DomainEventDispatcher(
         IDomainEvent domainEvent,
         CancellationToken cancellationToken)
     {
+        string consumerName = consumer.GetType().Name;
+        string eventName = domainEvent.GetType().Name;
+
+        using var activity = UseCaseInstruments.ActivitySource.StartActivity(consumerName);
+        activity?.SetTag(UseCaseInstruments.ConsumerTag, consumerName);
+        activity?.SetTag(UseCaseInstruments.DomainEventTag, eventName);
+
+        long started = Stopwatch.GetTimestamp();
+        string outcome = "success";
+
         try
         {
             await consumer.ConsumeAsync(domainEvent, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            outcome = "exception";
+
             throw;
         }
         catch (Exception exception)
         {
+            outcome = "exception";
+            activity?.SetStatus(ActivityStatusCode.Error, exception.GetType().Name);
+
             logger.LogError(
                 exception,
                 "Consumer {ConsumerType} of domain event {DomainEventType} threw and was skipped. " +
                 "Its side effect for this event did not happen and will not be retried.",
-                consumer.GetType().Name,
-                domainEvent.GetType().Name);
+                consumerName,
+                eventName);
+        }
+        finally
+        {
+            activity?.SetTag(UseCaseInstruments.OutcomeTag, outcome);
+
+            UseCaseInstruments.Duration.Record(
+                Stopwatch.GetElapsedTime(started).TotalSeconds,
+                new KeyValuePair<string, object?>(UseCaseInstruments.ConsumerTag, consumerName),
+                new KeyValuePair<string, object?>(UseCaseInstruments.OutcomeTag, outcome));
         }
     }
 }
