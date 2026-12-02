@@ -1,7 +1,7 @@
 ﻿import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { csrfRefusalCode, serverSessions, type ServerSessions } from '../src/server.ts';
+import { apiTimeoutCode, apiUnreachableCode, csrfRefusalCode, serverSessions, type ServerSessions } from '../src/server.ts';
 
 interface Received {
   readonly method: string;
@@ -169,18 +169,27 @@ describe('serverSessions', () => {
     expect(received.map((request) => [request.method, request.path])).toEqual([['GET', '/api/v1/auth/login']]);
   });
 
-  it('answers 502, never cached, when the API cannot be reached at sign-in', async () => {
-    const base = await site(serverSessions(await closedOrigin()));
+  it('answers 502 when the API cannot be reached at sign-in, 504 when it does not answer in time, never cached', async () => {
+    const logged: unknown[] = [];
+    const options = { timeout: 200, onError: (error: unknown) => logged.push(error) };
+    const unreachable = await site(serverSessions(await closedOrigin(), options));
+    const silent = await site(serverSessions(await listen(createServer(() => undefined)), options));
+    const signIn = (base: string) =>
+      fetch(`${base}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF': '1' },
+        body: JSON.stringify({ email: 'ada@example.com', password: 'secret' }),
+      });
 
-    const answer = await fetch(`${base}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF': '1' },
-      body: JSON.stringify({ email: 'ada@example.com', password: 'secret' }),
-    });
+    for (const [base, status, code] of [[unreachable, 502, apiUnreachableCode], [silent, 504, apiTimeoutCode]] as const) {
+      const answer = await signIn(base);
 
-    expect(answer.status).toBe(502);
-    expect(answer.headers.get('cache-control')).toBe('no-store');
-    expect(answer.headers.getSetCookie()).toEqual([]);
+      expect(answer.status).toBe(status);
+      expect(await answer.json()).toMatchObject({ status, code });
+      expect(answer.headers.get('cache-control')).toBe('no-store');
+      expect(answer.headers.getSetCookie()).toEqual([]);
+    }
+    expect(logged).toHaveLength(2);
   });
 
   it('reads a sign-in body of 64 KiB, and answers 413 problem+json past it without calling the API', async () => {

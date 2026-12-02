@@ -1,7 +1,7 @@
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http';
 import { bearer, csrfHeader, csrfHeaderKey, csrfHeaderName, refreshTokenModeHeaderKey } from '../protocol.ts';
 import { answerProblem, answerUncached } from './answers.ts';
-import { forward, isRelayedToApi, pathOf, type ApiRelay } from './relay.ts';
+import { forward, isRelayedToApi, pathOf, type ApiRelay, type Upstream } from './relay.ts';
 import type { Grant, SessionStore } from './store.ts';
 
 export const csrfRefusalCode = 'session.csrfHeaderRequired';
@@ -21,7 +21,7 @@ export interface SessionRoute {
 const safeMethods = new Set(['GET', 'HEAD']);
 
 export function sessionServer<G extends Grant>(
-  target: URL,
+  api: Upstream,
   store: SessionStore<G>,
   routes: Readonly<Record<string, SessionRoute>>,
 ): ServerSessions {
@@ -31,7 +31,7 @@ export function sessionServer<G extends Grant>(
     }
 
     if (route === undefined || isRelayedToApi(url)) {
-      return relayWithSession(target, store, request, response);
+      return relayWithSession(api, store, request, response);
     }
 
     request.resume();
@@ -77,12 +77,12 @@ function refusedWithoutCsrfHeader(request: IncomingMessage, response: ServerResp
   return true;
 }
 
-async function relayWithSession<G extends Grant>(target: URL, store: SessionStore<G>, request: IncomingMessage, response: ServerResponse): Promise<void> {
+async function relayWithSession<G extends Grant>(api: Upstream, store: SessionStore<G>, request: IncomingMessage, response: ServerResponse): Promise<void> {
   const found = await store.find(request);
   const answered: OutgoingHttpHeaders = found.cookie === undefined ? {} : { 'set-cookie': found.cookie };
   const add: Record<string, string> = found.grant === undefined ? {} : { authorization: bearer(found.grant.accessToken) };
 
-  forward(target, request, response, { drop: browserCredentials, add, answer: answered });
+  forward(api, request, response, { drop: browserCredentials, add, answer: answered });
 }
 
 async function accessTokenOf<G extends Grant>(store: SessionStore<G>, request: IncomingMessage, response?: ServerResponse): Promise<string | undefined> {

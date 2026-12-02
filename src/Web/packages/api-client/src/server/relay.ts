@@ -1,15 +1,35 @@
 import { request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type OutgoingHttpHeaders, type ServerResponse } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { pipeline } from 'node:stream';
+import { answerProblem } from './answers.ts';
 
 export type NextHandler = (error?: unknown) => void;
 
 export type ApiRelay = (request: IncomingMessage, response: ServerResponse, next: NextHandler) => void;
+
+export interface RelayOptions {
+  readonly timeout?: number;
+  readonly onError?: (error: unknown) => void;
+}
+
+export interface Upstream {
+  readonly target: URL;
+  readonly timeout: number;
+  readonly onError: (error: unknown) => void;
+}
 
 export interface Forwarding {
   readonly drop?: readonly string[];
   readonly add?: Readonly<Record<string, string>>;
   readonly answer?: OutgoingHttpHeaders;
 }
+
+export const apiUnreachableCode = 'relay.apiUnreachable';
+export const apiTimeoutCode = 'relay.apiTimeout';
+
+const apiRequestTimeout = 5 * 60_000;
+// A margin past the API's RequestTimeouts:Default, so the API answers its own timeout before this server cuts.
+const defaultTimeout = apiRequestTimeout + 10_000;
 
 const hopByHopHeaders = new Set([
   'connection',
@@ -43,8 +63,20 @@ export function apiOrigin(upstream: string): URL {
   return target;
 }
 
-export function relayToApi(upstream: string): ApiRelay {
-  const target = apiOrigin(upstream);
+export function apiUpstream(upstream: string, options: RelayOptions): Upstream {
+  return {
+    target: apiOrigin(upstream),
+    timeout: options.timeout ?? defaultTimeout,
+    onError:
+      options.onError ??
+      ((error: unknown) => {
+        console.error('Calling the API failed:', error);
+      }),
+  };
+}
+
+export function relayToApi(upstream: string, options: RelayOptions = {}): ApiRelay {
+  const api = apiUpstream(upstream, options);
 
   return (request, response, next) => {
     if (!isRelayedToApi(request.url ?? '/')) {
@@ -52,16 +84,33 @@ export function relayToApi(upstream: string): ApiRelay {
       return;
     }
 
-    forward(target, request, response, {});
+    forward(api, request, response, {});
   };
 }
 
-export function forward(target: URL, request: IncomingMessage, response: ServerResponse, forwarding: Forwarding): void {
+export function forward(api: Upstream, request: IncomingMessage, response: ServerResponse, forwarding: Forwarding): void {
+  const { target, timeout } = api;
   const send = target.protocol === 'https:' ? httpsRequest : httpRequest;
   const dropped = new Set(forwarding.drop);
   const headers: OutgoingHttpHeaders = {
     ...Object.fromEntries(Object.entries(forwardedHeaders(request)).filter(([name]) => !dropped.has(name))),
     ...forwarding.add,
+  };
+  let settled = false;
+
+  const fail = (error: unknown) => {
+    if (settled) {
+      return;
+    }
+
+    settled = true;
+    api.onError(error);
+
+    if (response.headersSent) {
+      response.destroy();
+    } else {
+      answerApiFailure(response, error, forwarding.answer);
+    }
   };
 
   const forwarded = send(
@@ -72,22 +121,35 @@ export function forward(target: URL, request: IncomingMessage, response: ServerR
       method: request.method ?? 'GET',
       path: request.url ?? '/',
       headers,
+      timeout,
     },
     (answer) => {
       response.writeHead(answer.statusCode ?? 502, { ...withoutHopByHop(answer.headers), ...forwarding.answer });
-      answer.pipe(response);
+      pipeline(answer, response, (error) => {
+        if (error) {
+          fail(error);
+        }
+      });
     },
   );
 
-  forwarded.on('error', () => {
-    if (!response.headersSent) {
-      response.writeHead(502, forwarding.answer);
-    }
-
-    response.end();
+  forwarded.on('timeout', () => {
+    forwarded.destroy(new DOMException(`The API sent nothing for ${String(timeout)} ms.`, 'TimeoutError'));
   });
-  response.on('close', () => forwarded.destroy());
+  forwarded.on('error', fail);
+  response.on('close', () => {
+    settled ||= !response.writableFinished;
+    forwarded.destroy();
+  });
   request.pipe(forwarded);
+}
+
+export function answerApiFailure(response: ServerResponse, error: unknown, headers: OutgoingHttpHeaders = {}): void {
+  if (error instanceof Error && error.name === 'TimeoutError') {
+    answerProblem(response, 504, 'Gateway Timeout', 'The API did not answer in time.', apiTimeoutCode, headers);
+  } else {
+    answerProblem(response, 502, 'Bad Gateway', 'The API could not be reached.', apiUnreachableCode, headers);
+  }
 }
 
 export function forwardedHeaders(request: IncomingMessage): IncomingHttpHeaders {

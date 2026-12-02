@@ -1,4 +1,12 @@
-export { isRelayedToApi, relayToApi, type ApiRelay, type NextHandler } from './server/relay.ts';
+export {
+  apiTimeoutCode,
+  apiUnreachableCode,
+  isRelayedToApi,
+  relayToApi,
+  type ApiRelay,
+  type NextHandler,
+  type RelayOptions,
+} from './server/relay.ts';
 export {
   callbackPath,
   checkProviderSettings,
