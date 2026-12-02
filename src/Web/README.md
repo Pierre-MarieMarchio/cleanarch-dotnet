@@ -513,7 +513,7 @@ its `pnpm-lock.yaml`.
 - in `docs/architecture/README.md`, after the line:
 
   ```markdown
-  | Host images on alpine, running unprivileged | The healthcheck needs `wget`, which the chiseled images lack | [The image](../guides/deployment.md#the-image) | — |
+  | Host images chiseled, built from one `Dockerfile` at the root, running unprivileged | No shell nor package manager in a running image, and no list of projects to keep in step with the solution | [The image](../guides/deployment.md#the-image) | — |
   ```
 
   add:
@@ -920,7 +920,7 @@ its `pnpm-lock.yaml`.
 - in `docs/guides/deployment.md`, after the lines:
 
   ```markdown
-  `tests/` and keys out of the layers.
+  `.dockerignore` keeps `appsettings.Development.json`, `.git`, `tests/` and keys out of the layers.
 
   ```
 
