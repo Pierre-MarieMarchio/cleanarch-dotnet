@@ -1,19 +1,29 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+﻿using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.ChangePassword;
 
-public sealed record ChangePasswordCommand(string CurrentPassword, string NewPassword) : ICommand<Result>;
+public sealed record ChangePasswordCommand(string CurrentPassword, string NewPassword) : ICommand<Result>
+{
+    private bool PrintMembers(StringBuilder builder) =>
+        RedactedMembers.Print(
+            builder,
+            (nameof(CurrentPassword), RedactedMembers.Mark),
+            (nameof(NewPassword), RedactedMembers.Mark));
+}
 
 public sealed class ChangePasswordCommandHandler(
     IAccountsService accounts,
+    ReAuthenticationPolicy reAuthentication,
     ISessionTokensService sessionTokens,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser,
@@ -23,15 +33,24 @@ public sealed class ChangePasswordCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var userId = currentUser.RequireUserId();
+        var callerId = currentUser.RequireUserId();
 
-        if (userId.IsFailure)
+        if (callerId.IsFailure)
         {
-            return userId;
+            return callerId;
         }
 
+        var userId = callerId.Value.Value;
+
+        var proof = await reAuthentication.VerifyPasswordAsync(userId, request.CurrentPassword, cancellationToken);
+
+        return proof.IsFailure ? proof : await ChangeAsync(userId, request, cancellationToken);
+    }
+
+    private async Task<Result> ChangeAsync(Guid userId, ChangePasswordCommand request, CancellationToken cancellationToken)
+    {
         var change = await accounts.ChangePasswordAsync(
-            userId.Value.Value,
+            userId,
             request.CurrentPassword,
             request.NewPassword,
             cancellationToken);
@@ -56,7 +75,7 @@ public sealed class ChangePasswordCommandHandler(
         await CredentialInvalidationPolicy.InvalidateOtherSessionsAsync(
             sessionTokens,
             securityEventLog,
-            userId.Value.Value,
+            userId,
             currentSession.SessionId,
             cancellationToken);
 

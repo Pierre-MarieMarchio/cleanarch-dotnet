@@ -14,6 +14,8 @@ public sealed class ApiSessionTests
     private const string _refresh = "/api/v1/auth/refresh";
     private const string _logout = "/api/v1/auth/logout";
     private const string _unauthorized = """{"type":"about:blank","status":401,"code":"auth.unauthorized","traceId":"t"}""";
+    private const string _reAuthenticationRequired =
+        """{"type":"about:blank","status":401,"code":"auth.account.reAuthenticationRequired","traceId":"t"}""";
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
@@ -145,6 +147,27 @@ public sealed class ApiSessionTests
         api.SentTo(_probe).ShouldHaveSingleItem();
         harness.Session.IsSignedIn.ShouldBeFalse();
         (await harness.RefreshTokens.ReadAsync(Cancellation)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task AnAnswerAskingForANewSignIn_IsReturnedWithoutARefresh()
+    {
+        var api = new StubApi(_ =>
+        {
+            var refused = StubApi.Problem(HttpStatusCode.Unauthorized, _reAuthenticationRequired);
+            refused.Headers.WwwAuthenticate.ParseAdd("""Bearer error="insufficient_user_authentication", max_age=300""");
+
+            return Task.FromResult(refused);
+        });
+        using var harness = new ClientHarness(api);
+        await harness.Session.SignedInAsync(new TokenResponse { AccessToken = "a1", RefreshToken = "r1" }, Cancellation);
+
+        using var response = await harness.Http.PostAsync("api/v1/auth/delete-account", new StringContent("{}"), Cancellation);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        api.SentTo(_refresh).ShouldBeEmpty();
+        api.SentTo("/api/v1/auth/delete-account").ShouldHaveSingleItem();
+        harness.Session.IsSignedIn.ShouldBeTrue();
     }
 
     [Fact(Timeout = 10_000)]

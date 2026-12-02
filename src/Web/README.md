@@ -152,10 +152,11 @@ its `pnpm-lock.yaml`.
   The web workspace also needs Node.js and pnpm (`npm install --global corepack`, then `corepack enable`).
   ```
 
-- in `README.md`, after the line:
+- in `README.md`, before the lines:
 
   ```markdown
-  | Mailpit | <http://localhost:8025> |
+
+  [First run](docs/getting-started/first-run.md) continues from there: running on the host, a first call
   ```
 
   add:

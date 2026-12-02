@@ -65,7 +65,7 @@ internal static class TwoFactorTestSupport
         var setup = await BeginTwoFactorSetupAsync(client, cancellationToken);
         await RefreshAuthorizationAsync(client, session.Tokens.RefreshToken, cancellationToken);
         var confirmed = await ConfirmTwoFactorSetupAsync(
-            client, user.Password, AuthenticatorCodes.CurrentCodeFor(setup.SharedKey), cancellationToken);
+            client, user.Password, AuthenticatorCodes.PreviousCodeFor(setup.SharedKey), cancellationToken);
 
         return (setup.SharedKey, confirmed.RecoveryCodes);
     }

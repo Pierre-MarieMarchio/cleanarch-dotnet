@@ -483,7 +483,12 @@ public sealed class RemoveFeatureTests
 
     private const string _hostComposition =
         "        services.AddPurgeExpiredIdempotencyKeys();\n"
-        + "        services.AddScoped<ICurrentAccessToken, ArchitectureTestCurrentAccessToken>();\n"
+        + "    {\n"
+        + "        services.AddScoped<IAuditActor, ArchitectureTestAuditActor>();\n"
+        + "    }\n"
+        + "    {\n"
+        + "        services.AddScoped<IAuditActor, ArchitectureTestBackgroundAuditActor>();\n"
+        + "    }\n"
         + "internal sealed class ArchitectureTestBackgroundAuditActor : IAuditActor;\n";
 
     internal static string Tree(string scratch, Action<string>? ground = null)

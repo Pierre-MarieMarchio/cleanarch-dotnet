@@ -42,6 +42,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.TwoFactor.Confir
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails">When receiving a 400 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 401 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 403 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 409 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 413 status code</exception>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 415 status code</exception>
@@ -62,6 +63,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.TwoFactor.Confir
             {
                 { "400", global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails.CreateFromDiscriminatorValue },
                 { "401", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "403", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "409", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "413", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
                 { "415", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },

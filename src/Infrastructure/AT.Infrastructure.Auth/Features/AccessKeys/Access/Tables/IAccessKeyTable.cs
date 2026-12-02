@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
+﻿using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeyGrants;
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 
 namespace AppTemplate.Infrastructure.Auth.Features.AccessKeys.Access.Tables;
 
@@ -11,7 +12,7 @@ internal interface IAccessKeyTable
         string prefix,
         IReadOnlyList<string> scopes,
         DateTimeOffset createdAt,
-        DateTimeOffset? expiresAt);
+        DateTimeOffset expiresAt);
 
     Task<int> CountLiveAsync(Guid userId, DateTimeOffset asOf, CancellationToken cancellationToken = default);
 
@@ -25,6 +26,8 @@ internal interface IAccessKeyTable
         Guid accessKeyId,
         DateTimeOffset revokedAt,
         CancellationToken cancellationToken = default);
+
+    Task RevokeAllAsync(Guid userId, DateTimeOffset revokedAt, CancellationToken cancellationToken = default);
 
     Task<AccessKeyGrant?> FindAsync(string keyHash, CancellationToken cancellationToken = default);
 

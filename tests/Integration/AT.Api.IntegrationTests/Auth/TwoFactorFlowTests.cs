@@ -91,7 +91,7 @@ public sealed class TwoFactorFlowTests(ApiFixture fixture) : IntegrationTestBase
     public async Task DisablingTwoFactor_RestoresAOneStepLogin()
     {
         var (client, user, session) = await SignInAsync();
-        var (sharedKey, _) = await TwoFactorTestSupport.EnableTwoFactorAsync(client, user, session, TestToken);
+        var (sharedKey, recoveryCodes) = await TwoFactorTestSupport.EnableTwoFactorAsync(client, user, session, TestToken);
 
         var loginClient = CreateClient();
         var challenge = await TwoFactorTestSupport.LoginExpectingChallengeAsync(loginClient, user, TestToken);
@@ -106,7 +106,7 @@ public sealed class TwoFactorFlowTests(ApiFixture fixture) : IntegrationTestBase
 
         using var disableResponse = await loginClient.PostAsJsonAsync(
             $"{AuthRoute}/two-factor/disable",
-            new DisableTwoFactorRequest(user.Password),
+            new DisableTwoFactorRequest(user.Password, recoveryCodes[0]),
             TestToken);
         disableResponse.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
@@ -122,11 +122,13 @@ public sealed class TwoFactorFlowTests(ApiFixture fixture) : IntegrationTestBase
             .ShouldBeOfType<LoginResponse.Authenticated>();
     }
 
-    [Fact]
-    public async Task DisablingWithTheWrongPassword_LeavesTwoFactorArmed()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DisablingWithoutTheWholeProof_LeavesTwoFactorArmed(bool rightPassword)
     {
         var (client, user, session) = await SignInAsync();
-        var (sharedKey, _) = await TwoFactorTestSupport.EnableTwoFactorAsync(client, user, session, TestToken);
+        var (sharedKey, recoveryCodes) = await TwoFactorTestSupport.EnableTwoFactorAsync(client, user, session, TestToken);
 
         var loginClient = CreateClient();
         var challenge = await TwoFactorTestSupport.LoginExpectingChallengeAsync(loginClient, user, TestToken);
@@ -141,7 +143,9 @@ public sealed class TwoFactorFlowTests(ApiFixture fixture) : IntegrationTestBase
 
         using var disableResponse = await loginClient.PostAsJsonAsync(
             $"{AuthRoute}/two-factor/disable",
-            new DisableTwoFactorRequest("the wrong password"),
+            rightPassword
+                ? new DisableTwoFactorRequest(user.Password, TwoFactorCode: null)
+                : new DisableTwoFactorRequest("the wrong password", recoveryCodes[0]),
             TestToken);
         disableResponse.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 

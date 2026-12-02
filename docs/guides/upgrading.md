@@ -51,7 +51,10 @@ is [the project tool](../reference/cli.md).
    the report then stays on the last version that does.
 3. Take the decisions it lists first: an option one version has and the other has not, a value or a
    default that changed. A renamed option reads as one removed and one added: the report never
-   assumes that two options are the same.
+   assumes that two options are the same. A setting the project's version ships in an
+   appsettings file, that the newer version no longer has and that the file here still sets,
+   is listed with its file, and the changelog entry says what replaces it. The report reads those
+   files only: a value set in the environment or in a deployment is for you to look for.
 4. Copy each file listed under **Take** from `<folder>/<newer version>/<path>`: the newer version
    changed it, and this project did not.
 5. Merge each file listed under **Merge** by hand, from the diff the report closes with:
@@ -111,6 +114,27 @@ solution, the test projects and the pages, and check the move with `dotnet build
 user secrets follow its project file, so its generated passwords survive the move.
 
 <!--#endif-->
+## A project that sets the old mail keys
+
+A project generated before the SMTP keys moved under `Email:Smtp`, and the Postmark section under
+`Email`, sets the old keys. Its host stops at start-up and names the key that replaces each one it
+still finds. Rename each, in the appsettings files, the environment and the deployment:
+
+| Old key | New key | Environment variable |
+|---|---|---|
+| `Email:Host` | `Email:Smtp:Host` | `Email__Smtp__Host` |
+| `Email:Port` | `Email:Smtp:Port` | `Email__Smtp__Port` |
+| `Email:Security` | `Email:Smtp:Security` | `Email__Smtp__Security` |
+| `Email:UserName` | `Email:Smtp:UserName` | `Email__Smtp__UserName` |
+| `Email:Password` | `Email:Smtp:Password` | `Email__Smtp__Password` |
+| `Email:AllowInsecureTransport` | `Email:Smtp:AllowInsecureTransport` | `Email__Smtp__AllowInsecureTransport` |
+| `Postmark:ServerToken` | `Email:Postmark:ServerToken` | `Email__Postmark__ServerToken` |
+| `Postmark:ApiBaseUrl` | `Email:Postmark:ApiBaseUrl` | `Email__Postmark__ApiBaseUrl` |
+| `Postmark:MessageStream` | `Email:Postmark:MessageStream` | `Email__Postmark__MessageStream` |
+
+The report lists the old keys an appsettings file here still sets; a value set in the environment
+or in a deployment is for you to look for.
+
 ## What the report compares
 
 - **Files bootstrap or a framework's CLI writes are not compared.** The migrations, and wherever

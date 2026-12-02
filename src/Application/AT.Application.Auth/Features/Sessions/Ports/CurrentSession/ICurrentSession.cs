@@ -6,5 +6,7 @@ public interface ICurrentSession
 {
     Guid? SessionId { get; }
 
+    DateTimeOffset? AuthenticatedAt { get; }
+
     SessionClient Client { get; }
 }

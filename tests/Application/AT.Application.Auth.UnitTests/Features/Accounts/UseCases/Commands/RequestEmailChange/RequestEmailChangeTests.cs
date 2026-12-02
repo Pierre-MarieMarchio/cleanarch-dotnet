@@ -26,23 +26,33 @@ public sealed class RequestEmailChangeTests
     public async Task AnAnonymousCaller_IsRefused()
     {
         var result = await UseCaseFor(StubCurrentUser.Anonymous)
-            .Handle(new RequestEmailChangeCommand("correct horse battery", "new@example.com"), TestToken);
+            .Handle(ARequest(), TestToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Error!.Code.ShouldBe("auth.required");
         _emailTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
-    [Theory]
-    [InlineData("", "new@example.com")]
-    [InlineData("old password", "not-an-email")]
-    public async Task AMalformedRequest_NeverReachesTheStore(string currentPassword, string newEmail)
+    [Fact]
+    public async Task AMalformedAddress_NeverReachesTheStore()
     {
-        var result = await UseCase().Handle(new RequestEmailChangeCommand(currentPassword, newEmail), TestToken);
+        var result = await UseCase().Handle(
+            new RequestEmailChangeCommand(TheReAuthenticationPolicy.Password, "not-an-email", null), TestToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Error!.Type.ShouldBe(ErrorType.Validation);
         _emailTokens.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ARefusedProof_IssuesNoTokenAndSendsNothing()
+    {
+        var result = await UseCase().Handle(
+            new RequestEmailChangeCommand("not it", "new@example.com", null), TestToken);
+
+        result.Error!.Details!.Keys.ShouldBe(["currentPassword"]);
+        _emailTokens.ReceivedCalls().ShouldBeEmpty();
+        _emailSender.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -58,25 +68,11 @@ public sealed class RequestEmailChangeTests
     }
 
     [Fact]
-    public async Task AWrongCurrentPassword_IsRefused()
-    {
-        GivenTheOutcomeIs(EmailChangeRequestOutcome.IncorrectCurrentPassword);
-
-        var result = await UseCase().Handle(ARequest(), TestToken);
-
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Code.ShouldBe("request.validationFailed");
-        result.Error.Details!["currentPassword"].ShouldContain("The current password is incorrect.");
-        _emailFactory.ReceivedCalls().ShouldBeEmpty();
-        _emailSender.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
     public async Task AnAvailableAddress_IsSentAConfirmationLink()
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.Issued("the-token"));
         _emailFactory.CreateEmailChange("new@example.com", "the-token")
-            .Returns(new AccountEmail("Confirm your new email address", "<html>the body</html>"));
+            .Returns(new EmailMessage("Confirm your new email address", "<html>the body</html>", "the text"));
 
         var result = await UseCase().Handle(ARequest(), TestToken);
 
@@ -84,8 +80,7 @@ public sealed class RequestEmailChangeTests
 
         await _emailSender.Received(1).SendAsync(
             "new@example.com",
-            "Confirm your new email address",
-            "<html>the body</html>",
+            new EmailMessage("Confirm your new email address", "<html>the body</html>", "the text"),
             Arg.Any<CancellationToken>());
     }
 
@@ -94,15 +89,14 @@ public sealed class RequestEmailChangeTests
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.AddressAlreadyRegistered);
         _emailFactory.CreateAlreadyRegistered("new@example.com")
-            .Returns(new AccountEmail("You already have an account", "<html>notice</html>"));
+            .Returns(new EmailMessage("You already have an account", "<html>notice</html>", "the text"));
 
         var result = await UseCase().Handle(ARequest(), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
         await _emailSender.Received(1).SendAsync(
             "new@example.com",
-            "You already have an account",
-            "<html>notice</html>",
+            new EmailMessage("You already have an account", "<html>notice</html>", "the text"),
             Arg.Any<CancellationToken>());
         _emailFactory.DidNotReceive().CreateEmailChange(Arg.Any<string>(), Arg.Any<string>());
     }
@@ -112,12 +106,12 @@ public sealed class RequestEmailChangeTests
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.Issued("the-token"));
         _emailFactory.CreateEmailChange(Arg.Any<string>(), Arg.Any<string>())
-            .Returns(new AccountEmail("Confirm your new email address", "<html>the body</html>"));
+            .Returns(new EmailMessage("Confirm your new email address", "<html>the body</html>", "the text"));
         var forFree = await UseCase().Handle(ARequest(), TestToken);
 
         GivenTheOutcomeIs(EmailChangeRequestOutcome.AddressAlreadyRegistered);
         _emailFactory.CreateAlreadyRegistered(Arg.Any<string>())
-            .Returns(new AccountEmail("You already have an account", "<html>notice</html>"));
+            .Returns(new EmailMessage("You already have an account", "<html>notice</html>", "the text"));
         var forTaken = await UseCase().Handle(ARequest(), TestToken);
 
         forTaken.IsSuccess.ShouldBe(forFree.IsSuccess);
@@ -130,8 +124,8 @@ public sealed class RequestEmailChangeTests
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.AddressAlreadyRegistered);
         _emailFactory.CreateAlreadyRegistered(Arg.Any<string>())
-            .Returns(new AccountEmail("You already have an account", "<html>notice</html>"));
-        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new EmailMessage("You already have an account", "<html>notice</html>", "the text"));
+        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("The relay is unreachable."));
 
         var result = await UseCase().Handle(ARequest(), TestToken);
@@ -144,8 +138,8 @@ public sealed class RequestEmailChangeTests
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.Issued("the-token"));
         _emailFactory.CreateEmailChange(Arg.Any<string>(), Arg.Any<string>())
-            .Returns(new AccountEmail("Confirm your new email address", "<html>the body</html>"));
-        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new EmailMessage("Confirm your new email address", "<html>the body</html>", "the text"));
+        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("The relay is unreachable."));
 
         var result = await UseCase().Handle(ARequest(), TestToken);
@@ -158,21 +152,23 @@ public sealed class RequestEmailChangeTests
     {
         GivenTheOutcomeIs(EmailChangeRequestOutcome.Issued("the-token"));
         _emailFactory.CreateEmailChange(Arg.Any<string>(), Arg.Any<string>())
-            .Returns(new AccountEmail("Confirm your new email address", "<html>the body</html>"));
-        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new EmailMessage("Confirm your new email address", "<html>the body</html>", "the text"));
+        _emailSender.SendAsync(Arg.Any<string>(), Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new OperationCanceledException());
 
         await Should.ThrowAsync<OperationCanceledException>(() => UseCase().Handle(ARequest(), TestToken).AsTask());
     }
 
-    private static RequestEmailChangeCommand ARequest() => new("correct horse battery", "new@example.com");
+    private static RequestEmailChangeCommand ARequest() =>
+        new(TheReAuthenticationPolicy.Password, "new@example.com", null);
 
     private void GivenTheOutcomeIs(EmailChangeRequestOutcome request) =>
-        _emailTokens.IssueEmailChangeAsync(_callerId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _emailTokens.IssueEmailChangeAsync(_callerId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(request);
 
     private ValidatedHandler<RequestEmailChangeCommand, Result> UseCaseFor(ICurrentUser currentUser) =>
         new(new RequestEmailChangeCommandHandler(_emailTokens,
+            TheReAuthenticationPolicy.OverAPasswordAccount(_callerId),
             _emailFactory,
             _emailSender,
             currentUser,

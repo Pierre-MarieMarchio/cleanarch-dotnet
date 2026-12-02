@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
+using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeyGrants;
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.IntegrationTests.Fixtures;
@@ -54,15 +55,15 @@ public sealed class AccessKeysServicePersistenceTests(GrantTableFixture fixture)
             CultureInfo.InvariantCulture)!;
 
         await using var scope = fixture.Services.CreateAsyncScope();
-        var accessKeys = scope.ServiceProvider.GetRequiredService<IAccessKeysService>();
+        var grants = scope.ServiceProvider.GetRequiredService<IAccessKeyGrants>();
 
-        var grant = await accessKeys.FindAsync(issued.Key, TestToken);
+        var grant = await grants.FindAsync(issued.Key, TestToken);
         grant.ShouldNotBeNull();
         grant.AccessKeyId.ShouldBe(issued.Id);
         grant.UserId.ShouldBe(owner.Id);
         grant.Scopes.ShouldBe(_read);
 
-        (await accessKeys.FindAsync(stored, TestToken)).ShouldBeNull(
+        (await grants.FindAsync(stored, TestToken)).ShouldBeNull(
             "a copy of the table must not authenticate: the stored hash is not a key.");
     }
 
@@ -99,13 +100,33 @@ public sealed class AccessKeysServicePersistenceTests(GrantTableFixture fixture)
 
         await using var scope = fixture.Services.CreateAsyncScope();
         var accessKeys = scope.ServiceProvider.GetRequiredService<IAccessKeysService>();
+        var grants = scope.ServiceProvider.GetRequiredService<IAccessKeyGrants>();
 
         (await accessKeys.RevokeAsync(other.Id, issued.Id, TestToken)).ShouldBeFalse();
-        (await accessKeys.FindAsync(issued.Key, TestToken))!.RevokedAt.ShouldBeNull();
+        (await grants.FindAsync(issued.Key, TestToken))!.RevokedAt.ShouldBeNull();
 
         (await accessKeys.RevokeAsync(owner.Id, issued.Id, TestToken)).ShouldBeTrue();
         (await accessKeys.RevokeAsync(owner.Id, issued.Id, TestToken)).ShouldBeFalse();
-        (await accessKeys.FindAsync(issued.Key, TestToken))!.RevokedAt.ShouldNotBeNull();
+        (await grants.FindAsync(issued.Key, TestToken))!.RevokedAt.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task RevokingEveryKeyOfAnOwner_LeavesAnotherOwnersKeysLive()
+    {
+        var owner = await fixture.CreateUserAsync(TestToken);
+        var other = await fixture.CreateUserAsync(TestToken);
+        var first = await IssueAsync(owner.Id);
+        var second = await IssueAsync(owner.Id);
+        var others = await IssueAsync(other.Id);
+
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var accessKeys = scope.ServiceProvider.GetRequiredService<IAccessKeysService>();
+        var grants = scope.ServiceProvider.GetRequiredService<IAccessKeyGrants>();
+        await accessKeys.RevokeAllAsync(owner.Id, TestToken);
+
+        (await grants.FindAsync(first.Key, TestToken))!.RevokedAt.ShouldNotBeNull();
+        (await grants.FindAsync(second.Key, TestToken))!.RevokedAt.ShouldNotBeNull();
+        (await grants.FindAsync(others.Key, TestToken))!.RevokedAt.ShouldBeNull();
     }
 
     [Fact]
@@ -128,16 +149,16 @@ public sealed class AccessKeysServicePersistenceTests(GrantTableFixture fixture)
         var first = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
         await using var scope = fixture.Services.CreateAsyncScope();
-        var accessKeys = scope.ServiceProvider.GetRequiredService<IAccessKeysService>();
+        var grants = scope.ServiceProvider.GetRequiredService<IAccessKeyGrants>();
 
-        await accessKeys.RecordUseAsync(issued.Id, first, TestToken);
-        (await accessKeys.FindAsync(issued.Key, TestToken))!.LastUsedAt.ShouldBe(first);
+        await grants.RecordUseAsync(issued.Id, first, TestToken);
+        (await grants.FindAsync(issued.Key, TestToken))!.LastUsedAt.ShouldBe(first);
 
-        await accessKeys.RecordUseAsync(issued.Id, first + AccessKeyPolicy.LastUseResolution - TimeSpan.FromSeconds(1), TestToken);
-        (await accessKeys.FindAsync(issued.Key, TestToken))!.LastUsedAt.ShouldBe(first);
+        await grants.RecordUseAsync(issued.Id, first + AccessKeyPolicy.LastUseResolution - TimeSpan.FromSeconds(1), TestToken);
+        (await grants.FindAsync(issued.Key, TestToken))!.LastUsedAt.ShouldBe(first);
 
-        await accessKeys.RecordUseAsync(issued.Id, first + AccessKeyPolicy.LastUseResolution, TestToken);
-        (await accessKeys.FindAsync(issued.Key, TestToken))!.LastUsedAt.ShouldBe(first + AccessKeyPolicy.LastUseResolution);
+        await grants.RecordUseAsync(issued.Id, first + AccessKeyPolicy.LastUseResolution, TestToken);
+        (await grants.FindAsync(issued.Key, TestToken))!.LastUsedAt.ShouldBe(first + AccessKeyPolicy.LastUseResolution);
     }
 
     [Fact]
@@ -159,7 +180,7 @@ public sealed class AccessKeysServicePersistenceTests(GrantTableFixture fixture)
         await using var scope = fixture.Services.CreateAsyncScope();
 
         return await scope.ServiceProvider.GetRequiredService<IAccessKeysService>()
-            .IssueAsync(userId, "CI", _read, expiresAt, TestToken);
+            .IssueAsync(userId, "CI", _read, expiresAt ?? DateTimeOffset.UtcNow.AddDays(30), TestToken);
     }
 
     private async Task<int> CountAsync(string sql, params (string Name, object Value)[] parameters) =>

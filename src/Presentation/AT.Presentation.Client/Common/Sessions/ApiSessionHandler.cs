@@ -15,6 +15,8 @@ internal sealed class ApiSessionHandler(ApiSession session) : DelegatingHandler
         ApiSession.LogoutPath,
     ];
 
+    private const string _insufficientUserAuthentication = "insufficient_user_authentication";
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (IsSessionPath(request.RequestUri))
@@ -33,7 +35,7 @@ internal sealed class ApiSessionHandler(ApiSession session) : DelegatingHandler
 
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        if (response.StatusCode is not HttpStatusCode.Unauthorized)
+        if (response.StatusCode is not HttpStatusCode.Unauthorized || AsksForANewSignIn(response))
         {
             return response;
         }
@@ -53,6 +55,10 @@ internal sealed class ApiSessionHandler(ApiSession session) : DelegatingHandler
 
         return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
+
+    private static bool AsksForANewSignIn(HttpResponseMessage response) =>
+        response.Headers.WwwAuthenticate.Any(challenge =>
+            challenge.Parameter?.Contains(_insufficientUserAuthentication, StringComparison.Ordinal) is true);
 
     private static bool IsSessionPath(Uri? requestUri) =>
         requestUri is not null

@@ -12,9 +12,7 @@ public sealed class DeleteMyAccountCommandValidator : AbstractValidator<DeleteMy
             .When(x => x.CurrentPassword is not null);
 
         RuleFor(x => x.TwoFactorCode)
-            .MaximumLength(CodeMaximumLength)
+            .MaximumLength(ReAuthenticationPolicy.TwoFactorCodeMaximumLength)
             .When(x => x.TwoFactorCode is not null);
     }
-
-    internal const int CodeMaximumLength = 128;
 }

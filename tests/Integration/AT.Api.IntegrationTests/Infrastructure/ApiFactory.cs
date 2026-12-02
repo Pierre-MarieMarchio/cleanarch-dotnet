@@ -17,7 +17,7 @@ using AppTemplate.Infrastructure.Auth.Features.Passkeys.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 //#endif
 using AppTemplate.Infrastructure.Core.Common.Contexts;
-using AppTemplate.Infrastructure.Email.Common.Smtp;
+using AppTemplate.Infrastructure.Email.Common.Options;
 using AppTemplate.Infrastructure.InMemory;
 //#if (!publicApi)
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -40,7 +40,7 @@ namespace AppTemplate.Api.IntegrationTests.Infrastructure;
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     //#if (localAuth)
-    private const string _signingKey = "integration-tests-signing-key-0123456789abcdef0123456789abcdef";
+    internal const string SigningKey = "integration-tests-signing-key-0123456789abcdef0123456789abcdef";
 
     public const int LockoutMaxFailedAccessAttempts = 3;
 
@@ -75,6 +75,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             //#if (localAuth)
 
             ExposeTheReasonATokenWasRefused(services);
+            MailSettlement.InterceptTheMarker(services);
 
             services.AddSingleton<PasskeyCeremonyFailures>();
             services.Replace(ServiceDescriptor.Scoped<IPasskeyHandler<AppUser>, RecordingPasskeyHandler>());
@@ -127,7 +128,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             ["ConnectionStrings__" + DefaultConnectionString.Name] = connectionString,
 
             //#if (localAuth)
-            [$"{JwtOptions.SectionName}__Key"] = _signingKey,
+            [$"{JwtOptions.SectionName}__Key"] = SigningKey,
             [$"{JwtOptions.SectionName}__Issuer"] = "AppTemplate.Api.IntegrationTests",
             [$"{JwtOptions.SectionName}__Audience"] = "AppTemplate.Client.IntegrationTests",
             [$"{JwtOptions.SectionName}__RequireHttpsMetadata"] = "false",
@@ -150,10 +151,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             [$"{IdentityPolicyOptions.SectionName}__RequireUniqueEmail"] = "true",
 
             //#endif
-            [$"{EmailOptions.SectionName}__Host"] = "localhost",
-            [$"{EmailOptions.SectionName}__Port"] = "1025",
-            [$"{EmailOptions.SectionName}__Security"] = "None",
-            [$"{EmailOptions.SectionName}__AllowInsecureTransport"] = "false",
+            ["Email__Smtp__Host"] = "localhost",
+            ["Email__Smtp__Port"] = "1025",
+            ["Email__Smtp__Security"] = "None",
+            ["Email__Smtp__AllowInsecureTransport"] = "false",
             [$"{EmailOptions.SectionName}__FromAddress"] = "no-reply@integration.test",
             [$"{EmailOptions.SectionName}__FromName"] = "AppTemplate (integration tests)",
 

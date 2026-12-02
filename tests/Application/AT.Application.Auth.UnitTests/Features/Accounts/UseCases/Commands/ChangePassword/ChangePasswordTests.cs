@@ -67,7 +67,17 @@ public sealed class ChangePasswordTests
     }
 
     [Fact]
-    public async Task AWrongCurrentPassword_IsRefused()
+    public async Task ARefusedProof_ChangesNothing_AndEndsNoSession()
+    {
+        var result = await UseCase().Handle(new ChangePasswordCommand("not it", "correct horse battery"), TestToken);
+
+        result.Error!.Details!["currentPassword"].ShouldContain("The current password is incorrect.");
+        await _accounts.DidNotReceiveWithAnyArgs().ChangePasswordAsync(default, default!, default!, TestToken);
+        _sessionTokens.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task APasswordChangedSinceTheProof_IsRefusedAsIncorrect()
     {
         GivenTheOutcomeIs(PasswordChangeOutcome.IncorrectCurrentPassword);
 
@@ -149,7 +159,7 @@ public sealed class ChangePasswordTests
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
-    private static ChangePasswordCommand ARequest() => new("old password", "correct horse battery");
+    private static ChangePasswordCommand ARequest() => new(TheReAuthenticationPolicy.Password, "correct horse battery");
 
     private void GivenTheOutcomeIs(PasswordChangeOutcome change) =>
         _accounts.ChangePasswordAsync(_callerId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -158,7 +168,13 @@ public sealed class ChangePasswordTests
     private readonly StubCurrentSession _currentSession = StubCurrentSession.InSession(Guid.CreateVersion7());
 
     private ValidatedHandler<ChangePasswordCommand, Result> UseCaseFor(ICurrentUser currentUser, StubCurrentSession currentSession) =>
-        new(new ChangePasswordCommandHandler(_accounts, _sessionTokens, _securityEventLog, currentUser, currentSession).Handle, new ChangePasswordCommandValidator());
+        new(new ChangePasswordCommandHandler(
+            _accounts,
+            TheReAuthenticationPolicy.OverAPasswordAccount(_callerId, _accounts),
+            _sessionTokens,
+            _securityEventLog,
+            currentUser,
+            currentSession).Handle, new ChangePasswordCommandValidator());
 
     private ValidatedHandler<ChangePasswordCommand, Result> UseCase() => UseCaseFor(StubCurrentUser.WithId(_callerId), _currentSession);
 }

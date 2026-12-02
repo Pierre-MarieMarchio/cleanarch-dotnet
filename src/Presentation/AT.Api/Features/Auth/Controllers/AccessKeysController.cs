@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Api.Common.Caching;
 using AppTemplate.Api.Common.Controllers;
+using AppTemplate.Api.Common.Errors;
 using AppTemplate.Api.Common.Security;
 using AppTemplate.Api.Features.Auth.Contracts.Mapping;
 using AppTemplate.Api.Features.Auth.Contracts.Requests;
@@ -29,7 +30,7 @@ public sealed class AccessKeysController(
     [NoStore]
     [ProducesResponseType(StatusCodes.Status201Created, Type = typeof(CreatedAccessKeyResponse))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesInsufficientUserAuthentication]
     [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public async Task<ActionResult<CreatedAccessKeyResponse>> CreateAccessKey(
@@ -42,7 +43,8 @@ public sealed class AccessKeysController(
             request.Name,
             request.Scopes,
             request.ExpiresAt,
-            request.CurrentPassword);
+            request.CurrentPassword,
+            request.TwoFactorCode);
 
         return CreatedOrProblem(
             AccessKeyResponseMapping.ToCreatedAccessKeyResponse(await sender.Send(command, cancellationToken)),

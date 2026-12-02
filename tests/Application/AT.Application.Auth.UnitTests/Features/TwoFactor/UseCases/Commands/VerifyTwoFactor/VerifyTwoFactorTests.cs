@@ -92,6 +92,21 @@ public sealed class VerifyTwoFactorTests
     }
 
     [Fact]
+    public async Task ALockedOutAccount_IsRefusedLikeAnyChallenge_AndTheLockoutIsRecorded()
+    {
+        var account = new AccountIdentity(Guid.CreateVersion7(), "someone@example.com", true);
+
+        _twoFactor.RedeemChallengeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(TwoFactorRedemptionOutcome.LockedOut(account));
+
+        var result = await _useCase.Handle(ARequest(), TestToken);
+
+        result.Error!.Code.ShouldBe("auth.login.invalidTwoFactorChallenge");
+        await _securityEventLog.Received(1).RecordAsync(SecurityEvent.AccountLockedOut(account.UserId));
+        _sessionTokens.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task AnUnknownChallenge_MintsNoTokenAndRecordsNothing()
     {
         _twoFactor.RedeemChallengeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

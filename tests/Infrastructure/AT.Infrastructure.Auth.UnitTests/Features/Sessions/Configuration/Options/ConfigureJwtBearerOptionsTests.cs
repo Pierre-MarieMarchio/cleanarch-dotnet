@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
@@ -62,7 +63,14 @@ public sealed class ConfigureJwtBearerOptionsTests
         directory.FindByIdAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(new AppUser { Id = _userId, UserName = "someone", Email = "someone@example.com" });
         directory.GenerateClaimsAsync(Arg.Any<AppUser>(), Arg.Any<CancellationToken>())
-            .Returns([new Claim(ClaimTypes.NameIdentifier, _userId.ToString())]);
+            .Returns(
+            [
+                new Claim(ClaimTypes.NameIdentifier, _userId.ToString()),
+                new Claim(SecurityStampVerifier.StampClaimType, Guid.CreateVersion7().ToString("N")),
+            ]);
+
+        var families = Substitute.For<IRefreshTokenFamilyTable>();
+        families.FindCreatedAtAsync(_userId, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(DateTimeOffset.UtcNow);
 
         var options = new JwtOptions { Key = key, Issuer = _issuer, Audience = _audience };
         foreach (var previous in previousKeys)
@@ -70,7 +78,7 @@ public sealed class ConfigureJwtBearerOptionsTests
             options.PreviousKeys.Add(previous);
         }
 
-        var issued = await new AccessTokenIssuer(directory, new OptionsWrapper<JwtOptions>(options), TimeProvider.System)
+        var issued = await new AccessTokenIssuer(directory, families, new OptionsWrapper<JwtOptions>(options), TimeProvider.System)
             .IssueAsync(_userId, Guid.CreateVersion7(), TestToken);
 
         return issued.Value;

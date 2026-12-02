@@ -35,11 +35,21 @@ public sealed class RemovePasskeyTests
     [Fact]
     public async Task AnEmptyCredentialId_NeverReachesThePasskeyPort()
     {
-        var result = await UseCase().Handle(new RemovePasskeyCommand([]), TestToken);
+        var result = await UseCase().Handle(new RemovePasskeyCommand([], TheReAuthenticationPolicy.Password, null), TestToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Error!.Type.ShouldBe(AppTemplate.Application.Core.Common.Results.ErrorType.Validation);
         _passkeys.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ARefusedProof_RemovesNothing_AndEndsNoSession()
+    {
+        var result = await UseCase().Handle(new RemovePasskeyCommand([1, 2, 3], "not it", null), TestToken);
+
+        result.Error!.Details!.Keys.ShouldBe(["currentPassword"]);
+        _passkeys.ReceivedCalls().ShouldBeEmpty();
+        _sessionTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -115,7 +125,7 @@ public sealed class RemovePasskeyTests
         await _securityEventLog.Received(1).RecordAsync(SecurityEvent.SecurityStampRotated(_callerId));
     }
 
-    private static RemovePasskeyCommand ARequest() => new([1, 2, 3]);
+    private static RemovePasskeyCommand ARequest() => new([1, 2, 3], TheReAuthenticationPolicy.Password, null);
 
     private void GivenTheRemovalSucceeds() =>
         _passkeys.RemoveAsync(_callerId, Arg.Any<byte[]>(), Arg.Any<CancellationToken>()).Returns(true);
@@ -123,5 +133,11 @@ public sealed class RemovePasskeyTests
     private ValidatedHandler<RemovePasskeyCommand, Result> UseCase() => UseCaseFor(StubCurrentUser.WithId(_callerId), _currentSession);
 
     private ValidatedHandler<RemovePasskeyCommand, Result> UseCaseFor(StubCurrentUser caller, StubCurrentSession currentSession) =>
-        new(new RemovePasskeyCommandHandler(_passkeys, _sessionTokens, _securityEventLog, caller, currentSession).Handle, new RemovePasskeyCommandValidator());
+        new(new RemovePasskeyCommandHandler(
+            _passkeys,
+            TheReAuthenticationPolicy.OverAPasswordAccount(_callerId),
+            _sessionTokens,
+            _securityEventLog,
+            caller,
+            currentSession).Handle, new RemovePasskeyCommandValidator());
 }

@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Api.Common.Contracts;
 using AppTemplate.Api.Common.Controllers;
+using AppTemplate.Api.Common.Errors;
 using AppTemplate.Api.Common.Security;
 using AppTemplate.Api.Features.Auth.Contracts.Mapping;
 using AppTemplate.Api.Features.Auth.Contracts.Requests;
@@ -38,6 +39,7 @@ public sealed class AccountController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
     [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     public async Task<ActionResult> ChangePassword(
         [FromBody] ChangePasswordRequest request,
         CancellationToken cancellationToken)
@@ -57,14 +59,15 @@ public sealed class AccountController(
     [EnableRateLimiting(RateLimitingExtensions.Authentication)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesInsufficientUserAuthentication]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     public async Task<ActionResult> RequestEmailChange(
         [FromBody] RequestEmailChangeRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var command = new RequestEmailChangeCommand(request.CurrentPassword, request.NewEmail);
+        var command = new RequestEmailChangeCommand(request.CurrentPassword, request.NewEmail, request.TwoFactorCode);
 
         return NoContentOrProblem(await sender.Send(command, cancellationToken));
     }
@@ -93,7 +96,7 @@ public sealed class AccountController(
     [EnableRateLimiting(RateLimitingExtensions.Authentication)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesInsufficientUserAuthentication]
     [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     public async Task<ActionResult> DeleteMyAccount(
         [FromBody] DeleteMyAccountRequest request,

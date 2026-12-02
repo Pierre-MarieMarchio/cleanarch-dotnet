@@ -44,8 +44,8 @@ x-host-environment: &host-environment
   Authentication__External__Roles__ClaimPath: ${EXTERNAL_AUTH_ROLES_CLAIM_PATH:-}
   Authentication__External__Roles__AdministratorRole: ${EXTERNAL_AUTH_ADMINISTRATOR_ROLE:-Admin}
   #endif
-
   #if (files)
+
   Files__Storage__S3__BucketName: ${STORAGE_BUCKET_NAME:-app-files}
   Files__Storage__S3__Endpoint: ${STORAGE_ENDPOINT:-http://objectstore:9000}
   # The name a browser resolves, signed into every presigned URL.
@@ -55,17 +55,20 @@ x-host-environment: &host-environment
   Files__Storage__S3__AccessKeyId: ${STORAGE_ACCESS_KEY_ID:-app-template-dev}
   Files__Storage__S3__SecretAccessKey: ${STORAGE_SECRET_ACCESS_KEY:-app-template-dev-secret}
   #endif
-  Email__Host: ${EMAIL_HOST:-mailpit}
-  Email__Port: ${EMAIL_PORT:-1025}
+  #if (sendsEmail)
+
+  Email__Smtp__Host: ${EMAIL_HOST:-mailpit}
+  Email__Smtp__Port: ${EMAIL_PORT:-1025}
   # mailpit speaks no TLS: None with the explicit opt-in; a real relay takes StartTls or SslOnConnect.
-  Email__Security: ${EMAIL_SECURITY:-None}
-  Email__AllowInsecureTransport: ${EMAIL_ALLOW_INSECURE_TRANSPORT:-true}
-  Email__UserName: ${EMAIL_USERNAME:-}
-  Email__Password: ${EMAIL_PASSWORD:-}
+  Email__Smtp__Security: ${EMAIL_SECURITY:-None}
+  Email__Smtp__AllowInsecureTransport: ${EMAIL_ALLOW_INSECURE_TRANSPORT:-true}
+  Email__Smtp__UserName: ${EMAIL_USERNAME:-}
+  Email__Smtp__Password: ${EMAIL_PASSWORD:-}
   Email__FromAddress: ${EMAIL_FROM_ADDRESS:-no-reply@localhost}
   Email__FromName: ${EMAIL_FROM_NAME:-AppTemplate (dev)}
-
+  #endif
   #if (localAuth)
+
   EmailConfirmation__ConfirmEmailUrl: ${CONFIRM_EMAIL_URL:-http://localhost:8080/confirm-email}
 
   PasswordReset__ResetPasswordUrl: ${RESET_PASSWORD_URL:-http://localhost:8080/reset-password}
@@ -104,7 +107,7 @@ services:
     networks: [backend]
 
   #endif
-
+  #if (sendsEmail)
   mailpit:
     # The mail catcher: account mails land at http://localhost:8025.
     image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
@@ -119,6 +122,7 @@ services:
       - "${STACK_PUBLISH_ADDRESS:-127.0.0.1}:${MAILPIT_SMTP_PORT:-1025}:1025"
     networks: [backend]
 
+  #endif
   #if (presentationBlazorServer)
   presentation-presentation-app-portal:
     # The presentation project reads the hosts' settings with its own composition, and runs neither jobs nor migrations.
@@ -154,8 +158,10 @@ services:
       db:
         condition: service_healthy
       #endif
+      #if (sendsEmail)
       mailpit:
         condition: service_started
+      #endif
       #if (files)
       objectstore:
         condition: service_healthy
@@ -197,8 +203,10 @@ services:
       db:
         condition: service_healthy
       #endif
+      #if (sendsEmail)
       mailpit:
         condition: service_started
+      #endif
       #if (files)
       objectstore:
         condition: service_healthy
@@ -254,17 +262,21 @@ services:
       #endif
     ports:
       - "${STACK_PUBLISH_ADDRESS:-127.0.0.1}:${API_HOST_PORT:-8080}:8080"
+    #if (serverDatabase || sendsEmail || files)
     depends_on:
       #if (serverDatabase)
       db:
         condition: service_healthy
       #endif
+      #if (sendsEmail)
       mailpit:
         condition: service_started
+      #endif
       #if (files)
       objectstore:
         condition: service_healthy
       #endif
+    #endif
     healthcheck:
       test: ["CMD-SHELL", "wget --spider --quiet http://127.0.0.1:8080/health || exit 1"]
       interval: 15s
@@ -321,8 +333,10 @@ services:
       db:
         condition: service_healthy
       #endif
+      #if (sendsEmail)
       mailpit:
         condition: service_started
+      #endif
       #if (files)
       objectstore:
         condition: service_healthy

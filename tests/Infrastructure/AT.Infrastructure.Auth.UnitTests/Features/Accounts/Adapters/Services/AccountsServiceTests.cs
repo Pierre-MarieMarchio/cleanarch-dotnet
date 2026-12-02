@@ -122,9 +122,30 @@ public sealed class AccountsServiceTests : IDisposable
             "derivation here would cost twice what this refusal actually costs.");
     }
 
-    private AppUser GivenAKnownAccount()
+    [Fact]
+    public async Task AnAccountWithoutAPassword_StillCostsOnePasswordVerificationFromTheConfiguredHasher()
     {
-        var user = new AppUser { Id = Guid.CreateVersion7(), UserName = "known", Email = "known@identity.test" };
+        var user = GivenAKnownAccount(passwordHash: null);
+        _signInManager.CheckPasswordSignInAsync(user, _password, true).Returns(SignInResult.Failed);
+
+        var check = await CreateAccounts().VerifyCredentialAsync("known@identity.test", _password, TestToken);
+
+        check.Status.ShouldBe(CredentialCheckStatus.IncorrectPassword);
+        _passwordHasher.Verifications.ShouldBe(
+            1,
+            "Identity compares no hash for an account that has none, such as one an external provider " +
+            "created, so that refusal must burn a key or it answers faster than a wrong password does.");
+    }
+
+    private AppUser GivenAKnownAccount(string? passwordHash = RecordingPasswordHasher.Hash)
+    {
+        var user = new AppUser
+        {
+            Id = Guid.CreateVersion7(),
+            UserName = "known",
+            Email = "known@identity.test",
+            PasswordHash = passwordHash,
+        };
 
         _store.FindByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(user);
 

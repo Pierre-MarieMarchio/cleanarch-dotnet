@@ -26,7 +26,14 @@ Every anonymous route follows one rule: its answer never tells whether an addres
 here, since that answer is the first step of credential stuffing and of targeted phishing.
 Registration and an address change answer alike for every well-formed request, and the mail tells
 the address's holder, the only person entitled to know. A refused sign-in answers one error whatever
-the reason, down to the message, and reset and resend answer identically whether the address exists.
+the reason, down to the message, and spends one password-key derivation whatever the reason too: an
+unknown address, a locked or unconfirmed account and one without a password, created by an external
+provider, each derive a decoy key where Identity would derive none (`AccountsServiceTests`). Reset
+and resend answer identically whether the address exists, and as fast: registration, reset and
+resend write their mail in the request but send it after the answer, so the relay's round trip never
+reaches the response ([Email](email.md#account-mails-leave-after-the-answer)). A process that stops
+abruptly loses the mails still queued; `resend-confirmation-email` and `forgot-password` are how a
+caller gets one again.
 The `400`s about the submitted values are judged before the address is looked up, so their order
 reveals nothing either, and the anonymous routes are rate-limited per client address, so the uniform
 answers are slow to probe. A client therefore cannot say "that address is taken" inline.
@@ -47,13 +54,18 @@ answers `204` whether or not the address exists. A confirmation token lives one 
 | Ask for a reset | `POST /api/v1/auth/forgot-password` | the address; `204` whether or not it exists | nothing |
 | Reset | `POST /api/v1/auth/reset-password` | address, token, new password | every session |
 | Change the password | `POST /api/v1/auth/change-password` | current and new password | every other session |
-| Ask to change the address | `POST /api/v1/auth/change-email` | current password, new address | nothing |
-| Confirm the new address | `POST /api/v1/auth/confirm-email-change` | new address, token; authenticated | nothing |
+| Ask to change the address | `POST /api/v1/auth/change-email` | new address; [re-authenticates](authentication.md#re-authentication) | nothing |
+| Confirm the new address | `POST /api/v1/auth/confirm-email-change` | new address, token; authenticated; mails the previous address a notice | every session |
 
 Each mailed token has its own provider and lifespan: one hour for a reset
 (`PasswordReset:TokenLifespan`) and for an address change (`EmailChange:TokenLifespan`), so one
 purpose's token never opens another. An address change naming an address another account holds
 answers `204` as well, and mails that address a notice instead of a link.
+
+Confirming the change mails the previous address a notice: the account's address changed, when, in
+UTC, and that a holder who did not make the change contacts the service's support, since a password
+reset now goes to the new address. A notice that fails to send is logged, and the change stands.
+`ConfirmEmailChangeTests` holds it.
 
 ## The pages the mailed links open
 
@@ -98,6 +110,14 @@ the account's security stamp, so its tokens stop working at once.
 No write may target the caller's own account: each refuses with `403` and a
 `*.cannotTargetSelf` code, so a stolen administrator session cannot lock out, demote or strip the
 account it runs as. The two reads include the caller.
+
+An administrator's lock lasts until it is lifted. Identity's own lockout, after
+`Identity:LockoutMaxFailedAccessAttempts` wrong passwords or second-factor codes, at sign-in or in a
+re-authentication alike, lasts `Identity:LockoutDurationInMinutes`. A locked account is refused
+before any proof is read, so an automatic lockout never shortens an administrator's lock. `login`
+and `login/two-factor` answer a locked account like any other refusal; a
+[re-authentication](authentication.md#re-authentication), whose caller is signed in, answers `403`
+`auth.account.lockedOut`.
 <!--#endif-->
 <!--#if (externalAuth)-->
 The provider holds the accounts, their credentials and their administration. This project holds
@@ -112,10 +132,11 @@ its role assignments. No security log is kept in this mode: the provider's own l
 ## Deleting an account
 
 <!--#if (localAuth)-->
-A holder deletes their own account with `POST /api/v1/auth/delete-account`, which demands proof on
-the way out: the current password when the account has one, a two-factor code when the factor is
-armed, otherwise an access token issued less than five minutes ago (`403`
-`auth.account.reAuthenticationRequired` when the token is older). An administrator deletes any
+A holder deletes their own account with `POST /api/v1/auth/delete-account`, which
+[re-authenticates](authentication.md#re-authentication) the caller on the way out: the current
+password, a two-factor code when the factor is armed, and for an account without a password a
+sign-in under five minutes old, which a refresh does not renew (`401`
+`auth.account.reAuthenticationRequired` when the sign-in is older). An administrator deletes any
 other account with `DELETE /api/v1/auth/accounts/{userId}`. Either way the account and its sessions
 go at once.
 <!--#endif-->

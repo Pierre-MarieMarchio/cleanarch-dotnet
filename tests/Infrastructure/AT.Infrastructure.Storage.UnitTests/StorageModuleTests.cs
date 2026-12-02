@@ -10,6 +10,7 @@ using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Inventories;
 using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Scanners;
 using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Transfers;
 using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
+using AppTemplate.Infrastructure.Storage.UnitTests.Fixtures;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -237,6 +238,7 @@ public sealed class StorageModuleTests
 
     private static ServiceProvider Compose(Dictionary<string, string?> settings) =>
         new ServiceCollection()
+            .AddSingleton(TheEnvironment.Production)
             .AddStorageModule(new ConfigurationBuilder().AddInMemoryCollection(settings).Build())
             .BuildServiceProvider(validateScopes: true);
 }

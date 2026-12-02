@@ -79,6 +79,7 @@ integration suite grows too slow to run on every change.
 | A message its validator refuses never reaches its handler | unit; architecture for "every message" and "every validator" | `UseCasePipelineTests`; `ContainerCompositionTests`, `ValidatorTargetTests` |
 | Request and configuration validation | unit; architecture for "every section has a validator" | the validator tests, boundary rows only; `ConfigurationSurfaceTests` |
 | Layers, folders, closed lists, composition | architecture | `tests/Architecture/AT.Architecture.Tests`, `ContainerCompositionTests` among them |
+| A record prints a secret into a log | architecture | `SecretPrintingTests` |
 | <!--#if (aspire)--> |
 | The app host drifts from the Compose files, or its stack does not start | architecture for the services, images, host settings and web ports; integration for the start | `LocalStackParityTests`; `LocalStackTests`, which `test --no-integration` builds and does not run, with the suites that need Docker |
 | <!--#endif--> |
@@ -375,7 +376,8 @@ Async calls pass `TestContext.Current.CancellationToken`; NSubstitute placeholde
   needs `.Cascade(CascadeMode.Stop)`.
 - `Arg.Is<T>` takes an expression tree, which refuses pattern matching (CS8122).
 - The injectable clock moves neither token validation nor the account store, which read the system
-  clock.
+  clock. A test that ages a session sets the clock back before signing in, then advances it, so every
+  token it issues is already valid on the system clock.
 - The rate limiter's window runs on wall-clock time; `RateLimiting:Window` lets a test host widen it.
 <!--#if (localAuth)-->
 - The end-to-end suite calls the sign-in routes up to nine times, under the ten a minute
@@ -387,6 +389,9 @@ Async calls pass `TestContext.Current.CancellationToken`; NSubstitute placeholde
 <!--#if (localAuth)-->
 - A passkey ceremony needs an `Origin` header, which TestServer does not send; `PasskeyTestSupport`
   adds it.
+- An account mail leaves after the answer, so a test reads it with `RequireLastEmailToAsync`, which
+  waits for the queue to drain, and calls `Fixture.SettleMailAsync()` before asserting that no mail
+  left.
 <!--#endif-->
 - A unit-test project with no test exits with code 8; the domain and application projects ignore it
   only while they hold no test folder.

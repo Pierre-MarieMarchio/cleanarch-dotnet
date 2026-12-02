@@ -12,7 +12,7 @@ public sealed record RequestPasswordResetCommand(string Email) : ICommand<Result
 public sealed class RequestPasswordResetCommandHandler(
     IEmailTokensService emailTokens,
     IAccountEmailFactory emailFactory,
-    IEmailSender emailSender,
+    IBackgroundEmailSender backgroundEmails,
     ILogger<RequestPasswordResetCommandHandler> logger) : ICommandHandler<RequestPasswordResetCommand, Result>
 {
     public async ValueTask<Result> Handle(
@@ -25,26 +25,23 @@ public sealed class RequestPasswordResetCommandHandler(
 
         if (token is not null)
         {
-            await TrySendAsync(request.Email, token, cancellationToken);
+            TryQueue(request.Email, token);
         }
 
         return Result.Success();
     }
 
-    private async Task TrySendAsync(
-        string email,
-        string token,
-        CancellationToken cancellationToken)
+    private void TryQueue(string email, string token)
     {
         try
         {
             var message = emailFactory.CreatePasswordReset(email, token);
 
-            await emailSender.SendAsync(email, message.Subject, message.HtmlBody, cancellationToken);
+            backgroundEmails.Enqueue(email, message);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception)
         {
-            logger.LogError(exception, "Failed to send a password reset email.");
+            logger.LogError(exception, "Failed to compose a password reset email.");
         }
     }
 }

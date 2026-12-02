@@ -13,6 +13,9 @@ public sealed record TwoFactorRedemptionOutcome(
     public static TwoFactorRedemptionOutcome InvalidCode(AccountIdentity account) =>
         new(TwoFactorRedemptionStatus.InvalidCode, account);
 
+    public static TwoFactorRedemptionOutcome LockedOut(AccountIdentity account) =>
+        new(TwoFactorRedemptionStatus.LockedOut, account);
+
     public static TwoFactorRedemptionOutcome Verified(AccountIdentity account, bool usedRecoveryCode) =>
         new(TwoFactorRedemptionStatus.Verified, account, usedRecoveryCode);
 }

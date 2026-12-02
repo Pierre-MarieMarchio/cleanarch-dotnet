@@ -1,4 +1,5 @@
-﻿using System.Security.Claims;
+﻿using System.Globalization;
+using System.Security.Claims;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Presentation.Core.Common.Jobs;
@@ -19,6 +20,18 @@ internal sealed class CurrentSession(IHttpContextAccessor httpContextAccessor) :
         }
     }
 
+    public DateTimeOffset? AuthenticatedAt
+    {
+        get
+        {
+            string? authTime = Context?.User.FindFirstValue("auth_time");
+
+            return long.TryParse(authTime, NumberStyles.Integer, CultureInfo.InvariantCulture, out long seconds)
+                ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+                : null;
+        }
+    }
+
     public SessionClient Client
     {
         get
@@ -34,11 +47,15 @@ internal sealed class CurrentSession(IHttpContextAccessor httpContextAccessor) :
 
 internal sealed class NoCallerCurrentSession : ICurrentSession
 {
-    public Guid? SessionId => throw new NotSupportedException(
-        "This host has no current session: it runs with no request and no principal. A use case " +
-        $"that reads {nameof(ICurrentSession)}.{nameof(SessionId)} cannot run unmodified from here.");
+    public Guid? SessionId => throw NoSession(nameof(SessionId));
+
+    public DateTimeOffset? AuthenticatedAt => throw NoSession(nameof(AuthenticatedAt));
 
     public SessionClient Client => SessionClient.Unknown;
+
+    private static NotSupportedException NoSession(string member) => new(
+        "This host has no current session: it runs with no request and no principal. A use case " +
+        $"that reads {nameof(ICurrentSession)}.{member} cannot run unmodified from here.");
 }
 
 internal static class CurrentSessionExtensions

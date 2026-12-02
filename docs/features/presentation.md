@@ -244,7 +244,8 @@ Compose mounts on a volume.
 <!--#endif-->
 <!--#if (localAuth)-->
 The keys that protect its cookie and its forms are the identity module's key ring, in the database
-the API shares with it.
+the API shares with it: the portal carries the API's `DataProtection` values, as
+[the key ring at rest](../guides/deployment.md#the-key-ring-at-rest) says.
 <!--#endif-->
 The [configuration reference](../reference/configuration.md) has each row. In Compose the portal
 answers on `127.0.0.1`, on the port `PRESENTATION_PORTAL_HOST_PORT` sets in `.env`.
@@ -323,7 +324,9 @@ failure with the standard resilience handler.
 The main window signs in with the API's own routes. `MainViewModel` posts the email and the password
 to `POST /api/v1/auth/login`, hands the tokens to `ApiSession`, then reads `GET /api/v1/auth/me`.
 `ApiSession` keeps the access token in memory and puts it on every call; on a `401` it refreshes
-once, shared by every call waiting on it, and replays the call. The refresh token travels in the
+once, shared by every call waiting on it, and replays the call, except a `401` that
+[asks for a new sign-in](../architecture/http-api.md#errors-and-codes), returned as it came. The
+refresh token travels in the
 request body, as a client outside a browser does, and is held in memory, so a restart signs out.
 Signing out posts it to `POST /api/v1/auth/logout`. An account with a second factor is not signed
 in: the window does not ask for it.
@@ -339,7 +342,10 @@ The main window signs its user in at your OpenID Connect provider, the one the A
 answer on a loopback port it opens for that one sign-in, the redirect RFC 8252 gives a native app.
 It holds the tokens in memory, so a restart signs out, and as the client's `IAccessTokenSource` it
 puts the access token on every call, refreshed a minute before it expires when the provider issued
-a refresh token. The window shows the name the identity token carries; the API, which has no
+a refresh token. The record that holds them prints each token as `[redacted]`, as
+[the logging rule](observability.md#what-never-reaches-a-log) asks, with no test to hold it:
+`SecretPrintingTests` reads the projects the architecture tests reference, and this app is not one.
+The window shows the name the identity token carries; the API, which has no
 `/me` route under an external provider, is not asked. Signing out forgets the tokens and leaves the
 session at the provider open. The README beside the app says how to register it at the provider: a
 public client, the redirect URI `http://127.0.0.1/` on any port, and the API's audience in the
@@ -505,7 +511,8 @@ It reads the provider from `Authentication:External` and its own address from `M
 which is required. The [configuration reference](../reference/configuration.md#mcp) has the row.
 <!--#endif-->
 <!--#if (localAuth)-->
-It needs no section of its own: an access key is checked against the accounts' own database.
+It needs no section of its own: an access key is checked against the accounts' own database, under
+the lifetime bound `AccessKeys:MaximumLifetimeInDays` it shares with the API.
 <!--#endif-->
 In Compose the server answers on `127.0.0.1`, on the port `PRESENTATION_MCP_HOST_PORT` sets in
 `.env`, at `/mcp`; `/health` and `/health/ready` answer anyone.

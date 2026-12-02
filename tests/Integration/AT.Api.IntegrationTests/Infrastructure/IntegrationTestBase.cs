@@ -19,6 +19,9 @@ using System.Net.Http.Json;
 using AppTemplate.Api.Features.TodoLists.Contracts.Requests;
 using AppTemplate.Api.Features.TodoLists.Contracts.Responses;
 //#endif
+//#if (localAuth)
+using AppTemplate.Api.IntegrationTests.Auth;
+//#endif
 /*#if (externalAuth)
 using AppTemplate.Application.Features.ExternalIdentity.Model.Dtos;
 using AppTemplate.Application.Features.ExternalIdentity.Services;
@@ -27,6 +30,9 @@ using AppTemplate.Application.Features.ExternalIdentity.Services;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.TodoLists.Model.Entities;
 using AppTemplate.Domain.Features.TodoLists.Repositories;
+//#endif
+//#if (localAuth)
+using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seeding;
 //#endif
 using AppTemplate.Infrastructure.InMemory.Common.Email;
 //#if (todoLists || externalAuth)
@@ -96,6 +102,9 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await Database.ResetAsync(TestToken);
+        //#if (localAuth)
+        await Fixture.SettleMailAsync();
+        //#endif
 
         Emails.Clear();
         Fixture.Logs.Clear();
@@ -149,7 +158,7 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         ArgumentNullException.ThrowIfNull(client);
 
         var user = await RegisterUserAsync(client, label);
-        var (email, token) = ReadEmailLink(RequireLastEmailTo(user.Email));
+        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
 
         using var response = await client.PostAsJsonAsync(
             $"{AuthRoute}/confirm-email",
@@ -217,6 +226,18 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         return (client, user, new TestSession(await ReadOwnUserIdAsync(client), tokens));
     }
 
+    protected async Task<(HttpClient Client, TestUser User, TestSession Session)> SignInAsAdministratorAsync()
+    {
+        var (client, user, session) = await SignInAsync();
+
+        await AccountTestSupport.GrantRoleAsync(Fixture, session.UserId, IdentityRoles.Administrator, TestToken);
+
+        var tokens = await LoginAsync(client, user);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+
+        return (client, user, session with { Tokens = tokens });
+    }
+
     protected static async Task<Guid> ReadOwnUserIdAsync(HttpClient client)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -236,11 +257,15 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         return (await ApiJson.ReadAsync<CurrentUserResponse>(response, TestToken)).UserId;
     }
 
-    protected SentEmail RequireLastEmailTo(string recipient) =>
-        Emails.LastTo(recipient)
-        ?? throw new InvalidOperationException(
-            $"No email was recorded for '{recipient}'. Recorded: " +
-            string.Join(", ", Emails.Snapshot().Select(sent => sent.Recipient)));
+    protected async Task<SentEmail> RequireLastEmailToAsync(string recipient)
+    {
+        await Fixture.SettleMailAsync();
+
+        return Emails.LastTo(recipient)
+            ?? throw new InvalidOperationException(
+                $"No email was recorded for '{recipient}'. Recorded: " +
+                string.Join(", ", Emails.Snapshot().Select(sent => sent.Recipient)));
+    }
 
     protected static (string Email, string Token) ReadEmailLink(SentEmail email)
     {

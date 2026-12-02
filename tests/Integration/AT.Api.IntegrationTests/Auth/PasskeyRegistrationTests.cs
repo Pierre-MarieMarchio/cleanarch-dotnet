@@ -73,15 +73,14 @@ public sealed class PasskeyRegistrationTests(ApiFixture fixture) : IntegrationTe
 
         Clock.Advance(TimeSpan.FromMinutes(6));
 
-        using var refused = await PasskeyTestSupport.PostRegistrationAsync(
-            client,
-            authenticator.CreateCredential(options.CreationOptions, PasskeyTestSupport.Origin),
-            options.RegistrationState,
-            currentPassword: null,
+        await SessionTestSupport.ShouldAskToSignInAgainAsync(
+            await PasskeyTestSupport.PostRegistrationAsync(
+                client,
+                authenticator.CreateCredential(options.CreationOptions, PasskeyTestSupport.Origin),
+                options.RegistrationState,
+                currentPassword: null,
+                TestToken),
             TestToken);
-
-        refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await ApiJson.ReadProblemAsync(refused, TestToken)).Code.ShouldBe("auth.account.reAuthenticationRequired");
     }
 
     [Fact]

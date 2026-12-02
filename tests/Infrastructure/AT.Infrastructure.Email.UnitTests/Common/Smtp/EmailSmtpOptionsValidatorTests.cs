@@ -1,0 +1,210 @@
+﻿using AppTemplate.Infrastructure.Email.Common.Smtp;
+using AppTemplate.Infrastructure.Email.UnitTests.Fixtures;
+using MailKit.Security;
+using Microsoft.Extensions.Hosting;
+using Shouldly;
+using Xunit;
+
+namespace AppTemplate.Infrastructure.Email.UnitTests.Common.Smtp;
+
+public sealed class EmailSmtpOptionsValidatorTests
+{
+    private static readonly SecureSocketOptions[] _downgradableModes =
+    [
+        SecureSocketOptions.None,
+        SecureSocketOptions.Auto,
+        SecureSocketOptions.StartTlsWhenAvailable,
+    ];
+
+    private static readonly EmailSmtpOptionsValidator _validator = new(TheEnvironment.Development);
+
+    public static TheoryData<SecureSocketOptions> DowngradableModes => [.. _downgradableModes];
+
+    public static TheoryData<string> LoopbackHosts => ["localhost", "127.0.0.1", "::1", "[::1]"];
+
+    [Fact]
+    public void Validate_AcceptsARelayConfiguredForMandatoryStartTls() =>
+        _validator.Validate(name: null, Valid()).Succeeded.ShouldBeTrue();
+
+    [Theory]
+    [InlineData(SecureSocketOptions.StartTls)]
+    [InlineData(SecureSocketOptions.SslOnConnect)]
+    public void Validate_AcceptsAModeThatCannotFallBackToPlaintext(SecureSocketOptions security)
+    {
+        var options = Valid();
+        options.Security = security;
+
+        _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(DowngradableModes))]
+    public void Validate_RejectsADowngradableModeForANonLoopbackHost(SecureSocketOptions security)
+    {
+        var options = Valid();
+        options.Security = security;
+
+        string message = RejectionMessageFor(options);
+
+        message.ShouldContain("plaintext");
+        message.ShouldContain(security.ToString());
+    }
+
+    [Theory]
+    [MemberData(nameof(LoopbackHosts))]
+    public void Validate_AcceptsADowngradableModeForALoopbackHost(string host)
+    {
+        var options = Valid();
+        options.Host = host;
+        options.Security = SecureSocketOptions.None;
+
+        _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Validate_RecognisesALoopbackHostWhateverItsCasing()
+    {
+        var options = Valid();
+        options.Host = "LocalHost";
+        options.Security = SecureSocketOptions.None;
+
+        _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Validate_AcceptsADowngradableModeWhenInsecureTransportIsAllowedByNameInDevelopment()
+    {
+        var options = Valid();
+        options.Security = SecureSocketOptions.None;
+        options.AllowInsecureTransport = true;
+
+        _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Validate_RefusesToAllowInsecureTransportOutsideDevelopment()
+    {
+        var options = Valid();
+        options.Security = SecureSocketOptions.None;
+        options.AllowInsecureTransport = true;
+
+        var result = new EmailSmtpOptionsValidator(TheEnvironment.Production).Validate(name: null, options);
+
+        result.Failed.ShouldBeTrue();
+        result.FailureMessage.ShouldContain($"'{EmailSmtpOptions.SectionName}:AllowInsecureTransport'");
+        result.FailureMessage.ShouldContain($"'{Environments.Production}'");
+    }
+
+    [Theory]
+    [InlineData(587)]
+    [InlineData(465)]
+    public void Validate_TreatsAutoAsADowngradeWhateverThePort(int port)
+    {
+        var options = Valid();
+        options.Security = SecureSocketOptions.Auto;
+        options.Port = port;
+
+        RejectionMessageFor(options).ShouldContain(nameof(SecureSocketOptions.Auto));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(65536)]
+    public void Validate_RejectsAPortOutsideTheAddressableRange(int port)
+    {
+        var options = Valid();
+        options.Port = port;
+
+        RejectionMessageFor(options).ShouldContain("Port");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(65535)]
+    public void Validate_AcceptsThePortsAtTheEdgesOfTheRange(int port)
+    {
+        var options = Valid();
+        options.Port = port;
+
+        _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Validate_RejectsABlankHost(string host)
+    {
+        var options = Valid();
+        options.Host = host;
+
+        RejectionMessageFor(options).ShouldContain("Host");
+    }
+
+    [Fact]
+    public void Validate_DoesNotTreatABlankHostAsLoopback()
+    {
+        var options = Valid();
+        options.Host = "";
+        options.Security = SecureSocketOptions.None;
+
+        var failures = RejectionsFor(options);
+
+        failures.Count.ShouldBe(2);
+        failures.ShouldContain(failure => failure.Contains("plaintext", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Validate_ReportsEveryFailureFromASinglePass()
+    {
+        var options = new EmailSmtpOptions
+        {
+            Host = "   ",
+            Port = 0,
+            Security = SecureSocketOptions.None,
+        };
+
+        var failures = RejectionsFor(options);
+
+        failures.Count.ShouldBe(3);
+        failures.ShouldContain(failure => failure.Contains("Host", StringComparison.Ordinal));
+        failures.ShouldContain(failure => failure.Contains("Port", StringComparison.Ordinal));
+        failures.ShouldContain(failure => failure.Contains("plaintext", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Validate_NamesTheConfigurationSectionInEveryFailure()
+    {
+        var options = new EmailSmtpOptions { Host = "", Port = 0 };
+
+        RejectionsFor(options).ShouldAllBe(failure => failure.Contains("Email:Smtp:", StringComparison.Ordinal));
+    }
+
+    private static IReadOnlyList<string> RejectionsFor(EmailSmtpOptions options)
+    {
+        var result = _validator.Validate(name: null, options);
+
+        result.Failed.ShouldBeTrue();
+        var failures = result.Failures;
+        failures.ShouldNotBeNull();
+
+        return [.. failures];
+    }
+
+    private static string RejectionMessageFor(EmailSmtpOptions options)
+    {
+        var result = _validator.Validate(name: null, options);
+
+        result.Failed.ShouldBeTrue();
+        string message = result.FailureMessage;
+        message.ShouldNotBeNull();
+
+        return message;
+    }
+
+    private static EmailSmtpOptions Valid() => new()
+    {
+        Host = "smtp.example.invalid",
+        Port = 587,
+        Security = SecureSocketOptions.StartTls,
+    };
+}

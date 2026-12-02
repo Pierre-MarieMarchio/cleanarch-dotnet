@@ -56,6 +56,17 @@ The access token is a JWT signed with HS256, valid 15 minutes by default, its is
 and algorithm always checked with 30 seconds of clock skew. Each request also checks the account's
 security stamp, so a password change or a lockout takes effect before the token expires.
 
+The token carries `stamp_fingerprint`, a SHA-256 hash of the stamp in base64url, never the stamp
+itself: whoever reads a token, a script injected in the page for instance, learns nothing that
+Identity derives codes from. The stamp is 160 random bits, so its hash cannot be reversed, and a key
+would only hide it from someone who already holds the stamp, at the price of a secret to rotate.
+`SecurityStampVerifier` compares the hash of the current stamp in constant time; a token issued
+before a rotation, or for an account since deleted, is refused. The module registers only the token
+providers it uses: data protection for the email confirmation, the authenticator, and its own
+`PasswordResetTokenProvider` and `EmailChangeTokenProvider`. Identity's Email and Phone providers,
+whose codes derive from the stamp, are not registered: a feature that mails a code registers the one
+it needs.
+
 The refresh token is an opaque 32-byte random value, of which only a SHA-256 hash is stored.
 `POST /api/v1/auth/refresh` consumes it and returns a new pair. Presenting a token that was already
 consumed is treated as theft: every session of the account is revoked.
@@ -72,6 +83,12 @@ One sign-in is one session: the family of refresh tokens that sign-in started. T
 carries a `sid` claim naming it. `GET /api/v1/auth/sessions` lists the caller's live sessions,
 `DELETE /api/v1/auth/sessions/{sessionId}` ends one, `logout` ends the current one and
 `logout-all` ends them all.
+
+Every access token of a session carries the instant of its sign-in as `auth_time`, a refresh
+included, so holding a refresh token never passes for having just signed in. A token without `sid`
+is refused, as `SessionlessTokenTests` shows, and no token is issued for a session that no longer
+exists. A token issued before `auth_time` existed carries none and counts as an old sign-in.
+`RecentSignInTests` refreshes a session past five minutes and is asked to sign in again.
 
 A credential change (password, second factor, passkey removal) ends every other session; a
 password reset through the mailed link ends them all.
@@ -99,18 +116,72 @@ every request, which this project does not make.
 
 An authenticator app (TOTP), on ASP.NET Core Identity's own primitives. `two-factor/setup`
 provisions a key, `two-factor/confirm` arms it and returns ten single-use recovery codes, shown
-once; arming and disarming both require the current password. With the factor armed, `login`
-answers `twoFactorRequired`, and `login/two-factor` exchanges the challenge and a code for the
-tokens. A challenge lives five minutes and dies after five wrong codes: that count, not the
-lockout, bounds guessing.
+once. Arming requires the current password, so an account that signs in only through an external
+provider never arms one; disarming re-authenticates like every sensitive operation below. With the
+factor armed, `login` answers `twoFactorRequired`, and `login/two-factor` exchanges the challenge
+and a code for the tokens. A challenge lives five minutes. A wrong code counts against Identity's
+lockout, the counter a wrong password feeds, so `Identity:LockoutMaxFailedAccessAttempts` failures
+of either kind lock the account for `Identity:LockoutDurationInMinutes`, and a right code clears
+the count. A locked account is refused before its code is read, so an automatic lockout never
+replaces an administrator's lock; `login/two-factor` refuses it like any other challenge. As with
+the password, the count follows each answer, so a few codes checked in one race can pass the
+threshold before the lock is written. A count that loses the race to Identity's concurrency stamp
+is read again and retried, three times at most; a code whose count loses every time is refused
+without being counted, which `SecondFactorVerifierTests` holds. A code is accepted once, as RFC 6238
+§5.2 asks: the account keeps a hash of each authenticator code it accepted, arming the factor
+included, until Identity's window of two 30-second steps either side has closed on it, and refuses
+it while it is kept. A code never presented stays acceptable while the window holds it, even one
+older than a code already accepted.
+
+### Re-authentication
+
+A signed-in caller proves again who they are before an operation that would let a stolen session
+keep or take the account. `ReAuthenticationPolicy` decides, the same way for each of them: the
+current password, plus a two-factor or recovery code when the second factor is armed; for an account
+without a password, a sign-in under five minutes old, read from `auth_time`, which a refresh does
+not renew. A missing or wrong proof answers `400` naming `currentPassword` or `twoFactorCode`; a
+sign-in too old answers `401` `auth.account.reAuthenticationRequired` with
+`WWW-Authenticate: Bearer error="insufficient_user_authentication", max_age=300`, as RFC 9470 has
+it, and the client signs in again rather than refresh, which would keep the old `auth_time`. The
+error carries the policy's window, and the API's error mapping writes the header from it, so every
+operation the policy guards answers alike and declares that `401` in the OpenAPI document. The
+password goes through `SignInManager.CheckPasswordSignInAsync`, as at sign-in: a wrong password or
+code counts against the lockout, a password stored under older hashing parameters is
+hashed again with the current ones, and an address no longer confirmed is refused. A locked account
+answers `403` `auth.account.lockedOut`. A stolen session can therefore lock its holder out on
+purpose: the refresh checks the lockout, so the thief loses the session, and the holder waits out
+`Identity:LockoutDurationInMinutes`. Only the attempt that locks the account is recorded as
+`AccountLockedOut`: trying a locked account again, an administrator's lock included, records no new
+lockout.
+
+<!--#if (accessKeys)-->
+The policy guards deleting the account, changing its email address, disarming the second factor,
+registering or removing a passkey, and creating an access key.
+<!--#else-->
+The policy guards deleting the account, changing its email address, disarming the second factor, and
+registering or removing a passkey.
+<!--#endif-->
+A new operation of that kind calls the policy rather than checking a proof of its own, and the
+adapter behind it checks none either. Arming the second factor
+and changing the password ask the policy for the current password alone, whatever the sign-in time,
+so a wrong one counts there too, and Identity reads it once more as it writes the new password. An
+account without a password never arms the factor, which the rule for such an account relies on.
+`ReAuthenticationPolicyTests` holds the rule, and `ReAuthenticationServiceTests` tells an account
+locked before the attempt from one the attempt locks; `RecentSignInTests` refreshes an old session
+of an account without a password and is refused a passkey, its removal and the deletion, and
+`EmailChangeFlowTests` changes the address of such an account just signed in. `TwoFactorReplayTests`
+replays a spent code at sign-in and in re-authentication, `TwoFactorLockoutTests` locks an account
+by its codes, one at a time and in parallel, and `PasswordReAuthenticationTests` locks it by its
+passwords, in a re-authentication and at a password change, hashes an outdated password again and
+refuses an address no longer confirmed.
 
 ### Passkeys
 
 WebAuthn on ASP.NET Core Identity. Registering takes two calls (`passkeys/register/options`, then
-`passkeys/register`) and re-authenticates the caller; signing in takes two anonymous calls
-(`passkeys/sign-in/options`, then `passkeys/sign-in`). A user-verified passkey is a whole sign-in,
-so it never asks for the second factor. The ceremony state travels to the client sealed, lives
-five minutes and is spent once.
+`passkeys/register`) and [re-authenticates](#re-authentication) the caller. Signing in takes two
+anonymous calls (`passkeys/sign-in/options`, then `passkeys/sign-in`). A user-verified passkey is a
+whole sign-in, so it never asks for the second factor. The ceremony state travels to the client
+sealed, lives five minutes and is spent once.
 
 Identity keeps the state between the two calls in a cookie, and this API sets no cookie for sign-in
 and keeps no session between calls, so the client carries it: a time-limited data protector seals
@@ -123,8 +194,9 @@ does not verify.
 
 The ceremonies require user verification, which no setting relaxes, so possession and the user
 check happen together: the two factors a password and a code provide. Registering a passkey ends no
-session, and re-authenticating first keeps a stolen session from registering its thief's passkey;
-removing one counts as a password change, rotating the stamp and ending every other session.
+session, and re-authenticating first keeps a stolen session, even one refreshed for hours, from
+registering its thief's passkey. Removing one re-authenticates too, and counts as a password change,
+rotating the stamp and ending every other session.
 `PasskeyCeremonyStateTests` refuses tampered, foreign, wrong-kind and spent states with a verifier
 that accepts everything, so only the state can be what refuses; `CompletePasskeySignInTests` holds
 the sign-in rule.
@@ -134,12 +206,23 @@ the sign-in rule.
 
 An access key stands for its owner where a token cannot be refreshed: at this project's MCP server,
 whose clients keep one credential for weeks. `POST /api/v1/auth/access-keys`
-creates one from a name, its scopes (`read`, `write` or both) and an optional expiry, and
-re-authenticates the caller as registering a passkey does. The response carries the key, `ak_` and
+creates one from a name, its scopes (`read`, `write` or both) and an expiry, and
+[re-authenticates](#re-authentication) the caller. The response carries the key, `ak_` and
 43 characters, once: only its SHA-256 hash is stored. `GET /api/v1/auth/access-keys` lists the
-live keys with their first characters and when each was last used, to the minute;
-`DELETE /api/v1/auth/access-keys/{accessKeyId}` revokes one. An account holds at most 25 live keys;
-a password change leaves them alive, a lockout refuses them and deleting the account deletes them.
+live keys with their first characters, their expiry and when each was last used, to the minute;
+`DELETE /api/v1/auth/access-keys/{accessKeyId}` revokes one. An account holds at most 25 live keys.
+
+Every key expires. `AccessKeys:MaximumLifetimeInDays`, 90 days by default, bounds the expiry: a
+request without one gets the maximum, and one beyond it answers `400` `request.validationFailed` on
+`expiresAt`. A key stored without an expiry expires at its creation plus the maximum: the
+authentication and the list read it so, and the row needs no migration.
+
+A password reset and an administrator's lock revoke every key of the account, as they end its
+sessions: both take the account back from whoever held it, and a key minted by a thief would
+otherwise outlive the recovery. A password change, a role change, an administrator's two-factor
+reset and a confirmed address change keep the keys, since the holder stays the same. A lockout
+refuses them while it lasts, and deleting the account deletes them. `AccessKeyManagementTests`
+holds the bound, the revocations and the role change that keeps a key.
 
 This API never accepts an access key: its bearer scheme reads JWTs only. The MCP server validates
 the key by sending `AuthenticateAccessKeyCommand` and acts as its owner. A malformed, unknown,

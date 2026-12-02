@@ -24,6 +24,10 @@ using AppTemplate.Infrastructure.Persistence;
 //#if (files)
 using AppTemplate.Infrastructure.Storage;
 //#endif
+using AppTemplate.Presentation.Core;
+//#if (localAuth)
+using AppTemplate.Presentation.Core.Common.Email;
+//#endif
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -80,11 +84,11 @@ internal static class HostComposition
             ["PasswordReset:ResetPasswordUrl"] = "https://localhost:5001/reset-password",
 
             //#endif
-            ["Email:Host"] = "smtp.example.invalid",
-            ["Email:Port"] = "587",
+            ["Email:Smtp:Host"] = "smtp.example.invalid",
+            ["Email:Smtp:Port"] = "587",
             ["Email:FromAddress"] = "no-reply@example.invalid",
             ["Email:FromName"] = "AppTemplate",
-            ["Email:Security"] = "StartTls",
+            ["Email:Smtp:Security"] = "StartTls",
             //#if (files)
 
             ["Files:Storage:S3:BucketName"] = "app-template-architecture-tests",
@@ -137,6 +141,7 @@ internal static class HostComposition
         services.AddPersistenceModule(configuration);
         //#if (localAuth)
         services.AddAuthModule(configuration);
+        services.AddBackgroundEmailSender();
         //#endif
         services.AddEmailModule(configuration);
         //#if (files)
@@ -177,6 +182,7 @@ internal static class HostComposition
         services.AddPersistenceModule(configuration);
         //#if (localAuth)
         services.AddAuthModule(configuration);
+        services.AddBackgroundEmailSender();
         //#endif
         services.AddEmailModule(configuration);
         //#if (files)
@@ -285,6 +291,7 @@ internal static class HostComposition
         /*#if (localAuth)*/
         services.AddPersistenceModule(configuration);
         services.AddAuthModule(configuration);
+        services.AddBackgroundEmailSender();
         /*#else
         services.AddEmailModule(configuration);
         #endif*/
@@ -346,6 +353,7 @@ internal static class HostComposition
         services.AddSingleton(configuration);
         services.AddSingleton<IHostEnvironment>(new ArchitectureTestHostEnvironment());
         services.AddLogging();
+        services.AddLocalizationOptions();
         services.AddMediator(options =>
         {
             options.ServiceLifetime = ServiceLifetime.Scoped;
@@ -364,7 +372,6 @@ internal static class HostComposition
         //#if (reminders)
         services.AddScoped<IReminderRecipientDirectory, ArchitectureTestReminderRecipientDirectory>();
         //#endif
-        services.AddScoped<ICurrentAccessToken, ArchitectureTestCurrentAccessToken>();
         //#if (anyFeature)
         services.AddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();
         //#endif
@@ -380,7 +387,6 @@ internal static class HostComposition
         //#if (reminders)
         services.AddScoped<IReminderRecipientDirectory, ArchitectureTestReminderRecipientDirectory>();
         //#endif
-        services.AddScoped<ICurrentAccessToken, ArchitectureTestCurrentAccessToken>();
         //#if (anyFeature)
         services.AddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();
         //#endif
@@ -401,6 +407,8 @@ internal sealed class ArchitectureTestCurrentSession : ICurrentSession
 
     public Guid? SessionId => _sessionId;
 
+    public DateTimeOffset? AuthenticatedAt => null;
+
     public SessionClient Client => SessionClient.Unknown;
 }
 
@@ -408,6 +416,10 @@ internal sealed class ArchitectureTestBackgroundCurrentSession : ICurrentSession
 {
     public Guid? SessionId => throw new NotSupportedException(
         "A background scope has no current session. A use case that reads ICurrentSession.SessionId " +
+        "cannot run unmodified from there.");
+
+    public DateTimeOffset? AuthenticatedAt => throw new NotSupportedException(
+        "A background scope has no current session. A use case that reads ICurrentSession.AuthenticatedAt " +
         "cannot run unmodified from there.");
 
     public SessionClient Client => SessionClient.Unknown;
@@ -436,11 +448,6 @@ internal sealed class ArchitectureTestReminderRecipientDirectory : IReminderReci
         Task.FromResult<ReminderRecipient?>(null);
 }
 //#endif
-
-internal sealed class ArchitectureTestCurrentAccessToken : ICurrentAccessToken
-{
-    public DateTimeOffset? IssuedAt => null;
-}
 
 //#if (anyFeature)
 internal sealed class ArchitectureTestUserAccountDirectory : IUserAccountDirectory

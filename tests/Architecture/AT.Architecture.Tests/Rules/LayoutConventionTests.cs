@@ -21,7 +21,12 @@ public sealed class LayoutConventionTests
         ["src/Application/AT.Application.Core"] = ["UseCases"],
         //#if (localAuth)
         ["src/Application/AT.Application.Auth"] =
-            ["Model/Errors", "Model/Policies", "Ports", "UseCases"],
+            [
+                //#if (accessKeys)
+                "Configuration/Options",
+                //#endif
+                "Model/Errors", "Model/Policies", "Ports", "UseCases",
+            ],
         //#endif
         ["src/Domain/AT.Domain"] =
             ["Model/Entities", "Model/Events", "Model/ValueObjects", "Repositories"],
@@ -148,7 +153,7 @@ public sealed class LayoutConventionTests
 
         ["src/Application/AT.Application.Core"] =
             ["Collections", "Concurrency", "Events", "Idempotency", "Localization", "Policies",
-             "Ports", "Results", "UseCases", "Validation"],
+             "Ports", "Redaction", "Results", "UseCases", "Validation"],
 
         /*#if (tagging)*/
         ["src/Application/AT.Application"] = ["Tagging"],
@@ -164,7 +169,7 @@ public sealed class LayoutConventionTests
             ["Caching", "Contexts", "Options", "Saving", "Templating"],
 
         ["src/Infrastructure/AT.Infrastructure.Email"] =
-            ["Http", "Smtp"],
+            ["Http", "Options", "Smtp"],
         ["src/Infrastructure/AT.Infrastructure.InMemory"] =
             ["Email"],
         //#if (localAuth)
@@ -190,7 +195,12 @@ public sealed class LayoutConventionTests
             ],
         //#endif
         ["src/Presentation/AT.Presentation.Core"] =
-            ["Jobs", "Localization", "Observability", "Outbound", "Security"],
+            [
+                //#if (localAuth)
+                "Email",
+                //#endif
+                "Jobs", "Localization", "Observability", "Outbound", "Security",
+            ],
         //#if (aspire)
         ["src/AppHost"] = ["Hosting"],
         //#endif

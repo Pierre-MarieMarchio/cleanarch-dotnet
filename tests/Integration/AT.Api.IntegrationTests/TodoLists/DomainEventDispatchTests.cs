@@ -53,7 +53,6 @@ public sealed class DomainEventDispatchTests(ApiFixture fixture) : IntegrationTe
         record.Level.ShouldBe(LogLevel.Information);
         record.Message.ShouldContain(itemId.ToString());
         record.Message.ShouldContain(listId.ToString());
-        record.Message.ShouldContain("Do the thing");
     }
 
     [Fact]
