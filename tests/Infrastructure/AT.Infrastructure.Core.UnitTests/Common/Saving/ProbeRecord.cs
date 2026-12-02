@@ -1,8 +1,9 @@
 ﻿using AppTemplate.Domain.Core.Common.Abstractions;
+using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 
 namespace AppTemplate.Infrastructure.Core.UnitTests.Common.Saving;
 
-internal sealed class ProbeRecord : IAuditable
+internal sealed class ProbeRecord : IAuditable, IAuthorless
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
 
@@ -15,6 +16,8 @@ internal sealed class ProbeRecord : IAuditable
     public DateTimeOffset? LastModifiedAt { get; set; }
 
     public Guid? LastModifiedBy { get; set; }
+
+    public bool IsAuthorless { get; set; }
 
     void IAuditable.SetCreated(DateTimeOffset at, Guid? by)
     {

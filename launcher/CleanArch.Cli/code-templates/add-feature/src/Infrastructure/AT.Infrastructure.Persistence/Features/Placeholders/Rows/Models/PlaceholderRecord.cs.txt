@@ -1,9 +1,13 @@
 using AppTemplate.Domain.Core.Common.Abstractions; //?IAuditable
+using AppTemplate.Domain.Core.Common.Primitives; //?UserId
+using AppTemplate.Infrastructure.Core.Common.Saving.Auditing; //?IAuthorless
 
 namespace AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Models;
 
 #if record
 internal sealed class PlaceholderRecord
+#elif anonymise
+internal sealed class PlaceholderRecord : IAuditable, IAuthorless
 #else
 internal sealed class PlaceholderRecord : IAuditable
 #endif
@@ -32,6 +36,10 @@ internal sealed class PlaceholderRecord : IAuditable
 #if aggregate
 
     public Guid? LastModifiedBy { get; set; }
+#if anonymise
+
+    bool IAuthorless.IsAuthorless => OwnerId == UserId.DeletedAccount.Value;
+#endif
 
     void IAuditable.SetCreated(DateTimeOffset at, Guid? by)
     {

@@ -63,6 +63,13 @@ public sealed class UserIdTests
     }
 
     [Fact]
+    public void DeletedAccount_IsAnOwnerNoCallerCanBe()
+    {
+        UserId.CreateOptional(UserId.DeletedAccount.Value).ShouldBeNull();
+        Should.Throw<DomainException>(() => UserId.Create(UserId.DeletedAccount.Value));
+    }
+
+    [Fact]
     public void ToString_IsTheIdentifierItself()
     {
         var value = Guid.CreateVersion7();

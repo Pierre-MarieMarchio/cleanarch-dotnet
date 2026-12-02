@@ -31,5 +31,11 @@ public abstract class AuditableAggregateRoot<TId> : AggregateRoot<TId>, IAuditab
         LastModifiedBy = by;
     }
 
+    protected void EraseAuthors()
+    {
+        CreatedBy = null;
+        LastModifiedBy = null;
+    }
+
     void IVersioned.SetVersion(uint version) => Version = version;
 }

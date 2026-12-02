@@ -39,7 +39,10 @@ public sealed class Placeholder : AuditableAggregateRoot<Guid>%Implements%
 //#end
     }
 
-#if owner
+#if anonymise
+    public UserId OwnerId { get; private set; }
+
+#elif owner
     public UserId OwnerId { get; }
 
 #endif
@@ -115,9 +118,11 @@ public sealed class Placeholder : AuditableAggregateRoot<Guid>%Implements%
 #if anonymise
     public void Anonymise()
     {
+        OwnerId = UserId.DeletedAccount;
 //#each field where anonymised
         %field.Name% = %field.Anonymised%;
 //#end
+        EraseAuthors();
     }
 
 #endif

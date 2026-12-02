@@ -165,7 +165,7 @@ internal static class FeatureCode
         }
 
         plan.UnitTests();
-        plan.FieldTests();
+        plan.ApiIntegrationTests();
         skippedTestProjects = plan.Skipped;
 
         return plan.Emissions;
@@ -563,11 +563,12 @@ internal static class FeatureCode
             AddTest($"{_persistenceTests}/PlaceholderMapperFidelityTests.cs", "aggregate");
         }
 
-        internal void FieldTests()
+        internal void ApiIntegrationTests()
         {
             if (spec.HasApi && spec.Has("create"))
             {
                 AddTest($"{_integrationTests}/PlaceholderFieldTests.cs");
+                AddTest($"{_integrationTests}/PlaceholderAnonymisationTests.cs", "anonymise");
             }
         }
 

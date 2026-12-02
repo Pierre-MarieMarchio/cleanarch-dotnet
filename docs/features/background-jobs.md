@@ -128,7 +128,9 @@ caller as the pass has none, so an item that fails leaves nothing staged for the
 `IsolatedRegistrationRunnerTests` holds it.
 <!--#if (anyFeature)-->
 The deleted-account sweep applies each policy to each owner this way: a policy that fails for one
-owner touches neither the next owner nor the next policy.
+owner touches neither the next owner nor the next policy. A pass converges: a deleting policy leaves
+no row of the owner, and an anonymising one hands the rows to `UserId.DeletedAccount`, which no
+feature lists among its owners, so the next pass sweeps nothing.
 <!--#endif-->
 
 ## Leases

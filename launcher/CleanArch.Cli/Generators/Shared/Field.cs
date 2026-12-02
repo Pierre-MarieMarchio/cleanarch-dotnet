@@ -111,7 +111,7 @@ internal sealed record FieldProfile(
         [
             "Id", "OwnerId", "Version", "CreatedAt", "CreatedBy", "LastModifiedAt", "LastModifiedBy", "Precondition",
             "AnonymisedText", "DomainEvents", "ClearDomainEvents", "RaiseDomainEvent", "Create", "Rehydrate", "Update",
-            "Anonymise", "EqualityContract", "Deconstruct", "PrintMembers", "Equals", "GetHashCode", "GetType", "ToString",
+            "Anonymise", "EraseAuthors", "EqualityContract", "Deconstruct", "PrintMembers", "Equals", "GetHashCode", "GetType", "ToString",
             "MemberwiseClone", "Finalize",
         ],
         "a column or a member the feature already declares (the id, the owner, the version, the audit stamps, or a method "

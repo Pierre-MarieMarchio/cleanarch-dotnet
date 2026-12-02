@@ -1868,6 +1868,8 @@ public sealed partial class NewFeatureTests
             (aggregateRoot, "tests/Integration/A.Api.IntegrationTests/Features/Invoices/InvoiceFieldTests.cs",
                 ["TitleBlank_Answers400_WithTheValidationProblem()", "EveryDateTimeOffset_SentWithAnOffset_IsKeptAsTheSameInstant_InUtc()"], []),
             (aggregateRoot, "tests/Integration/A.Api.IntegrationTests/Infrastructure/TestDatabase.cs", ["AppDbContext.InvoicesSchema,"], []),
+            (aggregateRoot, "tests/Integration/A.Api.IntegrationTests/Features/Invoices/InvoiceAnonymisationTests.cs",
+                ["DatabaseServer.Table(AppDbContext.InvoicesSchema, \"Invoices\")", "await DeleteAccountAsync(caller);", "\"CreatedBy\" IS NULL AND \"LastModifiedBy\" IS NULL"], []),
             (recordRoot, "src/Infrastructure/A.Infrastructure.Persistence/Features/Orders/Access/Stores/OrderStore.cs",
                 ["StartsAt = content.StartsAt.ToUniversalTime(),", "record.StartsAt = content.StartsAt.ToUniversalTime();"], ["AnonymisedText"]),
             (recordRoot, "src/Application/A.Application/Features/Orders/Services/OrderService.cs",

@@ -639,6 +639,7 @@ public sealed partial class NewFeatureTests
             string root = DigestTree(scratch, reaction, api, database, integration: true);
             var seen = seenIn(group);
             bool fieldTests = false;
+            bool anonymisationTests = false;
             using var digest = Digest(out var feed);
 
             foreach (string fields in _digestFieldLists)
@@ -663,11 +664,18 @@ public sealed partial class NewFeatureTests
                         var plan = FeedPlan(feed, root, spec, seen);
 
                         fieldTests |= plan.Any(emission => emission.Path.EndsWith("/Widgets/WidgetFieldTests.cs", StringComparison.Ordinal));
+                        anonymisationTests |= plan.Any(emission => emission.Path.EndsWith("/Widgets/WidgetAnonymisationTests.cs", StringComparison.Ordinal));
                     }
                 }
             }
 
             expect(fieldTests == api, $"[{group}] the digest {(api ? "holds no" : "holds a")} WidgetFieldTests.cs, the integration test of the fields.");
+
+            bool anonymises = options.Contains("anonymise", StringComparer.Ordinal);
+            expect(
+                anonymisationTests == (api && anonymises),
+                $"[{group}] the digest {(anonymisationTests ? "holds a" : "holds no")} WidgetAnonymisationTests.cs, the integration test of the "
+                + "deleted-account sweep, which --deletion anonymise writes and --deletion delete does not.");
 
             yield return (group, Convert.ToHexStringLower(digest.GetHashAndReset()));
         }
@@ -682,9 +690,9 @@ public sealed partial class NewFeatureTests
     [
         ("record, owner, delete", "ef308ebd664eebef01c50b5d62331566af62f372cf77116dce2e2455cf6773c4"),
         ("record, shared, etag, get,list,update", "14c97060d730f8026ce7b064cc04a306bd8099e2fb3902496aa94b3678d68cc2"),
-        ("aggregate, owner, anonymise", "198a95a7b06c2e96fe91d0a9e3a57d6aff8ab00678b49ee42bc24e11d4fa11ce"),
+        ("aggregate, owner, anonymise", "44216450f036bd48bedee4b812f769707febdfe050833b0ab7e5215b0d5ffb85"),
         ("aggregate, shared, get,list,create", "ad5cc9cf034515d416389208f2a3e79b320cecc7ae2dd4cd13267f34c979cb8c"),
-        ("record, owner, anonymise", "3bdc2b988ebf90cf1ef0a8a9c822ee8ebf9367aa7f0ddb239be998b9b229fecd"),
+        ("record, owner, anonymise", "d11a450c5171656b0c33220a0a50f7dfe6069c723f5e94af3113c6dc6a8a88cc"),
         ("aggregate, owner, delete", "0cfe291e2712cd433db0b026a0efdcc8f075605ed333471e215c1b9f61d00db5"),
         ("record, owner, delete, without the API", "1b6948c1d082c0433c464597717b1d028f9301e25fc184d83f9c7db3336b0973"),
         ("record, shared, on SQLite", "f3731bfa1a268708a3fbd2f1f3fea18263bf9b10577de6951350c7e52ef0b029"),

@@ -75,6 +75,9 @@ internal sealed class PlaceholderQueries(AppDbContext context) : IPlaceholderQue
     {
         var ids = await context.Placeholders
             .AsNoTracking()
+#if anonymise
+            .Where(record => record.OwnerId != UserId.DeletedAccount.Value)
+#endif
             .Select(record => record.OwnerId)
             .Distinct()
             .ToListAsync(cancellationToken);

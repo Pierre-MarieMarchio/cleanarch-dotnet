@@ -63,6 +63,22 @@ public sealed class AuditableAggregateRootTests
     }
 
     [Fact]
+    public void EraseAuthors_ForgetsWhoWrote_AndKeepsWhen()
+    {
+        var aggregate = new SampleAuditableAggregate(Guid.CreateVersion7());
+        var actor = Guid.CreateVersion7();
+        ((IAuditable)aggregate).SetCreated(_at, actor);
+        ((IAuditable)aggregate).SetLastModified(_at, actor);
+
+        aggregate.Erase();
+
+        aggregate.CreatedAt.ShouldBe(_at);
+        aggregate.CreatedBy.ShouldBeNull();
+        aggregate.LastModifiedAt.ShouldBe(_at);
+        aggregate.LastModifiedBy.ShouldBeNull();
+    }
+
+    [Fact]
     public void SetVersion_IsReadableAsAProperty()
     {
         var aggregate = new SampleAuditableAggregate(Guid.CreateVersion7());
@@ -108,6 +124,8 @@ public sealed class AuditableAggregateRootTests
 internal sealed class SampleAuditableAggregate(Guid id) : AuditableAggregateRoot<Guid>(id)
 {
     public void Raise(IDomainEvent domainEvent) => RaiseDomainEvent(domainEvent);
+
+    public void Erase() => EraseAuthors();
 }
 
 internal sealed record SampleAuditableDomainEvent(DateTimeOffset OccurredOn) : IDomainEvent;
