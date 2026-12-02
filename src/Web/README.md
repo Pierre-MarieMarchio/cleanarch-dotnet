@@ -91,8 +91,7 @@ Pass the project's `--auth`, `--code-host` and `--agent-files` too when they are
 <!--#if (githubCi)-->
 `--workspace` writes this folder, the shared packages, the browser smoke among them, the API client,
 the web apps' end-to-end tests, `docs/features/web-frontend.md` and, unless `--ci false`,
-`.github/workflows/web.yml` and `.github/workflows/web-node-version.yml`. The API side is in every
-project already. The lines `--web` writes in files the item template cannot edit are listed below,
+`.github/workflows/web.yml`. The API side is in every project already. The lines `--web` writes in files the item template cannot edit are listed below,
 then those of the app's own `README.md`.
 <!--#endif-->
 <!--#if (gitlabCi)-->
@@ -586,7 +585,7 @@ its `pnpm-lock.yaml`.
   add:
 
   ```markdown
-     Move `web.yml` and `web-node-version.yml` the same way.
+     Move `web.yml` the same way.
 
   ```
 
@@ -753,7 +752,6 @@ its `pnpm-lock.yaml`.
 
   ```markdown
   | `.github/workflows/web.yml` | push to `main`, pull request to `main` or `develop`, and a manual run | in `src/Web`: frozen install, lint, test, build, and a failure when the API client differs from the API's document; one image per app |
-  | `.github/workflows/web-node-version.yml` | a failed run of `ci.yml` on a Dependabot pull request of the Dockerfiles | commits the web images' Node.js version to `src/Web/.node-version`, read from the pull request's Dockerfiles through the API; refuses a new major |
   ```
 
 <!--#endif-->
@@ -856,16 +854,9 @@ its `pnpm-lock.yaml`.
   `src/Web/packages/api-client/test/pnpm-overrides.test.ts` reads the installed packages and fails,
   naming the line of `src/Web/pnpm-workspace.yaml` to remove, once an override matches no installed
   dependency or the `@redocly/openapi-core` patch serves nothing any more.
-  <!--#if (githubCi)-->
-  A patch or a minor arrives in Dependabot's pull request on the images, and
-  `.github/workflows/web-node-version.yml` commits its version to `src/Web/.node-version` once CI fails
-  on the difference; update the branch, or close and reopen the pull request, to run the checks again.
-  <!--#endif-->
-  <!--#if (githubHost && !ci)-->
-  A patch or a minor arrives in Dependabot's pull request on the images; write its version to
-  `src/Web/.node-version` in that pull request.
-  <!--#endif-->
   <!--#if (githubHost)-->
+  A patch or a minor arrives in Dependabot's pull request on the images; write its version to
+  `src/Web/.node-version` in that pull request, which `NodeVersionTests` fails on until then.
   A new major arrives from Dependabot too, and stays red, held by `NodeVersionTests`, until it is done
   by hand: `src/Web/.node-version`, `engines.node`, `@types/node` and every `FROM node:` move together.
   <!--#endif-->

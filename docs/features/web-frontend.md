@@ -469,8 +469,7 @@ Removing an app is deleting its folder, its `include:` line and its port line, t
 <!--#if (githubCi)-->
 A project generated without a web app adds its first one with the same command plus
 `--workspace`, `--project-name <Project>` and `--scope`, which also creates `src/Web`,
-`.github/workflows/web.yml` and `.github/workflows/web-node-version.yml`; the API side is in every
-project already. `add web-app` then makes the lines `src/Web/README.md` lists for the workspace
+`.github/workflows/web.yml`; the API side is in every project already. `add web-app` then makes the lines `src/Web/README.md` lists for the workspace
 before the app's, and records both; create the app as above.
 <!--#endif-->
 <!--#if (gitlabCi)-->
