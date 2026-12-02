@@ -20,17 +20,10 @@ public sealed class SweepDeletedAccountDataCommandHandler(
     {
         int swept = 0;
 
-        bool ranHere = await lease.TryRunExclusivelyAsync(
+        await lease.TryRunExclusivelyAsync(
             _leaseName,
             async cancellationToken => swept = await SweepAsync(cancellationToken),
             cancellationToken);
-
-        if (!ranHere && logger.IsEnabled(LogLevel.Information))
-        {
-            logger.LogInformation(
-                "Deleted-account data sweep skipped: another host holds the '{LeaseName}' lease.",
-                _leaseName);
-        }
 
         return swept;
     }

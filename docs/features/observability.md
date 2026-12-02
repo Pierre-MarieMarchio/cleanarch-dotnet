@@ -82,8 +82,8 @@ Every use case, in every host, records its duration on the `AppTemplate.UseCases
 
 Each pass adds one to an
 `apptemplate.jobs.<loop>.iterations` counter tagged with its `task` and its `outcome`
-(`success`, `failure`, `exception` or `disabled`), whether or not it found work. Alert on a flat
-series where `outcome != "disabled"`: that is a loop that stopped.
+(`success`, `failure` or `exception`), whether or not it found work. A pass switched off counts
+nothing. Alert on a flat series: that is a loop that stopped.
 
 ## Traces
 

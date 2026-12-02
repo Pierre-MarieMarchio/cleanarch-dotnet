@@ -116,7 +116,8 @@ Every pass sends its command and records what came of it through one `JobPass`, 
 `task` and its `outcome`, the count its handler returns, and a log line. A failure or an exception
 is logged and counted, never thrown; a stop that lands mid-pass is not a failure. A pass on an
 interval of its own runs in `IntervalPassBackgroundService<TCommand>` beside it; the maintenance
-tasks run one after another in `MaintenanceBackgroundService`, on one timer and in one scope.
+tasks run one after another in `MaintenanceBackgroundService`, on one timer and in one scope, and
+when every one of them is disabled it ends once it has said so at start.
 
 A pass opens its own scope with `CreateBackgroundScope()`. In that scope `ICurrentUser.UserId`
 throws, since no one is calling, and the audit actor records nobody, since no one made the write.
@@ -149,7 +150,10 @@ A pass that must not run twice at once takes `ILeaderLease` inside its use case:
 held for the duration of the pass, since SQLite is a file for one instance.
 <!--#endif-->
 A crashed process releases the lease with its connection, so nothing waits for a timeout. A second
-instance's pass logs that it stood by and reports zero.
+instance's pass stands by and reports zero; the lease, not the pass, logs that refusal once, naming
+itself, so the use case keeps only its visible call to `TryRunExclusivelyAsync`. A pipeline behaviour
+taking the lease would hide that call, which is why the lease stays out of the three behaviours of
+[ADR 0003](../decisions/0003-use-cases-are-mediator-messages-and-ports-are-explicit.md).
 
 The lease sits in the use case, never in the loop, so that every caller of the operation is
 excluded: a timer, an HTTP request or another host alike. A background service only triggers
@@ -185,7 +189,10 @@ No pass of this project takes one yet: the maintenance purges are idempotent.
 <!--#endif-->
 
 A lease is not a fencing token: leadership can lapse mid-pass without the pass knowing. Each
-leased pass therefore states what a repeat costs, and the other passes are idempotent.
+leased pass therefore states what a repeat costs, and the other passes are idempotent. A pass that
+commits one row at a time saves through `TrySaveAsync`, in
+`src/Application/AT.Application.Core/Common/Ports/UnitOfWorkExtensions.cs`: a row changed meanwhile
+ends the pass with a warning, and the next pass reads it afresh.
 <!--#if (reminders)-->
 The reminder pass sends, then commits, one reminder at a time, so a crash between the two sends
 that one reminder twice: delivery is at least once. A failed send is retried after a minute,
@@ -314,7 +321,10 @@ loop.
 | [`IdempotencyPurge`](../reference/configuration.md#idempotencypurge) | rows deleted per round trip by the idempotency purge |
 
 An invalid interval fails start-up on an instance that runs jobs; it is never read as "disabled".
-A pass switched off logs a warning on every tick saying what it leaves undone.
+A pass switched off says so once, at start, in a warning naming what it leaves undone, and then never
+runs: it counts no iteration, since a counter ticking for a pass that does nothing tells an operator
+no more than that line and the configuration. The hosted service stays registered all the same, so
+that the line is there to read.
 
 ## Decisions
 

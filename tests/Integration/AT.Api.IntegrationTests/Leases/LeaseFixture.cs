@@ -5,6 +5,7 @@ using AppTemplate.Application.Features.Files.Ports.OwnerQuotaLock;
 using AppTemplate.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace AppTemplate.Api.IntegrationTests.Infrastructure;
@@ -14,6 +15,8 @@ public sealed class LeaseFixture : IAsyncLifetime
     private readonly DatabaseServer _server = new("apptemplate_lease_tests");
 
     private readonly List<ServiceProvider> _hosts = [];
+
+    public CapturedLogs Logs { get; } = new();
 
     public async ValueTask InitializeAsync() =>
         await _server.StartAsync(TestContext.Current.CancellationToken);
@@ -35,7 +38,7 @@ public sealed class LeaseFixture : IAsyncLifetime
 
         var services = new ServiceCollection();
 
-        services.AddLogging();
+        services.AddLogging(logging => logging.AddProvider(new CapturingLoggerProvider(Logs)));
         services.AddSingleton<IConfiguration>(configuration);
         services.AddPersistenceModule(configuration);
 

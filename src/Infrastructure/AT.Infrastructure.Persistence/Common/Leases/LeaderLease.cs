@@ -31,6 +31,8 @@ internal sealed class LeaderLease(IConfiguration configuration, ILogger<LeaderLe
 
         if (!await TryAcquireAsync(connection, key, cancellationToken))
         {
+            LogRefusal(leaseName);
+
             return false;
         }
 
@@ -76,6 +78,16 @@ internal sealed class LeaderLease(IConfiguration configuration, ILogger<LeaderLe
             logger.LogWarning(
                 exception,
                 "Releasing the '{LeaseName}' lease failed; the lock goes when the session closes.",
+                leaseName);
+        }
+    }
+
+    private void LogRefusal(string leaseName)
+    {
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "The work under the '{LeaseName}' lease is skipped: another host holds it.",
                 leaseName);
         }
     }

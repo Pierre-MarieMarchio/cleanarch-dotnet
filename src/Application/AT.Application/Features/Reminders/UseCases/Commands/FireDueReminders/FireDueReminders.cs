@@ -1,5 +1,4 @@
-﻿using AppTemplate.Application.Core.Common.Concurrency;
-using AppTemplate.Application.Core.Common.Ports;
+﻿using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderDiagnostics;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderNotifier;
@@ -33,17 +32,10 @@ public sealed class FireDueRemindersCommandHandler(
     {
         int notified = 0;
 
-        bool ranHere = await lease.TryRunExclusivelyAsync(
+        await lease.TryRunExclusivelyAsync(
             _leaseName,
             async cancellationToken => notified = await FireDueBatchAsync(cancellationToken),
             cancellationToken);
-
-        if (!ranHere && logger.IsEnabled(LogLevel.Information))
-        {
-            logger.LogInformation(
-                "Reminder pass skipped: another host holds the '{LeaseName}' lease.",
-                _leaseName);
-        }
 
         return notified;
     }
@@ -92,7 +84,7 @@ public sealed class FireDueRemindersCommandHandler(
         {
             reminder.Cancel();
 
-            if (!await TryCommitAsync(reminder, cancellationToken))
+            if (!await TrySaveAsync(reminder, cancellationToken))
             {
                 return Outcome.Conflicted;
             }
@@ -116,7 +108,7 @@ public sealed class FireDueRemindersCommandHandler(
 
             reminder.Cancel();
 
-            return await TryCommitAsync(reminder, cancellationToken) ? Outcome.Settled : Outcome.Conflicted;
+            return await TrySaveAsync(reminder, cancellationToken) ? Outcome.Settled : Outcome.Conflicted;
         }
 
         try
@@ -142,33 +134,16 @@ public sealed class FireDueRemindersCommandHandler(
                 reminder.FailedAttempts,
                 reminder.NextAttemptAt);
 
-            return await TryCommitAsync(reminder, cancellationToken) ? Outcome.Settled : Outcome.Conflicted;
+            return await TrySaveAsync(reminder, cancellationToken) ? Outcome.Settled : Outcome.Conflicted;
         }
 
         reminder.MarkNotified(now);
 
-        return await TryCommitAsync(reminder, cancellationToken) ? Outcome.Notified : Outcome.Conflicted;
+        return await TrySaveAsync(reminder, cancellationToken) ? Outcome.Notified : Outcome.Conflicted;
     }
 
-    private async Task<bool> TryCommitAsync(Reminder reminder, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-
-            return true;
-        }
-        catch (ConcurrencyConflictException exception)
-        {
-            logger.LogWarning(
-                exception,
-                "Reminder {ReminderId} was changed by somebody else while it was being fired; this pass " +
-                "ends here and the next one reads it afresh.",
-                reminder.Id);
-
-            return false;
-        }
-    }
+    private Task<bool> TrySaveAsync(Reminder reminder, CancellationToken cancellationToken) =>
+        unitOfWork.TrySaveAsync(logger, "Reminder", reminder.Id, cancellationToken);
 
     private enum Outcome
     {

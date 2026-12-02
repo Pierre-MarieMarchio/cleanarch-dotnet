@@ -50,17 +50,10 @@ public sealed class ReclaimOrphanedContentCommandHandler : ICommandHandler<Recla
     {
         int reclaimed = 0;
 
-        bool ranHere = await _lease.TryRunExclusivelyAsync(
+        await _lease.TryRunExclusivelyAsync(
             _leaseName,
             async cancellationToken => reclaimed = await SweepAsync(cancellationToken),
             cancellationToken);
-
-        if (!ranHere && _logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation(
-                "Orphan sweep skipped: another host holds the '{LeaseName}' lease.",
-                _leaseName);
-        }
 
         return reclaimed;
     }

@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
 using AppTemplate.Application.Core.Common.Ports;
+using Microsoft.Extensions.Logging;
 using Shouldly;
 using Xunit;
 
@@ -44,6 +45,20 @@ public sealed class LeaderLeaseTests(LeaseFixture fixture) : IClassFixture<Lease
         standbyRanItsWork.ShouldBeFalse(
             "a refused host must not run the work at all. Running it and answering false would be the " +
             "duplicated pass the lease exists to prevent, with nothing in the answer to show for it.");
+    }
+
+    [Fact]
+    public async Task ARefusedHost_LogsTheSkipOnce_NamingTheLease()
+    {
+        string leaseName = LeaseName("logged-refusal");
+
+        await WhileHoldingAsync(fixture.CreateLease(), leaseName, async () =>
+            await WithoutWaitingAsync(
+                fixture.CreateLease().TryRunExclusivelyAsync(leaseName, _ => Task.CompletedTask, TestToken)));
+
+        fixture.Logs.Snapshot()
+            .Count(record => record.Level == LogLevel.Information && record.Message.Contains(leaseName, StringComparison.Ordinal))
+            .ShouldBe(1, "the lease says once that it refused, naming itself; no pass repeats that line any more");
     }
 
     [Fact]

@@ -15,13 +15,18 @@ internal sealed class IntervalPassBackgroundService<TCommand>(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!schedule.Enabled)
+        {
+            schedule.Pass.AnnounceDisabled(logger);
+            return;
+        }
+
         if (logger.IsEnabled(LogLevel.Information))
         {
             logger.LogInformation(
-                "The pass over {Label} is starting. Interval: {Interval}. Enabled: {Enabled}.",
+                "The pass over {Label} is starting. Interval: {Interval}.",
                 schedule.Pass.Label,
-                schedule.Interval,
-                schedule.Enabled);
+                schedule.Interval);
         }
 
         await PeriodicJob.RunAsync(schedule.Interval, timeProvider, RunOnceAsync, stoppingToken);
@@ -34,12 +39,6 @@ internal sealed class IntervalPassBackgroundService<TCommand>(
 
     private async Task RunOnceAsync(CancellationToken stoppingToken)
     {
-        if (!schedule.Enabled)
-        {
-            schedule.Pass.SkipDisabled(logger);
-            return;
-        }
-
         await using AsyncServiceScope scope = scopeFactory.CreateBackgroundScope();
 
         await schedule.Pass.SendAsync<TCommand>(scope.ServiceProvider, logger, stoppingToken);
