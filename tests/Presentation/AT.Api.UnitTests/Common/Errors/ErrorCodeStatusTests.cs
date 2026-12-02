@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Reflection;
 using AppTemplate.Api.Common.Errors;
+using AppTemplate.Api.UnitTests.TestSupport;
 using AppTemplate.Application.Core.Common.Results;
 using Microsoft.AspNetCore.Mvc;
 using Shouldly;
@@ -33,7 +34,7 @@ public sealed class ErrorCodeStatusTests
     }
 
     private static string StatusOf(Error error) =>
-        ((ObjectResult)error.ToActionResult()).StatusCode?.ToString(CultureInfo.InvariantCulture) ?? "none";
+        ((ObjectResult)error.ToActionResult(HttpContextFactory.Create())).StatusCode?.ToString(CultureInfo.InvariantCulture) ?? "none";
 
     private static IEnumerable<(string Origin, Error Error)> DeclaredErrors()
     {
