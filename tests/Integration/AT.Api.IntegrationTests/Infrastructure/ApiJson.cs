@@ -1,9 +1,12 @@
 ﻿using System.Text.Json;
 using System.Text.RegularExpressions;
+using AppTemplate.Api.Common.Errors;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Api.IntegrationTests.Infrastructure;
 
-public sealed record ProblemResponse(int? Status, string? Title, string? Detail, string? Code, string Body)
+public sealed record ProblemResponse(int? Status, string? Title, string? Detail, string? Code, string? Type, string Body)
 {
     public string BodyWithoutTraceId =>
         Regex.Replace(Body, "\"traceId\"\\s*:\\s*\"[^\"]*\"", "\"traceId\":\"·\"", RegexOptions.None, _timeout);
@@ -34,6 +37,13 @@ public static class ApiJson
         }
     }
 
+    public static string ProblemTypeFor(IServiceProvider services, string code)
+    {
+        string baseUri = services.GetRequiredService<IOptions<ProblemTypeOptions>>().Value.BaseUri;
+
+        return $"{baseUri.TrimEnd('/')}/{code}";
+    }
+
     public static async Task<ProblemResponse> ReadProblemAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
@@ -50,6 +60,7 @@ public static class ApiJson
             ReadString(root, "title"),
             ReadString(root, "detail"),
             ReadString(root, "code"),
+            ReadString(root, "type"),
             body);
     }
 

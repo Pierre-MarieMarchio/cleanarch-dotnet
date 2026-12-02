@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Api.Common.Errors;
 using Microsoft.AspNetCore.Http.Features;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
 
@@ -67,24 +66,16 @@ internal static class RequestLimitsExtensions
             new FormFeature(context.Request, new FormOptions { MultipartBodyLengthLimit = limit }));
     }
 
-    internal static async Task WriteTooLargeAsync(HttpContext httpContext)
+    internal static Task WriteTooLargeAsync(HttpContext httpContext)
     {
-        const int status = StatusCodes.Status413PayloadTooLarge;
+        ArgumentNullException.ThrowIfNull(httpContext);
 
-        var problem = new ProblemDetails
-        {
-            Status = status,
-            Title = "Payload too large",
-            Detail = "The request body exceeds the maximum size this API accepts.",
-        };
-
-        ProblemDetailsNormaliser.Normalise(problem, httpContext);
-
-        httpContext.Response.StatusCode = status;
-        await httpContext.Response.WriteAsJsonAsync(
-            problem,
-            options: null,
-            contentType: "application/problem+json",
+        return ProblemResponse.WriteAsync(
+            httpContext,
+            StatusCodes.Status413PayloadTooLarge,
+            ProblemDetailsNormaliser.CodeFor(StatusCodes.Status413PayloadTooLarge),
+            "Payload too large",
+            "The request body exceeds the maximum size this API accepts.",
             httpContext.RequestAborted);
     }
 }

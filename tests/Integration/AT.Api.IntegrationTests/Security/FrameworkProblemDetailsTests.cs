@@ -36,7 +36,7 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
             TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        await AssertCarriesACodeAsync(response);
+        await AssertCarriesACodeAsync(response, "route.notFound");
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
         using var response = await client.SendAsync(request, TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
-        await AssertCarriesACodeAsync(response);
+        await AssertCarriesACodeAsync(response, "request.methodNotAllowed");
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
             TestToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.UnsupportedMediaType);
-        await AssertCarriesACodeAsync(response);
+        await AssertCarriesACodeAsync(response, "request.unsupportedMediaType");
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
     }
     /*#endif*/
 
-    private static async Task AssertCarriesACodeAsync(HttpResponseMessage response)
+    private async Task AssertCarriesACodeAsync(HttpResponseMessage response, string? code = null)
     {
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
 
@@ -109,6 +109,12 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
 
         problem.Code.ShouldNotBeNullOrWhiteSpace(problem.Body);
         problem.Code.ShouldContain(".", Case.Sensitive, problem.Body);
+        if (code is not null)
+        {
+            problem.Code.ShouldBe(code, problem.Body);
+        }
+
+        problem.Type.ShouldBe(ApiJson.ProblemTypeFor(Fixture.ProbeHost.Services, problem.Code!), problem.Body);
         SecurityHeaderAssertions.AssertSecurityHeaders(response);
     }
 }

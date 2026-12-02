@@ -275,10 +275,10 @@ carries once one does.
 | `idempotency.inProgress` | 409 | The first request under this key has not finished |
 | `idempotency.notReplayable` | 409 | The request completed, and its response body was not kept: too large, or not an object |
 | `route.notFound` | 404 | No route matched |
-| `request.methodNotAllowed` | 405 | |
+| `request.methodNotAllowed` | 405 | A route that serves no action for that method |
 | `request.notAcceptable` | 406 | |
 | `request.tooLarge` | 413 | Over `RequestLimits:MaxRequestBodyBytes` |
-| `request.unsupportedMediaType` | 415 | |
+| `request.unsupportedMediaType` | 415 | A body whose media type no action reads |
 | `rateLimit.exceeded` | 429 | With `Retry-After` |
 | `request.timeout` | 504 | Over `RequestTimeouts:Default` before the response started |
 | `request.cancelled` | 499 | The client went away |
