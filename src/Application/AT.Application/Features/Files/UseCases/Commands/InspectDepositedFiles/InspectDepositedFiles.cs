@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Application.Features.Files.UseCases.Commands.InspectDepositedFiles;
 
-public sealed record InspectDepositedFilesCommand : ICommand<Result<int>>;
+public sealed record InspectDepositedFilesCommand(int BatchSize) : ICommand<Result<int>>;
 
 public sealed class InspectDepositedFilesCommandHandler(
     IStoredFileRepository repository,
@@ -24,8 +24,6 @@ public sealed class InspectDepositedFilesCommandHandler(
     IOptions<FilesOptions> options,
     ILogger<InspectDepositedFilesCommandHandler> logger) : ICommandHandler<InspectDepositedFilesCommand, Result<int>>
 {
-    internal const int BatchSize = 20;
-
     private const string _leaseName = "apptemplate.files.inspect-deposited";
 
     public async ValueTask<Result<int>> Handle(InspectDepositedFilesCommand command, CancellationToken cancellationToken)
@@ -34,17 +32,17 @@ public sealed class InspectDepositedFilesCommandHandler(
 
         await lease.TryRunExclusivelyAsync(
             _leaseName,
-            async cancellationToken => decided = await InspectBatchAsync(cancellationToken),
+            async cancellationToken => decided = await InspectBatchAsync(command.BatchSize, cancellationToken),
             cancellationToken);
 
         return decided;
     }
 
-    private async Task<int> InspectBatchAsync(CancellationToken cancellationToken)
+    private async Task<int> InspectBatchAsync(int batchSize, CancellationToken cancellationToken)
     {
         var candidates = await repository.GetDepositedAsync(
             timeProvider.GetUtcNow(),
-            BatchSize,
+            batchSize,
             cancellationToken);
 
         int decided = 0;

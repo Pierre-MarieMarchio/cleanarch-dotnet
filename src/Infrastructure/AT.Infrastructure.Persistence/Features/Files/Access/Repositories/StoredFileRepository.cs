@@ -83,17 +83,36 @@ internal sealed class StoredFileRepository(
         int batchSize,
         CancellationToken cancellationToken)
     {
-        var records = await context.StoredFiles
-            .Include(file => file.Tags)
-            .Where(file => file.State == StoredFileState.Deposited
-                && (file.NextInspectionAt == null || file.NextInspectionAt <= asOf))
-            .OrderBy(file => file.NextInspectionAt ?? file.RegisteredAt)
+        var neverInspected = await Deposited()
+            .Where(file => file.NextInspectionAt == null)
+            .OrderBy(file => file.RegisteredAt)
             .ThenBy(file => file.Id)
             .Take(batchSize)
             .ToListAsync(cancellationToken);
 
-        return LoadOrTrackAll(records);
+        var deferredAndDue = await Deposited()
+            .Where(file => file.NextInspectionAt <= asOf)
+            .OrderBy(file => file.NextInspectionAt)
+            .ThenBy(file => file.RegisteredAt)
+            .ThenBy(file => file.Id)
+            .Take(batchSize)
+            .ToListAsync(cancellationToken);
+
+        var due = neverInspected
+            .Concat(deferredAndDue)
+            .OrderBy(file => file.NextInspectionAt ?? file.RegisteredAt)
+            .ThenBy(file => file.RegisteredAt)
+            .ThenBy(file => file.Id)
+            .Take(batchSize)
+            .ToList();
+
+        return LoadOrTrackAll(due);
     }
+
+    private IQueryable<StoredFileRecord> Deposited() =>
+        context.StoredFiles
+            .Include(file => file.Tags)
+            .Where(file => file.State == StoredFileState.Deposited);
 
     public void Add(StoredFile storedFile)
     {

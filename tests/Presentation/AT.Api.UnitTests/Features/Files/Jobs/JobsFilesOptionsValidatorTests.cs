@@ -36,6 +36,24 @@ public sealed class JobsFilesOptionsValidatorTests
         _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(500)]
+    public void Validate_Succeeds_AtEachInspectionBatchBoundary(int batchSize) =>
+        _validator.Validate(name: null, new JobsFilesOptions { InspectDepositedFilesBatchSize = batchSize })
+            .Succeeded.ShouldBeTrue();
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(501)]
+    public void Validate_Fails_OutsideTheInspectionBatchBounds(int batchSize)
+    {
+        var result = _validator.Validate(name: null, new JobsFilesOptions { InspectDepositedFilesBatchSize = batchSize });
+
+        result.Failed.ShouldBeTrue();
+        result.FailureMessage.ShouldContain("Jobs:Files:InspectDepositedFilesBatchSize");
+    }
+
     [Fact]
     public void Validate_Fails_WhenThePurgeIntervalIsZero()
     {

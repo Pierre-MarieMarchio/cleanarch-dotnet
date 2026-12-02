@@ -188,6 +188,7 @@ public sealed class IntervalPassBackgroundServiceTests : IDisposable
 
         return new IntervalPassBackgroundService<ProbePassCommand>(
             new IntervalPass(_pass, _interval, enabled),
+            new ProbePassCommand(),
             provider.GetRequiredService<IServiceScopeFactory>(),
             _logger,
             _clock);

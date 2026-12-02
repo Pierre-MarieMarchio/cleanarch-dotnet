@@ -38,6 +38,17 @@ public sealed class FileJobsExtensionsTests
     }
 
     [Fact]
+    public void TheInspectionPass_AsksForTheConfiguredBatch()
+    {
+        using var provider = Compose(new Dictionary<string, string?>
+        {
+            ["Jobs:Files:InspectDepositedFilesBatchSize"] = "75",
+        });
+
+        Pass<InspectDepositedFilesCommand>(provider).Command.BatchSize.ShouldBe(75);
+    }
+
+    [Fact]
     public void FileJobsOptions_OffersNoWayToNarrowWhatTheOrphanSweepCovers()
     {
         string[] forbidden = ["Segment", "Prefix", "Lookback", "Since", "Oldest", "Newest", "Age"];
@@ -59,12 +70,9 @@ public sealed class FileJobsExtensionsTests
         TimeSpan interval,
         bool enabled,
         Counter<long> volume)
-        where TCommand : ICommand<Result<int>>, new()
+        where TCommand : ICommand<Result<int>>
     {
-        IntervalPass schedule = provider.GetServices<IHostedService>()
-            .OfType<IntervalPassBackgroundService<TCommand>>()
-            .Single()
-            .Schedule;
+        IntervalPass schedule = Pass<TCommand>(provider).Schedule;
 
         schedule.Interval.ShouldBe(interval, typeof(TCommand).Name);
         schedule.Enabled.ShouldBe(enabled, typeof(TCommand).Name);
@@ -72,6 +80,10 @@ public sealed class FileJobsExtensionsTests
         schedule.Pass.Volume.ShouldBeSameAs(volume, typeof(TCommand).Name);
         schedule.Pass.ActivitySource.ShouldBeSameAs(FileInstruments.ActivitySource);
     }
+
+    private static IntervalPassBackgroundService<TCommand> Pass<TCommand>(ServiceProvider provider)
+        where TCommand : ICommand<Result<int>> =>
+        provider.GetServices<IHostedService>().OfType<IntervalPassBackgroundService<TCommand>>().Single();
 
     private static ServiceProvider Compose(Dictionary<string, string?> settings)
     {

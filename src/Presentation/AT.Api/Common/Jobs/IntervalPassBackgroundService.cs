@@ -6,12 +6,15 @@ namespace AppTemplate.Api.Common.Jobs;
 
 internal sealed class IntervalPassBackgroundService<TCommand>(
     IntervalPass schedule,
+    TCommand command,
     IServiceScopeFactory scopeFactory,
     ILogger<IntervalPassBackgroundService<TCommand>> logger,
     TimeProvider timeProvider) : BackgroundService
-    where TCommand : ICommand<Result<int>>, new()
+    where TCommand : ICommand<Result<int>>
 {
     internal IntervalPass Schedule => schedule;
+
+    internal TCommand Command => command;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -41,6 +44,6 @@ internal sealed class IntervalPassBackgroundService<TCommand>(
     {
         await using AsyncServiceScope scope = scopeFactory.CreateBackgroundScope();
 
-        await schedule.Pass.SendAsync<TCommand>(scope.ServiceProvider, logger, stoppingToken);
+        await schedule.Pass.SendAsync(command, scope.ServiceProvider, logger, stoppingToken);
     }
 }

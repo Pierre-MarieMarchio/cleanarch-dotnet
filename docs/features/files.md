@@ -137,7 +137,11 @@ a key no row names is garbage. Turning scanning on is a deployment's duty.
 `FilesCategoriesValidatorTests` and `ClamAvScannerTests` hold these rules.
 
 The inspection interval (`Jobs:Files:InspectDepositedFilesInterval`, one minute) is a latency
-users feel: `availableAt` stays `null` until then.
+users feel: `availableAt` stays `null` until then. A pass decides at most
+`Jobs:Files:InspectDepositedFilesBatchSize` files (20, up to 500), so the two together set the
+throughput: 600 uploads take 30 minutes to become readable at the defaults. The pass takes the files longest due first, those never
+inspected and those whose backoff has run out alike, in two reads of one index on the deposited
+files. `BackgroundPassStorageTests` holds that order.
 
 ## Quotas
 

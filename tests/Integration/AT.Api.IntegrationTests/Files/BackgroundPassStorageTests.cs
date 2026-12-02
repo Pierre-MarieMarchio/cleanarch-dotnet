@@ -49,6 +49,43 @@ public sealed class BackgroundPassStorageTests(ApiFixture fixture) : Integration
     }
 
     [Fact]
+    public async Task ABatchSmallerThanTheQueue_TakesTheEarliestDue_AcrossNeverInspectedAndDeferredFiles()
+    {
+        var now = Clock.GetUtcNow();
+        var owner = UserId.Create(Guid.CreateVersion7());
+
+        var neverInspectedFirst = await StoreAsync(owner, now.AddMinutes(-50), Confirm);
+        var deferredSecond = await StoreAsync(owner, now.AddMinutes(-60), file => Defer(file, dueAt: now.AddMinutes(-45)));
+        var neverInspectedThird = await StoreAsync(owner, now.AddMinutes(-40), Confirm);
+        await StoreAsync(owner, now.AddMinutes(-70), file => Defer(file, dueAt: now.AddMinutes(-35)));
+        await StoreAsync(owner, now.AddMinutes(-30), Confirm);
+
+        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
+        var due = await scope.ServiceProvider.GetRequiredService<IStoredFileRepository>()
+            .GetDepositedAsync(now, 3, TestToken);
+
+        due.Select(file => file.Id).ShouldBe([neverInspectedFirst.Id, deferredSecond.Id, neverInspectedThird.Id]);
+    }
+
+    [Fact]
+    public async Task FilesDueAtTheSameInstant_AreOfferedInTheOrderOfTheirId_AcrossBothHalves()
+    {
+        var now = Clock.GetUtcNow();
+        var owner = UserId.Create(Guid.CreateVersion7());
+        var dueAt = now.AddMinutes(-10);
+
+        var deferred = await StoreAsync(owner, dueAt, file => Defer(file, dueAt: dueAt));
+        await Task.Delay(TimeSpan.FromMilliseconds(2), TestToken);
+        var neverInspected = await StoreAsync(owner, dueAt, Confirm);
+
+        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
+        var due = await scope.ServiceProvider.GetRequiredService<IStoredFileRepository>()
+            .GetDepositedAsync(now, 100, TestToken);
+
+        due.Select(file => file.Id).ShouldBe([deferred.Id, neverInspected.Id]);
+    }
+
+    [Fact]
     public async Task ADeferral_SurvivesTheRoundTrip()
     {
         var now = Clock.GetUtcNow();
@@ -116,6 +153,13 @@ public sealed class BackgroundPassStorageTests(ApiFixture fixture) : Integration
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(TestToken);
 
         return file;
+    }
+
+    private static void Defer(StoredFile file, DateTimeOffset dueAt)
+    {
+        Confirm(file);
+        file.DeferInspection(dueAt - TimeSpan.FromMinutes(1));
+        file.NextInspectionAt.ShouldBe(dueAt);
     }
 
     private static void Confirm(StoredFile file) =>
