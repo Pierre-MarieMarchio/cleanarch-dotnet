@@ -72,6 +72,7 @@ folder per operation such as `CreateTodoList` and `CompleteTodoItem`.
 | Ports | a store for writes, queries for reads | the repository (domain), queries for reads |
 | Persistence | the record is the model; the store stages it | record, mapper, tracker |
 | Validation | FluentValidation, called by the service | FluentValidation in the use-case pipeline, then the aggregate's invariants |
+| Tracing and logs | none: the service is called directly, outside the use-case pipeline; a team adds a span or a log when it needs one, or promotes the feature | a span, a duration and a failure log per use case, from the pipeline |
 | Commit | `IUnitOfWork` | `IUnitOfWork`, the same boundary |
 | <!--#if (postgreSql)--> |
 | Concurrency | the row's `xmin` | the root's `xmin` |

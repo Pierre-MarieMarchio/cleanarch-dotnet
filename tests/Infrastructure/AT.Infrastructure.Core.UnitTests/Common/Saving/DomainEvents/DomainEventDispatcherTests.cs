@@ -1,4 +1,7 @@
-﻿using AppTemplate.Application.Core.Common.Events;
+﻿using System.Diagnostics;
+using System.Diagnostics.Metrics;
+using AppTemplate.Application.Core.Common.Events;
+using AppTemplate.Application.Core.Common.UseCases;
 using AppTemplate.Domain.Core.Common.Events;
 using AppTemplate.Infrastructure.Core.Common.Saving.DomainEvents;
 using Microsoft.Extensions.DependencyInjection;
@@ -101,6 +104,64 @@ public sealed class DomainEventDispatcherTests
         entry.Exception.ShouldBeSameAs(failure);
         entry.Message.ShouldContain(nameof(SomethingHappenedDomainEvent));
         entry.Message.ShouldContain(nameof(ThrowingConsumer));
+    }
+
+    [Fact]
+    public async Task DispatchAsync_TracesAndTimesEachConsumer_WithItsTypeNames()
+    {
+        var stopped = new List<Activity>();
+        using var activities = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == UseCaseInstruments.Name,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = stopped.Add,
+        };
+        ActivitySource.AddActivityListener(activities);
+
+        var measured = new List<(string? Consumer, string? Outcome)>();
+        using var meters = new MeterListener();
+        meters.InstrumentPublished = (instrument, listener) =>
+        {
+            if (instrument.Meter.Name == UseCaseInstruments.Name)
+            {
+                listener.EnableMeasurementEvents(instrument);
+            }
+        };
+        meters.SetMeasurementEventCallback<double>((_, _, tags, _) =>
+        {
+            var pairs = tags.ToArray();
+            string? Tag(string key) => pairs.FirstOrDefault(pair => pair.Key == key).Value as string;
+
+            lock (measured)
+            {
+                measured.Add((Tag(UseCaseInstruments.ConsumerTag), Tag(UseCaseInstruments.OutcomeTag)));
+            }
+        });
+        meters.Start();
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IDomainEventConsumer<SomethingHappenedDomainEvent>>(new CountingConsumer());
+        services.AddSingleton<IDomainEventConsumer<SomethingHappenedDomainEvent>>(
+            new ThrowingConsumer(new InvalidOperationException("broken")));
+
+        await using var provider = services.BuildServiceProvider();
+
+        await Dispatcher(provider).DispatchAsync(_created, TestContext.Current.CancellationToken);
+
+        var counting = stopped.Single(activity => activity.OperationName == nameof(CountingConsumer));
+        counting.GetTagItem(UseCaseInstruments.ConsumerTag).ShouldBe(nameof(CountingConsumer));
+        counting.GetTagItem(UseCaseInstruments.DomainEventTag).ShouldBe(nameof(SomethingHappenedDomainEvent));
+        counting.GetTagItem(UseCaseInstruments.OutcomeTag).ShouldBe("success");
+
+        var throwing = stopped.Single(activity => activity.OperationName == nameof(ThrowingConsumer));
+        throwing.GetTagItem(UseCaseInstruments.OutcomeTag).ShouldBe("exception");
+        throwing.Status.ShouldBe(ActivityStatusCode.Error);
+
+        lock (measured)
+        {
+            measured.Where(m => m.Consumer == nameof(CountingConsumer)).ShouldBe([(nameof(CountingConsumer), "success")]);
+            measured.Where(m => m.Consumer == nameof(ThrowingConsumer)).ShouldBe([(nameof(ThrowingConsumer), "exception")]);
+        }
     }
 
     [Fact]

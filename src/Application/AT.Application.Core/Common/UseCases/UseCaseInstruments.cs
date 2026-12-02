@@ -9,6 +9,10 @@ public static class UseCaseInstruments
 
     public const string UseCaseTag = "use_case";
 
+    public const string ConsumerTag = "consumer";
+
+    public const string DomainEventTag = "domain_event";
+
     public const string OutcomeTag = "outcome";
 
     public const string ErrorCodeTag = "error_code";
@@ -20,5 +24,5 @@ public static class UseCaseInstruments
     public static readonly Histogram<double> Duration = _meter.CreateHistogram<double>(
         "apptemplate.use_cases.duration",
         unit: "s",
-        description: "Time a use case took from its message being sent to its answer, tagged by use case and outcome (success, failure, exception).");
+        description: "Time a use case took from its message being sent to its answer, or a domain event consumer took to handle one event, tagged by use case or consumer and by outcome (success, failure, exception).");
 }

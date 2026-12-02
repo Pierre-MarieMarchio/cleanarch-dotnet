@@ -78,7 +78,9 @@ On an instance that runs jobs, the maintenance loop adds `AppTemplate.Jobs.Maint
 <!--#endif-->
 Every use case, in every host, records its duration on the `AppTemplate.UseCases` meter, in the
 `apptemplate.use_cases.duration` histogram tagged with its `use_case`, the message's name, and its
-`outcome` (`success`, `failure` or `exception`).
+`outcome` (`success`, `failure` or `exception`). A domain event consumer records on the same
+histogram, tagged with its `consumer`, the consumer's type name, and its `outcome` (`success` or
+`exception`, the dispatcher skipping a consumer that threw).
 
 Each pass adds one to an
 `apptemplate.jobs.<loop>.iterations` counter tagged with its `task` and its `outcome`
@@ -101,6 +103,10 @@ commands are not traced.
 <!--#endif-->
 Every use case adds a span named after its message, from the `AppTemplate.UseCases` source, tagged
 with its `outcome` and, on a failure, its `error_code`.
+Every domain event consumer adds a span named after its type, from the same source, tagged with its
+`consumer`, the `domain_event` it handles and its `outcome`; it opens inside the consumer's own scope.
+A simple-shape service is called outside the use-case pipeline and has neither span nor metric
+unless you add one: [the shapes](../architecture/feature-shapes.md#side-by-side) say so.
 Every trace is sampled unless `OpenTelemetry:TracesSamplingRatio` says otherwise. The
 service name and version are read from the `AppTemplate.Api` assembly; `OpenTelemetry:ServiceName`
 overrides the name when several deployments share a collector.
