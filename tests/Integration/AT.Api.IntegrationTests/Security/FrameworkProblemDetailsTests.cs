@@ -1,6 +1,8 @@
-﻿using System.Net;
+﻿using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
@@ -9,6 +11,10 @@ namespace AppTemplate.Api.IntegrationTests.Security;
 
 public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : IntegrationTestBase(fixture)
 {
+    private const string _hostingActivitySource = "Microsoft.AspNetCore";
+
+    private const string _unservedRoute = "/api/v1/no-endpoint-serves-this";
+
     [Fact]
     public async Task ABodyThatIsNotJson_IsAProblemDocumentWithACode()
     {
@@ -29,7 +35,7 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
     [Fact]
     public async Task ARouteSegmentFailingItsConstraint_IsAProblemDocumentWithACode()
     {
-        var client = await AProbeClientPastTheFallbackPolicyAsync();
+        var client = await PastTheFallbackPolicyAsync(CreateProbeClient());
 
         using var response = await client.GetAsync(
             new Uri($"{ProbesController.Route}/not-a-guid", UriKind.Relative),
@@ -42,7 +48,7 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
     [Fact]
     public async Task AVerbNoActionAccepts_IsAProblemDocumentWithACode()
     {
-        var client = await AProbeClientPastTheFallbackPolicyAsync();
+        var client = await PastTheFallbackPolicyAsync(CreateProbeClient());
 
         using var request = new HttpRequestMessage(
             HttpMethod.Patch,
@@ -87,12 +93,43 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
         problem.Code.ShouldBe(ProbesController.NotFoundCode, problem.Body);
     }
 
-    /*#if (publicApi)
-    private Task<HttpClient> AProbeClientPastTheFallbackPolicyAsync() => Task.FromResult(CreateProbeClient());
-    #else*/
-    private async Task<HttpClient> AProbeClientPastTheFallbackPolicyAsync()
+    [Fact]
+    public async Task ARouteThatMatchesNothing_UnderAnActiveTrace_AnswersTheTraceIdentifierTheRequestLogNames()
     {
-        var client = CreateProbeClient();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = static source => source.Name == _hostingActivitySource,
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var client = await PastTheFallbackPolicyAsync(CreateClient());
+        string trace = ActivityTraceId.CreateRandom().ToHexString();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_unservedRoute, UriKind.Relative));
+        request.Headers.Add("traceparent", $"00-{trace}-{ActivitySpanId.CreateRandom().ToHexString()}-01");
+
+        using var response = await client.SendAsync(request, TestToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestToken));
+        string traceId = document.RootElement.GetProperty("traceId").GetString().ShouldNotBeNull();
+
+        traceId.ShouldNotContain(
+            trace,
+            Case.Insensitive,
+            "The framework's own writer answers the W3C id of the active trace; every problem of this project answers the request's trace identifier instead.");
+        Fixture.Logs.Snapshot().ShouldContain(
+            record => record.Message.Contains($"traceIdentifier {traceId}, trace {trace}", StringComparison.Ordinal),
+            "The request log names the trace identifier beside the trace, which is how a traceId a caller reports is found.");
+    }
+
+    /*#if (publicApi)
+    private static Task<HttpClient> PastTheFallbackPolicyAsync(HttpClient client) => Task.FromResult(client);
+    #else*/
+    private async Task<HttpClient> PastTheFallbackPolicyAsync(HttpClient client)
+    {
         var (_, _, session) = await SignInAsync();
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Tokens.AccessToken);

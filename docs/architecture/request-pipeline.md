@@ -118,6 +118,8 @@ members a client can rely on:
 this project ran still gets the three members. The `413`, `429` and `504` written before MVC carry
 them too, whatever the request's `Accept` header says. The framework writes an RFC link as the
 `type` of what it answers; the project's own takes its place, and a `type` a writer chose is kept.
+The framework would put the W3C id of the active trace in `traceId`; every problem carries the
+request's trace identifier instead, the one the request log names beside the trace.
 A `500` carries a fixed sentence and the `traceId`, never an exception's text.
 <!--#if (localAuth)-->
 `ProblemResponse.WriteAsync` writes, through that funnel, each problem this project writes by hand:
