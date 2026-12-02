@@ -12,19 +12,19 @@ public sealed class StoredFileNameTests
         StoredFileName.Create("quarterly-report.pdf").Value.ShouldBe("quarterly-report.pdf");
 
     [Fact]
-    public void Create_TrimsSurroundingWhitespace() =>
-        StoredFileName.Create("  report.pdf  ").Value.ShouldBe("report.pdf");
-
-    [Fact]
     public void Create_PreservesCase() => StoredFileName.Create("Report.PDF").Value.ShouldBe("Report.PDF");
 
     [Fact]
     public void Create_PreservesInnerSpacing() =>
-        StoredFileName.Create("  my holiday photo.jpg ").Value.ShouldBe("my holiday photo.jpg");
+        StoredFileName.Create("my  holiday photo.jpg").Value.ShouldBe("my  holiday photo.jpg");
 
     [Fact]
     public void Create_PreservesNonAsciiCharacters() =>
         StoredFileName.Create("relevé de compte — août.pdf").Value.ShouldBe("relevé de compte — août.pdf");
+
+    [Fact]
+    public void Create_PreservesACharacterBeyondTheBasicPlane() =>
+        StoredFileName.Create("photo \U0001F4F7.jpg").Value.ShouldBe("photo \U0001F4F7.jpg");
 
     [Theory]
     [InlineData("../../etc/passwd")]
@@ -69,7 +69,35 @@ public sealed class StoredFileNameTests
     {
         var exception = Should.Throw<DomainException>(() => StoredFileName.Create(value));
 
-        exception.Message.ShouldContain("control character");
+        exception.Message.ShouldContain("control or format character");
+    }
+
+    [Theory]
+    [InlineData("invoice\u202Efdp.exe")]
+    [InlineData("report\u200B.pdf")]
+    [InlineData("\uFEFFreport.pdf")]
+    [InlineData("report\U000E0001.pdf")]
+    [InlineData("report\U000E0041\U000E007F.pdf")]
+    [InlineData("report\U0001D173.pdf")]
+    public void Create_Rejects_AFormatCharacter(string value)
+    {
+        var exception = Should.Throw<DomainException>(() => StoredFileName.Create(value));
+
+        exception.Message.ShouldContain("control or format character");
+    }
+
+    [Theory]
+    [InlineData("report", new[] { 0xD800 }, ".pdf")]
+    [InlineData("report", new[] { 0xDC00 }, ".pdf")]
+    [InlineData("report", new[] { 0xDC00, 0xD800 }, ".pdf")]
+    [InlineData("report.pdf", new[] { 0xD83D }, "")]
+    public void Create_Rejects_ALoneSurrogate(string before, int[] codeUnits, string after)
+    {
+        string value = before + new string([.. codeUnits.Select(codeUnit => (char)codeUnit)]) + after;
+
+        var exception = Should.Throw<DomainException>(() => StoredFileName.Create(value));
+
+        exception.Message.ShouldContain("lone surrogate");
     }
 
     [Theory]
@@ -107,15 +135,16 @@ public sealed class StoredFileNameTests
         Should.NotThrow(() => StoredFileName.Create(value));
 
     [Theory]
-    [InlineData("report.pdf.")]
-    [InlineData("report.pdf ")]
-    [InlineData("report.pdf. . ")]
-    public void Create_StripsTrailingDotsAndSpaces(string value) =>
-        StoredFileName.Create(value).Value.ShouldBe("report.pdf");
+    [InlineData(" a.txt")]
+    [InlineData("a.txt ")]
+    [InlineData("a.txt.")]
+    [InlineData("a.txt. . ")]
+    public void Create_Rejects_AnEdgeSpaceOrATrailingDot_RatherThanRewritingIt(string value)
+    {
+        var exception = Should.Throw<DomainException>(() => StoredFileName.Create(value));
 
-    [Fact]
-    public void Equality_IgnoresPaddingBecauseTheValueIsNormalised() =>
-        StoredFileName.Create("  report.pdf. ").ShouldBe(StoredFileName.Create("report.pdf"));
+        exception.Message.ShouldContain("start with a space or end with a space or a dot");
+    }
 
     [Theory]
     [InlineData("")]
@@ -139,16 +168,11 @@ public sealed class StoredFileNameTests
             () => StoredFileName.Create(new string('a', StoredFileName.MaxLength + 1)));
 
     [Fact]
-    public void Create_MeasuresTheLengthAfterNormalising() =>
-        StoredFileName.Create($" {new string('a', StoredFileName.MaxLength)} ")
-            .Value.Length.ShouldBe(StoredFileName.MaxLength);
-
-    [Fact]
     public void TheMaximumLength_IsOnePathComponent() => StoredFileName.MaxLength.ShouldBe(255);
 
     [Fact]
-    public void ToString_ReturnsTheNormalisedValue() =>
-        StoredFileName.Create(" report.pdf ").ToString().ShouldBe("report.pdf");
+    public void ToString_ReturnsTheValue() =>
+        StoredFileName.Create("report.pdf").ToString().ShouldBe("report.pdf");
 
     [Fact]
     public void TheOnlyWayToBuildAFileName_IsTheFactory() =>

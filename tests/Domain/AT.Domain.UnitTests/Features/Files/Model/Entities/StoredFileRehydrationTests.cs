@@ -16,7 +16,7 @@ public sealed class StoredFileRehydrationTests
         ObjectKey.Create("t0/202608/0123456789abcdef0123456789abcdef");
 
     private static readonly FileCategory _category = FileCategory.Create("document");
-    private static readonly StoredFileName _name = StoredFileName.Create("quarterly-report.pdf");
+    private const string _name = "quarterly-report.pdf";
     private static readonly DeclaredMediaType _mediaType = DeclaredMediaType.Create("application/pdf");
     private static readonly FileSize _size = FileSize.Create(4096);
 
@@ -25,6 +25,7 @@ public sealed class StoredFileRehydrationTests
 
     private static StoredFile Rehydrate(
         Guid? id = null,
+        string name = _name,
         StoredFileState state = StoredFileState.Pending,
         DateTimeOffset? registeredAt = null,
         DateTimeOffset? availableAt = null,
@@ -37,7 +38,7 @@ public sealed class StoredFileRehydrationTests
             OwnerId = _ownerId,
             Category = _category,
             ObjectKey = _objectKey,
-            Name = _name,
+            Name = name,
             DeclaredMediaType = _mediaType,
             Size = _size,
             Checksum = _checksum,
@@ -56,6 +57,16 @@ public sealed class StoredFileRehydrationTests
 
         exception.Message.ShouldContain("id");
     }
+
+    [Fact]
+    public void Rehydrate_Rejects_AnEmptyName() =>
+        Should.Throw<DomainException>(() => Rehydrate(name: string.Empty));
+
+    [Theory]
+    [InlineData("invoice\u202Efdp.exe")]
+    [InlineData(" padded report.pdf. ")]
+    public void Rehydrate_LoadsANameTodaysInputRuleRefuses(string storedName) =>
+        Rehydrate(name: storedName).Name.Value.ShouldBe(storedName);
 
     [Fact]
     public void Rehydrate_Rejects_AMissingRegistrationInstant() =>
@@ -155,7 +166,7 @@ public sealed class StoredFileRehydrationTests
         file.OwnerId.ShouldBe(_ownerId);
         file.Category.ShouldBe(_category);
         file.ObjectKey.ShouldBe(_objectKey);
-        file.Name.ShouldBe(_name);
+        file.Name.Value.ShouldBe(_name);
         file.DeclaredMediaType.ShouldBe(_mediaType);
         file.Size.ShouldBe(_size);
         file.Checksum.ShouldBe(_checksum);

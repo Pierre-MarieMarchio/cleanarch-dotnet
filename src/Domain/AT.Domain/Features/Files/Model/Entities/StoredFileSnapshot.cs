@@ -13,7 +13,7 @@ public sealed class StoredFileSnapshot
 
     public required ObjectKey ObjectKey { get; init; }
 
-    public required StoredFileName Name { get; init; }
+    public required string Name { get; init; }
 
     public required DeclaredMediaType DeclaredMediaType { get; init; }
 

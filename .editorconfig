@@ -98,11 +98,6 @@ dotnet_diagnostic.S107.severity = none
 [src/Domain/AT.Domain.Core/Common/Primitives/Entity.cs]
 dotnet_diagnostic.S4035.severity = none
 
-#if (files)
-[src/Domain/AT.Domain/Features/Files/Model/ValueObjects/StoredFileName.cs]
-dotnet_diagnostic.S3267.severity = none
-
-#endif
 #if (localAuth)
 [src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Adapters/Providers/EmailChangeTokenProvider.cs]
 dotnet_diagnostic.S6672.severity = none

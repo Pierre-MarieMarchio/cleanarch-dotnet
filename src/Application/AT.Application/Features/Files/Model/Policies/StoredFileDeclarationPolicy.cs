@@ -12,12 +12,7 @@ internal static class StoredFileDeclarationPolicy
     public static bool IsDeclared(FilesOptions files, string category) =>
         FileCategory.IsValid(category) && files.Categories.ContainsKey(category);
 
-    public static bool HasValidLength(string name)
-    {
-        int length = name.Trim().TrimEnd(' ', '.').Length;
-
-        return length is > 0 and <= StoredFileName.MaxLength;
-    }
+    public static bool HasValidLength(string name) => name.Length <= StoredFileName.MaxLength;
 
     public static bool IsAllowed(FileCategoryOptions? category, string mediaType)
     {

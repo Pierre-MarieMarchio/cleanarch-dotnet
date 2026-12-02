@@ -18,7 +18,7 @@ internal sealed class StoredFileMapper : IStoredFileMapper
             OwnerId = UserId.Create(record.OwnerId),
             Category = FileCategory.Create(record.Category),
             ObjectKey = ObjectKey.Create(record.ObjectKey),
-            Name = StoredFileName.Create(record.Name),
+            Name = record.Name,
             DeclaredMediaType = DeclaredMediaType.Create(record.DeclaredMediaType),
             Size = FileSize.Create(record.SizeInBytes),
             Checksum = Sha256Checksum.Create(record.Checksum),
