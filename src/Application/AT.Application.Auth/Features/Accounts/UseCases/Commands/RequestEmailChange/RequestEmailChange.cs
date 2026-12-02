@@ -59,7 +59,7 @@ public sealed class RequestEmailChangeCommandHandler(
                 ? emailFactory.CreateEmailChange(newEmail, token)
                 : emailFactory.CreateAlreadyRegistered(newEmail);
 
-            await emailSender.SendAsync(newEmail, message.Subject, message.HtmlBody, cancellationToken);
+            await emailSender.SendAsync(newEmail, message, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

@@ -248,6 +248,29 @@
       "type": "computed",
       "value": "(todoLists || reminders || notes || files)"
     },
+    "sendsEmail": {
+      "type": "computed",
+      "value": "(localAuth || reminders)"
+    },
+    "emailTransport": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"Transport\": \"Smtp\"",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          {
+            "condition": "(sendsEmail)",
+            "value": "\"Transport\": \"Smtp\""
+          },
+          {
+            "condition": "(true)",
+            "value": "\"Transport\": \"None\""
+          }
+        ]
+      }
+    },
     "canAddFeature": {
       "type": "computed",
       "value": "(localAuth || externalAuth)"
@@ -1871,6 +1894,10 @@
           "condition": "(!localAuth)",
           "exclude": [
             "src/Application/AT.Application.Auth/**",
+            "src/Application/AT.Application.Core/Common/Ports/IBackgroundEmailSender.cs",
+            "src/Presentation/AT.Presentation.Core/Common/Email/**",
+            "tests/Presentation/AT.Presentation.Core.UnitTests/Common/Email/**",
+            "tests/Presentation/AT.Presentation.Core.UnitTests/TestDoubles/**",
             "src/Infrastructure/AT.Infrastructure.Auth/**",
             "src/**/Features/Auth/**",
             "src/Infrastructure/AT.Infrastructure.InMemory/Features/ExternalLogins/**",
@@ -1880,6 +1907,7 @@
             "tests/**/Features/Auth/**",
             "tests/Infrastructure/AT.Infrastructure.InMemory.UnitTests/Features/ExternalLogins/**",
             "tests/Integration/AT.Api.IntegrationTests/Auth/**",
+            "tests/Integration/AT.Api.IntegrationTests/Infrastructure/MailSettlement.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/AccountLockoutTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/AdministratorPolicyTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/LoginUniformityTests.cs",
@@ -1898,7 +1926,7 @@
           ]
         },
         {
-          "condition": "(!localAuth && !reminders)",
+          "condition": "(!sendsEmail)",
           "exclude": [
             "tests/Architecture/AT.Architecture.Tests/Rules/EmailTemplateCoverageTests.cs"
           ]
@@ -2030,6 +2058,12 @@
             "src/Domain/AT.Domain/Common/Tagging/**",
             "src/Application/AT.Application/Common/Tagging/**",
             "tests/Domain/AT.Domain.UnitTests/Common/Tagging/**"
+          ]
+        },
+        {
+          "condition": "(!(reminders || localAuth))",
+          "exclude": [
+            "tests/Presentation/AT.Api.UnitTests/Common/Localization/MailLanguageTests.cs"
           ]
         },
         {

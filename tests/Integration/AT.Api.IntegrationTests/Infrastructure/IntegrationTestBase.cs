@@ -96,6 +96,9 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await Database.ResetAsync(TestToken);
+        //#if (localAuth)
+        await Fixture.SettleMailAsync();
+        //#endif
 
         Emails.Clear();
         Fixture.Logs.Clear();
@@ -149,7 +152,7 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         ArgumentNullException.ThrowIfNull(client);
 
         var user = await RegisterUserAsync(client, label);
-        var (email, token) = ReadEmailLink(RequireLastEmailTo(user.Email));
+        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
 
         using var response = await client.PostAsJsonAsync(
             $"{AuthRoute}/confirm-email",
@@ -236,11 +239,15 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         return (await ApiJson.ReadAsync<CurrentUserResponse>(response, TestToken)).UserId;
     }
 
-    protected SentEmail RequireLastEmailTo(string recipient) =>
-        Emails.LastTo(recipient)
-        ?? throw new InvalidOperationException(
-            $"No email was recorded for '{recipient}'. Recorded: " +
-            string.Join(", ", Emails.Snapshot().Select(sent => sent.Recipient)));
+    protected async Task<SentEmail> RequireLastEmailToAsync(string recipient)
+    {
+        await Fixture.SettleMailAsync();
+
+        return Emails.LastTo(recipient)
+            ?? throw new InvalidOperationException(
+                $"No email was recorded for '{recipient}'. Recorded: " +
+                string.Join(", ", Emails.Snapshot().Select(sent => sent.Recipient)));
+    }
 
     protected static (string Email, string Token) ReadEmailLink(SentEmail email)
     {

@@ -10,6 +10,7 @@ using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
 using AppTemplate.Infrastructure.Auth;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Adapters.Providers;
+using AppTemplate.Presentation.Core.Common.Email;
 using AppTemplate.PresentationAppMcp.Common.Hosting;
 using AppTemplate.PresentationAppMcp.Common.Security;
 //#if (reminders)
@@ -34,6 +35,7 @@ internal static class AccessKeyComposition
         services.AddScoped<ICurrentSession, CurrentSession>();
 
         services.AddAuthModule(configuration);
+        services.AddBackgroundEmailSender();
         //#if (anyFeature)
 
         services.AddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();

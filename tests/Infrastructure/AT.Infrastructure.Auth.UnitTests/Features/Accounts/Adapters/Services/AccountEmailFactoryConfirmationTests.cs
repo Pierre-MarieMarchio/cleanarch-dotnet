@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Options;
+using AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;
 using Microsoft.Extensions.Options;
 using Shouldly;
 using Xunit;
@@ -44,5 +45,6 @@ public sealed class AccountEmailFactoryConfirmationTests
                 ConfirmEmailUrl = new Uri(_confirmationPage, UriKind.Absolute),
             }),
             new OptionsWrapper<PasswordResetOptions>(new PasswordResetOptions()),
-            new OptionsWrapper<EmailChangeOptions>(new EmailChangeOptions()));
+            new OptionsWrapper<EmailChangeOptions>(new EmailChangeOptions()),
+            new FixedLanguage("en"));
 }

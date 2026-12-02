@@ -174,10 +174,11 @@ the command stops:
   ```
 
 - in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the
-  line:
+  lines:
 
   ```csharp
-              ["Jobs", "Localization", "Observability", "Outbound", "Security"],
+                  "Jobs", "Localization", "Observability", "Outbound", "Security",
+              ],
   ```
 
   add:
@@ -436,7 +437,12 @@ the command stops:
 - in `docs/reference/project-layout.md`, after the lines:
 
   ```text
+  <!--#if (localAuth)-->
+    AT.Presentation.Core                  Common/{Email,Jobs,Localization,Observability,Outbound,
+                                                  Security}
+  <!--#else-->
     AT.Presentation.Core                  Common/{Jobs,Localization,Observability,Outbound,Security}
+  <!--#endif-->
                                           no Features/
   ```
 

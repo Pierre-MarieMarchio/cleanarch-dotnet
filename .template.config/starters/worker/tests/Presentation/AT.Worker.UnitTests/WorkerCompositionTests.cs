@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 using AppTemplate.Presentation.Core.Common.Jobs;
@@ -44,6 +45,16 @@ public sealed class WorkerCompositionTests
 
         Should.Throw<NotSupportedException>(() => scope.ServiceProvider.GetRequiredService<ICurrentUser>().UserId);
         scope.ServiceProvider.GetRequiredService<IAuditActor>().UserId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task ABackgroundScope_WritesInTheConfiguredLanguage()
+    {
+        using var worker = WorkerHost.Build(new Dictionary<string, string?> { ["Localization:DefaultCulture"] = "fr" });
+
+        await using var scope = worker.Services.GetRequiredService<IServiceScopeFactory>().CreateBackgroundScope();
+
+        scope.ServiceProvider.GetRequiredService<ICurrentLanguage>().Tag.ShouldBe("fr");
     }
 
     [Fact]

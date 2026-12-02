@@ -4,7 +4,7 @@ namespace AppTemplate.EndToEnd.Tests;
 
 internal static class Mailbox
 {
-    internal static async Task<string> ReadAsync(string recipient, CancellationToken cancellationToken)
+    internal static async Task<string> ReadHtmlAsync(string recipient, CancellationToken cancellationToken)
     {
         using var mailpit = Stack.Client(Stack.Mailpit);
 
@@ -28,6 +28,6 @@ internal static class Mailbox
 
         var read = await Wire.ExpectJsonAsync(message, HttpStatusCode.OK, cancellationToken);
 
-        return Wire.Text(read, "Text") + Environment.NewLine + WebUtility.HtmlDecode(Wire.Text(read, "HTML"));
+        return WebUtility.HtmlDecode(Wire.Text(read, "HTML"));
     }
 }

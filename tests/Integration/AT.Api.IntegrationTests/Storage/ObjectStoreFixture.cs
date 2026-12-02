@@ -11,6 +11,8 @@ using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Xunit;
 
 namespace AppTemplate.Api.IntegrationTests.Storage;
@@ -46,6 +48,8 @@ public sealed class ObjectStoreFixture : IAsyncLifetime
             .UntilHttpRequestIsSucceeded(request => request.ForPort(_s3Port).ForPath("/healthz")))
         .Build();
 
+    private static readonly IHostEnvironment _development = new DevelopmentEnvironment();
+
     private ServiceProvider? _host;
     private AsyncServiceScope _scope;
 
@@ -64,6 +68,7 @@ public sealed class ObjectStoreFixture : IAsyncLifetime
         var services = new ServiceCollection();
 
         services.AddHttpClient();
+        services.AddSingleton(_development);
         services.AddStorageModule(Configuration());
 
         _host = services.BuildServiceProvider(new ServiceProviderOptions
@@ -133,6 +138,7 @@ public sealed class ObjectStoreFixture : IAsyncLifetime
         new ServiceCollection()
 
             .AddLogging()
+            .AddSingleton(_development)
             .AddStorageModule(Configuration(publicEndpoint))
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
 
@@ -242,6 +248,17 @@ public sealed class ObjectStoreFixture : IAsyncLifetime
 
     private static InvalidOperationException NotInitialised() =>
         new($"{nameof(ObjectStoreFixture)} has not been initialised.");
+
+    private sealed class DevelopmentEnvironment : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = Environments.Development;
+
+        public string ApplicationName { get; set; } = "AppTemplate.Api.IntegrationTests";
+
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+    }
 }
 
 [CollectionDefinition(Name)]

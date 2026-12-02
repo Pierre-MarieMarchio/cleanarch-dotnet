@@ -46,8 +46,7 @@ public sealed class InMemoryModuleTests
         InMemoryHost.MailboxOf(provider).Snapshot().ShouldHaveSingleItem();
         await real.DidNotReceiveWithAnyArgs().SendAsync(
             Arg.Any<string>(),
-            Arg.Any<string>(),
-            Arg.Any<string>(),
+            Arg.Any<EmailMessage>(),
             Arg.Any<CancellationToken>());
     }
     //#if (localAuth)

@@ -124,7 +124,7 @@ src/Infrastructure/
                                                       Rows/{Configurations,Models}}
                                         Migrations/
 <!--#endif-->
-  AT.Infrastructure.Email               Common/{Http,Smtp}       Features/<F>/, files side by side
+  AT.Infrastructure.Email               Common/{Http,Options,Smtp} Features/<F>/, files side by side
 <!--#if (files)-->
   AT.Infrastructure.Storage             Common/{Budgets,Factories,Options}
                                         Features/Files/{Access/Stores,
@@ -133,7 +133,12 @@ src/Infrastructure/
 <!--#endif-->
   AT.Infrastructure.InMemory            Common/Email             Features/<F>/, files side by side
 src/Presentation/
+<!--#if (localAuth)-->
+  AT.Presentation.Core                  Common/{Email,Jobs,Localization,Observability,Outbound,
+                                                Security}
+<!--#else-->
   AT.Presentation.Core                  Common/{Jobs,Localization,Observability,Outbound,Security}
+<!--#endif-->
                                         no Features/
 <!--#if (dotnetClient)-->
   AT.Presentation.Client                Common/{Composition,Errors,Sessions}

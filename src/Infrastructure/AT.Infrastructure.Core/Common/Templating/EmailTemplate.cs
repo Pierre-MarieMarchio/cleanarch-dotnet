@@ -2,6 +2,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using AppTemplate.Application.Core.Common.Localization;
+using AppTemplate.Application.Core.Common.Ports;
 
 namespace AppTemplate.Infrastructure.Core.Common.Templating;
 
@@ -12,9 +13,14 @@ public sealed class EmailTemplate
         RegexOptions.Singleline | RegexOptions.IgnoreCase,
         TimeSpan.FromSeconds(5));
 
+    private static readonly Regex _placeholder = new(
+        @"\{\{(?<key>\w+)\}\}",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(5));
+
     private readonly Assembly _resources;
     private readonly string _baseName;
-    private readonly Lazy<Dictionary<string, RenderedEmail>> _templates;
+    private readonly Lazy<Dictionary<string, Template>> _templates;
 
     public EmailTemplate(Assembly resources, string baseName)
     {
@@ -23,31 +29,39 @@ public sealed class EmailTemplate
 
         _resources = resources;
         _baseName = baseName;
-        _templates = new Lazy<Dictionary<string, RenderedEmail>>(Read);
+        _templates = new Lazy<Dictionary<string, Template>>(Read);
     }
 
     public IReadOnlyCollection<string> AvailableCultures => _templates.Value.Keys;
 
-    public RenderedEmail Render(string languageTag, IReadOnlyDictionary<string, string> placeholders)
+    public EmailMessage Render(string languageTag, IReadOnlyDictionary<string, string> placeholders)
     {
         ArgumentNullException.ThrowIfNull(languageTag);
         ArgumentNullException.ThrowIfNull(placeholders);
 
         var template = Best(languageTag);
-        string body = template.Body;
+        string html = Fill(template.Html, placeholders, value => WebUtility.HtmlEncode(value));
 
-        foreach (var placeholder in placeholders)
-        {
-            body = body.Replace(
-                $"{{{{{placeholder.Key}}}}}",
-                WebUtility.HtmlEncode(placeholder.Value),
-                StringComparison.Ordinal);
-        }
-
-        return template with { Body = body };
+        return new EmailMessage(
+            Fill(template.Subject, placeholders, OnOneLine),
+            html,
+            PlainTextAlternative.Of(html));
     }
 
-    private RenderedEmail Best(string languageTag)
+    private string Fill(string text, IReadOnlyDictionary<string, string> values, Func<string, string> encode) =>
+        _placeholder.Replace(text, match => encode(ValueOf(match.Groups["key"].Value, values)));
+
+    private string ValueOf(string key, IReadOnlyDictionary<string, string> values) =>
+        values.TryGetValue(key, out string? value)
+            ? value
+            : throw new InvalidOperationException(
+                $"'{_baseName}' has a placeholder '{{{{{key}}}}}' that was given no value. A mail would "
+                + "otherwise leave with the placeholder in it.");
+
+    private static string OnOneLine(string value) =>
+        string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    private Template Best(string languageTag)
     {
         var templates = _templates.Value;
 
@@ -70,9 +84,9 @@ public sealed class EmailTemplate
                 + "is what an unmatched reader receives.");
     }
 
-    private Dictionary<string, RenderedEmail> Read()
+    private Dictionary<string, Template> Read()
     {
-        var found = new Dictionary<string, RenderedEmail>(StringComparer.OrdinalIgnoreCase);
+        var found = new Dictionary<string, Template>(StringComparer.OrdinalIgnoreCase);
         string prefix = $".{_baseName}.";
 
         foreach (string resource in _resources.GetManifestResourceNames())
@@ -106,7 +120,7 @@ public sealed class EmailTemplate
                 + $"{_resources.GetName().Name}.");
     }
 
-    private RenderedEmail Parse(string resourceName)
+    private Template Parse(string resourceName)
     {
         using var reader = new StreamReader(
             _resources.GetManifestResourceStream(resourceName)
@@ -123,8 +137,10 @@ public sealed class EmailTemplate
                 + "the mail's subject. A mail with no subject is not one this template will send.");
         }
 
-        return new RenderedEmail(
+        return new Template(
             WebUtility.HtmlDecode(title.Groups["subject"].Value).Trim(),
             text);
     }
+
+    private sealed record Template(string Subject, string Html);
 }

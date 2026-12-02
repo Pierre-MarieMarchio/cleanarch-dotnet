@@ -94,7 +94,9 @@ to start without their identity provider.
 | <!--#if (presentationMcp)--> |
 | The MCP server | <http://localhost:8091/mcp> |
 | <!--#endif--> |
+| <!--#if (sendsEmail)--> |
 | Mailpit | <http://localhost:8025> |
+| <!--#endif--> |
 | <!--#if (webFramework)--> |
 | Web app | <http://localhost:5173> |
 | <!--#endif--> |

@@ -164,7 +164,7 @@ public sealed class LayoutConventionTests
             ["Caching", "Contexts", "Options", "Saving", "Templating"],
 
         ["src/Infrastructure/AT.Infrastructure.Email"] =
-            ["Http", "Smtp"],
+            ["Http", "Options", "Smtp"],
         ["src/Infrastructure/AT.Infrastructure.InMemory"] =
             ["Email"],
         //#if (localAuth)
@@ -190,7 +190,12 @@ public sealed class LayoutConventionTests
             ],
         //#endif
         ["src/Presentation/AT.Presentation.Core"] =
-            ["Jobs", "Localization", "Observability", "Outbound", "Security"],
+            [
+                //#if (localAuth)
+                "Email",
+                //#endif
+                "Jobs", "Localization", "Observability", "Outbound", "Security",
+            ],
         //#if (aspire)
         ["src/AppHost"] = ["Hosting"],
         //#endif

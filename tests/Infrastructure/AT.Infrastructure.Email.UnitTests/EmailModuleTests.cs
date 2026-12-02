@@ -1,6 +1,8 @@
 ﻿using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Infrastructure.Email.Common.Http;
+using AppTemplate.Infrastructure.Email.Common.Options;
 using AppTemplate.Infrastructure.Email.Common.Smtp;
+using AppTemplate.Infrastructure.Email.UnitTests.Fixtures;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
@@ -50,9 +52,40 @@ public sealed class EmailModuleTests
 
         var refusal = Should.Throw<InvalidOperationException>(() => Compose(settings));
 
-        refusal.Message.ShouldContain(transport);
-        refusal.Message.ShouldContain("Smtp");
-        refusal.Message.ShouldContain("Postmark");
+        refusal.Message.ShouldBe(
+            $"'Email:Transport' is '{transport}', which names no transport this module implements. " +
+            "Use one of: 'Smtp', 'Postmark', 'None'.");
+    }
+
+    [Theory]
+    [InlineData("Email:Host", "'Email:Host' is now 'Email:Smtp:Host' (Email__Smtp__Host)")]
+    [InlineData("Email:AllowInsecureTransport", "'Email:AllowInsecureTransport' is now 'Email:Smtp:AllowInsecureTransport'")]
+    [InlineData("Postmark:ServerToken", "'Postmark' is now 'Email:Postmark' (Email__Postmark)")]
+    public void AddEmailModule_RefusesARenamedKeyAndNamesTheKeyThatReplacesIt(string retired, string named)
+    {
+        var settings = SmtpSettings();
+        settings[retired] = string.Empty;
+
+        Should.Throw<InvalidOperationException>(() => Compose(settings)).Message.ShouldContain(named);
+    }
+
+    [Fact]
+    public void AddEmailModule_StartsOnTheNoneTransportWithNeitherRelayNorSender()
+    {
+        var provider = Compose(new(StringComparer.Ordinal) { ["Email:Transport"] = EmailTransports.None });
+
+        Should.NotThrow(() => provider.GetRequiredService<IStartupValidator>().Validate());
+        SenderIn(provider).ShouldBeOfType<NoTransportEmailSender>();
+    }
+
+    [Fact]
+    public void AddEmailModule_RefusesToStartOnTheSmtpTransportWithNoRelay()
+    {
+        var settings = SmtpSettings();
+        settings.Remove("Email:Smtp:Host");
+
+        Should.Throw<OptionsValidationException>(() => Compose(settings).GetRequiredService<IStartupValidator>().Validate())
+            .Message.ShouldBe("'Email:Smtp:Host' is required.");
     }
 
     [Fact]
@@ -68,7 +101,7 @@ public sealed class EmailModuleTests
     {
         var provider = Compose(SmtpSettings());
 
-        provider.GetService<IValidateOptions<PostmarkOptions>>().ShouldBeNull();
+        provider.GetService<IValidateOptions<EmailPostmarkOptions>>().ShouldBeNull();
     }
 
     [Fact]
@@ -105,6 +138,7 @@ public sealed class EmailModuleTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton(TheEnvironment.Production);
 
         services.AddEmailModule(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
 
@@ -114,9 +148,9 @@ public sealed class EmailModuleTests
     private static Dictionary<string, string?> SmtpSettings() =>
         new(StringComparer.Ordinal)
         {
-            ["Email:Host"] = "smtp.example.invalid",
-            ["Email:Port"] = "587",
-            ["Email:Security"] = "StartTls",
+            ["Email:Smtp:Host"] = "smtp.example.invalid",
+            ["Email:Smtp:Port"] = "587",
+            ["Email:Smtp:Security"] = "StartTls",
             ["Email:FromAddress"] = "no-reply@example.invalid",
             ["Email:FromName"] = "AppTemplate",
         };
@@ -124,9 +158,9 @@ public sealed class EmailModuleTests
     private static Dictionary<string, string?> PostmarkSettings() =>
         new(StringComparer.Ordinal)
         {
-            ["Email:Transport"] = EmailOptions.PostmarkTransport,
+            ["Email:Transport"] = EmailTransports.Postmark,
             ["Email:FromAddress"] = "no-reply@example.invalid",
             ["Email:FromName"] = "AppTemplate",
-            ["Postmark:ServerToken"] = "postmark-server-token-3f9c1a7e",
+            ["Email:Postmark:ServerToken"] = "postmark-server-token-3f9c1a7e",
         };
 }

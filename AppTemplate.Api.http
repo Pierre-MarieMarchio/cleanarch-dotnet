@@ -2,10 +2,14 @@
 # End-to-end walkthrough of the API, in dependency order.
 #
 # Prerequisites
-#if (files)
+#if (files && sendsEmail)
 #   docker compose up -d db mailpit objectstore
-#else
+#elseif (files)
+#   docker compose up -d db objectstore
+#elseif (sendsEmail)
 #   docker compose up -d db mailpit
+#else
+#   docker compose up -d db
 #endif
 #   dotnet run --project src/Presentation/AT.Api
 #
