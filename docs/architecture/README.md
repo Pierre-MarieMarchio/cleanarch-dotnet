@@ -144,11 +144,17 @@ any other.
 | No accounts | Nothing the project serves belongs to a caller; the mode decides which modules exist | [Authentication](../features/authentication.md) | — |
 | <!--#endif--> |
 | `HybridCache`, in process | A shared second level is one `IDistributedCache` registration away, with no caller changed | [Cache](shared-mechanisms.md#cache) | — |
-| <!--#if (api)--> |
+| <!--#if (api && !sqlServer)--> |
 | Invariant globalization; the language of an answer is a tag | No ICU in the image; mails are chosen by tag and dates written round-trip | [Language of the answer](request-pipeline.md#language-of-the-answer) | — |
 | <!--#endif--> |
-| <!--#if (!api)--> |
+| <!--#if (!api && !sqlServer)--> |
 | Invariant globalization; the language of a mail is a tag | No ICU in the image; mails are chosen by tag and dates written round-trip | [Email](../features/email.md) | — |
+| <!--#endif--> |
+| <!--#if (api && sqlServer)--> |
+| Code analysed as invariant, run with the ICU SqlClient needs; the language of an answer is a tag | No culture set from a request; mails are chosen by tag and dates written round-trip | [Language of the answer](request-pipeline.md#language-of-the-answer) | — |
+| <!--#endif--> |
+| <!--#if (!api && sqlServer)--> |
+| Code analysed as invariant, run with the ICU SqlClient needs; the language of a mail is a tag | No culture set from a caller; mails are chosen by tag and dates written round-trip | [Email](../features/email.md) | — |
 | <!--#endif--> |
 | OpenTelemetry over OTLP | Vendor-neutral export, the backend chosen per deployment | [Observability](../features/observability.md) | — |
 | <!--#if (sendsEmail)--> |

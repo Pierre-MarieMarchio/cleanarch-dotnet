@@ -120,9 +120,15 @@ two parts.
 | A background job, in any host | `Localization:DefaultCulture`, always |
 | A language with no template | its parent (`fr-CA` reaches `fr`), then English |
 
+<!--#if (sqlServer)-->
 A mail asks `ICurrentLanguage` for its language, a BCP-47 tag rather than a `CultureInfo`: this
-project builds with invariant globalization, so the tag chooses the text and nothing else. Outside
-a request, every host answers with `Localization:DefaultCulture`.
+code is analysed as invariant and runs with ICU only because SqlClient needs it, and no host sets a
+culture from the tag, so the tag chooses the text and nothing else.
+<!--#else-->
+A mail asks `ICurrentLanguage` for its language, a BCP-47 tag rather than a `CultureInfo`: this
+project builds with invariant globalization, so the tag chooses the text and nothing else.
+<!--#endif-->
+Outside a request, every host answers with `Localization:DefaultCulture`.
 <!--#if (api)-->
 The API answers from the request's header while it serves one, as
 [the request pipeline](../architecture/request-pipeline.md#language-of-the-answer) says.
