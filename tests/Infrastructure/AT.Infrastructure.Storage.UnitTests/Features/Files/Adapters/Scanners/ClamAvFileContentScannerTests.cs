@@ -1,6 +1,8 @@
 ﻿using System.Net;
 using System.Net.Sockets;
+using AppTemplate.Application.Features.Files.Model.Policies;
 using AppTemplate.Application.Features.Files.Ports.FileContentScanner;
+using AppTemplate.Domain.Features.Files.Model.ValueObjects;
 using AppTemplate.Infrastructure.Storage.Features.Files.Adapters.Scanners;
 using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -42,9 +44,10 @@ public sealed class ClamAvFileContentScannerTests
     }
 
     [Fact]
-    public async Task TheNoOpScanner_FindsNothingAndReadsNothing()
+    public async Task TheDisabledScannersVerdict_QuarantinesWhatItWasAskedAbout()
     {
-        using var content = new MemoryStream([1, 2, 3]);
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        using var content = new MemoryStream(png);
 
         var outcome = await new NoOpFileContentScanner().ScanAsync(
             "t0/202608/0123456789abcdef0123456789abcdef",
@@ -52,8 +55,12 @@ public sealed class ClamAvFileContentScannerTests
             content.Length,
             TestToken);
 
-        outcome.ShouldBe(FileScanOutcome.Clean);
         content.Position.ShouldBe(0);
+        StoredFileContentPolicy.Decide(DeclaredMediaType.Create("image/png"), outcome, png, verifySignature: true)
+            .ShouldBe(
+                ContentDecision.Quarantine,
+                "with scanning disabled, only a file whose category left the configuration is scanned, " +
+                "and nothing vouched for it.");
     }
 
     private static ClamAvFileContentScanner Scanner(int port, long maxScannableBytes) =>
