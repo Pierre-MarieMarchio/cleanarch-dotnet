@@ -41,14 +41,19 @@ internal sealed record ProjectFile(
                 : []);
     }
 
-    internal string ProjectPath(string presentationName)
-    {
-        string fileName = $"{Name}.{presentationName}.csproj";
-        string presentation = Path.Combine(Root, "src", "Presentation");
+    internal string ProjectPath(string presentationName) =>
+        Find("Presentation", $"{Name}.{presentationName}.csproj", $"{FileName} records the presentation project {presentationName}");
 
-        return Directory.EnumerateFiles(presentation, fileName, SearchOption.AllDirectories).SingleOrDefault()
-            ?? throw new InvalidOperationException(
-                $"{FileName} records the presentation project {presentationName}, but no {fileName} is under {presentation}.");
+    internal string InfrastructureFolder(string module) =>
+        Path.GetRelativePath(Root, Path.GetDirectoryName(Find("Infrastructure", $"{Name}.Infrastructure.{module}.csproj", $"The {module} module is part of every project"))!)
+            .Replace(Path.DirectorySeparatorChar, '/');
+
+    private string Find(string layer, string fileName, string expectation)
+    {
+        string folder = Path.Combine(Root, "src", layer);
+
+        return (Directory.Exists(folder) ? Directory.EnumerateFiles(folder, fileName, SearchOption.AllDirectories).SingleOrDefault() : null)
+            ?? throw new InvalidOperationException($"{expectation}, but no {fileName} is under {folder}.");
     }
 
     private static JsonElement[] Entries(JsonElement parent, string property) =>

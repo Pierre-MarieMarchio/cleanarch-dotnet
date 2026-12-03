@@ -119,11 +119,11 @@ container-image:
       major="${version%%.*}"
       minor="${version#*.}"
       minor="${minor%%.*}"
-    # Bake reads each image's context, Dockerfile and arguments from the Compose file, as docker compose build does.
+    # Bake reads each image's context, Dockerfile and arguments from the Compose file, as docker compose build does; a migrate service runs a bundle for the local stack, and migration-bundle ships the bundles.
     - |
       docker compose --env-file .env.example config > release-compose.yml
       docker buildx bake --file release-compose.yml --print
-      services=$(docker buildx bake --file release-compose.yml --list type=targets | awk 'NR > 1 && $1 != "default" { print $1 }')
+      services=$(docker buildx bake --file release-compose.yml --list type=targets | awk 'NR > 1 && $1 != "default" && $1 !~ /^migrate(-|$)/ { print $1 }')
       echo "Images:" $services
     # cosign from its release, checked against its SHA-256: bump version and checksum together.
     - |

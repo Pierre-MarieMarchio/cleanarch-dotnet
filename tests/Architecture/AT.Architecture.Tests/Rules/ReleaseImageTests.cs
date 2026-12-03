@@ -1,5 +1,4 @@
-﻿using System.Text.RegularExpressions;
-using System.Xml.Linq;
+﻿using System.Xml.Linq;
 using AppTemplate.Architecture.Tests.Fixtures;
 using Shouldly;
 using Xunit;
@@ -11,19 +10,6 @@ public sealed class ReleaseImageTests
     private const string _rootDockerfile = "Dockerfile";
 
     private static readonly string[] _containerSdks = ["Microsoft.NET.Sdk.Web", "Microsoft.NET.Sdk.Worker"];
-
-    private static readonly Regex _buildPath = new(@"^      (?<key>context|dockerfile):\s*(?<path>\S+)\s*$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
-    private static readonly Regex _projectArgument = new(@"^        PROJECT:\s*(?<project>\S+)\s*$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
-    private static readonly Regex _profiles = new(@"^    profiles:", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
-    private sealed record Build(string Folder, Dictionary<string, string> Paths)
-    {
-        public string? Project { get; set; }
-
-        public bool InAProfile { get; set; }
-    }
 
     [Fact]
     public void ComposeBuildsAnImage_ForEveryHostAndWebApp_AndForNothingElse()
@@ -37,7 +23,7 @@ public sealed class ReleaseImageTests
             + "docker-compose.yml built from the root Dockerfile with its folder as PROJECT, and each web app its compose.yml, included there.");
         built.Except(expected).Order(StringComparer.Ordinal).ShouldBeEmpty(
             "Compose builds these images, which a release publishes, from no host under src/Presentation and no app under src/Web/apps: "
-            + "remove the service, or put a tool's under a profile, which neither the stack nor the release starts.");
+            + "remove the service, or put a tool's under a profile, which neither the stack nor the release starts; a migration runner builds the Dockerfile's migrate stage.");
     }
 
     private static IEnumerable<string> HostImages() =>
@@ -60,37 +46,15 @@ public sealed class ReleaseImageTests
             : [];
     }
 
-    private static IEnumerable<string> ComposeImages()
-    {
-        foreach (string file in ComposeFiles.ServiceFiles())
-        {
-            var builds = new Dictionary<string, Build>(StringComparer.Ordinal);
-
-            foreach ((string service, string line) in ComposeFiles.ServiceLines([file]))
+    private static IEnumerable<string> ComposeImages() =>
+        ComposeServices.Read()
+            .Where(service => service.IsBuilt && !service.InAProfile && service.Target != MigrationRunnerTests.MigrateStage)
+            .Select(service =>
             {
-                var build = builds.TryGetValue(service, out var known) ? known : builds[service] = new Build(Path.GetDirectoryName(file)!, new(StringComparer.Ordinal));
-                if (_buildPath.Match(line) is { Success: true } path)
-                {
-                    build.Paths[path.Groups["key"].Value] = path.Groups["path"].Value;
-                }
-                else if (_projectArgument.Match(line) is { Success: true } project)
-                {
-                    build.Project = project.Groups["project"].Value;
-                }
-                else if (_profiles.IsMatch(line))
-                {
-                    build.InAProfile = true;
-                }
-            }
-
-            foreach (var build in builds.Values.Where(build => build.Paths.ContainsKey("context") && !build.InAProfile))
-            {
-                string context = Path.Combine(build.Folder, build.Paths["context"]);
-                string dockerfile = RepositoryTree.Relative(Path.GetFullPath(Path.Combine(context, build.Paths.GetValueOrDefault("dockerfile", _rootDockerfile))));
-                yield return dockerfile == _rootDockerfile ? HostImage(build.Project ?? "no PROJECT") : dockerfile;
-            }
-        }
-    }
+                string context = Path.Combine(service.Folder, service.Build["context"]);
+                string dockerfile = RepositoryTree.Relative(Path.GetFullPath(Path.Combine(context, service.Build.GetValueOrDefault("dockerfile", _rootDockerfile))));
+                return dockerfile == _rootDockerfile ? HostImage(service.Project ?? "no PROJECT") : dockerfile;
+            });
 
     private static string HostImage(string project) => $"{_rootDockerfile} with PROJECT={project}";
 }

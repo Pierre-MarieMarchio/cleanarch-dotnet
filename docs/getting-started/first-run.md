@@ -373,22 +373,21 @@ Before starting, set `EXTERNAL_AUTH_AUTHORITY` (your provider's issuer URL) and
 <!--#endif-->
 `.env` is git-ignored; the defaults in `.env.example` work on localhost. Compose stops at once on a
 missing variable rather than substituting an empty one, and `--wait` returns once every service
-runs, and is healthy where it declares a healthcheck. The .NET hosts declare none: one that serves
-HTTP answers `/health` once it listens.
-
-This project has no API, which is the host that applies the migrations at start in Development, and
-no other host migrates. Once the database is up, apply each context's migrations from the host:
-
-```bash
-dotnet ef database update --project src/Infrastructure/AT.Infrastructure.Persistence --startup-project src/Infrastructure/AT.Infrastructure.Persistence
-```
+runs, and is healthy where it declares a healthcheck, the migrations apart, which have exited. The
+.NET hosts declare none: one that serves HTTP answers `/health` once it listens.
 
 <!--#if (localAuth)-->
-```bash
-dotnet ef database update --project src/Infrastructure/AT.Infrastructure.Auth --startup-project src/Infrastructure/AT.Infrastructure.Auth
-```
-
+This project has no API, the host that applies the migrations at start, and no other host migrates, so
+Compose runs `migrate-identity`, then `migrate`, before the hosts: each applies one context's
+migrations from a bundle the `Dockerfile` builds, then exits, and the hosts start once both have
+completed. `docker compose ps --all` lists them exited with code 0.
+<!--#else-->
+This project has no API, the host that applies the migrations at start, and no other host migrates, so
+Compose runs `migrate` before the hosts: it applies the migrations from a bundle the `Dockerfile`
+builds, then exits, and the hosts start once it has completed. `docker compose ps --all` lists it
+exited with code 0.
 <!--#endif-->
+
 | Service | Address |
 |---|---|
 | <!--#if (presentationBlazorServer)--> |
@@ -495,11 +494,11 @@ dotnet cleanarch add feature Widgets Widget --access owner --deletion delete
 It writes every layer but an HTTP one, which this project does not hold, a manifest under
 `.feature-manifest`, and the feature's page in `docs/features/`; it makes the edits that compose the
 feature, each host's `Program.cs` among them; then it lists the page in the documentation index,
-builds and adds the `AddWidgets` migration for the new tables. Apply it as the first run did, then
-run the tests:
+builds and adds the `AddWidgets` migration for the new tables. Start the stack again, which rebuilds
+`migrate` with the new migration and applies it before the hosts start, then run the tests:
 
 ```bash
-dotnet ef database update --project src/Infrastructure/AT.Infrastructure.Persistence --startup-project src/Infrastructure/AT.Infrastructure.Persistence
+docker compose up -d --build --wait
 dotnet cleanarch test --no-integration
 ```
 

@@ -10,10 +10,11 @@ internal sealed record ComposeHost(string Service, string Image, int? PublishedP
     public static IReadOnlyList<ComposeHost> Read(string config, string composeProject)
     {
         JsonObject services = JsonNode.Parse(config)?["services"]?.AsObject() ?? [];
-        return [.. services.Where(service => IsBuiltFromTheRootDockerfile(service.Value)).Select(service => Of(service.Key, service.Value!, composeProject))];
+        return [.. services.Where(service => IsAHostBuiltFromTheRootDockerfile(service.Value)).Select(service => Of(service.Key, service.Value!, composeProject))];
     }
 
-    private static bool IsBuiltFromTheRootDockerfile(JsonNode? service) => service?["build"]?["args"]?["PROJECT"] is not null;
+    private static bool IsAHostBuiltFromTheRootDockerfile(JsonNode? service) =>
+        service?["build"] is { } build && build["args"]?["PROJECT"] is not null && build["target"] is null;
 
     private static ComposeHost Of(string name, JsonNode service, string composeProject) =>
         new(name, service["image"]?.GetValue<string>() ?? $"{composeProject}-{name}", PublishedPortOf(service));

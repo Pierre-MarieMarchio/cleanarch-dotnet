@@ -176,7 +176,7 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # One image per service Compose builds, each host's and each web app's, named after the service: bake reads each one's context, Dockerfile and arguments from the Compose file.
+  # One image per service Compose builds, each host's and each web app's, named after the service, from the context, Dockerfile and arguments bake reads in the Compose file; a migrate service runs a bundle for the local stack, and the bundles ship as they are.
   images:
     name: Images
     needs: verify
@@ -195,7 +195,7 @@ jobs:
         run: |
           set -euo pipefail
           docker compose --env-file .env.example config > release-compose.yml
-          images=$(docker buildx bake --file release-compose.yml --print | jq -c --arg root "$PWD" '[.target | to_entries[] | (.value.context | if . == $root then "." else ltrimstr($root + "/") end) as $context | {service: .key, context: $context, file: ($context + "/" + .value.dockerfile), "build-args": ((.value.args // {}) | to_entries | map("\(.key)=\(.value)") | join("\n"))}]')
+          images=$(docker buildx bake --file release-compose.yml --print | jq -c --arg root "$PWD" '[.target | to_entries[] | select(.key | test("^migrate(-|$)") | not) | (.value.context | if . == $root then "." else ltrimstr($root + "/") end) as $context | {service: .key, context: $context, file: ($context + "/" + .value.dockerfile), "build-args": ((.value.args // {}) | to_entries | map("\(.key)=\(.value)") | join("\n"))}]')
           echo "images=${images}" >> "$GITHUB_OUTPUT"
 
   image:

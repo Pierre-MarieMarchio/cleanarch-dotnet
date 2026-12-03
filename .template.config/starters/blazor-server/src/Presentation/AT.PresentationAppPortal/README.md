@@ -250,6 +250,10 @@ the command stops:
         api:
           condition: service_started
   <!--#endif-->
+  <!--#if (!api)-->
+        migrate:
+          condition: service_completed_successfully
+  <!--#endif-->
   <!--#if (!api && serverDatabase)-->
         db:
           condition: service_healthy

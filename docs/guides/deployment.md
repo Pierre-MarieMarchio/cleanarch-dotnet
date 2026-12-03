@@ -98,11 +98,11 @@ docker build --build-arg PROJECT=src/Presentation/<Initials>.Worker -t app-templ
 ```
 <!--#endif-->
 
-The build context is the repository root. The restore step copies `global.json` and every project
-file, `Directory.Build.props`, `Directory.Build.targets` and `Directory.Packages.props` with
-`COPY --parents`, so a project a host references later needs no line of its own there. The SDK stage
-restores and publishes the host for the target's architecture on the builder's platform, and names
-its executable `host`, which the image starts.
+The build context is the repository root. The restore step copies `global.json`, the tool manifest
+and every project file, `Directory.Build.props`, `Directory.Build.targets` and
+`Directory.Packages.props` with `COPY --parents`, so a project a host references later needs no line
+of its own there. The SDK stage restores and publishes the host for the target's architecture on the
+builder's platform, and names its executable `host`, which the image starts.
 <!--#if (sqlServer)-->
 The runtime is ASP.NET Core's chiseled image in its `-extra` variant, which carries the ICU SqlClient
 needs, with neither a shell nor a package manager.
@@ -144,6 +144,25 @@ and whatever runs the container starts it again, as `restart: unless-stopped` do
 Give the worker such a restart policy wherever it runs. `WorkerCompositionTests` holds the default.
 
 <!--#endif-->
+<!--#if (!api)-->
+Without the API no host applies the migrations, so the `Dockerfile`'s `migrate` stage builds an image
+that does: given a persistence context's project as `PROJECT`, it bundles that context's migrations
+with `dotnet ef migrations bundle` and runs the bundle on the hosts' runtime, as the same user, with
+the `ConnectionStrings__Default` the hosts read.
+<!--#if (localAuth)-->
+Compose runs `migrate-identity`, for the identity schema, then `migrate`, for the business one, each
+once, and starts every host once `migrate` has completed.
+<!--#else-->
+Compose runs `migrate` once and starts every host once it has completed.
+<!--#endif-->
+<!--#if (serverDatabase && (githubCi || gitlabCi))-->
+A release publishes no image of them: it ships the bundles themselves, which a deployment runs before
+the hosts, as [migrations at release](#migrations-at-release) says.
+<!--#endif-->
+`MigrationRunnerTests` holds that every host waits for them, and that the release leaves out each
+service so named.
+
+<!--#endif-->
 <!--#if (serverDatabase)-->
 ## Migrations at release
 
@@ -152,7 +171,8 @@ Outside Development the API never touches its schema. Apply migrations before st
 expects them, with a database principal that holds DDL rights; the API's runtime user holds none.
 <!--#endif-->
 <!--#if (!api)-->
-No host of this project touches its schema. Apply migrations before starting a version that expects
+No host of this project touches its schema: under Compose the `migrate` services apply it, as
+[the image](#the-image) says. Elsewhere, apply migrations before starting a version that expects
 them, with a database principal that holds DDL rights; the hosts' runtime users hold none.
 <!--#endif-->
 

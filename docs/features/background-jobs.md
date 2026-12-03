@@ -87,9 +87,10 @@ starts the worker beside it: a pass that runs before the migrations land fails, 
 again at its next interval. At release the migration bundles run before either host.
 <!--#endif-->
 <!--#if (!api)-->
-The worker migrates nothing, and neither does any other host of this project: in Development the
-migrations are applied with `dotnet ef database update`, as [first run](../getting-started/first-run.md#run-with-compose)
-shows, and at release the migration bundles run before the hosts.
+The worker migrates nothing, and neither does any other host of this project: under Compose the
+`migrate` service applies the migrations and exits before the worker starts, as
+[first run](../getting-started/first-run.md#run-with-compose) shows, and at release the migration
+bundles run before the hosts.
 <!--#endif-->
 Its tests are in `tests/Presentation/<Initials>.Worker.UnitTests`: `WorkerCompositionTests` builds the
 worker from its own `Program.cs` with every registration validated and resolves each use case's

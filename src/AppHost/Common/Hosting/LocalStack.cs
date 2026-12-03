@@ -113,19 +113,22 @@ internal sealed partial class LocalStack
             .Where(host => host.Framework == "api")
             .Select(host => AddApi(host, runsTheJobs: !workerRunsTheJobs))
             .SingleOrDefault();
+        Action<IResourceBuilder<DotnetProjectResource>> waitForUpstream = api is null
+            ? WaitForTheServicesAndTheMigrations(AddMigrations())
+            : host => host.WaitFor(api);
 
         foreach (var host in _project.Presentation)
         {
             switch (host.Framework)
             {
                 case "blazor-server":
-                    AddPortal(host, api);
+                    AddPortal(host, waitForUpstream);
                     break;
                 case "mcp":
-                    AddMcpServer(host, api);
+                    AddMcpServer(host, waitForUpstream);
                     break;
                 case "worker":
-                    AddWorker(host, api);
+                    AddWorker(host, waitForUpstream);
                     break;
             }
         }
@@ -154,13 +157,13 @@ internal sealed partial class LocalStack
         return runsTheJobs ? WithJobs(api) : api;
     }
 
-    private void AddPortal(PresentationProject host, IResourceBuilder<DotnetProjectResource>? api)
+    private void AddPortal(PresentationProject host, Action<IResourceBuilder<DotnetProjectResource>> waitForUpstream)
     {
         var portal = AddHost($"presentation-{Kebab(host.Name)}", host)
             .WithHttpEndpoint(name: "http")
             .WithHttpHealthCheck(_healthPath);
 
-        WaitForTheApiOrTheServices(portal, api);
+        waitForUpstream(portal);
         //#if (localAuth)
         WithSessionTokens(portal);
         //#endif
@@ -172,34 +175,52 @@ internal sealed partial class LocalStack
         #endif*/
     }
 
-    private void AddMcpServer(PresentationProject host, IResourceBuilder<DotnetProjectResource>? api)
+    private void AddMcpServer(PresentationProject host, Action<IResourceBuilder<DotnetProjectResource>> waitForUpstream)
     {
         var server = AddHost($"presentation-{Kebab(host.Name)}", host)
             .WithHttpEndpoint(name: "http")
             .WithHttpHealthCheck(_healthPath);
 
-        WaitForTheApiOrTheServices(server, api);
+        waitForUpstream(server);
         /*#if (externalAuth)
 
         server.WithEnvironment("Mcp__Resource", $"{server.GetEndpoint("http")}/mcp");
         #endif*/
     }
 
-    private void AddWorker(PresentationProject host, IResourceBuilder<DotnetProjectResource>? api) =>
-        WaitForTheApiOrTheServices(
-            WithJobs(AddHost("worker", host).WithEnvironment("DOTNET_ENVIRONMENT", "Development")),
-            api);
+    private void AddWorker(PresentationProject host, Action<IResourceBuilder<DotnetProjectResource>> waitForUpstream) =>
+        waitForUpstream(WithJobs(AddHost("worker", host).WithEnvironment("DOTNET_ENVIRONMENT", "Development")));
 
-    private void WaitForTheApiOrTheServices(IResourceBuilder<DotnetProjectResource> host, IResourceBuilder<DotnetProjectResource>? api)
-    {
-        if (api is null)
+    private Action<IResourceBuilder<DotnetProjectResource>> WaitForTheServicesAndTheMigrations(IResourceBuilder<ContainerResource> migrations) =>
+        host =>
         {
             WaitForTheServices(host);
-        }
-        else
-        {
-            host.WaitFor(api);
-        }
+            host.WaitForCompletion(migrations);
+        };
+
+    private IResourceBuilder<ContainerResource> AddMigrations()
+    {
+        //#if (localAuth)
+        var identity = AddMigration("migrate-identity", "Auth");
+        //#endif
+        var business = AddMigration("migrate", "Persistence");
+        //#if (localAuth)
+        business.WaitForCompletion(identity);
+        //#endif
+
+        return business;
+    }
+
+    private IResourceBuilder<ContainerResource> AddMigration(string name, string module)
+    {
+        var migration = _builder.AddDockerfile(name, _project.Root, "Dockerfile", stage: "migrate")
+            .WithBuildArg("PROJECT", _project.InfrastructureFolder(module))
+            .WithEnvironment("ConnectionStrings__Default", _connectionString);
+        //#if (serverDatabase)
+        migration.WaitFor(_database);
+        //#endif
+
+        return migration;
     }
 
     private void WaitForTheServices(IResourceBuilder<DotnetProjectResource> host)
