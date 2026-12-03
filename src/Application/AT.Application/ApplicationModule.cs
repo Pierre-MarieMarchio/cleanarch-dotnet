@@ -19,6 +19,7 @@ using AppTemplate.Application.Features.Notes.Services;
 using AppTemplate.Application.Features.Notes.Services.Consumers;
 //#endif
 //#if (reminders)
+using AppTemplate.Application.Features.Reminders.Configuration.Options;
 using AppTemplate.Application.Features.Reminders.Services;
 using AppTemplate.Application.Features.Reminders.Services.Consumers.AccountDeleted;
 using AppTemplate.Application.Features.Reminders.Services.Consumers.TodoItemCompleted;
@@ -45,7 +46,7 @@ using Microsoft.Extensions.Configuration;
 //#if (canAddFeature)
 using Microsoft.Extensions.DependencyInjection;
 //#endif
-//#if (files)
+//#if (files || reminders)
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 //#endif
@@ -88,6 +89,11 @@ public static class ApplicationModule
     public static IServiceCollection AddReminders(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+
+        services.AddOptions<RemindersOptions>()
+            .BindConfiguration(RemindersOptions.SectionName)
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RemindersOptions>, RemindersOptionsValidator>());
 
         services.AddFeature(_reminders);
         services.AddScoped<IReminderService, ReminderService>();

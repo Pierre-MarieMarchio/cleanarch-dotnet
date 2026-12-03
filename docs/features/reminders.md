@@ -110,6 +110,28 @@ is written in the language the owner's account keeps, that of its latest request
 `Localization:DefaultCulture` for an account that keeps none. `EmailReminderNotifierTests` holds
 what the mail says and its language.
 
+### The purge of settled reminders
+
+A reminder that has fired, been cancelled or failed is settled: no pass reads it again, and the
+caller still reads it by id and in its item's list. `PurgeSettledReminders`, a task of the
+maintenance job, deletes a settled reminder once its due date is `Reminders:RetentionInDays` behind
+(30 days by default), in batches of `Reminders:PurgeBatchSize` rows. The retention counts from the
+due date, not from the day the reminder settled: a reminder that failed its last attempt days after
+it fell due is kept that much less after it settled.
+`Jobs:Maintenance:PurgeSettledRemindersEnabled` switches it off, and the
+[configuration reference](../reference/configuration.md#reminders) holds the bounds. A pending
+reminder is never purged, however long ago it fell due. Once purged, a reminder answers `404`
+`reminder.notFound` and leaves its item's list. Each batch deletes one settled status after
+the other, the oldest due date first, so every statement reads a range of the `(State, DueAt)` index
+the pass already uses, rather than sorting every settled reminder. `ISettledReminderStore`, in
+`Features/Reminders/Ports/SettledReminderStore`, is the port, and `SettledReminderStore`, in the
+persistence module's `Features/Reminders/Access/Stores`, deletes with `ExecuteDeleteAsync`.
+`PurgeSettledRemindersTests`, among the integration tests, holds the retention, the batch bound and
+the pending reminder kept.
+
+An owner's reminders are read through the `(OwnerId, DueAt)` index: the deletion of an account and
+the sweep of the data deleted accounts leave behind find them without scanning the table.
+
 ## Use it
 
 <!--#if (api)-->
@@ -122,7 +144,7 @@ The API serves Reminders for a signed-in caller, under the item for listing and 
 | `POST /api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | `201`, its `Location` naming the reminder; `404` `reminder.targetNotFound`; `409` `reminder.targetCompleted` for a completed item; `409` for a due date in the past; `409` `reminder.limitReached` past ten pending reminders on the item; `Idempotency-Key` accepted |
 | `GET /api/v1/reminders/{reminderId}` | `200` with the reminder and its `ETag`; `304` to a matching `If-None-Match`; `404` `reminder.notFound` |
 | `PUT /api/v1/reminders/{reminderId}` | `200`; `404`; `409` when the reminder is no longer pending; `412`; `428` |
-| `DELETE /api/v1/reminders/{reminderId}` | `204`: it cancels, and the reminder stays, `cancelled`, readable by id and in the item's list; `404`; `409` when the reminder has fired or failed; `412`; `428` |
+| `DELETE /api/v1/reminders/{reminderId}` | `204`: it cancels, and the reminder stays, `cancelled`, readable by id and in the item's list until the purge of settled reminders; `404`; `409` when the reminder has fired or failed; `412`; `428` |
 
 ```bash
 API=http://localhost:8080    # http://localhost:5187 on the host

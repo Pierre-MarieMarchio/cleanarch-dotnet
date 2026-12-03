@@ -1,5 +1,7 @@
 ﻿using AppTemplate.Api.Common.Jobs;
+using AppTemplate.Api.Features.Maintenance.Jobs;
 using AppTemplate.Application.Features.Reminders.UseCases.Commands.FireDueReminders;
+using AppTemplate.Application.Features.Reminders.UseCases.Commands.PurgeSettledReminders;
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Api.Features.Reminders.Jobs;
@@ -33,6 +35,15 @@ internal static class ReminderJobsExtensions
 
             return new IntervalPass(_dueReminders, settings.Interval, settings.Enabled);
         });
+
+        services.AddOptions<ReminderPurgeOptions>()
+            .Bind(configuration.GetSection(JobsMaintenanceOptions.SectionName));
+
+        services.AddMaintenanceTask<PurgeSettledRemindersCommand>(
+            "settled reminders",
+            "Fired, cancelled and failed reminders will accumulate: nothing else removes them.",
+            provider => provider.GetRequiredService<IOptions<ReminderPurgeOptions>>()
+                .Value.PurgeSettledRemindersEnabled);
 
         return services;
     }

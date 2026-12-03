@@ -259,6 +259,17 @@ the same places as `Api` (`SignIn__ClientId`, `--SignIn:ClientId=<id>`); the API
 
 <!--#endif-->
 <!--#endif-->
+<!--#if (reminders)-->
+## Reminders
+
+### `Reminders`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `RetentionInDays` | int | `30` | 1–3650. Days after its due date that a fired, cancelled or failed reminder is kept; the maintenance job then purges it. A pending reminder is never purged. |
+| `PurgeBatchSize` | int | `1000` | 1–100000. Rows per delete statement. |
+
+<!--#endif-->
 <!--#if (files)-->
 ## Files
 
@@ -606,6 +617,12 @@ composes, with the same keys as the API.
 
 <!--#endif-->
 <!--#if (reminders)-->
+### `Jobs:Maintenance:PurgeSettledRemindersEnabled`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `PurgeSettledRemindersEnabled` | bool | `true` | A key of `Jobs:Maintenance`, read by the reminders' own options. Off, settled reminders accumulate. |
+
 ### `Jobs:Reminders`
 
 | Key | Type | Default | Notes |

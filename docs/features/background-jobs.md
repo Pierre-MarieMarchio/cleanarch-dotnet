@@ -21,6 +21,7 @@ work twice.
 | Maintenance | sweeps the data deleted accounts still own ([Accounts](accounts.md#deleting-an-account)) | 1 hour |
 | <!--#endif--> |
 | <!--#if (reminders)--> |
+| Maintenance | purges settled reminders past their retention ([Reminders](reminders.md#the-purge-of-settled-reminders)) | 1 hour |
 | Reminders | sends the reminders that fell due | 1 minute |
 | <!--#endif--> |
 | <!--#if (files)--> |

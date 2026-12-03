@@ -18,6 +18,7 @@ using AppTemplate.Application.Features.Notes.Ports.NoteStore;
 //#if (reminders)
 using AppTemplate.Application.Features.Reminders.Ports.ReminderDiagnostics;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderQueries;
+using AppTemplate.Application.Features.Reminders.Ports.SettledReminderStore;
 //#endif
 //#if (todoLists)
 using AppTemplate.Application.Features.TodoLists.Ports.TodoItemQueries;
@@ -66,6 +67,7 @@ using AppTemplate.Infrastructure.Persistence.Features.Notes.Access.Stores;
 //#if (reminders)
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Queries;
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Repositories;
+using AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Stores;
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Adapters.Observability;
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Mapping;
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Tracking;
@@ -228,6 +230,7 @@ public static class PersistenceModule
 
         services.TryAddScoped<IReminderRepository, ReminderRepository>();
         services.TryAddScoped<IReminderQueries, ReminderQueries>();
+        services.TryAddScoped<ISettledReminderStore, SettledReminderStore>();
         services.TryAddSingleton<IReminderDiagnostics, ReminderDiagnostics>();
     }
 
