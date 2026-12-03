@@ -7,6 +7,8 @@ namespace AppTemplate.Api.Common.OpenApi;
 internal sealed class OpenApiSecurityTransformer(IAuthenticationSchemeProvider schemeProvider)
     : IOpenApiDocumentTransformer
 {
+    internal const string SchemeName = "Bearer";
+
     public async Task TransformAsync(
         OpenApiDocument document,
         OpenApiDocumentTransformerContext context,
@@ -14,14 +16,14 @@ internal sealed class OpenApiSecurityTransformer(IAuthenticationSchemeProvider s
     {
         var schemes = await schemeProvider.GetAllSchemesAsync();
 
-        if (!schemes.Any(scheme => scheme.Name == "Bearer"))
+        if (!schemes.Any(scheme => scheme.Name == SchemeName))
         {
             return;
         }
 
         document.Components ??= new OpenApiComponents();
         document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
-        document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+        document.Components.SecuritySchemes[SchemeName] = new OpenApiSecurityScheme
         {
             Type = SecuritySchemeType.Http,
             Scheme = "bearer",

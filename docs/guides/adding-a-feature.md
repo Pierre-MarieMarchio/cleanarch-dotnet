@@ -488,8 +488,8 @@ Some lists change only on purpose, and a test fails until they name what you add
 | A public interface under `Common/` that is not a port | `ApplicationPorts.NotPorts`, with its reason |
 | <!--#if (api)--> |
 | A use case | a host or a job that sends its message, checked by `MessageRoutingTests` |
+| An anonymous endpoint | its action's name in `tests/Architecture/AT.Architecture.Tests/Fixtures/AnonymousActions.cs`, checked by `HttpSurfaceTests` and, against the bearer requirement of the OpenAPI document, by `OpenApiDocumentTests` |
 | <!--#endif--> |
-| An anonymous endpoint | `_anonymousActions` in `HttpSurfaceTests` |
 | A setting | its section and rows in [the configuration reference](../reference/configuration.md), checked by `ConfigurationSurfaceTests`; `add setting` writes them, and [adding a setting](adding-a-setting.md) gives the steps |
 | A background service | the floor in `BackgroundWorkTests`; an instrument in `ObservabilityRegistrationTests` |
 | A new project | `AppTemplate.slnx`, a `COPY` line in each host's `Dockerfile`, a mirror under `tests/`, its vocabularies in `LayoutConventionTests`, the module lists of `ModuleDependencyTests`; [adding a project](adding-a-project.md) gives the steps |

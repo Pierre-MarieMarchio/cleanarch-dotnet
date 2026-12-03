@@ -6,24 +6,6 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class HttpSurfaceTests
 {
-    private static readonly string[] _anonymousActions =
-    [
-        //#if (localAuth)
-        "ConfirmEmail",
-        "Login",
-        "LoginWithExternalProvider",
-        "LoginWithTwoFactor",
-        "Logout",
-        "BeginPasskeySignIn",
-        "CompletePasskeySignIn",
-        "Refresh",
-        "Register",
-        "RequestPasswordReset",
-        "ResendConfirmationEmail",
-        "ResetPassword",
-        //#endif
-    ];
-
     /*#if (!presentationBlazorServer)*/
     private const int _fluentlyAnonymousEndpoints = 4;
     /*#elseif (externalAuth)
@@ -78,9 +60,9 @@ public sealed class HttpSurfaceTests
         //#endif
 
         found.ShouldBe(
-            [.. _anonymousActions.Order(StringComparer.Ordinal)],
-            "Authorisation is default-deny, so an anonymous action is an exception that is argued " +
-            "for here before it is written. Add the action's name to _anonymousActions in this file, " +
+            [.. AnonymousActions.Names.Order(StringComparer.Ordinal)],
+            "Authorisation is default-deny, so an anonymous action is an exception argued for on that " +
+            "list before it is written. Add the action's name to AnonymousActions.Names in Fixtures, " +
             "or take [AllowAnonymous] off it; remove from the list a name no action carries any more.");
 
         int fluent = PresentationSourceFiles()

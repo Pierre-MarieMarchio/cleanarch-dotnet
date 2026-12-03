@@ -1859,6 +1859,7 @@
             "tests/Architecture/AT.Architecture.Tests/Rules/ErrorCodeTableTests.cs",
             "tests/Architecture/AT.Architecture.Tests/Rules/HttpCommonBoundaryTests.cs",
             "tests/Architecture/AT.Architecture.Tests/Rules/HttpSurfaceTests.cs",
+            "tests/Architecture/AT.Architecture.Tests/Fixtures/AnonymousActions.cs",
             "tests/Architecture/AT.Architecture.Tests/Rules/IdempotentActionTests.cs",
             "tests/Architecture/AT.Architecture.Tests/Rules/RequestPipelineTests.cs"
           ]
@@ -2000,6 +2001,7 @@
             "tests/Integration/AT.Api.IntegrationTests/Security/AuthenticationProblemDetailsTests.cs",
             "src/Application/AT.Application.Core/Common/Events/UserAccountDeleted.cs",
             "src/Presentation/AT.Api/Common/OpenApi/OpenApiDiscriminatorTransformer.cs",
+            "src/Presentation/AT.Api/Common/OpenApi/OpenApiBearerRequirementTransformer.cs",
             "src/Presentation/AT.Api/Common/OpenApi/OpenApiSecurityTransformer.cs",
             "src/Presentation/AT.Presentation.Core/Common/Security/AuthorizationPolicies.cs",
             "src/Presentation/AT.Api/Features/Maintenance/Controllers/**",

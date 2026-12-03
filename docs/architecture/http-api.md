@@ -30,6 +30,11 @@ The reviewed contract is that document, committed under
 writes it from a build, and `OpenApiDocumentTests` fails while the document the API serves differs
 from it, naming each difference. A change to a route, a contract or a summary therefore lands with
 its new reference, and the review reads what a client will read.
+<!--#if (accounts)-->
+Each operation that needs a token declares the `Bearer` requirement and an anonymous one declares
+none, so a generated client and Scalar know which calls carry the token;
+`OpenApiDocumentTests` checks every operation against the anonymous list `HttpSurfaceTests` reads.
+<!--#endif-->
 The document declares every problem answer as `application/problem+json`, and its `ProblemDetails` and
 `ValidationProblemDetails` schemas require the `type`, `code` and `traceId` the API always writes, so a
 generated client types them. The document carries both whichever endpoints remain, `ValidationProblemDetails`
