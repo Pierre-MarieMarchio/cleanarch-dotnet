@@ -729,13 +729,6 @@
           ]
         },
         {
-          "condition": "(!anyFeature)",
-          "exclude": [
-            "**/AccountUserAccountDirectory*.cs",
-            "**/ExternalIdentityUserAccountDirectory*.cs"
-          ]
-        },
-        {
           "condition": "(localAuth)",
           "exclude": [
             "**/DataProtection*.cs"
@@ -806,13 +799,6 @@
             "**/Features/Notes/**",
             "**/InMemoryNotes.cs"
           ]
-        },
-        {
-          "condition": "(!anyFeature)",
-          "exclude": [
-            "**/AccountUserAccountDirectory*.cs",
-            "**/ExternalIdentityUserAccountDirectory*.cs"
-          ]
         }
       ]
     },
@@ -839,13 +825,6 @@
           "condition": "(!reminders)",
           "exclude": [
             "**/Features/Reminders/**"
-          ]
-        },
-        {
-          "condition": "(!anyFeature)",
-          "exclude": [
-            "**/AccountUserAccountDirectory.cs",
-            "**/ExternalIdentityUserAccountDirectory.cs"
           ]
         }
       ]

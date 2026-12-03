@@ -52,6 +52,12 @@ public sealed class RemoveFeatureTests
         Assert.Equal(code, RemovalScan.Code(line));
 
     [Fact]
+    public void Code_BlanksARawStringOverSeveralLines_AndKeepsTheCodeAfterIt() =>
+        Assert.Equal(
+            ["var copy = \"\"", "", "", " + Widgets;"],
+            RemovalScan.Code(["var copy = \"\"\"\"", "class Widget : IWidget", "  \"\"\" stays inside", "\"\"\"\" + Widgets;"]));
+
+    [Fact]
     public void WithoutAnApi() => Expectations.Hold(WithoutTheApiCases);
 
     private static (int Code, string Output, string Error) Invoke(string root, params string[] args) => Invoke(root, Recording([]), args);
@@ -484,12 +490,12 @@ public sealed class RemoveFeatureTests
     private const string _hostComposition =
         "        services.AddPurgeExpiredIdempotencyKeys();\n"
         + "    {\n"
-        + "        services.AddScoped<IAuditActor, ArchitectureTestAuditActor>();\n"
+        + "        services.AddScoped<ICurrentUser, ArchitectureTestCurrentUser>();\n"
         + "    }\n"
         + "    {\n"
-        + "        services.AddScoped<IAuditActor, ArchitectureTestBackgroundAuditActor>();\n"
+        + "        services.AddBackgroundAuditActor();\n"
         + "    }\n"
-        + "internal sealed class ArchitectureTestBackgroundAuditActor : IAuditActor;\n";
+        + "internal sealed class ArchitectureTestHostEnvironment : IHostEnvironment;\n";
 
     internal static string Tree(string scratch, Action<string>? ground = null)
     {
@@ -727,16 +733,32 @@ public sealed class RemoveFeatureTests
         Put(root, "src/Application/A.Application.Core/ApplicationCoreModule.cs", "    public static IServiceCollection AddUseCasePipeline(this IServiceCollection services) => services;\n");
         Put(root, "src/Application/A.Application.Core/Common/Events/UserAccountDeleted.cs", "/// rather than trusting delivery, see <c>IDeletedAccountDataPolicy</c>;\npublic sealed record UserAccountDeleted;\n");
         Put(root, "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "services.AddMaintenanceJobs(configuration);\n");
+        Put(root, _hostAdapterRule, File.ReadAllText(Path.Combine(Repository.Root, _hostAdapterRule.Replace("/A.", "/AT.", StringComparison.Ordinal))));
         Put(
             root,
             adapter == "Auth"
                 ? "src/Presentation/A.Api/Features/Auth/Composition/AuthComposition.cs"
                 : "src/Presentation/A.Api/Features/ExternalIdentity/Composition/ExternalAuthenticationComposition.cs",
             adapter == "Auth" ? "        services.AddAccountsCore(configuration);\n        services.AddSessionTokens(configuration);\n" : "        services.AddExternalIdentityPersistence(configuration);\n");
+
+        if (adapter == "Auth")
+        {
+            Put(root, "src/Infrastructure/A.Infrastructure.Auth/AuthModule.cs", "        services.AddScoped<IAppUserDirectory, AppUserDirectory>();\n");
+            Put(root, "src/Infrastructure/A.Infrastructure.Auth/Migrations/AuthDbContextModelSnapshot.cs", "// the initial migration's snapshot\n");
+        }
+        else
+        {
+            File.AppendAllText(
+                Path.Combine(root, "src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs"),
+                "        services.TryAddScoped<IRoleAssignmentQueries, RoleAssignmentQueries>();\n");
+        }
+
         Commit(root);
 
         return root;
     }
+
+    private const string _hostAdapterRule = "tests/Architecture/A.Architecture.Tests/Rules/HostAdapterTests.cs";
 
     private static readonly string[] _sharedFiles =
     [
@@ -745,7 +767,7 @@ public sealed class RemoveFeatureTests
         "src/Application/A.Application.Core/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepJobsExtensions.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepOptions.cs",
-        "src/Presentation/A.Api/Features/Auth/Composition/AccountUserAccountDirectory.cs",
+        "src/Infrastructure/A.Infrastructure.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory.cs",
     ];
 
     private static void SharedFilesCases(string scratch, Action<bool, string> expect)
@@ -857,7 +879,7 @@ public sealed class RemoveFeatureTests
         var beforeExternal = Snapshot(external);
 
         expect(Generate(external, widgets) == 0, "(h) the generator refused Widgets in an externally authenticated bare tree.");
-        expect(File.Exists(Path.Combine(external, "src/Presentation/A.Api/Features/ExternalIdentity/Composition/ExternalIdentityUserAccountDirectory.cs")), "(h) the external account directory was not written.");
+        expect(File.Exists(Path.Combine(external, "src/Infrastructure/A.Infrastructure.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory.cs")), "(h) the external account directory was not written.");
         Commit(external);
         expect(Invoke(external, "Widgets", "--apply").Code == 0, "(h) the only owner feature of an externally authenticated tree was refused.");
         expect(Same(beforeExternal, Snapshot(external)), $"(h) after removing it the tree is not the bare one: {Differences(beforeExternal, Snapshot(external))}");

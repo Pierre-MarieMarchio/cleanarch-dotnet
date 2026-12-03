@@ -120,13 +120,41 @@ internal static class RemovalScan
         return [.. sections.Order(StringComparer.Ordinal)];
     }
 
-    internal static string Code(string line)
-    {
-        string trimmed = line.TrimStart();
+    internal static string Code(string line) => Code(line, 0, out _);
 
-        return trimmed.StartsWith("//", StringComparison.Ordinal) || trimmed.StartsWith("/*", StringComparison.Ordinal) || trimmed.StartsWith('*')
-            ? string.Empty
-            : new CodeLine(line).Strip();
+    internal static string[] Code(string?[] lines)
+    {
+        string[] code = new string[lines.Length];
+        int open = 0;
+
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i] ?? string.Empty;
+            int end = open > 0 ? line.IndexOf(new string('"', open), StringComparison.Ordinal) : 0;
+
+            (code[i], open) = end < 0 ? (string.Empty, open) : (Code(line, end + open, out int stillOpen), stillOpen);
+        }
+
+        return code;
+    }
+
+    private static string Code(string line, int start, out int open)
+    {
+        string trimmed = line[start..].TrimStart();
+
+        open = 0;
+
+        if (trimmed.StartsWith("//", StringComparison.Ordinal) || trimmed.StartsWith("/*", StringComparison.Ordinal) || trimmed.StartsWith('*'))
+        {
+            return string.Empty;
+        }
+
+        var code = new CodeLine(line, start);
+        string stripped = code.Strip();
+
+        open = code.OpenRawQuotes;
+
+        return stripped;
     }
 
     internal static bool Outside(string relative, List<string> folders, HashSet<string> own) =>
@@ -186,11 +214,13 @@ internal static class RemovalScan
         }
     }
 
-    private sealed class CodeLine(string line)
+    private sealed class CodeLine(string line, int from)
     {
         private readonly StringBuilder _code = new(line.Length);
 
-        private int _at;
+        private int _at = from;
+
+        internal int OpenRawQuotes { get; private set; }
 
         internal string Strip()
         {
@@ -249,6 +279,7 @@ internal static class RemovalScan
             {
                 int end = line.IndexOf(new string('"', quotes), _at + quotes, StringComparison.Ordinal);
 
+                OpenRawQuotes = end < 0 ? quotes : 0;
                 _at = end < 0 ? line.Length : end + quotes;
             }
             else

@@ -33,6 +33,16 @@ internal static class SourceSyntax
                 .Any(invocation => string.Equals(InvokedName(invocation.Expression), member, StringComparison.Ordinal)))
             .SelectMany(ConfiguredEntities);
 
+    internal static IEnumerable<string> TypesImplementing(string source, string contract) =>
+        Parse(source)
+            .DescendantNodes()
+            .OfType<TypeDeclarationSyntax>()
+            .Where(type => (type.BaseList?.Types ?? default)
+                .Select(baseType => baseType.Type)
+                .OfType<NameSyntax>()
+                .Any(name => string.Equals(RightmostName(name), contract, StringComparison.Ordinal)))
+            .Select(type => type.Identifier.ValueText);
+
     internal static IEnumerable<string> NamesUsedInCode(string source) =>
         Parse(source)
             .DescendantNodes(node => node is not UsingDirectiveSyntax && !IsNameof(node))

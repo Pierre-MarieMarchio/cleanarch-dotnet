@@ -1,5 +1,4 @@
 ﻿using AppTemplate.Application.Core.Common.Ports;
-using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 
 namespace AppTemplate.PresentationAppMcp.Common.Security;
 
@@ -12,7 +11,6 @@ internal static class CallerIdentityExtensions
         services.AddHttpContextAccessor();
 
         services.AddScoped<ICurrentUser, CurrentUser>();
-        services.AddScoped<IAuditActor, CurrentUserAuditActor>();
 
         return services;
     }

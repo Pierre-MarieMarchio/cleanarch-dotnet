@@ -1,10 +1,9 @@
-﻿using AppTemplate.Api.Common.Security;
-using AppTemplate.Application.Core.Common.Ports;
-using AppTemplate.Presentation.Core.Common.Security;
+﻿using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Api.UnitTests.Common.Security;
+namespace AppTemplate.Infrastructure.Core.UnitTests.Common.Saving.Auditing;
 
 public sealed class BackgroundAuditActorTests
 {
@@ -19,18 +18,9 @@ public sealed class BackgroundAuditActorTests
     }
 
     [Fact]
-    public void UserId_DoesNotAnswerLikeTheNoCallerIdentity()
-    {
-        Should.Throw<NotSupportedException>(() => new NoCallerCurrentUser().UserId);
-
-        Should.NotThrow(() => _sut.UserId);
-    }
-
-    [Fact]
     public void TheActor_IsNotAlsoTheCurrentUser()
     {
         _sut.ShouldNotBeAssignableTo<ICurrentUser>(
             "one type answering both questions is what made a host with no principal unable to write");
     }
-
 }

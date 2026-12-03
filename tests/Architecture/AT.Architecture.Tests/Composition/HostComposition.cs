@@ -17,7 +17,6 @@ using AppTemplate.Infrastructure.Auth;
 //#endif
 using AppTemplate.Infrastructure.Core;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
-using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.InMemory;
 using AppTemplate.Infrastructure.Persistence;
@@ -30,6 +29,9 @@ using AppTemplate.Presentation.Core.Common.Email;
 //#endif
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+//#if (anyFeature)
+using Microsoft.Extensions.DependencyInjection.Extensions;
+//#endif
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 
@@ -212,6 +214,9 @@ internal static class HostComposition
 
     private static ServiceCollection WithExternalIdentity(ServiceCollection services, IConfiguration configuration)
     {
+        //#if (anyFeature)
+        services.RemoveAll<IUserAccountDirectory>();
+        //#endif
         services.AddExternalIdentity();
         services.AddExternalIdentityPersistence(configuration);
 
@@ -373,30 +378,29 @@ internal static class HostComposition
     {
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, ArchitectureTestCurrentUser>();
-        services.AddScoped<IAuditActor, ArchitectureTestAuditActor>();
+        //#if (anyFeature)
+        services.TryAddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();
+        //#endif
         //#if (localAuth)
         services.AddScoped<ICurrentSession, ArchitectureTestCurrentSession>();
         //#endif
         //#if (reminders)
         services.AddScoped<IReminderRecipientDirectory, ArchitectureTestReminderRecipientDirectory>();
         //#endif
-        //#if (anyFeature)
-        services.AddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();
-        //#endif
     }
 
     private static void AddBackgroundOnlyAdapters(IServiceCollection services)
     {
         services.AddScoped<ICurrentUser, ArchitectureTestBackgroundCurrentUser>();
-        services.AddScoped<IAuditActor, ArchitectureTestBackgroundAuditActor>();
+        services.AddBackgroundAuditActor();
+        //#if (anyFeature)
+        services.TryAddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();
+        //#endif
         //#if (localAuth)
         services.AddScoped<ICurrentSession, ArchitectureTestBackgroundCurrentSession>();
         //#endif
         //#if (reminders)
         services.AddScoped<IReminderRecipientDirectory, ArchitectureTestReminderRecipientDirectory>();
-        //#endif
-        //#if (anyFeature)
-        services.AddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();
         //#endif
     }
 }
@@ -435,13 +439,6 @@ internal sealed class ArchitectureTestBackgroundCurrentSession : ICurrentSession
 
 //#endif
 
-internal sealed class ArchitectureTestAuditActor : IAuditActor
-{
-    private static readonly Guid _userId = new("11111111-1111-1111-1111-111111111111");
-
-    public Guid? UserId => _userId;
-}
-
 internal sealed class ArchitectureTestBackgroundCurrentUser : ICurrentUser
 {
     public UserId? UserId => throw new NotSupportedException(
@@ -464,11 +461,6 @@ internal sealed class ArchitectureTestUserAccountDirectory : IUserAccountDirecto
         Task.FromResult(true);
 }
 //#endif
-
-internal sealed class ArchitectureTestBackgroundAuditActor : IAuditActor
-{
-    public Guid? UserId => null;
-}
 
 internal sealed class ArchitectureTestHostEnvironment : IHostEnvironment
 {

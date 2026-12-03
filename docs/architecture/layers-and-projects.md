@@ -275,11 +275,12 @@ feature lines once, and make each host's composition a call into a project that 
 masters: a host that needs one module less or one adapter more would have to work around it. What
 two hosts genuinely share and is no composition, settings that describe a provider or a mapping that
 knows no host, goes to `Presentation.Core` while it stays free of ASP.NET Core, and an HTTP
-mechanism every host serving HTTP shares goes to its `Http/`; the rest each host keeps. A setting
-the use cases read is set for every host that composes them, and a host's sign-in and session belong
-to it, each host mapping its principal to the same `UserId`. This holds until
-several server hosts need the same composition so often that keeping it in step costs more than a
-shared project would.
+mechanism every host serving HTTP shares goes to its `Http/`; the rest each host keeps. An adapter
+over a module's own data, such as an account directory or the audit actor, is no host's: the module
+registers it once (`HostAdapterTests`). A setting the use cases read is set for every host that
+composes them, and a host's sign-in and session belong to it, each host mapping its principal to the
+same `UserId`. This holds until several server hosts need the same composition so often that keeping
+it in step costs more than a shared project would.
 <!--#if (!jobsWorker)-->
 
 Jobs and migrations stay in the API: a second host runs no background job and migrates nothing,

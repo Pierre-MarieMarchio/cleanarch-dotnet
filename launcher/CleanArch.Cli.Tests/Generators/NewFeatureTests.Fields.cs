@@ -602,16 +602,16 @@ public sealed partial class NewFeatureTests
 
     private static readonly (string Group, string Digest)[] _withFieldsDigests =
     [
-        ("record, owner, delete", "c6842ba12a7a6672d29dfd540641bdfda0ccfcf2887839d8cd00fdfce5271553"),
-        ("record, owner, anonymise", "dd8be06ebd7898c9c847080f8a24a6b01c8aec8e3d3400967406fb36622d6f91"),
-        ("record, shared", "f5f3ed9565cccf52e42eeda45807489a4fd140150dfde6f66b2675c8fb35f18b"),
-        ("aggregate, owner, delete", "9a3a8c90a51975341d4a07ed83e8c792f858c1a77e4417669f13aa307ef58622"),
-        ("aggregate, owner, anonymise", "86d9979851f2bde76efb498213eb0dff36dfb178363edc33042c157156ae445d"),
-        ("aggregate, shared", "a5f85ad8e9280dd105aa7b3e7473ed9380a01e8ce1319e2e7d039dad8f8c6c80"),
-        ("record, owner, delete, the project's first owner feature", "5a304d4817417787a10f8333a670488ca81e222ba9086359eebc6128bc4e4980"),
-        ("record, owner, delete, without the API", "dcd0d2109139fdb1dc6475fb4804d35a1efcded1a1957151164e6dcab81c0880"),
-        ("record, owner, delete, on SQL Server", "c6842ba12a7a6672d29dfd540641bdfda0ccfcf2887839d8cd00fdfce5271553"),
-        ("record, owner, delete, on SQLite", "7139271bd99eaa34f5728bb1506985177bc96a412ef6143f45880c3246067f80"),
+        ("record, owner, delete", "d84f8582bde026360bdc6d915430e48297ad398cdaa77c70fd0b5db5b9c685d5"),
+        ("record, owner, anonymise", "4650e6d505df1119a5e4508f5e97dd55df31b81ff2242aaac55e469c31ba833f"),
+        ("record, shared", "f0034779bf3b6cab994e0ccbfd78cdf803f0ff16437a0878334ab1793a79eb92"),
+        ("aggregate, owner, delete", "30c60e44424d7deb9af99301a5681d66f8aa0cdbc68a5b97192dab0fb054369f"),
+        ("aggregate, owner, anonymise", "802889c743106c718ddae6e757d9f25bc9f87929083628fdd87bf52c4a278570"),
+        ("aggregate, shared", "1040a584027890687bb4601f871eb1f33f875f25bd07545de707b592610cee62"),
+        ("record, owner, delete, the project's first owner feature", "3bd8db2a66134dd8da7c66e9f27608705ec6cc782f1ad392a6e88bd214ced0af"),
+        ("record, owner, delete, without the API", "70f543e7afe1d854e651b17dfdcca57091d1d30618799630bf5d79f4a5048ca9"),
+        ("record, owner, delete, on SQL Server", "d84f8582bde026360bdc6d915430e48297ad398cdaa77c70fd0b5db5b9c685d5"),
+        ("record, owner, delete, on SQLite", "6d7e4041af3389f321c436fcd3cc5db76d00c63b9a5b7408161580ae26a8bc52"),
     ];
 
     private static void WithFieldsCases(string scratch, Action<bool, string> expect)

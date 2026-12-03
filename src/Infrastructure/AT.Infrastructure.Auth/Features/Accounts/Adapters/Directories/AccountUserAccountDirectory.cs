@@ -2,7 +2,7 @@
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Domain.Core.Common.Primitives;
 
-namespace AppTemplate.PresentationAppMcp.Features.Auth.Composition;
+namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
 
 internal sealed class AccountUserAccountDirectory(IAccountsService accounts) : IUserAccountDirectory
 {

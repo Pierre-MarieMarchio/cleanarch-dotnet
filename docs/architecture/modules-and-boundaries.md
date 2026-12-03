@@ -67,6 +67,18 @@ A port the caller declared would have the owner implement an interface from each
 depending on the features that depend on it, so removing a caller would edit the owner; a port per
 pair of features in a shared folder would make the shared code name features.
 
+An adapter that answers such a port lives in the module that owns the data it reads, and that
+module's composition method registers it, so every host that composes the module gets the one copy.
+A host implements only what reads its own request or principal, such as `ICurrentUser`.
+<!--#if (anyFeature && localAuth)-->
+`AddAccountsCore` registers `AccountUserAccountDirectory`, over the local accounts.
+<!--#endif-->
+<!--#if (anyFeature && externalAuth)-->
+`AddExternalIdentityPersistence` registers `ExternalIdentityUserAccountDirectory`, over the external
+identity mapping.
+<!--#endif-->
+`HostAdapterTests` refuses a host type that implements a port a module supplies.
+
 The reason is extraction: each reference that reaches past a port is an edit the remaining feature
 would need before the other could leave. `FeatureIsolationTests` reads both the application and the
 persistence project, because a query can read another feature's rows without any signature showing

@@ -4,9 +4,6 @@ using AppTemplate.Api.Features.Auth.Configuration.Options;
 using AppTemplate.Api.Features.Auth.Jobs;
 //#endif
 using AppTemplate.Application.Auth;
-//#if (anyFeature)
-using AppTemplate.Application.Core.Common.Ports;
-//#endif
 using AppTemplate.Infrastructure.Auth;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seeding;
@@ -43,10 +40,6 @@ internal static class AuthComposition
         //#if (browserSessions)
 
         services.AddBrowserSessionDocumentation();
-        //#endif
-
-        //#if (anyFeature)
-        services.AddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();
         //#endif
 
         services.AddHealthChecks()

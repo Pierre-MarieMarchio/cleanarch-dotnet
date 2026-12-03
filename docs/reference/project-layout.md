@@ -115,10 +115,16 @@ src/Infrastructure/
 <!--#endif-->
                                         Features/<F>/{Access/{Queries,Repositories,Stores},
                                                       Rows/{Configurations,Mapping,Models,Tracking},
-<!--#if (files)-->
+<!--#if (files && externalAuth)-->
+                                                      Adapters/{Checkpoints,Directories,Locks,Observability}}
+<!--#endif-->
+<!--#if (files && !externalAuth)-->
                                                       Adapters/{Checkpoints,Locks,Observability}}
 <!--#endif-->
-<!--#if (!files)-->
+<!--#if (!files && externalAuth)-->
+                                                      Adapters/{Directories,Observability}}
+<!--#endif-->
+<!--#if (!files && !externalAuth)-->
                                                       Adapters/{Observability}}
 <!--#endif-->
                                         Migrations/

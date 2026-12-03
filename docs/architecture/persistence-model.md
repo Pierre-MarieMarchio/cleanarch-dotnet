@@ -182,7 +182,8 @@ registration: it gives each added row `Version` 1 and each modified one the vers
 one, which [Concurrency](#concurrency) explains.
 
 <!--#endif-->
-Stamps record the actor `IAuditActor` names: the caller in a request, nobody in a background job.
+Stamps record the actor `IAuditActor` names: the caller in a request, nobody in a background job
+([Shared mechanisms](shared-mechanisms.md#current-user-and-audit-actor) says who answers).
 An unattributed write stores null, never `Guid.Empty`. A modified row that says it is `IAuthorless`
 loses its creator and records nobody as its modifier, whoever calls: an anonymised row keeps no id of
 its deleted author, even when that account deleted itself in the same request.

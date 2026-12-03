@@ -13,6 +13,15 @@ namespace AppTemplate.Infrastructure.Core;
 
 public static class InfrastructureCoreModule
 {
+    public static IServiceCollection AddBackgroundAuditActor(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.Replace(ServiceDescriptor.Scoped<IAuditActor, BackgroundAuditActor>());
+
+        return services;
+    }
+
     public static IServiceCollection AddCacheStore(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -39,6 +48,7 @@ public static class InfrastructureCoreModule
 
         services.TryAddScoped<AggregateFlushSaveChangesInterceptor>();
         services.TryAddScoped<AuditingSaveChangesInterceptor>();
+        services.TryAddScoped<IAuditActor, CurrentUserAuditActor>();
         services.TryAddScoped<DomainEventDispatchSaveChangesInterceptor>();
         services.TryAddScoped<IChildScopeFactory, ChildScopeFactory>();
         services.TryAddScoped<IIsolatedRegistrationRunner, IsolatedRegistrationRunner>();

@@ -40,6 +40,12 @@ implements it as `TodoItemQueries`, and the Reminders handlers ask it whether an
 owner and whether it is done, never reading the to-do rows themselves.
 <!--#endif-->
 
+The adapter goes into the module that owns the data, never into a host: a host's `Composition/`
+composes modules and implements only what reads its request. A port several features answer,
+declared under `Common/Ports/`, follows the same rule, as
+[modules and boundaries](../architecture/modules-and-boundaries.md#features-meet-through-ports-and-events)
+says.
+
 ## A write port
 
 Feature `<A>` changes state that feature `<B>` owns, and the change belongs to `<A>`'s operation:

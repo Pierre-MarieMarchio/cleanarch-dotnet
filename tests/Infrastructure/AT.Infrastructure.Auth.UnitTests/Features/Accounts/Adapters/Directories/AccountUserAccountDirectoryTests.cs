@@ -1,11 +1,11 @@
-﻿using AppTemplate.Api.Features.Auth.Composition;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Domain.Core.Common.Primitives;
+using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
 using NSubstitute;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Api.UnitTests.Features.Auth.Composition;
+namespace AppTemplate.Infrastructure.Auth.UnitTests.Features.Accounts.Adapters.Directories;
 
 public sealed class AccountUserAccountDirectoryTests
 {

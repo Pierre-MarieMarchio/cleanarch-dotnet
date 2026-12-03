@@ -57,7 +57,7 @@ internal static class FeatureEdits
 
         if (spec.Reaction is { } adapter)
         {
-            Reaction(editor, root, spec, hosts, adapter, composition);
+            Reaction(editor, root, spec, adapter, composition);
         }
 
         if (WritesTheFieldTests(spec, plan))
@@ -223,14 +223,10 @@ internal static class FeatureEdits
         }
     }
 
-    internal static void Reaction(TextEdits.Editor editor, string root, FeatureSpec spec, string[] hosts, string adapter, string composition)
+    internal static void Reaction(TextEdits.Editor editor, string root, FeatureSpec spec, string adapter, string composition)
     {
         string p = spec.Prefix;
         string jobsHost = JobsHost(root, p);
-        string directory = adapter == "Auth" ? "AccountUserAccountDirectory" : "ExternalIdentityUserAccountDirectory";
-        string[] module = adapter == "Auth"
-            ? ["services.AddSessionTokens(configuration);", "services.AddAccountsCore(configuration);"]
-            : ["services.AddExternalIdentityPersistence(configuration);"];
 
         string core = $"{ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs";
         editor.Step = $"edit 7 ({core})";
@@ -255,36 +251,61 @@ internal static class FeatureEdits
         editor.Step = $"edit 9 ({jobs})";
         editor.Place(jobs, ["services.AddMaintenanceJobs(configuration);"], before: false, ["        services.AddDeletedAccountSweepJobs(configuration);"], "services.AddDeletedAccountSweepJobs(");
 
-        foreach (string host in hosts)
+        DirectoryRegistration(editor, spec, adapter);
+        PlaceDirectoryDouble(editor, composition);
+    }
+
+    internal static (string Module, string Anchor, string Line, string[] Usings) DirectoryModule(FeatureSpec spec, string adapter)
+    {
+        string p = spec.Prefix;
+
+        return adapter == "Auth"
+            ? ($"{ProjectOf(spec, "src/Infrastructure", "Infrastructure.Auth")}/AuthModule.cs",
+                "services.AddScoped<IAppUserDirectory, AppUserDirectory>();",
+                "services.TryAddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();",
+                [$"{p}.Application.Core.Common.Ports"])
+            : ($"{ProjectOf(spec, "src/Infrastructure", "Infrastructure.Persistence")}/PersistenceModule.cs",
+                "services.TryAddScoped<IRoleAssignmentQueries, RoleAssignmentQueries>();",
+                "services.TryAddScoped<IUserAccountDirectory, ExternalIdentityUserAccountDirectory>();",
+                [$"{p}.Application.Core.Common.Ports", $"{p}.Infrastructure.Persistence.Features.ExternalIdentity.Adapters.Directories"]);
+    }
+
+    private static void DirectoryRegistration(TextEdits.Editor editor, FeatureSpec spec, string adapter)
+    {
+        var (module, anchor, line, usings) = DirectoryModule(spec, adapter);
+
+        editor.Step = $"edit 10 ({module})";
+        editor.Place(module, [anchor], before: false, [$"        {line}"], line);
+
+        foreach (string space in usings)
         {
-            string hostComposition = HostComposition(root, host, adapter);
-            editor.Step = $"edit 10 ({hostComposition})";
-            editor.Place(
-                hostComposition,
-                module,
-                before: false,
-                [string.Empty, $"        services.AddScoped<IUserAccountDirectory, {directory}>();"],
-                "services.AddScoped<IUserAccountDirectory, ");
-            editor.Using(hostComposition, $"{p}.Application.Core.Common.Ports");
+            editor.Using(module, space);
         }
+    }
+
+    private static void PlaceDirectoryDouble(TextEdits.Editor editor, string composition)
+    {
+        string[] anchors = ["services.AddScoped<ICurrentUser, ArchitectureTestCurrentUser>();", "services.AddBackgroundAuditActor();"];
 
         editor.Step = $"edit 11 ({composition})";
         editor.PlaceInEachMethod(composition, "services.AddPurgeExpiredIdempotencyKeys();", before: false, "        services.AddDeletedAccountSweep();");
-        string[] auditActors = ["ArchitectureTestAuditActor", "ArchitectureTestBackgroundAuditActor"];
-        foreach (string auditActor in auditActors)
+
+        foreach (string anchor in anchors)
         {
             editor.PlaceInEachMethod(
                 composition,
-                $"services.AddScoped<IAuditActor, {auditActor}>();",
+                anchor,
                 before: false,
-                "        services.AddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();");
+                "        services.TryAddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();");
         }
+
         editor.Place(
             composition,
-            ["internal sealed class ArchitectureTestBackgroundAuditActor"],
+            ["internal sealed class ArchitectureTestHostEnvironment"],
             before: true,
             [.. DirectoryDouble(), string.Empty],
             "internal sealed class ArchitectureTestUserAccountDirectory");
+        editor.Using(composition, "Microsoft.Extensions.DependencyInjection.Extensions");
     }
 
     internal static List<string> RouteSection(FeatureSpec spec)

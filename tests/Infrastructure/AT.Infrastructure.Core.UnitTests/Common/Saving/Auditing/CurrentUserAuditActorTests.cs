@@ -1,10 +1,10 @@
-﻿using AppTemplate.Api.Common.Security;
-using AppTemplate.Application.Core.Common.Ports;
+﻿using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Domain.Core.Common.Primitives;
+using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Api.UnitTests.Common.Security;
+namespace AppTemplate.Infrastructure.Core.UnitTests.Common.Saving.Auditing;
 
 public sealed class CurrentUserAuditActorTests
 {
