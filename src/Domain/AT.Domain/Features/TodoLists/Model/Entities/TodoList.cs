@@ -65,7 +65,15 @@ public sealed class TodoList : AuditableAggregateRoot<Guid>, IOwnedAggregate
         return item.Id;
     }
 
-    public void RemoveItem(Guid itemId) => _items.Remove(RequireItem(itemId));
+    public void RemoveItem(Guid itemId, DateTimeOffset removedAt)
+    {
+        var item = RequireItem(itemId);
+        _items.Remove(item);
+        RaiseDomainEvent(new TodoItemRemovedDomainEvent(Id, item.Id, OwnerId, removedAt));
+    }
+
+    public void Delete(DateTimeOffset deletedAt) =>
+        RaiseDomainEvent(new TodoListDeletedDomainEvent(Id, OwnerId, [.. _items.Select(item => item.Id)], deletedAt));
 
     public void CompleteItem(Guid itemId, DateTimeOffset completedAt)
     {

@@ -12,6 +12,11 @@ public interface IReminderRepository
         Guid todoItemId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<Reminder>> GetForTodoItemsAsync(
+        UserId ownerId,
+        IReadOnlyCollection<Guid> todoItemIds,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Reminder>> GetDueAsync(
         DateTimeOffset asOf,
         int batchSize,

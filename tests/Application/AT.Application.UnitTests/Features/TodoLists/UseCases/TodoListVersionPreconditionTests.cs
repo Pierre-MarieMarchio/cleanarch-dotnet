@@ -135,7 +135,8 @@ public sealed class TodoListVersionPreconditionTests
             _delete => new DeleteTodoListCommandHandler(
                     access,
                     _repository,
-                    _unitOfWork)
+                    _unitOfWork,
+                    TheClock.Start())
                 .Handle(new DeleteTodoListCommand(list.Id, precondition), TestToken),
 
             _addItem => Widened(
@@ -152,7 +153,7 @@ public sealed class TodoListVersionPreconditionTests
                     .Handle(new CompleteTodoItemCommand(list.Id, itemId, precondition), TestToken)),
 
             _removeItem => Widened(
-                new RemoveTodoItemCommandHandler(access, _unitOfWork)
+                new RemoveTodoItemCommandHandler(access, _unitOfWork, TheClock.Start())
                     .Handle(new RemoveTodoItemCommand(list.Id, itemId, precondition), TestToken)),
 
             _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, "Unknown operation."),

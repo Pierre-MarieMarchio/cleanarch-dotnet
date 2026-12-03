@@ -7,6 +7,7 @@ using AppTemplate.Application.Features.TodoLists.UseCases.Commands.RemoveTodoIte
 using AppTemplate.Application.UnitTests.TestDoubles;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.TodoLists.Model.Entities;
+using AppTemplate.Domain.Features.TodoLists.Model.Events;
 using AppTemplate.Domain.Features.TodoLists.Repositories;
 using NSubstitute;
 using Shouldly;
@@ -147,18 +148,19 @@ public sealed class RemoveTodoItemTests
     }
 
     [Fact]
-    public async Task ARemoval_RaisesNoDomainEvent()
+    public async Task ARemoval_RaisesTheRemovalEventAtTheClocksInstant()
     {
         var list = ATodoList.OwnedByWithItem(_callerId, out var itemId);
         _repository.GetAsync(_callerId, list.Id, Arg.Any<CancellationToken>()).Returns(list);
 
         await UseCase().Handle(new RemoveTodoItemCommand(list.Id, itemId), TestToken);
 
-        list.DomainEvents.ShouldBeEmpty();
+        list.DomainEvents.ShouldHaveSingleItem().ShouldBe(
+            new TodoItemRemovedDomainEvent(list.Id, itemId, _callerId, TheClock.DefaultInstant));
     }
 
     private ValidatedHandler<RemoveTodoItemCommand, Result<Versioned<TodoListDetailDto>>> UseCaseFor(ICurrentUser currentUser) =>
-        new(new RemoveTodoItemCommandHandler(new TodoListService(_repository, currentUser), _unitOfWork).Handle, new RemoveTodoItemCommandValidator());
+        new(new RemoveTodoItemCommandHandler(new TodoListService(_repository, currentUser), _unitOfWork, TheClock.Start()).Handle, new RemoveTodoItemCommandValidator());
 
     private ValidatedHandler<RemoveTodoItemCommand, Result<Versioned<TodoListDetailDto>>> UseCase() => UseCaseFor(StubCurrentUser.WithId(_callerId));
 }

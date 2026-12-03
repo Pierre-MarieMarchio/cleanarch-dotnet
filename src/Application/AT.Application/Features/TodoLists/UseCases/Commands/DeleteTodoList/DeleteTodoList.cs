@@ -12,7 +12,8 @@ public sealed record DeleteTodoListCommand(Guid TodoListId, VersionPrecondition?
 public sealed class DeleteTodoListCommandHandler(
     ITodoListService lists,
     ITodoListRepository repository,
-    IUnitOfWork unitOfWork) : ICommandHandler<DeleteTodoListCommand, Result>
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider) : ICommandHandler<DeleteTodoListCommand, Result>
 {
     public async ValueTask<Result> Handle(DeleteTodoListCommand command, CancellationToken cancellationToken)
     {
@@ -25,6 +26,7 @@ public sealed class DeleteTodoListCommandHandler(
             return access;
         }
 
+        access.Value.Delete(timeProvider.GetUtcNow());
         repository.Remove(access.Value);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

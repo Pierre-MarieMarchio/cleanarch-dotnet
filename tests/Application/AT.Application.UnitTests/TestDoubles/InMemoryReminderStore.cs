@@ -101,6 +101,12 @@ internal sealed class InMemoryReminderStore : IReminderRepository, IUnitOfWork
                 .Where(row => row.Snapshot.TodoItemId == todoItemId && row.Snapshot.OwnerId == ownerId)
                 .Select(row => Track(row))]);
 
+    public Task<IReadOnlyList<Reminder>> GetForTodoItemsAsync(
+        UserId ownerId,
+        IReadOnlyCollection<Guid> todoItemIds,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException("No test of delivery reads the reminders of several items.");
+
     public Task<IReadOnlyList<Reminder>> GetForOwnerAsync(UserId ownerId, CancellationToken cancellationToken) =>
         throw new NotSupportedException("No test of delivery removes an owner's reminders.");
 

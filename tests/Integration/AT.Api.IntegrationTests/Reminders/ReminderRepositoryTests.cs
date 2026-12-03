@@ -74,6 +74,25 @@ public sealed class ReminderRepositoryTests(ApiFixture fixture) : RemindersTestB
             "another owner's reminder on the same item id belongs to another owner's data");
     }
 
+    [Fact]
+    public async Task SeveralItemsReminders_AreReadForOneOwnerOnly()
+    {
+        Guid[] todoItemIds = [Guid.CreateVersion7(), Guid.CreateVersion7()];
+        var first = await AStoredReminderAsync(_owner, todoItemIds[0]);
+        var second = await AStoredReminderAsync(_owner, todoItemIds[1]);
+        await AStoredReminderAsync(UserId.Create(Guid.CreateVersion7()), todoItemIds[1]);
+        await AStoredReminderAsync(_owner, Guid.CreateVersion7());
+
+        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
+        var read = await scope.ServiceProvider.GetRequiredService<IReminderRepository>()
+            .GetForTodoItemsAsync(_owner, todoItemIds, TestToken);
+
+        read.Select(reminder => reminder.Id).ShouldBe(
+            [first, second],
+            ignoreOrder: true,
+            "the read keeps the owner's reminders on the items named, and nobody else's");
+    }
+
     private Task<Guid> AStoredReminderAsync() => AStoredReminderAsync(_owner, Guid.CreateVersion7());
 
     private async Task<Guid> AStoredReminderAsync(UserId owner, Guid todoItemId)

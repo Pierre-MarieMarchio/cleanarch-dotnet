@@ -50,6 +50,26 @@ internal sealed class ReminderRepository(
         return LoadOrTrackAll(records);
     }
 
+    public async Task<IReadOnlyList<Reminder>> GetForTodoItemsAsync(
+        UserId ownerId,
+        IReadOnlyCollection<Guid> todoItemIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ownerId);
+        ArgumentNullException.ThrowIfNull(todoItemIds);
+
+        if (todoItemIds.Count == 0)
+        {
+            return [];
+        }
+
+        var records = await context.Reminders
+            .Where(reminder => todoItemIds.Contains(reminder.TodoItemId) && reminder.OwnerId == ownerId.Value)
+            .ToListAsync(cancellationToken);
+
+        return LoadOrTrackAll(records);
+    }
+
     public async Task<IReadOnlyList<Reminder>> GetDueAsync(
         DateTimeOffset asOf,
         int batchSize,

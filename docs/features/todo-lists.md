@@ -34,12 +34,22 @@ in the `todo` schema: `TodoLists`, `TodoItems` and `TodoItemTags`. Each operatio
 the application layer, a command or a query; `ITodoListService` loads a list for its owner at the
 version the caller sent, which is how every write shares one ownership and version check.
 
-The aggregate raises three events. `TodoItemCompletedDomainEvent` names the list's owner along with
+The aggregate raises five events. `TodoItemCompletedDomainEvent` names the list's owner along with
 the list and the item, and is consumed twice: a consumer in this feature logs it, and a consumer in
 [Reminders](reminders.md) cancels the item's pending reminders, so one event reaches two features
-without either naming the other.
+without either naming the other. `TodoItemRemovedDomainEvent`, raised when an item is removed, and
+`TodoListDeletedDomainEvent`, raised when a list is deleted and naming every item it held, carry the
+owner too, and Reminders cancels the pending reminders of those items.
 `TodoListCreatedDomainEvent` and `TodoItemReopenedDomainEvent` have no consumer yet, and
 `DomainEventTests` records them as deliberately unconsumed.
+
+Deleting the lists of a deleted account raises no `TodoListDeletedDomainEvent`: the account's deletion
+is the fact each feature reacts to, and Reminders already deletes the owner's reminders on it, so a
+list event would run a second consumer on the same rows.
+<!--#if (files)-->
+Stored files depart from this on purpose: deleting them with their owner raises their own deleted
+event, because the stored content of each file must follow it.
+<!--#endif-->
 
 Items are never reached without their list, and a write to an item answers with the list. The
 version belongs to the list, so one `ETag` guards the list and everything on it.

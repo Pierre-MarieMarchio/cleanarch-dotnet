@@ -5,6 +5,7 @@ using AppTemplate.Application.Features.TodoLists.UseCases.Commands.DeleteTodoLis
 using AppTemplate.Application.UnitTests.TestDoubles;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.TodoLists.Model.Entities;
+using AppTemplate.Domain.Features.TodoLists.Model.Events;
 using AppTemplate.Domain.Features.TodoLists.Repositories;
 using NSubstitute;
 using Shouldly;
@@ -91,6 +92,20 @@ public sealed class DeleteTodoListTests
     }
 
     [Fact]
+    public async Task ADelete_RaisesTheDeletionEventWithTheListsItems()
+    {
+        var list = ATodoList.OwnedByWithItem(_callerId, out var itemId);
+        _repository.GetAsync(_callerId, list.Id, Arg.Any<CancellationToken>()).Returns(list);
+
+        await UseCase().Handle(new DeleteTodoListCommand(list.Id), TestToken);
+
+        var deleted = list.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<TodoListDeletedDomainEvent>();
+        deleted.OwnerId.ShouldBe(_callerId);
+        deleted.TodoItemIds.ShouldBe([itemId]);
+        deleted.OccurredOn.ShouldBe(TheClock.DefaultInstant);
+    }
+
+    [Fact]
     public async Task ASuccessfulDelete_CommitsExactlyOnce()
     {
         var list = GivenTheCallerOwnsAList();
@@ -101,7 +116,7 @@ public sealed class DeleteTodoListTests
     }
 
     private ValidatedHandler<DeleteTodoListCommand, Result> UseCaseFor(ICurrentUser currentUser) =>
-        new(new DeleteTodoListCommandHandler(new TodoListService(_repository, currentUser), _repository, _unitOfWork).Handle, new DeleteTodoListCommandValidator());
+        new(new DeleteTodoListCommandHandler(new TodoListService(_repository, currentUser), _repository, _unitOfWork, TheClock.Start()).Handle, new DeleteTodoListCommandValidator());
 
     private ValidatedHandler<DeleteTodoListCommand, Result> UseCase() => UseCaseFor(StubCurrentUser.WithId(_callerId));
 

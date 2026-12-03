@@ -82,7 +82,7 @@ public sealed class TodoListMapperReconciliationTests
         var tracked = StoredRowFor(aggregate);
         var doomed = aggregate.Items.First().Id;
 
-        aggregate.RemoveItem(doomed);
+        aggregate.RemoveItem(doomed, DateTimeOffset.UnixEpoch);
 
         _mapper.WriteTo(aggregate, tracked).ShouldBeTrue();
 
@@ -153,7 +153,7 @@ public sealed class TodoListMapperReconciliationTests
 
         foreach (var itemId in aggregate.Items.Select(item => item.Id).ToList())
         {
-            aggregate.RemoveItem(itemId);
+            aggregate.RemoveItem(itemId, DateTimeOffset.UnixEpoch);
         }
 
         _mapper.WriteTo(aggregate, tracked).ShouldBeTrue();

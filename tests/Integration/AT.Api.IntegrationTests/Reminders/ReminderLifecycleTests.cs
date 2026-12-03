@@ -183,6 +183,33 @@ public sealed class ReminderLifecycleTests(ApiFixture fixture) : RemindersTestBa
     }
 
     [Fact]
+    public async Task RemovingAnItem_ThenDeletingItsList_CancelsThePendingRemindersAtEachCommit()
+    {
+        var (client, _, _) = await SignInAsync();
+        var listId = await CreateTodoListAsync(client, "Chores");
+        var removedItemId = await AddTodoItemAsync(client, listId, "Water the plants");
+        var keptItemId = await AddTodoItemAsync(client, listId, "Feed the cat");
+        var dueAt = Clock.GetUtcNow().AddDays(1);
+        await ScheduleReminderAsync(client, listId, removedItemId, dueAt);
+        await ScheduleReminderAsync(client, listId, keptItemId, dueAt);
+
+        using var removed = await client.DeleteAsync(
+            new Uri($"{TodoListsRoute}/{listId}/items/{removedItemId}", UriKind.Relative),
+            TestToken);
+        removed.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await GetRemindersForItemAsync(client, listId, removedItemId)).Reminders.Single().Status.ShouldBe("cancelled");
+        (await GetRemindersForItemAsync(client, listId, keptItemId)).Reminders.Single().Status.ShouldBe(
+            "pending",
+            "removing one item leaves the reminders of the others alone");
+
+        using var deleted = await client.DeleteAsync(new Uri($"{TodoListsRoute}/{listId}", UriKind.Relative), TestToken);
+        deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await GetRemindersForItemAsync(client, listId, keptItemId)).Reminders.Single().Status.ShouldBe("cancelled");
+    }
+
+    [Fact]
     public async Task Scheduling_NeedsNoIfMatchBecauseNothingExistsYetToNameAVersionOf()
     {
         var (client, _, _) = await SignInAsync();
