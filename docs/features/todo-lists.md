@@ -60,8 +60,9 @@ Stored files depart from this on purpose: deleting them with their owner raises 
 event, because the stored content of each file must follow it.
 <!--#endif-->
 
-Items are never reached without their list, and a write to an item answers with the list. The
-version belongs to the list, so one `ETag` guards the list and everything on it.
+Items are never reached without their list. A write to an item answers with the item, and removing
+one answers with the list it left. The version belongs to the list, so one `ETag` guards the list
+and everything on it.
 
 An MCP server, when this project holds one, offers four tools in its `Features/TodoLists/Tools` folder:
 `list_todo_lists` and `get_todo_list`, which need the `read` scope of the caller's credential, and
