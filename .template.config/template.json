@@ -1908,7 +1908,6 @@
             "src/Application/AT.Application.Core/Common/Ports/IBackgroundEmailSender.cs",
             "src/Presentation/AT.Presentation.Core/Common/Email/**",
             "tests/Presentation/AT.Presentation.Core.UnitTests/Common/Email/**",
-            "tests/Presentation/AT.Presentation.Core.UnitTests/TestDoubles/**",
             "src/Infrastructure/AT.Infrastructure.Auth/**",
             "src/**/Features/Auth/**",
             "src/Infrastructure/AT.Infrastructure.InMemory/Features/ExternalLogins/**",

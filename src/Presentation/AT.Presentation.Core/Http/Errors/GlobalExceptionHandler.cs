@@ -47,7 +47,7 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
         {
             logger.LogInformation(
                 "Request {Path} was cancelled by the client: {Code}.",
-                httpContext.Request.Path,
+                WithoutLineBreaks(httpContext.Request.Path.ToString()),
                 _clientClosedCode);
         }
     }
@@ -61,8 +61,8 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
                 logger.LogWarning(
                     exception,
                     "Conflict while handling {Method} {Path}.",
-                    httpContext.Request.Method,
-                    httpContext.Request.Path);
+                    WithoutLineBreaks(httpContext.Request.Method),
+                    WithoutLineBreaks(httpContext.Request.Path.ToString()));
             }
         }
         else if (status == StatusCodes.Status504GatewayTimeout)
@@ -72,8 +72,8 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
                 logger.LogWarning(
                     exception,
                     "Request {Method} {Path} exceeded its request timeout.",
-                    httpContext.Request.Method,
-                    httpContext.Request.Path);
+                    WithoutLineBreaks(httpContext.Request.Method),
+                    WithoutLineBreaks(httpContext.Request.Path.ToString()));
             }
         }
         else
@@ -82,8 +82,11 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
                 exception,
                 "Unhandled {ExceptionType} while handling {Method} {Path}.",
                 exception.GetType().Name,
-                httpContext.Request.Method,
-                httpContext.Request.Path);
+                WithoutLineBreaks(httpContext.Request.Method),
+                WithoutLineBreaks(httpContext.Request.Path.ToString()));
         }
     }
+
+    private static string WithoutLineBreaks(string value) =>
+        value.Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", string.Empty, StringComparison.Ordinal);
 }
