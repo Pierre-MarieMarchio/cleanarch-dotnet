@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Features.Reminders.Model.Dtos;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
+using AppTemplate.Domain.Features.Reminders.Model.ValueObjects;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,6 +31,22 @@ internal sealed class ReminderQueries(AppDbContext context) : IReminderQueries
                 reminder.State,
                 reminder.NotifiedAt))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> CountPendingForTodoItemAsync(
+        UserId ownerId,
+        Guid todoItemId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ownerId);
+
+        return await context.Reminders
+            .AsNoTracking()
+            .CountAsync(
+                reminder => reminder.TodoItemId == todoItemId
+                    && reminder.OwnerId == ownerId.Value
+                    && reminder.State == ReminderState.Pending,
+                cancellationToken);
     }
 
     public async Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
