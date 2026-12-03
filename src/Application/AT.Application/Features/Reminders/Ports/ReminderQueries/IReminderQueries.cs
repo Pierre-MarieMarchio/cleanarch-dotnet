@@ -11,5 +11,10 @@ public interface IReminderQueries
         Guid todoItemId,
         CancellationToken cancellationToken = default);
 
+    Task<int> CountPendingForTodoItemAsync(
+        UserId ownerId,
+        Guid todoItemId,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(CancellationToken cancellationToken = default);
 }

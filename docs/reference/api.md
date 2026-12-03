@@ -237,6 +237,7 @@ carries once one does.
 | <!--#if (reminders)--> |
 | `reminder.notFound` | 404 | Missing, or another caller's |
 | `reminder.targetNotFound` | 404 | The item is missing, or another caller's |
+| `reminder.limitReached` | 409 | Scheduling on an item that already holds ten pending reminders |
 | <!--#endif--> |
 | <!--#if (files)--> |
 | `storedFile.notFound` | 404 | Missing, or another caller's, except an available file of an `Authenticated` category |

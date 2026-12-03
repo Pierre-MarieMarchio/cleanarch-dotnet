@@ -5,6 +5,7 @@ using AppTemplate.Application.Core.Common.Validation;
 using AppTemplate.Application.Features.Reminders.Model.Dtos;
 using AppTemplate.Application.Features.Reminders.Model.Errors;
 using AppTemplate.Application.Features.Reminders.Model.Mapping;
+using AppTemplate.Application.Features.Reminders.Ports.ReminderQueries;
 using AppTemplate.Application.Features.TodoLists.Ports.TodoItemQueries;
 using AppTemplate.Domain.Features.Reminders.Model.Entities;
 using AppTemplate.Domain.Features.Reminders.Repositories;
@@ -16,6 +17,7 @@ public sealed record ScheduleReminderCommand(Guid TodoListId, Guid TodoItemId, D
 
 public sealed class ScheduleReminderCommandHandler(
     ITodoItemQueries todoItems,
+    IReminderQueries reminderQueries,
     IReminderRepository reminders,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
@@ -43,6 +45,16 @@ public sealed class ScheduleReminderCommandHandler(
         if (!itemExists)
         {
             return Result.Failure<Versioned<ReminderDto>>(ReminderErrors.TargetNotFound(command.TodoItemId));
+        }
+
+        int pending = await reminderQueries.CountPendingForTodoItemAsync(
+            userId.Value,
+            command.TodoItemId,
+            cancellationToken);
+
+        if (pending >= Reminder.MaxPendingPerItem)
+        {
+            return Result.Failure<Versioned<ReminderDto>>(ReminderErrors.LimitReached(command.TodoItemId));
         }
 
         var scheduled = DomainGuard.Try(() => Reminder.Schedule(

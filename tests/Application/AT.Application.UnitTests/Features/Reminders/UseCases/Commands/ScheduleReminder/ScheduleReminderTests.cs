@@ -2,6 +2,7 @@
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Application.Features.Reminders.Model.Dtos;
+using AppTemplate.Application.Features.Reminders.Ports.ReminderQueries;
 using AppTemplate.Application.Features.Reminders.UseCases.Commands.ScheduleReminder;
 using AppTemplate.Application.Features.TodoLists.Ports.TodoItemQueries;
 using AppTemplate.Application.UnitTests.TestDoubles;
@@ -20,6 +21,7 @@ public sealed class ScheduleReminderTests
     private static readonly DateTimeOffset _now = TheClock.DefaultInstant;
 
     private readonly ITodoItemQueries _todoItems = Substitute.For<ITodoItemQueries>();
+    private readonly IReminderQueries _reminderQueries = Substitute.For<IReminderQueries>();
     private readonly IReminderRepository _reminders = Substitute.For<IReminderRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ScheduleReminderCommandValidator _validator = new();
@@ -135,13 +137,66 @@ public sealed class ScheduleReminderTests
         await _unitOfWork.Received(1).SaveChangesAsync(TestToken);
     }
 
+    [Fact]
+    public async Task AnItemAtItsLimitOfPendingReminders_RefusesTheNextWithLimitReached()
+    {
+        var listId = Guid.CreateVersion7();
+        var itemId = Guid.CreateVersion7();
+        GivenTheListHasTheItem(listId, itemId);
+        GivenPendingReminders(itemId, Reminder.MaxPendingPerItem);
+
+        var result = await UseCase().Handle(
+            new ScheduleReminderCommand(listId, itemId, _now.AddHours(1)), TestToken);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error!.Type.ShouldBe(ErrorType.Conflict);
+        result.Error.Code.ShouldBe("reminder.limitReached");
+        _reminders.DidNotReceive().Add(Arg.Any<Reminder>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AnItemOneBelowItsLimit_StillTakesAReminder()
+    {
+        var listId = Guid.CreateVersion7();
+        var itemId = Guid.CreateVersion7();
+        GivenTheListHasTheItem(listId, itemId);
+        GivenPendingReminders(itemId, Reminder.MaxPendingPerItem - 1);
+
+        var result = await UseCase().Handle(
+            new ScheduleReminderCommand(listId, itemId, _now.AddHours(1)), TestToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        _reminders.Received(1).Add(Arg.Any<Reminder>());
+    }
+
+    [Fact]
+    public async Task AnItemTheCallerCannotSee_IsNotFoundBeforeItsRemindersAreCounted()
+    {
+        var listId = Guid.CreateVersion7();
+        var itemId = Guid.CreateVersion7();
+        GivenPendingReminders(itemId, Reminder.MaxPendingPerItem);
+
+        var result = await UseCase().Handle(
+            new ScheduleReminderCommand(listId, itemId, _now.AddHours(1)), TestToken);
+
+        result.Error!.Code.ShouldBe("reminder.targetNotFound");
+        await _reminderQueries.DidNotReceive().CountPendingForTodoItemAsync(
+            Arg.Any<UserId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
     private ValidatedHandler<ScheduleReminderCommand, Result<Versioned<ReminderDto>>> UseCaseFor(ICurrentUser currentUser) => new(new ScheduleReminderCommandHandler(_todoItems,
+        _reminderQueries,
         _reminders,
         _unitOfWork,
         currentUser,
         TheClock.Start()).Handle, _validator);
 
     private ValidatedHandler<ScheduleReminderCommand, Result<Versioned<ReminderDto>>> UseCase() => UseCaseFor(StubCurrentUser.WithId(_callerId));
+
+    private void GivenPendingReminders(Guid itemId, int count) =>
+        _reminderQueries.CountPendingForTodoItemAsync(_callerId, itemId, Arg.Any<CancellationToken>())
+            .Returns(count);
 
     private void GivenTheListHasTheItem(Guid listId, Guid itemId) =>
         _todoItems.ExistsForOwnerAsync(listId, itemId, _callerId, Arg.Any<CancellationToken>())

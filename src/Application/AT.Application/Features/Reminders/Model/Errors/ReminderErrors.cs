@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Application.Core.Common.Results;
+using AppTemplate.Domain.Features.Reminders.Model.Entities;
 
 namespace AppTemplate.Application.Features.Reminders.Model.Errors;
 
@@ -11,4 +12,8 @@ public static class ReminderErrors
     public static Error TargetNotFound(Guid todoItemId) => Error.NotFound(
         "reminder.targetNotFound",
         $"No to-do item with id '{todoItemId}' was found.");
+
+    public static Error LimitReached(Guid todoItemId) => Error.Conflict(
+        "reminder.limitReached",
+        $"The to-do item '{todoItemId}' already has {Reminder.MaxPendingPerItem} pending reminders.");
 }

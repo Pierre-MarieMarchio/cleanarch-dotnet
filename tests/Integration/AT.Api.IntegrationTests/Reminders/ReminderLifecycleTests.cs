@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using AppTemplate.Api.Features.Reminders.Contracts.Requests;
 using AppTemplate.Api.Features.Reminders.Contracts.Responses;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
+using AppTemplate.Domain.Features.Reminders.Model.Entities;
 using Shouldly;
 using Xunit;
 
@@ -132,6 +133,35 @@ public sealed class ReminderLifecycleTests(ApiFixture fixture) : RemindersTestBa
         (await ApiJson.ReadProblemAsync(rescheduled, TestToken)).Code.ShouldBe("domain.invariantViolated");
 
         (await GetRemindersForItemAsync(client, listId, itemId)).Reminders.Single().Status.ShouldBe("failed");
+    }
+
+    [Fact]
+    public async Task AnItemHoldingItsLimitOfPendingReminders_RefusesAnother_UntilOneIsCancelled()
+    {
+        var (client, _, _) = await SignInAsync();
+        var listId = await CreateTodoListAsync(client, "Chores");
+        var itemId = await AddTodoItemAsync(client, listId, "Water the plants");
+        var dueAt = Clock.GetUtcNow().AddDays(1);
+
+        var first = await ScheduleReminderAsync(client, listId, itemId, dueAt);
+
+        for (int scheduled = 1; scheduled < Reminder.MaxPendingPerItem; scheduled++)
+        {
+            await ScheduleReminderAsync(client, listId, itemId, dueAt.AddMinutes(scheduled));
+        }
+
+        using var refused = await client.PostAsJsonAsync(
+            $"{TodoListsRoute}/{listId}/items/{itemId}/reminders",
+            new ScheduleReminderRequest(dueAt.AddHours(1)),
+            TestToken);
+        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ApiJson.ReadProblemAsync(refused, TestToken)).Code.ShouldBe("reminder.limitReached");
+
+        using var cancelled = await CancelAsync(client, first.Id);
+        cancelled.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var accepted = await ScheduleReminderAsync(client, listId, itemId, dueAt.AddHours(1));
+        accepted.Status.ShouldBe("pending", "only pending reminders count against the limit");
     }
 
     [Fact]

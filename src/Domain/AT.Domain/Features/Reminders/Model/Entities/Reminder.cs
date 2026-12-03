@@ -11,6 +11,8 @@ public sealed class Reminder : AuditableAggregateRoot<Guid>, IOwnedAggregate
 {
     public const int MaxAttempts = 10;
 
+    public const int MaxPendingPerItem = 10;
+
     private Reminder(Guid id, UserId ownerId, Guid todoListId, Guid todoItemId, DateTimeOffset dueAt)
         : base(id)
     {
