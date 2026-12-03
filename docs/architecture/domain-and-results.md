@@ -53,7 +53,7 @@ they changed the item, and the list raises its completion or reopening event onl
 <!--#endif-->
 <!--#if (tagging)-->
 A tag set belongs to its aggregate: the aggregate chooses the cap and owns the set, while the rules
-every tagged aggregate shares, held once, sit in `TagSet` xs `Common/Tagging/`.
+every tagged aggregate shares, held once, sit in `TagSet` in `Common/Tagging/`.
 <!--#endif-->
 <!--#endif-->
 
