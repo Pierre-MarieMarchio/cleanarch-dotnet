@@ -358,52 +358,6 @@ jobs:
           echo "No known vulnerable packages."
 
   #if (api)
-  docker:
-    name: Docker image
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # The BuildKit image, pinned by digest; Dependabot does not read a with: input, so bump it by hand.
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        with:
-          driver-opts: image=moby/buildkit:v0.35.0@sha256:aa632b921ef07411d2cb77292cd34213d4f7b384001d6fceef1e1f25bf9752bb
-
-      # One platform, never pushed.
-      - name: Build API image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          build-args: PROJECT=src/Presentation/AT.Api
-          platforms: linux/amd64
-          push: false
-          load: true
-          tags: app-template-api:ci-${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Assert image runs unprivileged
-        run: |
-          user=$(docker image inspect "app-template-api:ci-${{ github.sha }}" --format '{{.Config.User}}')
-          echo "Image USER = '${user}'"
-          if [ -z "$user" ] || [ "$user" = "root" ] || [ "$user" = "0" ]; then
-            echo "::error title=Image runs as root::Expected a non-root USER (APP_UID)."
-            exit 1
-          fi
-
-      - name: Assert only 8080 is exposed
-        run: |
-          ports=$(docker image inspect "app-template-api:ci-${{ github.sha }}" --format '{{range $p, $_ := .Config.ExposedPorts}}{{$p}} {{end}}')
-          echo "Exposed = '${ports}'"
-          if [ "$(echo $ports | tr -d ' ')" != "8080/tcp" ]; then
-            echo "::error title=Unexpected exposed ports::TLS terminates upstream; the container must expose 8080/tcp only."
-            exit 1
-          fi
-
   # Non-blocking: a hosted runner's timings say nothing about this code, and the thresholds describe a broken system.
   load:
     name: Load smoke (non-blocking)

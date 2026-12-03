@@ -424,8 +424,8 @@ modifier of the overlay's source leaves it out unless `gitlabCi`, and `template.
 `GitLabPipelinePinningTests` under `(!gitlabCi)`. It holds the gate of `ci.yml`: the `build-test`,
 `hygiene` and `vulnerable-packages` jobs, on the .NET SDK image the Dockerfiles build with, the
 Sonar steps under `sonarPipeline`, and GitLab's SAST and Secret Detection templates in place of
-CodeQL, the only includes allowed to float. Under `api` it holds the other jobs of `ci.yml` too:
-`docker`, `load`, `end-to-end`, which needs `compose`, and `compose` in every shape. Every job that
+CodeQL, the only includes allowed to float. It holds the other jobs of `ci.yml` too: `load` under
+`api`, and `end-to-end`, which needs `compose`, and `compose` in every shape. Every job that
 runs containers extends the hidden `.docker`: the `docker:<version>-dind` service over TLS, with
 `TESTCONTAINERS_HOST_OVERRIDE`, `STACK_PUBLISH_ADDRESS` set to `0.0.0.0` and `STACK_HOST` set to
 `docker`. The Compose files publish every port on `${STACK_PUBLISH_ADDRESS:-127.0.0.1}` and the
@@ -434,8 +434,8 @@ without it, so a developer's stack is unchanged and the service's is reached thr
 `StackAddressTests` holds both in every project, and the browser smoke's own test the host it reads.
 `load` and `end-to-end`, which run the Docker CLI on the SDK image, extend `.docker-client`, which
 installs the CLI, the Compose plugin and the Buildx plugin Compose builds with, from Docker's static
-release, each pinned by version and SHA-256. `docker` and `web-image` run on the
-`docker:<version>-cli` image. Under `files`, `end-to-end` sets `STORAGE_PUBLIC_ENDPOINT` to the
+release, each pinned by version and SHA-256. `web-image` runs on the `docker:<version>-cli`
+image. Under `files`, `end-to-end` sets `STORAGE_PUBLIC_ENDPOINT` to the
 service's host, since the object store signs the host it is reached on, and `.dockerignore` leaves
 out the `.cache` folder the browser is cached in, which GitLab's cache keeps inside the project.
 
@@ -512,7 +512,7 @@ a project of its own, so its pipeline holds no Renovate job.
 `AGitLabProject_RunsEveryCommandOfTheGitHubGate`, in `TemplatePackagingTests`, reads the `dotnet`
 commands of the three gate jobs of `ci.yml`, past its `templateMaintenance` blocks, and fails until
 the GitLab job of the same name runs each one, so the two gates cannot drift.
-`AGitLabProject_RunsEveryCommandOfTheGitHubStackWebAndReleaseJobs` does the same for `docker`, `load`,
+`AGitLabProject_RunsEveryCommandOfTheGitHubStackWebAndReleaseJobs` does the same for `load`,
 `end-to-end` and `compose` of `ci.yml`, every job of `web.yml` and every job of `release.yml`: each command of a `run:` step whose
 program it pairs, its literal assignments, such as k6's version and checksum, `continue-on-error` and
 `needs`, a matrix's entries, and, for an action, what it stands for: the SDK image for `setup-dotnet`,

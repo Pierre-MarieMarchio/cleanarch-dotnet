@@ -182,7 +182,7 @@ CR, and `format` removes both.
 |---|---|---|
 | <!--#endif--> |
 | <!--#if (githubCi && api)--> |
-| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the `verify` gates; the vulnerability listing; the API image, unprivileged and exposing 8080 only; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, the end-to-end suite against it and the browser smoke with a web app; the load smoke |
+| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the `verify` gates; the vulnerability listing; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, the end-to-end suite against it and the browser smoke with a web app; the load smoke |
 | <!--#endif--> |
 | <!--#if (githubCi && !api)--> |
 | `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the `verify` gates; the vulnerability listing; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, each host that serves HTTP answering `/health` |
@@ -248,7 +248,6 @@ below.
 | `hygiene` | the documentation index check `verify` runs first |
 | `vulnerable-packages` | the vulnerability listing |
 | <!--#if (api)--> |
-| `docker` | the API image, built and never pushed, unprivileged and exposing 8080 only |
 | `load` | the load smoke against the stack started from `.env.example`; it never fails the pipeline |
 | <!--#endif--> |
 | <!--#if (api)--> |
