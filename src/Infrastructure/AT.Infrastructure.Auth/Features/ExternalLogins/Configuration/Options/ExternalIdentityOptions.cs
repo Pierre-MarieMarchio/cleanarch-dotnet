@@ -77,6 +77,13 @@ internal sealed class ExternalIdentityOptionsValidator : IValidateOptions<Extern
                 "validation is never disabled.");
         }
 
+        if (string.IsNullOrWhiteSpace(provider.EmailVerifiedClaim))
+        {
+            failures.Add(
+                $"{at}:EmailVerifiedClaim' must name the claim that proves the address, such as " +
+                "'email_verified', or 'xms_edov' for Entra ID.");
+        }
+
         ValidateKeySetAddress(provider, at, failures);
     }
 

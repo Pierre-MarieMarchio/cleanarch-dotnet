@@ -12,5 +12,7 @@ public sealed class ExternalIdentityProviderOptions
 
     public string MetadataAddress { get; set; } = string.Empty;
 
+    public string EmailVerifiedClaim { get; set; } = "email_verified";
+
     public bool RequireNonce { get; set; } = true;
 }

@@ -65,7 +65,7 @@ internal sealed class ExternalIdentityVerifier(
             configured.Name,
             subject,
             ReadEmail(token),
-            ReadEmailVerified(token));
+            ReadEmailVerified(token, configured.EmailVerifiedClaim));
     }
 
     private Task<TokenValidationResult> ValidateAsync(
@@ -129,6 +129,12 @@ internal sealed class ExternalIdentityVerifier(
                 ? email
                 : null;
 
-    private static bool ReadEmailVerified(JsonWebToken token) =>
-        token.TryGetPayloadValue(JwtRegisteredClaimNames.EmailVerified, out bool verified) && verified;
+    private static bool ReadEmailVerified(JsonWebToken token, string claim) =>
+        token.TryGetPayloadValue(claim, out object? proof)
+            && proof switch
+            {
+                bool verified => verified,
+                string text => string.Equals(text, "true", StringComparison.Ordinal),
+                _ => false,
+            };
 }
