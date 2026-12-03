@@ -1,7 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using Microsoft.IdentityModel.Tokens;
 
-namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Directories;
+namespace AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Adapters.Directories;
 
 internal sealed class CachedSigningKeys
 {

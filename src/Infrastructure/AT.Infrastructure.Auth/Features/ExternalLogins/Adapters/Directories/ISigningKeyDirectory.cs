@@ -1,7 +1,7 @@
 ﻿using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Configuration.Options;
 using Microsoft.IdentityModel.Tokens;
 
-namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Directories;
+namespace AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Adapters.Directories;
 
 internal interface ISigningKeyDirectory
 {
