@@ -9,14 +9,13 @@ namespace AppTemplate.AppHost.IntegrationTests;
 
 public sealed class LocalStackTests
 {
-    // A runner without a build cache builds each migration image, a restore and a bundle, before any host starts.
-    private static readonly TimeSpan _startLimit = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan _startLimitWithColdImageBuilds = TimeSpan.FromMinutes(15);
 
     [Fact]
     public async Task EveryResourceOfTheStack_StartsAndPassesItsHealthChecks_OrCompletesWhereItRunsOnce_AndTheApiAnswersItsHealthEndpoint()
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        limit.CancelAfter(_startLimit);
+        limit.CancelAfter(_startLimitWithColdImageBuilds);
 
         var builder = await DistributedApplicationTestingBuilder.CreateAsync(
             typeof(AppHostModule),
