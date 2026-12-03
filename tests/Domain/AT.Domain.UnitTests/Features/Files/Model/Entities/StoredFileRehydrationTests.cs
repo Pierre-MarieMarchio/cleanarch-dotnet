@@ -1,4 +1,5 @@
-﻿using AppTemplate.Domain.Core.Common.Exceptions;
+﻿using AppTemplate.Domain.Common.Tagging;
+using AppTemplate.Domain.Core.Common.Exceptions;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.Files.Model.Entities;
 using AppTemplate.Domain.Features.Files.Model.ValueObjects;
@@ -159,7 +160,7 @@ public sealed class StoredFileRehydrationTests
             AvailableAt = availableAt,
             InspectionAttempts = 0,
             NextInspectionAt = null,
-            Tags = ["Urgent", "urgent ", "home"],
+            Tags = ["urgent", "home"],
         });
 
         file.Id.ShouldBe(id);
@@ -175,6 +176,23 @@ public sealed class StoredFileRehydrationTests
         file.AvailableAt.ShouldBe(availableAt);
 
         file.Tags.Select(tag => tag.Value).ShouldBe(["urgent", "home"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Rehydrate_LoadsATagTodaysInputRuleRefuses()
+    {
+        string tag = new('g', Tag.MaxLength + 1);
+
+        Rehydrate(tags: [tag]).Tags.ShouldHaveSingleItem().Value.ShouldBe(tag);
+    }
+
+    [Fact]
+    public void Rehydrate_LoadsMoreTagsThanTheCap_AndSetTagsStillRefuses()
+    {
+        var file = Rehydrate(tags: Enumerable.Range(1, StoredFile.MaxTags + 1).Select(n => $"tag-{n}"));
+
+        file.Tags.Count.ShouldBe(StoredFile.MaxTags + 1);
+        Should.Throw<DomainException>(() => file.SetTags(file.Tags.Select(tag => tag.Value)));
     }
 
     [Fact]

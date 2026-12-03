@@ -70,7 +70,8 @@ lone surrogates and reserved device names are refused, and so is a name that sta
 or ends with a space or a dot. The object key is generated apart from it. Names, keys and media
 types are refused on the character, never sanitised: a sanitised value is one the caller still
 chose, rewritten by a rule they can study. These rules guard what comes in, not what is stored: a
-file registered before a rule tightened still loads under its name.
+file registered before a rule tightened still loads under its name and with its tags, even more than
+today's cap of `StoredFile.MaxTags`, which a change of its tags still enforces.
 
 ## Downloading
 

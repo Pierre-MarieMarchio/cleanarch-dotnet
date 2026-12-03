@@ -122,7 +122,7 @@ public sealed class StoredFile : AuditableAggregateRoot<Guid>, IOwnedAggregate
             NextInspectionAt = stored.NextInspectionAt,
         };
 
-        file.SetTags(stored.Tags);
+        file._tags.Load(stored.Tags.Select(Tag.FromStored));
 
         return file;
     }
