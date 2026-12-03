@@ -6,7 +6,9 @@ using AppTemplate.Domain.Core.Common.Events;
 using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 using AppTemplate.Infrastructure.Core.Common.Saving.DomainEvents;
 using AppTemplate.PresentationAppPortal.Common.Security;
+//#if (!publicApi)
 using Microsoft.AspNetCore.Authentication;
+//#endif
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Shouldly;
@@ -84,6 +86,7 @@ public sealed class HostCompositionTests
             .Message.ShouldContain(nameof(OperationScope));
     }
 
+    //#if (!publicApi)
     [Fact]
     public async Task TheHost_RegistersNoBearerScheme()
     {
@@ -95,6 +98,7 @@ public sealed class HostCompositionTests
             "Bearer",
             "The portal signs its callers in with a cookie: a bearer scheme would be one more way in that nothing guards.");
     }
+    //#endif
 
     [Fact]
     public void TheHost_RunsNoJobOfItsOwn()
