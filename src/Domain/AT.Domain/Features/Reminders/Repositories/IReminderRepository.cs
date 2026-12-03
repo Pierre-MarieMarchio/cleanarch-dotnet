@@ -7,7 +7,10 @@ public interface IReminderRepository
 {
     Task<Reminder?> GetAsync(UserId ownerId, Guid id, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<Reminder>> GetForTodoItemAsync(Guid todoItemId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Reminder>> GetForTodoItemAsync(
+        UserId ownerId,
+        Guid todoItemId,
+        CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Reminder>> GetDueAsync(
         DateTimeOffset asOf,

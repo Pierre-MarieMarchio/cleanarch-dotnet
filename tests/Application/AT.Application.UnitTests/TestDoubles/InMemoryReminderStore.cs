@@ -92,10 +92,13 @@ internal sealed class InMemoryReminderStore : IReminderRepository, IUnitOfWork
         Task.FromResult<Reminder?>(
             _committed.TryGetValue(id, out var row) && row.Snapshot.OwnerId == ownerId ? Track(row) : null);
 
-    public Task<IReadOnlyList<Reminder>> GetForTodoItemAsync(Guid todoItemId, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<Reminder>> GetForTodoItemAsync(
+        UserId ownerId,
+        Guid todoItemId,
+        CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Reminder>>(
             [.. _committed.Values
-                .Where(row => row.Snapshot.TodoItemId == todoItemId)
+                .Where(row => row.Snapshot.TodoItemId == todoItemId && row.Snapshot.OwnerId == ownerId)
                 .Select(row => Track(row))]);
 
     public Task<IReadOnlyList<Reminder>> GetForOwnerAsync(UserId ownerId, CancellationToken cancellationToken) =>

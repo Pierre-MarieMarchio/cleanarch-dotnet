@@ -13,7 +13,7 @@ public sealed class DomainEventDispatchTests(ApiFixture fixture) : IntegrationTe
     [Fact]
     public async Task CompletingAnItem_ReachesTheRegisteredConsumer()
     {
-        var (client, _, _) = await SignInAsync();
+        var (client, _, session) = await SignInAsync();
         var listId = await CreateTodoListAsync(client, "Chores");
         var itemId = await AddTodoItemAsync(client, listId, "Do the thing");
 
@@ -29,6 +29,7 @@ public sealed class DomainEventDispatchTests(ApiFixture fixture) : IntegrationTe
 
         received.TodoListId.ShouldBe(listId);
         received.TodoItemId.ShouldBe(itemId);
+        received.OwnerId.Value.ShouldBe(session.UserId);
         received.Title.ShouldBe("Do the thing");
         received.OccurredOn.ShouldBe(completedAt);
     }

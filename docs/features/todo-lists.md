@@ -34,9 +34,10 @@ in the `todo` schema: `TodoLists`, `TodoItems` and `TodoItemTags`. Each operatio
 the application layer, a command or a query; `ITodoListService` loads a list for its owner at the
 version the caller sent, which is how every write shares one ownership and version check.
 
-The aggregate raises three events. `TodoItemCompletedDomainEvent` is consumed twice: a consumer in
-this feature logs it, and a consumer in [Reminders](reminders.md) cancels the item's pending
-reminders, so one event reaches two features without either naming the other.
+The aggregate raises three events. `TodoItemCompletedDomainEvent` names the list's owner along with
+the list and the item, and is consumed twice: a consumer in this feature logs it, and a consumer in
+[Reminders](reminders.md) cancels the item's pending reminders, so one event reaches two features
+without either naming the other.
 `TodoListCreatedDomainEvent` and `TodoItemReopenedDomainEvent` have no consumer yet, and
 `DomainEventTests` records them as deliberately unconsumed.
 

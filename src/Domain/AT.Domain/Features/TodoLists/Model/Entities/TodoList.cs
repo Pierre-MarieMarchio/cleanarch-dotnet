@@ -71,7 +71,7 @@ public sealed class TodoList : AuditableAggregateRoot<Guid>, IOwnedAggregate
     {
         var item = RequireItem(itemId);
         item.Complete(completedAt);
-        RaiseDomainEvent(new TodoItemCompletedDomainEvent(Id, item.Id, item.Title.Value, completedAt));
+        RaiseDomainEvent(new TodoItemCompletedDomainEvent(Id, item.Id, OwnerId, item.Title.Value, completedAt));
     }
 
     public void ReopenItem(Guid itemId, DateTimeOffset reopenedAt)

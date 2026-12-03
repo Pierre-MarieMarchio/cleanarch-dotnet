@@ -23,7 +23,10 @@ internal sealed class CancelRemindersOnTodoItemCompletedConsumer(
             return;
         }
 
-        var candidates = await reminders.GetForTodoItemAsync(domainEvent.TodoItemId, cancellationToken);
+        var candidates = await reminders.GetForTodoItemAsync(
+            domainEvent.OwnerId,
+            domainEvent.TodoItemId,
+            cancellationToken);
         var pending = candidates.Where(reminder => reminder.State == ReminderState.Pending).ToArray();
 
         if (pending.Length == 0)
