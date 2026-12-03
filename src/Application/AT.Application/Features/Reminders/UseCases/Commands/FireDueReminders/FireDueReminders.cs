@@ -134,16 +134,19 @@ public sealed class FireDueRemindersCommandHandler(
                 reminder.FailedAttempts,
                 reminder.NextAttemptAt);
 
-            return await TrySaveAsync(reminder, cancellationToken) ? Outcome.Settled : Outcome.Conflicted;
+            return await TryRecordTheAttemptEvenWhileStoppingAsync(reminder) ? Outcome.Settled : Outcome.Conflicted;
         }
 
         reminder.MarkNotified(now);
 
-        return await TrySaveAsync(reminder, cancellationToken) ? Outcome.Notified : Outcome.Conflicted;
+        return await TryRecordTheAttemptEvenWhileStoppingAsync(reminder) ? Outcome.Notified : Outcome.Conflicted;
     }
 
     private Task<bool> TrySaveAsync(Reminder reminder, CancellationToken cancellationToken) =>
         unitOfWork.TrySaveAsync(logger, "Reminder", reminder.Id, cancellationToken);
+
+    private Task<bool> TryRecordTheAttemptEvenWhileStoppingAsync(Reminder reminder) =>
+        TrySaveAsync(reminder, CancellationToken.None);
 
     private enum Outcome
     {

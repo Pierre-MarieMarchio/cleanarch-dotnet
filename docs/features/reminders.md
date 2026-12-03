@@ -62,6 +62,11 @@ oldest first. For each one:
    starts at one minute, doubles on each failure and stops growing at one hour
    (`src/Domain/AT.Domain.Core/Common/Retries/RetryBackoff.cs`). It stays `Pending`.
 
+Once `IReminderNotifier` has answered, the outcome of the attempt is committed even when the host is
+stopping: a stop between the send and its record does not send the mail again. A send the stop
+interrupts in flight is not recorded, since the relay may or may not have taken the mail, and the next
+pass sends it again.
+
 A reminder changed by someone else while a pass fires it ends the pass, and the next one reads it
 afresh. `ReminderFiredDomainEvent` has no consumer, and `DomainEventTests` records it as deliberately
 unconsumed.

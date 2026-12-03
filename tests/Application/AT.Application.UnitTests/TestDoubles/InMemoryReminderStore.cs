@@ -61,6 +61,7 @@ internal sealed class InMemoryReminderStore : IReminderRepository, IUnitOfWork
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         SaveAttempts++;
 
         var changed = _loaded.Values
