@@ -164,7 +164,13 @@ internal sealed class IdempotencyFilter(
         string body = await reader.ReadToEndAsync(httpContext.RequestAborted);
         httpContext.Request.Body.Position = 0;
 
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(endpoint + "\n" + body));
+        string request = string.Join(
+            '\n',
+            endpoint,
+            httpContext.Request.QueryString.Value,
+            httpContext.Request.ContentType?.ToLowerInvariant(),
+            body);
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(request));
 
         return Convert.ToHexStringLower(hash);
     }

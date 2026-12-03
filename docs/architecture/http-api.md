@@ -158,9 +158,9 @@ string of at most 128 characters, on an action that accepts one.
 |---|---|
 | First use of the key | the request runs |
 | Same key and body, after it completed | the original status, body, `Location` and `ETag`, with `Idempotency-Replayed: true`; nothing runs again |
-| Same key, a different body | `409` `idempotency.keyReused` |
+| Same key, a different query string, `Content-Type` or body | `409` `idempotency.keyReused` |
 | Same key while the first is still running | `409` `idempotency.inProgress` |
-| Same key after the first attempt failed | the request runs: a failure releases its claim |
+| Same key after the first attempt failed | the request runs: a failure releases its claim, even one released while the retry was claiming |
 | Same key after the process stopped between the write's commit and the stored response | `409` `idempotency.inProgress` until `Idempotency:ClaimLease` (15 minutes by default) has passed, then the request runs again: at most once does not hold in that window |
 | Same key after it completed with a body this server does not keep (too large, a file, a text, an empty `200`) | `409` `idempotency.notReplayable`; nothing runs again |
 | A key on a request with no identifiable caller | `400` `idempotency.callerNotIdentifiable` |
@@ -170,16 +170,22 @@ for `Idempotency:Retention`, and the maintenance job purges the expired ones, in
 
 On the server, a key is a lease per (user, key). The first request claims it with a fingerprint of
 the request, which tells a retry from a reuse; a reuse is a client error and never becomes
-reclaimable. Past `Idempotency:ClaimLease`, one conditional `UPDATE` reclaims an abandoned claim, so
-the database decides which of two retries wins. Claims commit through a context of their own,
-outside the request's unit of work, so they survive whether the business write commits or not, and
-once a response has started its claim is kept. Every `2xx` completes its key, whatever the action
-returned; only a failure status or an exception releases the claim, including an exception thrown
-after the business commit, which the filter cannot tell from one thrown before it. An action opts in
-with `[Idempotent]`, and only a `POST` may. `IdempotencyLeaseTests` proves the lease and the race
-against a real database, `IdempotentActionTests` holds the opt-in to `POST`, and
-`IdempotencyFilterTests` holds that every success completes its key. A verb other than `POST`, or
-keys shared between callers, as a service acting for many users would need, reopens this design.
+reclaimable. The fingerprint covers the method, the path, the query string as sent, the
+`Content-Type` in lower case with its parameters, and the body, so the same client sends the same
+fingerprint each time. Past `Idempotency:ClaimLease`, one conditional `UPDATE` reclaims an abandoned
+claim, so the database decides which of two retries wins. A claim that vanishes while a retry reads
+it, released by a failed first attempt or purged, gets one more insert; a second miss answers
+`idempotency.inProgress`, since one retry closes the window and a loop would hide a fault. Claims
+commit through a context of their own, outside the request's unit of work, so they survive whether
+the business write commits or not, and once a response has started its claim is kept. Every `2xx`
+completes its key, whatever the action returned; only a failure status or an exception releases the
+claim, including an exception thrown after the business commit, which the filter cannot tell from
+one thrown before it. An action opts in with `[Idempotent]`, and only a `POST` may.
+`IdempotencyLeaseTests` proves the lease and the race against a real database,
+`IdempotencyVanishedClaimTests` the retry of a vanished claim, `IdempotentActionTests` holds the
+opt-in to `POST`, and `IdempotencyFilterTests` holds that every success completes its key and what
+the fingerprint covers. A verb other than `POST`, or keys shared between callers, as a service
+acting for many users would need, reopens this design.
 <!--#if (publicApi)-->
 
 This API identifies no caller, so it accepts no key; an action marks itself `[Idempotent]` once

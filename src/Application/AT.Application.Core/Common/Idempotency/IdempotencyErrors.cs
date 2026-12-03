@@ -8,7 +8,7 @@ public static class IdempotencyErrors
 
     public static readonly Error KeyReused = Error.Conflict(
         "idempotency.keyReused",
-        "This 'Idempotency-Key' was already used with a request that had a different method, path or body.");
+        "This 'Idempotency-Key' was already used with a request that had a different method, path, query string, Content-Type or body.");
 
     public static readonly Error InProgress = Error.Conflict(
         "idempotency.inProgress",

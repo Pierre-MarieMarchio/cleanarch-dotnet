@@ -288,6 +288,46 @@ public sealed class IdempotencyFilterTests
         headers.ETag.ToString().ShouldBe("\"v1\"");
     }
 
+    [Theory]
+    [InlineData("", "application/json", "?dryRun=true", "application/json", false)]
+    [InlineData("", "application/json", "", "text/plain", false)]
+    [InlineData("", "application/json", "", "application/json; charset=utf-8", false)]
+    [InlineData("?a=1", "application/json; charset=utf-8", "?a=1", "Application/JSON; charset=UTF-8", true)]
+    public async Task TheFingerprint_CoversTheQueryAndTheMediaType_WhateverTheCaseOfTheMediaType(
+        string firstQuery,
+        string firstMediaType,
+        string secondQuery,
+        string secondMediaType,
+        bool shared)
+    {
+        string first = await FingerprintOfAsync(firstQuery, firstMediaType);
+        string second = await FingerprintOfAsync(secondQuery, secondMediaType);
+
+        (first == second).ShouldBe(
+            shared,
+            "two requests share a fingerprint only when their method, path, query, media type and body agree");
+    }
+
+    private static async Task<string> FingerprintOfAsync(string query, string mediaType)
+    {
+        var store = AStoreThatClaims();
+        string? fingerprint = null;
+        store.When(claiming => claiming.ClaimAsync(
+                Arg.Any<IdempotencyKey>(),
+                Arg.Any<DateTimeOffset>(),
+                Arg.Any<DateTimeOffset>(),
+                Arg.Any<CancellationToken>()))
+            .Do(call => fingerprint = call.Arg<IdempotencyKey>().Fingerprint);
+        var context = CreateIdempotentPostContext(idempotencyKey: "same-key");
+        context.HttpContext.Request.QueryString = new QueryString(query);
+        context.HttpContext.Request.ContentType = mediaType;
+
+        await AFilterOver(store).OnResourceExecutionAsync(context, () => Task.FromResult(
+            new ResourceExecutedContext(context, filters: []) { Result = new NoContentResult() }));
+
+        return fingerprint.ShouldNotBeNull();
+    }
+
     private static IIdempotencyStore AStoreThatClaims()
     {
         var store = Substitute.For<IIdempotencyStore>();
