@@ -132,10 +132,11 @@ This project holds no HTTP API, so it writes no controller, no contract and no A
 offer the feature through its use cases.
 
 <!--#endif-->
-Then it makes the edits that compose the feature: the schema, set and configuration in
-`AppDbContext`, an `Add<Features>()` in `ApplicationModule`, the adapters in `PersistenceModule`, the
-call in each host's `<Host>Composition.cs` and in the application tests' composition, with the usings
-each needs. It then runs
+Then it makes the edits that compose the feature: an `Add<Features>()` in `ApplicationModule`, the
+adapters in `PersistenceModule`, the call in each host's `<Host>Composition.cs` and in the application
+tests' composition, with the usings each needs. `AppDbContext` is not among them: it applies the
+feature's configuration by scanning its assembly, and the configuration holds the feature's schema.
+It then runs
 `docs-index`, which lists the feature's page in the index of `docs/features/` by its frontmatter.
 <!--#if (api)-->
 Its section of the route table and the row of its refusal go to `docs/reference/api.md`. It also
@@ -509,7 +510,6 @@ Some lists change only on purpose, and a test fails until they name what you add
 | A route or a contract | the OpenAPI reference, rewritten by `dotnet cleanarch openapi` and read in the review; the route's row under `## Routes` of [the API reference](../reference/api.md#routes), checked both ways by `ApiRouteTableTests` |
 | An error code | its row and status in [the API reference](../reference/api.md#error-codes), checked both ways by `ErrorCodeTableTests` and against the status by `ErrorCodeStatusTests` |
 | <!--#endif--> |
-| An `IEntityTypeConfiguration` | `AppDbContext`, checked both ways by `PersistenceModelTests` |
 | A new folder word under `Common/` or `Features/<F>/` | the vocabularies in `LayoutConventionTests` |
 | A domain event | a consumer, or its name and reason in `DomainEventTests._deliberatelyUnconsumed`; `add event` writes either |
 | A public interface under `Common/` that is not a port | `ApplicationPorts.NotPorts`, with its reason |

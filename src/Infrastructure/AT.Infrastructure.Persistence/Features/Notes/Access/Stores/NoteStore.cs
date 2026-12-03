@@ -15,7 +15,7 @@ internal sealed class NoteStore(AppDbContext context) : INoteStore
         ArgumentNullException.ThrowIfNull(ownerId);
         ArgumentNullException.ThrowIfNull(content);
 
-        context.Notes.Add(new NoteRecord
+        context.Set<NoteRecord>().Add(new NoteRecord
         {
             Id = noteId,
             OwnerId = ownerId.Value,
@@ -60,7 +60,7 @@ internal sealed class NoteStore(AppDbContext context) : INoteStore
 
         if (record is not null)
         {
-            context.Notes.Remove(record);
+            context.Set<NoteRecord>().Remove(record);
         }
 
         return status;
@@ -72,11 +72,11 @@ internal sealed class NoteStore(AppDbContext context) : INoteStore
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
-        var records = await context.Notes
+        var records = await context.Set<NoteRecord>()
             .Where(note => note.OwnerId == ownerId.Value)
             .ToListAsync(cancellationToken);
 
-        context.Notes.RemoveRange(records);
+        context.Set<NoteRecord>().RemoveRange(records);
 
         return records.Count;
     }
@@ -87,7 +87,7 @@ internal sealed class NoteStore(AppDbContext context) : INoteStore
         VersionPrecondition? precondition,
         CancellationToken cancellationToken)
     {
-        var record = await context.Notes
+        var record = await context.Set<NoteRecord>()
             .SingleOrDefaultAsync(note => note.Id == noteId && note.OwnerId == ownerId.Value, cancellationToken);
 
         if (record is null)

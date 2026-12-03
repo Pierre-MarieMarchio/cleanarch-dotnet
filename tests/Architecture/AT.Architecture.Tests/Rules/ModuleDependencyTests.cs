@@ -14,8 +14,6 @@ public sealed class ModuleDependencyTests
     private const string _applicationCoreProject = "AppTemplate.Application.Core";
     private const string _persistenceProject = "AppTemplate.Infrastructure.Persistence";
 
-    private const string _contextTypeName = "AppDbContext";
-
     private static readonly string[] _modulesThatMustNotReachIntoPersistence =
         [.. ArchitectureAssemblies.ModulesBesidesPersistence.Select(ArchitectureAssemblies.NamespaceOf)];
 
@@ -120,45 +118,23 @@ public sealed class ModuleDependencyTests
     {
         var mechanisms = Types.InAssembly(ArchitectureAssemblies.Persistence)
             .That()
-            .ResideInNamespaceStartingWith(ArchitectureAssemblies.PersistenceCommonNamespace)
-            .And()
-            .DoNotHaveName(_contextTypeName);
+            .ResideInNamespaceStartingWith(ArchitectureAssemblies.PersistenceCommonNamespace);
 
         RuleAssertions.RequireTypes(
             mechanisms,
-            $"a type under '{ArchitectureAssemblies.PersistenceCommonNamespace}' other than {_contextTypeName}");
+            $"a type under '{ArchitectureAssemblies.PersistenceCommonNamespace}'");
 
         mechanisms
             .ShouldNot()
             .HaveDependencyOnAny(_forbiddenInPersistenceCommon)
             .GetResult()
             .ShouldHold(
-                $"Nothing under '{ArchitectureAssemblies.PersistenceCommonNamespace}' — apart from "
-                + $"{_contextTypeName} itself — may name a business entity or a feature's mapping. "
-                + "Forbidden: " + string.Join(", ", _forbiddenInPersistenceCommon));
+                $"Nothing under '{ArchitectureAssemblies.PersistenceCommonNamespace}', the context included, "
+                + "may name a business entity or a feature's mapping: the context finds each feature's "
+                + "configurations by scanning its assembly. Forbidden: " + string.Join(", ", _forbiddenInPersistenceCommon));
     }
 
     //#if (anyFeature)
-    [Fact]
-    public void TheContext_IsTheOneThingInCommonThatNamesAFeature()
-    {
-        var context = Types.InAssembly(ArchitectureAssemblies.Persistence)
-            .That()
-            .HaveName(_contextTypeName);
-
-        RuleAssertions.RequireTypes(context, $"a type named {_contextTypeName}");
-
-        context
-            .ShouldNot()
-            .HaveDependencyOnAny(ArchitectureAssemblies.PersistenceFeaturesNamespace)
-            .GetResult()
-            .ShouldDetectAViolation(
-                $"{_contextTypeName} is expected to name the feature configurations it applies. That it "
-                + "does not means either the model is no longer composed there, or this rule is matching "
-                + "nothing — and the exclusion in ThePersistenceMechanisms_KnowNoFeature would then be "
-                + "covering up something it should not.");
-    }
-
     [Fact]
     public void TheMechanismRule_IsSensitive_AndDetectsAFeatureDependency()
     {

@@ -1,5 +1,4 @@
-﻿using System.Text.RegularExpressions;
-using CleanArch.Cli.Generators.Shared;
+﻿using CleanArch.Cli.Generators.Shared;
 using Microsoft.CodeAnalysis;
 using static CleanArch.Cli.Generators.Shared.FeatureCode;
 using static CleanArch.Cli.Generators.Shared.ProjectFolders;
@@ -345,22 +344,19 @@ internal static class NewFeature
 
         if (!File.Exists(context))
         {
-            problems.Add($"'{System.IO.Path.GetRelativePath(root, context)}' does not exist, and the feature's table has to be added to it.");
+            problems.Add($"'{System.IO.Path.GetRelativePath(root, context)}' does not exist, and the feature's queries and repository read through it.");
+        }
+        else if (!File.ReadAllText(context).Contains("ApplyConfigurationsFromAssembly(", StringComparison.Ordinal))
+        {
+            problems.Add(
+                $"'{System.IO.Path.GetRelativePath(root, context)}' does not scan its assembly for configurations, so the feature's "
+                + "would never reach the model. Make OnModelCreating call "
+                + "modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly), as docs/guides/upgrading.md says.");
         }
 
         if (problems.Count > 0)
         {
             return problems;
-        }
-
-        string declared = File.ReadAllText(context);
-
-        if (Regex.IsMatch(declared, $@"\b{spec.Features}Schema\b", RegexOptions.None, TimeSpan.FromSeconds(2))
-            || Regex.IsMatch(declared, $@"\b{spec.Features}\s*=>", RegexOptions.None, TimeSpan.FromSeconds(2)))
-        {
-            problems.Add(
-                $"AppDbContext already declares a member named '{spec.Features}' or '{spec.Features}Schema', "
-                + "so a feature of that name exists or its name would collide. Choose another, or edit that feature.");
         }
 
         string[] featureFolders =

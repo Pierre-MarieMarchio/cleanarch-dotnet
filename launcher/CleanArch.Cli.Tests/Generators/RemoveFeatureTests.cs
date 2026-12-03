@@ -32,6 +32,9 @@ public sealed class RemoveFeatureTests
     public void Migration() => Expectations.Hold(MigrationCases);
 
     [Fact]
+    public void AFeatureGeneratedBeforeTheContextScannedItsAssembly_IsRemovedAsRecorded() => Expectations.Hold(GeneratedBeforeTheScanCases);
+
+    [Fact]
     public void Order() => Expectations.Hold(OrderCases);
 
     [Fact]
@@ -493,8 +496,7 @@ public sealed class RemoveFeatureTests
 
     private const string _appDbContext =
         "    public const string PlatformSchema = \"platform\";\n"
-        + "    internal DbSet<IdempotencyRecord> IdempotencyKeys => Set<IdempotencyRecord>();\n"
-        + "        modelBuilder.ApplyConfiguration(new IdempotencyRecordConfiguration());\n";
+        + "        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);\n";
 
     internal static string Tree(string scratch, Action<string>? ground = null)
     {
@@ -679,6 +681,38 @@ public sealed class RemoveFeatureTests
         expect(
             stopped.Code == 1 && stopped.Error.Contains("What remains", StringComparison.Ordinal) && stopped.Error.Contains("openapi --no-build", StringComparison.Ordinal),
             $"A failed build did not name what remains, the OpenAPI reference among it: {stopped.Error}");
+    }
+
+    private static void GeneratedBeforeTheScanCases(string scratch, Action<bool, string> expect)
+    {
+        const string Context = "src/Infrastructure/A.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs";
+        const string Database = "tests/Integration/A.Api.IntegrationTests/Infrastructure/TestDatabase.cs";
+        const string Platform = "    public const string PlatformSchema = \"platform\";";
+        const string Keys = "    internal DbSet<IdempotencyRecord> IdempotencyKeys => Set<IdempotencyRecord>();";
+        const string Truncated = "            AppDbContext.PlatformSchema,";
+        string edits = string.Join(
+            ", ",
+            Edit(Context, Platform, "before", ["    public const string WidgetsSchema = \"widgets\";", string.Empty]),
+            Edit(Context, Keys, "before", ["    internal DbSet<WidgetRecord> Widgets => Set<WidgetRecord>();", string.Empty]),
+            Edit(Database, Truncated, "before", ["            AppDbContext.WidgetsSchema,"]));
+        string root = Skeleton(scratch, edits);
+
+        Put(root, Context, $"    public const string WidgetsSchema = \"widgets\";\n\n{Platform}\n    internal DbSet<WidgetRecord> Widgets => Set<WidgetRecord>();\n\n{Keys}\n");
+        Put(root, Database, $"        [\n            AppDbContext.WidgetsSchema,\n{Truncated}\n        ];\n");
+        Put(root, "src/Infrastructure/A.Infrastructure.Persistence/Migrations/20260101000000_AddWidgets.cs", "            migrationBuilder.EnsureSchema(\n                name: \"widgets\");\n");
+        Commit(root);
+
+        var applied = Invoke(root, "Widgets", "--apply");
+        string removal = Path.Combine(root, "src/Infrastructure/A.Infrastructure.Persistence/Migrations/20990101000000_RemoveWidgets.cs");
+
+        expect(applied.Code == 0, $"A feature whose manifest records edits of the context was refused: {applied.Output}{applied.Error}");
+        expect(File.ReadAllText(Path.Combine(root, Context)) == $"{Platform}\n{Keys}\n", $"The context's recorded lines were not undone: {File.ReadAllText(Path.Combine(root, Context))}");
+        expect(
+            File.ReadAllText(Path.Combine(root, Database)) == $"        [\n{Truncated}\n        ];\n",
+            $"The schema the database fixture truncates was not taken out: {File.ReadAllText(Path.Combine(root, Database))}");
+        expect(
+            File.Exists(removal) && File.ReadAllText(removal).Contains("migrationBuilder.DropSchema(\n                name: \"widgets\");", StringComparison.Ordinal),
+            "The schema a context edit declared was not dropped by RemoveWidgets.");
     }
 
     private static void OrderCases(string scratch, Action<bool, string> expect)

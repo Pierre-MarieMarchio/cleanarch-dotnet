@@ -3,6 +3,7 @@ using AppTemplate.Application.Features.Notes.Model.Policies;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.Notes.Access.Queries;
+using AppTemplate.Infrastructure.Persistence.Features.Notes.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
@@ -29,7 +30,7 @@ public sealed class NoteSortMapTests
         using var context = AProbeContext();
         var sort = SortOrder.Parse($"{field}:asc", _policy).Value;
 
-        string sql = NoteSortMap.Table.ApplyOrder(context.Notes, sort).ToQueryString();
+        string sql = NoteSortMap.Table.ApplyOrder(context.Set<NoteRecord>(), sort).ToQueryString();
 
         sql.TrimEnd().ShouldEndWith($"ORDER BY \"n\".\"{ColumnOf(field)}\", \"n\".\"Id\"");
     }
@@ -41,7 +42,7 @@ public sealed class NoteSortMapTests
         using var context = AProbeContext();
         var sort = SortOrder.Parse($"{field}:desc", _policy).Value;
 
-        string sql = NoteSortMap.Table.ApplyOrder(context.Notes, sort).ToQueryString();
+        string sql = NoteSortMap.Table.ApplyOrder(context.Set<NoteRecord>(), sort).ToQueryString();
 
         sql.TrimEnd().ShouldEndWith($"ORDER BY \"n\".\"{ColumnOf(field)}\" DESC, \"n\".\"Id\" DESC");
     }
@@ -52,7 +53,7 @@ public sealed class NoteSortMapTests
         using var context = AProbeContext();
         var term = SortOrder.Parse("title:asc", _policy).Value.Terms[0];
 
-        string sql = NoteSortMap.Table.ApplyKeyset(context.Notes, term, ACursor(term, "Groceries")).ToQueryString();
+        string sql = NoteSortMap.Table.ApplyKeyset(context.Set<NoteRecord>(), term, ACursor(term, "Groceries")).ToQueryString();
 
         sql.ShouldContain("WHERE \"n\".\"Title\" > @title OR (\"n\".\"Title\" = @title AND \"n\".\"Id\" > @id)");
     }
@@ -63,7 +64,7 @@ public sealed class NoteSortMapTests
         using var context = AProbeContext();
         var term = SortOrder.Parse("createdAt:desc", _policy).Value.Terms[0];
 
-        string sql = NoteSortMap.Table.ApplyKeyset(context.Notes, term, ACursor(term, DateTimeOffset.UtcNow.ToString("O")))
+        string sql = NoteSortMap.Table.ApplyKeyset(context.Set<NoteRecord>(), term, ACursor(term, DateTimeOffset.UtcNow.ToString("O")))
             .ToQueryString();
 
         sql.ShouldContain("WHERE \"n\".\"CreatedAt\" < @createdAt OR (\"n\".\"CreatedAt\" = @createdAt AND \"n\".\"Id\" < @id)");

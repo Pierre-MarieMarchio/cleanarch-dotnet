@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Features.ExternalIdentity.Ports.ExternalIdentityQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Access.Queries;
@@ -13,7 +14,7 @@ internal sealed class ExternalIdentityQueries(AppDbContext context) : IExternalI
     {
         ArgumentNullException.ThrowIfNull(userId);
 
-        var mappings = await context.ExternalIdentities
+        var mappings = await context.Set<ExternalIdentityRecord>()
             .AsNoTracking()
             .Where(identity => identity.UserId == userId.Value)
             .Select(identity => new { identity.Email, identity.DisplayName, identity.Language, identity.LastSeenAt })

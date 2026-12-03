@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Features.TodoLists.Ports.TodoItemTagQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.TodoLists.Access.Queries;
@@ -10,7 +11,7 @@ internal sealed class TodoItemTagQueries(AppDbContext context) : ITodoItemTagQue
     public async Task<IReadOnlyList<string>> GetUsedTagsForOwnerAsync(
         UserId ownerId,
         CancellationToken cancellationToken = default) =>
-        await context.TodoLists
+        await context.Set<TodoListRecord>()
             .AsNoTracking()
             .Where(list => list.OwnerId == ownerId.Value)
             .SelectMany(list => list.Items)

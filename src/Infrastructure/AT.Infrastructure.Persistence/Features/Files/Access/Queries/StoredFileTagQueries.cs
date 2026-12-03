@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Features.Files.Ports.StoredFileTagQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.Files.Access.Queries;
@@ -10,7 +11,7 @@ internal sealed class StoredFileTagQueries(AppDbContext context) : IStoredFileTa
     public async Task<IReadOnlyList<string>> GetUsedTagsForOwnerAsync(
         UserId ownerId,
         CancellationToken cancellationToken = default) =>
-        await context.StoredFiles
+        await context.Set<StoredFileRecord>()
             .AsNoTracking()
             .Where(file => file.OwnerId == ownerId.Value)
             .SelectMany(file => file.Tags)

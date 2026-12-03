@@ -22,7 +22,7 @@ internal sealed class StoredFileQueries(AppDbContext context) : IStoredFileQueri
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var owned = context.StoredFiles
+        var owned = context.Set<StoredFileRecord>()
             .AsNoTracking()
             .Where(file => file.OwnerId == ownerId.Value);
 
@@ -35,7 +35,7 @@ internal sealed class StoredFileQueries(AppDbContext context) : IStoredFileQueri
         Guid id,
         UserId ownerId,
         CancellationToken cancellationToken = default) =>
-        context.StoredFiles
+        context.Set<StoredFileRecord>()
             .AsNoTracking()
             .Where(file => file.Id == id && file.OwnerId == ownerId.Value)
             .Select(file => new Versioned<StoredFileDto>(
@@ -60,7 +60,7 @@ internal sealed class StoredFileQueries(AppDbContext context) : IStoredFileQueri
     {
         ArgumentNullException.ThrowIfNull(category);
 
-        var totals = await context.StoredFiles
+        var totals = await context.Set<StoredFileRecord>()
             .AsNoTracking()
             .Where(file => file.OwnerId == ownerId.Value && file.Category == category.Value)
             .GroupBy(file => file.State)
@@ -93,7 +93,7 @@ internal sealed class StoredFileQueries(AppDbContext context) : IStoredFileQueri
             return [];
         }
 
-        return await context.StoredFiles
+        return await context.Set<StoredFileRecord>()
             .AsNoTracking()
             .Where(file => candidateObjectKeys.Contains(file.ObjectKey))
             .Select(file => file.ObjectKey)
@@ -104,7 +104,7 @@ internal sealed class StoredFileQueries(AppDbContext context) : IStoredFileQueri
         UserId? after,
         int limit,
         CancellationToken cancellationToken = default) =>
-        context.StoredFiles
+        context.Set<StoredFileRecord>()
             .AsNoTracking()
             .Select(file => file.OwnerId)
             .ToOwnerIdPageAsync(after, limit, cancellationToken);

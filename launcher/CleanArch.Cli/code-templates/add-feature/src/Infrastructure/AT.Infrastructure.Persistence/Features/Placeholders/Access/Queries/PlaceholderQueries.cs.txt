@@ -27,7 +27,7 @@ internal sealed class PlaceholderQueries(AppDbContext context) : IPlaceholderQue
 #endif
         ArgumentNullException.ThrowIfNull(request);
 
-        IQueryable<PlaceholderRecord> scoped = context.Placeholders.AsNoTracking();
+        IQueryable<PlaceholderRecord> scoped = context.Set<PlaceholderRecord>().AsNoTracking();
 #if owner
         scoped = scoped.Where(record => record.OwnerId == ownerId.Value);
 #endif
@@ -48,7 +48,7 @@ internal sealed class PlaceholderQueries(AppDbContext context) : IPlaceholderQue
         ArgumentNullException.ThrowIfNull(ownerId);
 
 #endif
-        return context.Placeholders
+        return context.Set<PlaceholderRecord>()
             .AsNoTracking()
             .Where(record => record.Id == placeholderId%OwnerClause%)
 #if etag
@@ -73,7 +73,7 @@ internal sealed class PlaceholderQueries(AppDbContext context) : IPlaceholderQue
         UserId? after,
         int limit,
         CancellationToken cancellationToken = default) =>
-        context.Placeholders
+        context.Set<PlaceholderRecord>()
             .AsNoTracking()
 #if anonymise
             .Where(record => record.OwnerId != UserId.DeletedAccount.Value)

@@ -31,8 +31,11 @@ process that deploys as a unit; one schema for every table would leave a feature
 to tell apart. No foreign key crosses two schemas and no query joins across them, so a feature that
 comes to need isolation a schema does not give, its own scaling, backup policy or compliance
 boundary, moves to a database of its own by changing where its context connects. The price is that
-a write spanning two contexts is two transactions. `PersistenceModelTests` checks that every
-configuration is applied by its context and declared in its module.
+a write spanning two contexts is two transactions. A feature declares its schema as the `Schema`
+constant of its root configuration, and `AppDbContext` applies every configuration of its assembly
+by a scan: adding a table edits no shared file. `PersistenceModelTests` checks that the scan sees
+every configuration the business module declares, and `PendingModelChangesTests` that the model it
+builds is the one the migrations hold.
 
 | Schema | Tables | Context |
 |---|---|---|

@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Domain.Features.Files.Model.ValueObjects;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Configurations;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -53,7 +54,7 @@ public sealed class StoredFileRecordConfigurationTests
     public void TheTable_IsPrefixedWithTheFeaturesOwnSchema()
     {
         Entity().GetSchema().ShouldBeNull();
-        Entity().GetTableName().ShouldBe($"{AppDbContext.FilesSchema}_StoredFiles");
+        Entity().GetTableName().ShouldBe($"{StoredFileRecordConfiguration.Schema}_StoredFiles");
     }
 
     [Fact]
@@ -88,7 +89,7 @@ public sealed class StoredFileRecordConfigurationTests
         var entity = context.Model.FindEntityType(typeof(ContentSweepCheckpointRecord))!;
 
         entity.GetSchema().ShouldBeNull();
-        entity.GetTableName().ShouldBe($"{AppDbContext.FilesSchema}_ContentSweepCheckpoints");
+        entity.GetTableName().ShouldBe($"{StoredFileRecordConfiguration.Schema}_ContentSweepCheckpoints");
         entity.FindPrimaryKey()!.Properties.Select(property => property.Name)
             .ShouldBe([nameof(ContentSweepCheckpointRecord.Name)]);
         entity.FindProperty(nameof(ContentSweepCheckpointRecord.LastKey))!.IsNullable.ShouldBeTrue();

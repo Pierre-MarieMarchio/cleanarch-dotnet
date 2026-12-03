@@ -1,5 +1,4 @@
 ﻿using AppTemplate.Infrastructure.Core.Common.Contexts;
-using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -8,11 +7,13 @@ namespace AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Configu
 
 internal sealed class ReminderRecordConfiguration : IEntityTypeConfiguration<ReminderRecord>
 {
+    internal const string Schema = "reminders";
+
     public void Configure(EntityTypeBuilder<ReminderRecord> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("Reminders", AppDbContext.RemindersSchema);
+        builder.ToTable("Reminders", Schema);
 
         builder.HasKey(reminder => reminder.Id);
 

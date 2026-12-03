@@ -4,7 +4,6 @@ using AppTemplate.Api.Features.Placeholders.Contracts.Requests;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
 using AppTemplate.Application.Core.Features.OrphanedUserData.UseCases.Commands.SweepOrphanedUserData;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
-using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -16,7 +15,7 @@ public sealed class PlaceholderAuthorErasureTests(ApiFixture fixture) : Integrat
 {
     private const string _route = "/api/v1/%R%";
 
-    private static readonly string _table = DatabaseServer.Table(AppDbContext.PlaceholdersSchema, "Placeholders");
+    private static readonly string _table = DatabaseServer.Table("%S%", "Placeholders");
 
     [Fact]
     public async Task TheSweep_ErasesADeletedAccountFromTheAuthors_OnceAndForAll()

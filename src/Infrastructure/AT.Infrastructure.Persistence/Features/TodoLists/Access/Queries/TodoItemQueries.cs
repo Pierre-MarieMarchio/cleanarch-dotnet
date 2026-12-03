@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Features.TodoLists.Ports.TodoItemQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.TodoLists.Access.Queries;
@@ -15,7 +16,7 @@ internal sealed class TodoItemQueries(AppDbContext context) : ITodoItemQueries
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
-        var item = await context.TodoLists
+        var item = await context.Set<TodoListRecord>()
             .AsNoTracking()
             .Where(list => list.Id == todoListId && list.OwnerId == ownerId.Value)
             .SelectMany(list => list.Items)
@@ -42,7 +43,7 @@ internal sealed class TodoItemQueries(AppDbContext context) : ITodoItemQueries
             return new Dictionary<Guid, bool>();
         }
 
-        var rows = await context.TodoLists
+        var rows = await context.Set<TodoListRecord>()
             .AsNoTracking()
             .SelectMany(list => list.Items)
             .Where(item => todoItemIds.Contains(item.Id))
@@ -66,7 +67,7 @@ internal sealed class TodoItemQueries(AppDbContext context) : ITodoItemQueries
         Guid[] ownerIds = [.. todoItems.Select(item => item.OwnerId.Value).Distinct()];
         Guid[] todoItemIds = [.. todoItems.Select(item => item.TodoItemId).Distinct()];
 
-        var rows = await context.TodoLists
+        var rows = await context.Set<TodoListRecord>()
             .AsNoTracking()
             .Where(list => ownerIds.Contains(list.OwnerId))
             .SelectMany(

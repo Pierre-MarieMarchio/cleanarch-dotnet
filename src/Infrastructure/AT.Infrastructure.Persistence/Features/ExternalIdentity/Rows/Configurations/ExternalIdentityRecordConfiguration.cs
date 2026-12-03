@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Application.Features.ExternalIdentity.Model.Policies;
-using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -9,11 +8,13 @@ namespace AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Rows.
 
 internal sealed class ExternalIdentityRecordConfiguration : IEntityTypeConfiguration<ExternalIdentityRecord>
 {
+    internal const string Schema = "external_identity";
+
     public void Configure(EntityTypeBuilder<ExternalIdentityRecord> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("ExternalIdentities", AppDbContext.ExternalIdentitySchema);
+        builder.ToTable("ExternalIdentities", Schema);
 
         builder.HasKey(identity => identity.Id);
         builder.Property(identity => identity.Id).ValueGeneratedNever();

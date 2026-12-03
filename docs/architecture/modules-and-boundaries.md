@@ -123,11 +123,9 @@ version precondition and the paged read every feature performs name no feature, 
 project inwards. `EveryModuleCommon_KnowsNoFeature`, `ThePersistenceMechanisms_KnowNoFeature` and
 `TheCommonHttpCode_NamesNoFeature` hold the rule. The first, and the rule that Persistence depends
 on no module, read the modules from the tree, so a module added later is held by them with no list
-to edit.
-<!--#if (anyFeature)-->
-`AppDbContext` is its one exception: it applies every feature's configuration, and
-`TheContext_IsTheOneThingInCommonThatNamesAFeature` asserts that it really does.
-<!--#endif-->
+to edit. `AppDbContext` is no exception: it applies the configurations of its assembly by a scan,
+and a feature's queries, repositories and stores reach its rows through `Set<TRecord>()`, so the
+context names none of them.
 
 ## Inside a feature
 

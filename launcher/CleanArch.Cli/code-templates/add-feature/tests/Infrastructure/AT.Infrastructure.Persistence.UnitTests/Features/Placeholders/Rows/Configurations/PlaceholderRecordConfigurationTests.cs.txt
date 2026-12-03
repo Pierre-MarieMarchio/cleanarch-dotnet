@@ -4,6 +4,7 @@ using AppTemplate.Domain.Features.Placeholders.Model.Entities; //?Placeholder
 #endif
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Configurations;
 using AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -69,14 +70,14 @@ public sealed class PlaceholderRecordConfigurationTests
 #if prefixedTables
     public void TheTable_IsPrefixedWithThePlaceholdersSchema()
     {
-        Entity().GetTableName().ShouldBe($"{AppDbContext.PlaceholdersSchema}_Placeholders");
+        Entity().GetTableName().ShouldBe($"{PlaceholderRecordConfiguration.Schema}_Placeholders");
         Entity().GetSchema().ShouldBeNull();
     }
 #else
     public void TheTable_LivesInItsOwnSchema()
     {
         Entity().GetTableName().ShouldBe("Placeholders");
-        Entity().GetSchema().ShouldBe(AppDbContext.PlaceholdersSchema);
+        Entity().GetSchema().ShouldBe(PlaceholderRecordConfiguration.Schema);
     }
 #endif
 

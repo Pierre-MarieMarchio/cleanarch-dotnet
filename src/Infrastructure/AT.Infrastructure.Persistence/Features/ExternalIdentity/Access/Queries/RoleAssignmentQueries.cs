@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Features.ExternalIdentity.Ports.RoleAssignmentQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Access.Queries;
@@ -13,7 +14,7 @@ internal sealed class RoleAssignmentQueries(AppDbContext context) : IRoleAssignm
     {
         ArgumentNullException.ThrowIfNull(userId);
 
-        var roles = await context.RoleAssignments
+        var roles = await context.Set<RoleAssignmentRecord>()
             .AsNoTracking()
             .Where(assignment => assignment.UserId == userId.Value)
             .Select(assignment => assignment.Role)

@@ -1,5 +1,4 @@
 ﻿using System.Reflection;
-using System.Text.RegularExpressions;
 using AppTemplate.Architecture.Tests.Fixtures;
 using AppTemplate.Domain.Core.Common.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -8,19 +7,8 @@ using Xunit;
 
 namespace AppTemplate.Architecture.Tests.Rules;
 
-public sealed partial class PersistenceModelTests
+public sealed class PersistenceModelTests
 {
-    [GeneratedRegex(
-        @"ApplyConfiguration\(\s*new\s+([A-Za-z0-9_]+)\s*\(",
-        RegexOptions.CultureInvariant)]
-    private static partial Regex ApplyConfiguration();
-
-    private static readonly string _contextPath = Path.Combine(
-        ProjectReferenceGraph.RootOf(ProjectReferenceGraph.Project("AppTemplate.Infrastructure.Persistence")),
-        "Common",
-        "Contexts",
-        "AppDbContext.cs");
-
     [Fact]
     public void ARecordThatIsNotAuditable_DeclaresNoAuthorColumn()
     {
@@ -44,33 +32,20 @@ public sealed partial class PersistenceModelTests
     }
 
     [Fact]
-    public void EveryEntityTypeConfiguration_IsAppliedByTheContext()
+    public void EveryEntityTypeConfiguration_IsOneTheContextsScanApplies()
     {
         var declared = DeclaredConfigurationNames();
-        var applied = AppliedConfigurationNames();
+        var scanned = ScannedConfigurationNames();
 
-        var orphans = declared.Except(applied, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var invisible = declared.Except(scanned, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
 
-        orphans.ShouldBeEmpty(
-            "Every IEntityTypeConfiguration in AppTemplate.Infrastructure.Persistence has to be named "
-            + $"in AppDbContext.OnModelCreating, and these are not: {string.Join(", ", orphans)}. "
-            + "A configuration nobody applies is inert: the build stays green, the architecture rules "
-            + "stay green, and 'dotnet ef migrations add' produces an empty migration, because the "
-            + "model and the snapshot omit the entity in exactly the same way. The failure arrives at "
-            + "the first query. Add builder.ApplyConfiguration(new <Name>()) to OnModelCreating.");
-    }
-
-    [Fact]
-    public void EveryConfigurationTheContextApplies_IsDeclaredInTheModule()
-    {
-        var declared = DeclaredConfigurationNames();
-        var applied = AppliedConfigurationNames();
-
-        var unknown = applied.Except(declared, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-
-        unknown.ShouldBeEmpty(
-            "AppDbContext.OnModelCreating applies these, and no IEntityTypeConfiguration in "
-            + $"AppTemplate.Infrastructure.Persistence declares them: {string.Join(", ", unknown)}.");
+        invisible.ShouldBeEmpty(
+            "AppDbContext applies the configurations of its assembly through "
+            + "ApplyConfigurationsFromAssembly, which skips these: "
+            + $"{string.Join(", ", invisible)}. A configuration the scan skips is inert: the build "
+            + "stays green, and 'dotnet ef migrations add' produces a migration that omits the entity "
+            + "as the model does. The failure arrives at the first query. Give it a "
+            + "parameterless constructor and no open type parameter.");
     }
 
     private static HashSet<string> DeclaredConfigurationNames()
@@ -78,9 +53,7 @@ public sealed partial class PersistenceModelTests
         var names = ArchitectureAssemblies.Persistence
             .GetTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false })
-            .Where(type => type.GetInterfaces().Any(contract =>
-                contract.IsGenericType
-                && contract.GetGenericTypeDefinition() == typeof(IEntityTypeConfiguration<>)))
+            .Where(IsConfiguration)
             .Select(type => type.Name)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -117,41 +90,26 @@ public sealed partial class PersistenceModelTests
         return files.Count;
     }
 
-    private static HashSet<string> AppliedIn(string source) =>
-        ApplyConfiguration()
-            .Matches(source)
-            .Select(match => match.Groups[1].Value)
-            .ToHashSet(StringComparer.Ordinal);
-
-    [Fact]
-    public void TheApplyScan_IsSensitive_AndReadsEachDirectCallButNotAnAssemblyScan()
+    private static HashSet<string> ScannedConfigurationNames()
     {
-        const string context = """
-            builder.ApplyConfiguration(new TodoListConfiguration());
-            builder
-                .ApplyConfiguration(
-                    new StoredFileConfiguration());
-            builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
-            builder.ApplyConfiguration(CreateOne());
-            """;
+        var scanned = new HashSet<string>(StringComparer.Ordinal);
 
-        AppliedIn(context).ShouldBe(["StoredFileConfiguration", "TodoListConfiguration"], ignoreOrder: true);
+        new ModelBuilder().ApplyConfigurationsFromAssembly(
+            ArchitectureAssemblies.Persistence,
+            type =>
+            {
+                if (IsConfiguration(type))
+                {
+                    scanned.Add(type.Name);
+                }
+
+                return false;
+            });
+
+        return scanned;
     }
 
-    private static HashSet<string> AppliedConfigurationNames()
-    {
-        File.Exists(_contextPath).ShouldBeTrue(
-            $"'{_contextPath}' was not found, so this rule cannot read the calls it exists to check. "
-            + "The context moved and this path did not follow it.");
-
-        var names = AppliedIn(File.ReadAllText(_contextPath));
-
-        names.ShouldNotBeEmpty(
-            $"No ApplyConfiguration call was parsed out of '{_contextPath}'. The calls are written "
-            + "as 'builder.ApplyConfiguration(new XConfiguration());'; if that shape changed, this "
-            + "pattern has to change with it, because every assertion below would otherwise report "
-            + "every configuration as orphaned.");
-
-        return names;
-    }
+    private static bool IsConfiguration(Type type) =>
+        type.GetInterfaces().Any(contract =>
+            contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IEntityTypeConfiguration<>));
 }

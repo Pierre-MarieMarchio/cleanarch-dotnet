@@ -1,5 +1,4 @@
 ﻿using CleanArch.Cli.Generators.Shared;
-using static CleanArch.Cli.Generators.Shared.CSharpNames;
 using static CleanArch.Cli.Generators.Shared.FeatureCode;
 
 namespace CleanArch.Cli.Generators.AddFeature;
@@ -94,15 +93,6 @@ internal static class FeatureReport
 
         private void Composition()
         {
-            string f = spec.Features;
-            string a = spec.Type;
-
-            output.WriteLine();
-            output.WriteLine($"  1. {Persistence}/Common/Contexts/AppDbContext.cs");
-            output.WriteLine($"       public const string {f}Schema = \"{Snake(f)}\";");
-            output.WriteLine($"       internal DbSet<{a}Record> {f} => Set<{a}Record>();");
-            output.WriteLine($"       modelBuilder.ApplyConfiguration(new {a}RecordConfiguration());");
-            output.WriteLine($"     with the usings of {spec.Prefix}.Infrastructure.Persistence.Features.{f}.Rows.Configurations and .Rows.Models");
             output.WriteLine();
             ApplicationModule();
             output.WriteLine();
@@ -115,7 +105,7 @@ internal static class FeatureReport
         {
             string a = spec.Type;
 
-            output.WriteLine($"  2. {ProjectOf(spec, "src/Application", "Application")}/ApplicationModule.cs: an Add{spec.Features}() beside the others");
+            output.WriteLine($"  1. {ProjectOf(spec, "src/Application", "Application")}/ApplicationModule.cs: an Add{spec.Features}() beside the others");
             output.WriteLine($"       services.AddFeature(\"{spec.Features}\");   // its validators, found by folder, and the use-case pipeline");
 
             if (IsRecord || _flags.Contains("changesOne"))
@@ -138,7 +128,7 @@ internal static class FeatureReport
         {
             string a = spec.Type;
 
-            output.WriteLine($"  3. {Persistence}/PersistenceModule.cs: an Add{spec.Features}Feature(services),");
+            output.WriteLine($"  2. {Persistence}/PersistenceModule.cs: an Add{spec.Features}Feature(services),");
             output.WriteLine("     called from AddPersistenceModule, registering the adapters of this feature's ports:");
 
             if (IsRecord && _flags.Contains("store"))
@@ -161,7 +151,7 @@ internal static class FeatureReport
 
         private void Hosts()
         {
-            output.WriteLine($"  4. {HostCompositionOf(_hosts[0])}: services.Add{spec.Features}(); beside the other features,");
+            output.WriteLine($"  3. {HostCompositionOf(_hosts[0])}: services.Add{spec.Features}(); beside the other features,");
             output.WriteLine($"     with using {spec.Prefix}.Application; if the file has none yet");
 
             foreach (string host in _hosts.Skip(1))
@@ -179,13 +169,13 @@ internal static class FeatureReport
 
             if (File.Exists(Path.Combine(root, moduleTests)))
             {
-                output.WriteLine($"  5. {moduleTests}: services.Add{spec.Features}(); in ComposeEveryFeature,");
+                output.WriteLine($"  4. {moduleTests}: services.Add{spec.Features}(); in ComposeEveryFeature,");
                 output.WriteLine("     so the registration facts read the feature's use cases and validators");
             }
             else
             {
-                output.WriteLine($"  5. Nothing to edit: {moduleTests} is only generated with a feature,");
-                output.WriteLine("     and this project had none. Step 4 is what makes the container tests resolve the feature.");
+                output.WriteLine($"  4. Nothing to edit: {moduleTests} is only generated with a feature,");
+                output.WriteLine("     and this project had none. Step 3 is what makes the container tests resolve the feature.");
             }
         }
 
@@ -199,7 +189,7 @@ internal static class FeatureReport
             string jobsHost = JobsHost(root, spec.Prefix);
 
             output.WriteLine();
-            output.WriteLine($"  6. {ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs: the AddOrphanedUserDataSweep()");
+            output.WriteLine($"  5. {ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs: the AddOrphanedUserDataSweep()");
             output.WriteLine("     method before AddUseCasePipeline, composing the use-case pipeline as AddPurgeExpiredIdempotencyKeys does:");
 
             foreach (string line in FeatureEdits.SweepMethod())
@@ -208,10 +198,10 @@ internal static class FeatureReport
             }
 
             output.WriteLine();
-            output.WriteLine($"  7. {HostCompositionOf(jobsHost)}: services.AddOrphanedUserDataSweep(); beside");
+            output.WriteLine($"  6. {HostCompositionOf(jobsHost)}: services.AddOrphanedUserDataSweep(); beside");
             output.WriteLine("     services.AddPurgeExpiredIdempotencyKeys();");
             output.WriteLine();
-            output.WriteLine($"  8. src/Presentation/{jobsHost}/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs:");
+            output.WriteLine($"  7. src/Presentation/{jobsHost}/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs:");
             output.WriteLine("     services.AddOrphanedUserDataSweepJobs(configuration); after services.AddMaintenanceJobs(configuration);");
             output.WriteLine();
             UserAccountDirectory(adapter);
@@ -221,7 +211,7 @@ internal static class FeatureReport
 
         private void AuthorErasure()
         {
-            output.WriteLine($" 10. {Persistence}/PersistenceModule.cs: AddOrphanedUserDataFeature(services); before");
+            output.WriteLine($"  9. {Persistence}/PersistenceModule.cs: AddOrphanedUserDataFeature(services); before");
             output.WriteLine("     AddIdempotencyFeature(services, configuration);, the policy that erases a deleted account from");
             output.WriteLine("     the authors of every audited row no account owns, declared beside the other features:");
 
@@ -238,7 +228,7 @@ internal static class FeatureReport
         {
             var (module, anchor, line, usings) = FeatureEdits.DirectoryModule(spec, adapter);
 
-            output.WriteLine($"  9. {module}: {line}");
+            output.WriteLine($"  8. {module}: {line}");
             output.WriteLine($"     after {anchor}");
             output.WriteLine($"     with using {string.Join("; and using ", usings)}; every host that composes the module gets the directory");
         }

@@ -21,7 +21,7 @@ internal sealed class TodoListQueries(AppDbContext context) : ITodoListQueries
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var owned = context.TodoLists
+        var owned = context.Set<TodoListRecord>()
             .AsNoTracking()
             .Where(list => list.OwnerId == ownerId.Value);
 
@@ -34,7 +34,7 @@ internal sealed class TodoListQueries(AppDbContext context) : ITodoListQueries
         Guid id,
         UserId ownerId,
         CancellationToken cancellationToken = default) =>
-        context.TodoLists
+        context.Set<TodoListRecord>()
             .AsNoTracking()
             .Where(list => list.Id == id && list.OwnerId == ownerId.Value)
             .Select(list => new Versioned<TodoListDetailDto>(
@@ -81,7 +81,7 @@ internal sealed class TodoListQueries(AppDbContext context) : ITodoListQueries
         UserId? after,
         int limit,
         CancellationToken cancellationToken = default) =>
-        context.TodoLists
+        context.Set<TodoListRecord>()
             .AsNoTracking()
             .Select(list => list.OwnerId)
             .ToOwnerIdPageAsync(after, limit, cancellationToken);

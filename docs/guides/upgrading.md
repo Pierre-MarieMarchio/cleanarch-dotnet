@@ -139,6 +139,35 @@ shortens it, as `add feature` now writes it:
   one line per sortable field, and the two page methods by `ToPageAsync`, as
   [shared mechanisms](../architecture/shared-mechanisms.md#pagination) shows.
 
+## A feature generated before the context scanned its assembly
+
+`AppDbContext` now applies every configuration of its assembly by a scan and declares no set and no
+schema of a feature. A feature that `add feature` wrote before keeps its lines in the context, and
+works as long as the project keeps its `AppDbContext.cs`; the report does not name it, for the
+reason above.
+<!--#if (api)-->
+Taking the newer `AppDbContext.cs` asks three changes of each such feature:
+<!--#endif-->
+<!--#if (!api)-->
+Taking the newer `AppDbContext.cs` asks two changes of each such feature:
+<!--#endif-->
+
+- `Rows/Configurations/<Feature>RecordConfiguration.cs`: declare
+  `internal const string Schema = "<schema>";`, the value the context declared, and pass `Schema`
+  to `ToTable`; its test in `Persistence.UnitTests` names `<Feature>RecordConfiguration.Schema`.
+- `Access/Queries/<Feature>Queries.cs`, `Access/Repositories/<Feature>Repository.cs` and
+  `Access/Stores/<Feature>Store.cs`, whichever it has: read `context.Set<<Feature>Record>()` where
+  they read `context.<Features>`.
+<!--#if (api)-->
+- `TestDatabase` in the integration tests, and the feature's anonymisation or author erasure test
+  if it has one: write the schema as a literal, `"<schema>"`, where they name
+  `AppDbContext.<Features>Schema`.
+<!--#endif-->
+
+Its manifest stays as it is: `remove feature` undoes the context lines it records while they are
+still there, and reads the feature's schema from them. The newer `add feature` refuses a context
+that does not scan, since the feature it writes would never reach the model.
+
 <!--#endif-->
 ## A project that sets the old mail keys
 

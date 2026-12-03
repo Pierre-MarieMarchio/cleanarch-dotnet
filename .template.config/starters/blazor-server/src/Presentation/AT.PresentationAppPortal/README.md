@@ -527,7 +527,7 @@ the command stops:
 - in `docs/guides/removing-features.md`, after the line:
 
   ```markdown
-  | `src/Infrastructure/AT.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs` | the set, the schema constant, the `ApplyConfiguration` calls |
+  | `src/Infrastructure/AT.Infrastructure.Persistence/PersistenceModule.cs` | the `Add<Features>Feature` method and its call |
   ```
 
   add:

@@ -22,7 +22,7 @@ internal sealed class NoteQueries(AppDbContext context) : INoteQueries
         ArgumentNullException.ThrowIfNull(ownerId);
         ArgumentNullException.ThrowIfNull(request);
 
-        var owned = context.Notes
+        var owned = context.Set<NoteRecord>()
             .AsNoTracking()
             .Where(note => note.OwnerId == ownerId.Value);
 
@@ -36,7 +36,7 @@ internal sealed class NoteQueries(AppDbContext context) : INoteQueries
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
-        return context.Notes
+        return context.Set<NoteRecord>()
             .AsNoTracking()
             .Where(note => note.Id == noteId && note.OwnerId == ownerId.Value)
             .Select(note => new Versioned<NoteDto>(
@@ -49,7 +49,7 @@ internal sealed class NoteQueries(AppDbContext context) : INoteQueries
         UserId? after,
         int limit,
         CancellationToken cancellationToken = default) =>
-        context.Notes
+        context.Set<NoteRecord>()
             .AsNoTracking()
             .Select(note => note.OwnerId)
             .ToOwnerIdPageAsync(after, limit, cancellationToken);

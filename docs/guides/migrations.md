@@ -83,7 +83,11 @@ dotnet cleanarch migrations add <Name> --context auth
 
 When the model has not changed since the context's last migration, the command deletes the empty
 migration `dotnet ef` wrote, restores the model snapshot and fails, so nothing is written: a new entity
-needs its schema constant, its set and its `ApplyConfiguration` call in the context first.
+needs a configuration the context applies first. The business context applies every
+`IEntityTypeConfiguration` of its assembly, found by a scan.
+<!--#if (localAuth)-->
+The identity context applies those its `OnModelCreating` names, each beside its set.
+<!--#endif-->
 
 A column that cannot be null, added to a table that already holds rows, needs the value those rows
 take. `dotnet ef` writes the type's empty value as the `defaultValue` of its `AddColumn`, which the

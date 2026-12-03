@@ -39,7 +39,6 @@ internal static class FeatureEdits
         var editor = new TextEdits.Editor(root);
         string[] hosts = ComposingHosts(root, spec);
 
-        EditContext(editor, spec, plan);
         EditApplicationModule(editor, spec, plan);
         EditPersistenceModule(editor, spec, plan);
         EditHosts(editor, spec, hosts);
@@ -54,7 +53,7 @@ internal static class FeatureEdits
         {
             string database = TestDatabasePath(spec);
             editor.Step = $"the schema of {database}";
-            editor.Place(database, ["AppDbContext.PlatformSchema,"], before: true, [$"            AppDbContext.{spec.Features}Schema,"], $"AppDbContext.{spec.Features}Schema,");
+            editor.Place(database, ["AppDbContext.PlatformSchema,"], before: true, [$"            \"{SchemaOf(spec)}\","], $"\"{SchemaOf(spec)}\",");
         }
 
         if (spec.HasApi)
@@ -65,24 +64,6 @@ internal static class FeatureEdits
         return editor;
     }
 
-    private static void EditContext(TextEdits.Editor editor, FeatureSpec spec, List<Emission> plan)
-    {
-        string f = spec.Features;
-        string a = spec.Type;
-        string context = $"{PersistenceProject(spec)}/Common/Contexts/AppDbContext.cs";
-        editor.Step = $"edit 1 ({context})";
-        editor.Place(context, ["public const string PlatformSchema"], before: true, [$"    public const string {f}Schema = \"{Snake(f)}\";", string.Empty], $"public const string {f}Schema ");
-        editor.Place(context, ["internal DbSet<IdempotencyRecord>"], before: true, [$"    internal DbSet<{a}Record> {f} => Set<{a}Record>();", string.Empty], $"internal DbSet<{a}Record> {f} ");
-        editor.Place(
-            context,
-            ["modelBuilder.ApplyConfiguration(new IdempotencyRecordConfiguration());"],
-            before: true,
-            [$"        modelBuilder.ApplyConfiguration(new {a}RecordConfiguration());", string.Empty],
-            $"modelBuilder.ApplyConfiguration(new {a}RecordConfiguration());");
-        editor.Using(context, NamespaceOf(plan, $"{a}RecordConfiguration"));
-        editor.Using(context, NamespaceOf(plan, $"{a}Record"));
-    }
-
     private static void EditApplicationModule(TextEdits.Editor editor, FeatureSpec spec, List<Emission> plan)
     {
         string p = spec.Prefix;
@@ -91,7 +72,7 @@ internal static class FeatureEdits
         string? consumer = AccountDeletedConsumer(plan, a);
         string module = $"{ProjectOf(spec, "src/Application", "Application")}/ApplicationModule.cs";
         bool service = Declares(plan, $"I{a}Service");
-        editor.Step = $"edit 2 ({module})";
+        editor.Step = $"edit 1 ({module})";
         editor.Place(
             module,
             ["private static void AddFeature("],
@@ -136,7 +117,7 @@ internal static class FeatureEdits
         string f = spec.Features;
         string persistenceModule = $"{PersistenceProject(spec)}/PersistenceModule.cs";
         var adapters = Adapters(spec, plan);
-        editor.Step = $"edit 3 ({persistenceModule})";
+        editor.Step = $"edit 2 ({persistenceModule})";
         editor.Place(persistenceModule, ["AddIdempotencyFeature(services, configuration);"], before: true, [$"        Add{f}Feature(services);"], $"Add{f}Feature(services);");
         editor.Place(
             persistenceModule,
@@ -173,7 +154,7 @@ internal static class FeatureEdits
         foreach (string host in hosts)
         {
             string composition = HostCompositionOf(host);
-            editor.Step = $"edit 4 ({composition})";
+            editor.Step = $"edit 3 ({composition})";
             editor.Place(
                 composition,
                 ["services.AddPurgeExpiredIdempotencyKeys();", "services.AddCacheStore();"],
@@ -190,7 +171,7 @@ internal static class FeatureEdits
 
         if (File.Exists(System.IO.Path.Combine(root, moduleTests)))
         {
-            editor.Step = $"edit 5 ({moduleTests})";
+            editor.Step = $"edit 4 ({moduleTests})";
             editor.AppendToMethod(moduleTests, "ServiceCollection ComposeEveryFeature()", "services.Add", $"        services.Add{spec.Features}();");
         }
     }
@@ -215,7 +196,7 @@ internal static class FeatureEdits
         string jobsHost = JobsHost(root, p);
 
         string core = $"{ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs";
-        editor.Step = $"edit 6 ({core})";
+        editor.Step = $"edit 5 ({core})";
         editor.Place(
             core,
             ["public static IServiceCollection AddUseCasePipeline("],
@@ -224,7 +205,7 @@ internal static class FeatureEdits
             "public static IServiceCollection AddOrphanedUserDataSweep(");
 
         string composition = HostCompositionOf(jobsHost);
-        editor.Step = $"edit 7 ({composition})";
+        editor.Step = $"edit 6 ({composition})";
         editor.Place(
             composition,
             ["services.AddPurgeExpiredIdempotencyKeys();"],
@@ -234,7 +215,7 @@ internal static class FeatureEdits
         editor.Using(composition, $"{p}.Application.Core");
 
         string jobs = $"src/Presentation/{jobsHost}/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs";
-        editor.Step = $"edit 8 ({jobs})";
+        editor.Step = $"edit 7 ({jobs})";
         editor.Place(jobs, ["services.AddMaintenanceJobs(configuration);"], before: false, ["        services.AddOrphanedUserDataSweepJobs(configuration);"], "services.AddOrphanedUserDataSweepJobs(");
 
         DirectoryRegistration(editor, spec, adapter);
@@ -251,7 +232,7 @@ internal static class FeatureEdits
     {
         string module = $"{PersistenceProject(spec)}/PersistenceModule.cs";
 
-        editor.Step = $"edit 10 ({module})";
+        editor.Step = $"edit 9 ({module})";
         editor.Place(module, ["AddIdempotencyFeature(services, configuration);"], before: true, ["        AddOrphanedUserDataFeature(services);"], "AddOrphanedUserDataFeature(services);");
         editor.Place(
             module,
@@ -282,7 +263,7 @@ internal static class FeatureEdits
     {
         var (module, anchor, line, usings) = DirectoryModule(spec, adapter);
 
-        editor.Step = $"edit 9 ({module})";
+        editor.Step = $"edit 8 ({module})";
         editor.Place(module, [anchor], before: false, [$"        {line}"], line);
 
         foreach (string space in usings)
