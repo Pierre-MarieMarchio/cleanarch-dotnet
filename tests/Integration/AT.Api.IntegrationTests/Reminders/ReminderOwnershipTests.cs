@@ -8,6 +8,24 @@ namespace AppTemplate.Api.IntegrationTests.Reminders;
 public sealed class ReminderOwnershipTests(ApiFixture fixture) : RemindersTestBase(fixture)
 {
     [Fact]
+    public async Task ReadingSomebodyElsesReminder_Is404LikeAMissingOne()
+    {
+        var (owner, _, _) = await SignInAsync("owner");
+        var listId = await CreateTodoListAsync(owner, "Owner's list");
+        var itemId = await AddTodoItemAsync(owner, listId, "Owner's item");
+        var reminder = await ScheduleReminderAsync(owner, listId, itemId, Clock.GetUtcNow().AddDays(1));
+
+        var (stranger, _, _) = await SignInAsync("stranger");
+
+        using var response = await stranger.GetAsync(
+            new Uri($"{RemindersRoute}/{reminder.Id}", UriKind.Relative),
+            TestToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ApiJson.ReadProblemAsync(response, TestToken)).Code.ShouldBe("reminder.notFound");
+    }
+
+    [Fact]
     public async Task ReschedulingSomebodyElsesReminder_Is404NotAForbidden()
     {
         var (owner, _, _) = await SignInAsync("owner");

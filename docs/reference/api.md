@@ -129,9 +129,10 @@ Under `/api/v1/todo-lists`; items are reached through their list, and writes ans
 | Method | Route | Success | Notes |
 |---|---|---|---|
 | GET | `/api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | 200 | The caller's reminders for that item, cancelled ones included. An unknown or foreign item answers an empty list, not `404`, since a reminder outlives its item. |
-| POST | `/api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | 201 | `Location` names the list above. `Idempotency-Key` accepted. |
+| POST | `/api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | 201 | `Location` names the reminder. `Idempotency-Key` accepted. |
+| GET, HEAD | `/api/v1/reminders/{reminderId}` | 200 | The reminder and its `ETag`; `304` to a matching `If-None-Match`. |
 | PUT | `/api/v1/reminders/{reminderId}` | 200 | Reschedules. |
-| DELETE | `/api/v1/reminders/{reminderId}` | 204 | Cancels. |
+| DELETE | `/api/v1/reminders/{reminderId}` | 204 | Cancels: the reminder stays, `cancelled`, readable by id and in the item's list. |
 
 <!--#endif-->
 <!--#if (files)-->

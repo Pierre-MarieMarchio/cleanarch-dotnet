@@ -6,6 +6,7 @@ using AppTemplate.Api.Features.Reminders.Contracts.Responses;
 using AppTemplate.Application.Features.Reminders.UseCases.Commands.CancelReminder;
 using AppTemplate.Application.Features.Reminders.UseCases.Commands.RescheduleReminder;
 using AppTemplate.Application.Features.Reminders.UseCases.Commands.ScheduleReminder;
+using AppTemplate.Application.Features.Reminders.UseCases.Queries.GetReminder;
 using AppTemplate.Application.Features.Reminders.UseCases.Queries.GetReminders;
 using Mediator;
 using Microsoft.AspNetCore.Mvc;
@@ -50,7 +51,21 @@ public sealed class RemindersController(
         var command = new ScheduleReminderCommand(todoListId, todoItemId, request.DueAt);
         var result = ReminderResponseMapping.ToReminderResponse(await sender.Send(command, cancellationToken));
 
-        return CreatedOrProblem(result, nameof(GetForItem), _ => new { todoListId, todoItemId });
+        return CreatedOrProblem(result, nameof(GetById), reminder => new { reminderId = reminder.Id });
+    }
+
+    /// <summary>Gets one reminder.</summary>
+    [HttpGet("reminders/{reminderId:guid}", Name = nameof(GetById))]
+    [HttpHead("reminders/{reminderId:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ReminderResponse))]
+    [ProducesResponseType(StatusCodes.Status304NotModified)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    public async Task<ActionResult<ReminderResponse>> GetById(Guid reminderId, CancellationToken cancellationToken)
+    {
+        var query = new GetReminderQuery(reminderId);
+
+        return OkOrProblem(ReminderResponseMapping.ToReminderResponse(await sender.Send(query, cancellationToken)));
     }
 
     /// <summary>Reschedules a reminder to a new due date.</summary>
@@ -81,7 +96,7 @@ public sealed class RemindersController(
         return UpdatedOrProblem(ReminderResponseMapping.ToReminderResponse(result));
     }
 
-    /// <summary>Cancels a reminder before it fires.</summary>
+    /// <summary>Cancels a reminder before it fires; the reminder stays, cancelled.</summary>
     [HttpDelete("reminders/{reminderId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
