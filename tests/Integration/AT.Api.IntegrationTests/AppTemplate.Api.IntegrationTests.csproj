@@ -29,6 +29,12 @@
     <ProjectReference Include="..\..\..\src\Infrastructure\AT.Infrastructure.Storage\AppTemplate.Infrastructure.Storage.csproj" />
     <!--#endif-->
   </ItemGroup>
+  <!--#if (!publicApi)-->
+
+  <ItemGroup>
+    <Compile Include="..\..\Architecture\AT.Architecture.Tests\Fixtures\AnonymousActions.cs" Link="OpenApi\AnonymousActions.cs" />
+  </ItemGroup>
+  <!--#endif-->
   <!--#if (files)-->
 
   <ItemGroup>

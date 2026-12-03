@@ -91,6 +91,7 @@ public static class HttpPipelineModule
         options.AddDocumentTransformer<OpenApiValidationProblemTransformer>();
         //#if (!publicApi)
         options.AddDocumentTransformer<OpenApiSecurityTransformer>();
+        options.AddOperationTransformer<OpenApiBearerRequirementTransformer>();
         options.AddSchemaTransformer<OpenApiDiscriminatorTransformer>();
         //#endif
         options.ShouldInclude = apiDescription => apiDescription.GroupName == groupName;

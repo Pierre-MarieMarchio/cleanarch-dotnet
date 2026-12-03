@@ -2,6 +2,13 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
+//#if (!publicApi)
+using AppTemplate.Architecture.Tests.Fixtures;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.Extensions.DependencyInjection;
+//#endif
 using Shouldly;
 using Xunit;
 
@@ -83,7 +90,7 @@ public sealed class OpenApiDocumentTests(ApiFixture fixture) : IntegrationTestBa
     //#if (!publicApi)
 
     [Fact]
-    public async Task TheDocument_DeclaresTheBearerSchemeWithoutARequirementOnEveryOperation()
+    public async Task TheDocument_DeclaresTheBearerSchemeWithoutAGlobalRequirement()
     {
         using var document = await GetDocumentAsync(_documentPath);
 
@@ -99,6 +106,45 @@ public sealed class OpenApiDocumentTests(ApiFixture fixture) : IntegrationTestBa
         document.RootElement.TryGetProperty("security", out _).ShouldBeFalse(
             "A global security requirement would put a padlock on every operation, including the "
             + "anonymous ones, describing the document rather than the runtime.");
+    }
+
+    [Fact]
+    public async Task AnOperation_RequiresTheBearerScheme_ExactlyWhenItsActionIsNotAnonymous()
+    {
+        using var document = await GetDocumentAsync(_documentPath);
+        var actions = ActionsByOperation();
+
+        var operations = document.RootElement
+            .GetProperty("paths")
+            .EnumerateObject()
+            .SelectMany(path => path.Value.EnumerateObject()
+                .Where(member => _operationNames.Contains(member.Name))
+                .Select(operation => (Key: OperationKey(operation.Name, path.Name), Operation: operation.Value)))
+            .ToList();
+
+        operations.ShouldNotBeEmpty();
+        operations.Select(operation => operation.Key).ShouldBeSubsetOf(actions.Keys);
+
+        string[] misdeclared =
+        [
+            .. operations
+                .Where(operation => RequiresTheBearerScheme(operation.Operation) == actions[operation.Key].IsAnonymous)
+                .Select(operation => $"{operation.Key} ({actions[operation.Key].Name})"),
+        ];
+
+        misdeclared.ShouldBeEmpty(
+            "Each operation a caller must sign in for declares the Bearer requirement, so Scalar sends the "
+            + "token and a generated client knows it is needed, and an anonymous operation declares none.");
+
+        operations
+            .Where(operation => !RequiresTheBearerScheme(operation.Operation))
+            .Select(operation => actions[operation.Key].Name)
+            .Distinct(StringComparer.Ordinal)
+            .ShouldBe(
+                AnonymousActions.Names,
+                ignoreOrder: true,
+                "The operations declaring no requirement are the anonymous actions HttpSurfaceTests holds in "
+                + "AnonymousActions.Names.");
     }
 
     [Theory]
@@ -198,6 +244,27 @@ public sealed class OpenApiDocumentTests(ApiFixture fixture) : IntegrationTestBa
     //#endif
 
     //#if (!publicApi)
+    private static readonly HashSet<string> _operationNames =
+        new(["get", "put", "post", "delete", "options", "head", "patch", "trace"], StringComparer.Ordinal);
+
+    private Dictionary<string, (string Name, bool IsAnonymous)> ActionsByOperation() =>
+        Fixture.Factory.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>()
+            .ApiDescriptionGroups.Items
+            .SelectMany(group => group.Items)
+            .Where(description => description.ActionDescriptor is ControllerActionDescriptor)
+            .ToDictionary(
+                description => OperationKey(description.HttpMethod!, "/" + description.RelativePath),
+                description => (
+                    ((ControllerActionDescriptor)description.ActionDescriptor).ActionName,
+                    description.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any()),
+                StringComparer.Ordinal);
+
+    private static string OperationKey(string method, string path) => $"{method.ToUpperInvariant()} {path}";
+
+    private static bool RequiresTheBearerScheme(JsonElement operation) =>
+        operation.TryGetProperty("security", out var requirements)
+        && requirements.EnumerateArray().Any(requirement => requirement.TryGetProperty("Bearer", out _));
+
     private static bool IsProblemSchema(JsonElement media) =>
         media.TryGetProperty("schema", out var schema)
         && schema.TryGetProperty("$ref", out var reference)
