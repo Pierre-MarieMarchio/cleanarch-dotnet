@@ -647,9 +647,10 @@ jobs:
             "Invoices Invoice --access owner --deletion anonymise --model aggregate --concurrency etag --fields=Title:string(120),Nickname:string(40)?,Notes:text?,Summary:text(500),Count:int>=0<=1000,Total:long?>-5,Budget:decimal(12,2)>=0,Ratio:decimal(5,4)?,Paid:bool,Due:DateOnly,StartsAt:DateTimeOffset,Reference:Guid?"
             "Receipts Receipt --access owner --deletion delete --model aggregate --concurrency etag --operations get,list,create"
           )
-          # Where the leg has Docker, a record that anonymises joins them: its integration test, like that of Invoices, proves that the orphaned user data sweep converges.
+          # Where the leg has Docker, a record that anonymises and a shared aggregate join them: their integration tests, like that of Invoices, prove that the orphaned user data sweep converges and erases a deleted author from rows no account owns.
           if [ "$INTEGRATION" = "true" ]; then
             cases+=("Journals Journal --access owner --deletion anonymise --fields=Title:string(120),Notes:text?,Count:int>=0")
+            cases+=("Boards Board --access shared --model aggregate --concurrency etag")
           fi
           mapfile -t docker_free < <(grep -rl --include='*.csproj' '<IsTestProject>true</IsTestProject>' tests | xargs -r grep -L -e 'Testcontainers' -e 'Aspire.Hosting.Testing' | sort)
           mapfile -t architecture < <(find tests/Architecture -name '*.csproj')

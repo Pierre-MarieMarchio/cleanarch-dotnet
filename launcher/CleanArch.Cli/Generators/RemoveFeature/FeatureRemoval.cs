@@ -29,12 +29,14 @@ internal static class FeatureRemoval
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Common/Queries/OwnerIdPage\.cs$"),
+        Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy\.cs$"),
     ];
 
-    internal static readonly Regex _sharedFolder = Rx(@"^(src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData)/");
+    internal static readonly Regex _sharedFolder = Rx(
+        @"^(src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData|src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData)/");
 
     internal static readonly Regex _sharedUse = Rx(
-        @"\b(IUserDataErasurePolicy|IUserAccountDirectory|UserContact|SweepOrphanedUserDataCommand(Handler)?|AddOrphanedUserDataSweep(Jobs)?|OrphanedUserDataSweepOptions|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory|OwnerIdPage|ToOwnerIdPageAsync)\b|\.Features\.OrphanedUserData\b");
+        @"\b(IUserDataErasurePolicy|IUserAccountDirectory|UserContact|SweepOrphanedUserDataCommand(Handler)?|AddOrphanedUserDataSweep(Jobs)?|OrphanedUserDataSweepOptions|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory|OwnerIdPage|ToOwnerIdPageAsync|SharedAuthorErasurePolicy|AddOrphanedUserDataFeature)\b|\.Features\.OrphanedUserData\b");
 
     internal static readonly Regex _consumer = Rx(
         @"^(src|tests)/[^/]+/[^/]+/Features/[A-Z][A-Za-z0-9]*/Services/Consumers/(?<base>[A-Z][A-Za-z0-9]*)/[A-Z][A-Za-z0-9]*On\k<base>Consumer(Tests)?\.cs$");
@@ -316,7 +318,7 @@ internal static class FeatureRemoval
         if (dependents.Count > 0)
         {
             blockers.Add(
-                "The account-deletion files this manifest brought (IUserDataErasurePolicy, IUserAccountDirectory, the sweep, its job, the account directory and the owner page query) "
+                "The account-deletion files this manifest brought (IUserDataErasurePolicy, IUserAccountDirectory, the sweep, its job, the account directory, the owner page query and the author erasure policy) "
                 + $"are still used by {string.Join(", ", dependents.Select(dependent => $"{dependent.Name} ({dependent.How})"))}. "
                 + $"Deleting them would break those features' build. Remove those features first, or remove {features} by hand and keep these files "
                 + "(docs/guides/removing-features.md, \"Remove a generated feature\").");
@@ -326,7 +328,7 @@ internal static class FeatureRemoval
         {
             blockers.Add(
                 $"{uses.Count} line(s) no manifest records still register the account-deletion files this manifest brought "
-                + "(AddOrphanedUserDataSweep, AddOrphanedUserDataSweepJobs, the IUserAccountDirectory adapter, the architecture tests' double): undo them first.");
+                + "(AddOrphanedUserDataSweep, AddOrphanedUserDataSweepJobs, the IUserAccountDirectory adapter, AddOrphanedUserDataFeature, the architecture tests' double): undo them first.");
         }
     }
 
@@ -342,11 +344,15 @@ internal static class FeatureRemoval
         foreach (string other in Directory.EnumerateFiles(manifests, "*.json").Order(StringComparer.Ordinal).Select(Path.GetFileNameWithoutExtension).OfType<string>().Where(other => other != features))
         {
             var manifest = FeatureManifest.Read(root, other, out string? problem);
-            string? access = manifest?.Options?["access"] is JsonValue value && value.GetValueKind() == JsonValueKind.String ? value.GetValue<string>() : null;
+            string? access = OptionOf(manifest, "access");
 
             if (access == "owner")
             {
                 dependents.Add(new Dependent(other, "generated, --access owner"));
+            }
+            else if (access == "shared" && OptionOf(manifest, "model") == "aggregate")
+            {
+                dependents.Add(new Dependent(other, "generated, --access shared --model aggregate"));
             }
             else if (access is null)
             {
@@ -354,6 +360,9 @@ internal static class FeatureRemoval
             }
         }
     }
+
+    private static string? OptionOf(FeatureManifest? manifest, string name) =>
+        manifest?.Options?[name] is JsonValue value && value.GetValueKind() == JsonValueKind.String ? value.GetValue<string>() : null;
 
     private static void SharedUses(string root, string features, HashSet<string> own, List<Dependent> dependents, List<Hit> uses, Func<string, string?[]?> read)
     {

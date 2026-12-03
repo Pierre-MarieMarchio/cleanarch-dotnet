@@ -38,7 +38,7 @@ describe what a feature written by hand holds.
 | Option | Default | Meaning |
 |---|---|---|
 | `--access` | required | `owner`: every operation is scoped to the caller, and another caller's record answers like a missing one. `shared`: every authenticated caller reaches the same records |
-| `--deletion` | required with `owner` | the fate of the rows when their owner's account is deleted: `delete`, or `anonymise`, which rewrites them once and leaves no id of the account in them. Refused with `shared` |
+| `--deletion` | required with `owner` | the fate of the rows when their owner's account is deleted: `delete`, or `anonymise`, which rewrites them once and leaves no id of the account in them. Refused with `shared`, whose rows no account owns |
 | `--operations` | all five | any subset of `get`, `list`, `create`, `update`, `delete`; `create` needs `get` |
 | `--model` | `record` | `record`: a service over a store, no domain model. `aggregate`: a domain aggregate and one use case per operation |
 | `--concurrency` | `none` | `none`: last write wins. `etag`: a persisted version, `ETag` on reads, `If-Match` on writes. `aggregate` needs `etag` |
@@ -100,6 +100,17 @@ next pass finds nothing to do. The `aggregate` shape also clears `CreatedBy` and
 and the auditing interceptor names no actor on a row so owned, even when the deleted account is the
 caller of the request that deletes it; the `record` shape keeps no author.
 
+<!--#if (canAddFeature)-->
+A `shared` feature's rows belong to no account, so it takes no `--deletion`, but its `aggregate`
+shape keeps who created and who last modified each row in `CreatedBy` and `LastModifiedBy`. Once an
+account is deleted, the orphaned user data sweep sets each of those columns that holds its id to null,
+through `SharedAuthorErasurePolicy`, which finds in the model every audited record that has no
+`OwnerId`: a shared aggregate written by hand is covered without being listed. The row stays, its
+last modification time and its other author stay, and its version rises, as
+[the save pipeline](../architecture/persistence-model.md#the-save-pipeline) says. The `record` shape
+keeps no author, so a shared record holds no account's id at all.
+
+<!--#endif-->
 The command writes:
 
 - the feature's folders in each layer, and tests of each field's rules in the validator, the
@@ -131,10 +142,15 @@ writes an integration test that creates a resource with every field and sees an 
 `400`, and adds the feature's schema to those `TestDatabase` truncates between tests. Under
 `--deletion anonymise` it writes a second one, `<Feature>AnonymisationTests`: an account deleted
 through the API leaves no row naming it, and two sweep passes over the rows of an account deleted
-without its event anonymise them once, the second pass sweeping nothing.
+without its event anonymise them once, the second pass sweeping nothing. Under `--access shared
+--model aggregate` it writes `<Feature>AuthorErasureTests`: a sweep pass after an author's account is
+deleted leaves no column naming it and a second pass changes nothing, and erasing the creator keeps
+who modified the row last and when, and raises its version.
 <!--#endif-->
-An owner feature that is the project's first makes six more, for the account-deletion sweep it brings
-with it; the last adds `Queries` to the `Common/` words of Persistence, the folder of `OwnerIdPage`.
+The project's first feature that holds an account's id, an owner feature or a shared aggregate, makes
+seven more, for the account-deletion sweep it brings with it; a tree with neither the local accounts nor
+an external identity mapping refuses it, having no directory to ask whether an account is gone. One
+of them adds `Queries` to the `Common/` words of Persistence, the folder of `OwnerIdPage`.
 Each edit is placed beside a line the command finds, and every one is checked before anything
 is written: when a line is missing because the file changed, it writes nothing, prints the edits to
 make by hand and names the one that failed. An edit already in place counts as made, never repeated.

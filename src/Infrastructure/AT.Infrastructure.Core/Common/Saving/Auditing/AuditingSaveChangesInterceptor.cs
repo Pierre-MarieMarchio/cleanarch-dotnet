@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Domain.Core.Common.Abstractions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
@@ -8,6 +9,8 @@ public sealed class AuditingSaveChangesInterceptor(
     IAuditActor auditActor,
     TimeProvider timeProvider) : SaveChangesInterceptor
 {
+    private static readonly string[] _authors = [nameof(IAuditable.CreatedBy), nameof(IAuditable.LastModifiedBy)];
+
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,
         InterceptionResult<int> result)
@@ -54,6 +57,9 @@ public sealed class AuditingSaveChangesInterceptor(
                     entry.Entity.SetLastModified(now, null);
                     break;
 
+                case EntityState.Modified when ErasesAuthorsOnly(entry):
+                    break;
+
                 case EntityState.Modified:
                     entry.Entity.SetLastModified(now, userId);
                     break;
@@ -62,5 +68,15 @@ public sealed class AuditingSaveChangesInterceptor(
                     break;
             }
         }
+    }
+
+    private static bool ErasesAuthorsOnly(EntityEntry<IAuditable> entry)
+    {
+        var changes = entry.Properties
+            .Where(property => property.IsModified && !property.Metadata.IsConcurrencyToken)
+            .ToList();
+
+        return changes.Count > 0
+            && changes.TrueForAll(property => _authors.Contains(property.Metadata.Name) && property.CurrentValue is null);
     }
 }

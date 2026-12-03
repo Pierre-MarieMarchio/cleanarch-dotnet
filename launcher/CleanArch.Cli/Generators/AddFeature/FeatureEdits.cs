@@ -262,6 +262,7 @@ internal static class FeatureEdits
         DirectoryRegistration(editor, spec, adapter);
         PlaceDirectoryDouble(editor, composition);
         CommonQueriesWord(editor, spec);
+        AuthorErasureRegistration(editor, spec);
     }
 
     internal const string CommonQueriesAnchor = "\"Contexts\", \"Idempotency\", \"Leases\",";
@@ -275,6 +276,28 @@ internal static class FeatureEdits
 
         editor.Step = $"edit 12 ({vocabulary})";
         editor.Place(vocabulary, [CommonQueriesAnchor], before: false, ["                \"Queries\","], "\"Queries\",");
+    }
+
+    internal static string[] AuthorErasureMethod() =>
+    [
+        "private static void AddOrphanedUserDataFeature(IServiceCollection services) =>",
+        "    services.AddScoped<IUserDataErasurePolicy, SharedAuthorErasurePolicy<AppDbContext>>();",
+    ];
+
+    private static void AuthorErasureRegistration(TextEdits.Editor editor, FeatureSpec spec)
+    {
+        string module = $"{PersistenceProject(spec)}/PersistenceModule.cs";
+
+        editor.Step = $"edit 13 ({module})";
+        editor.Place(module, ["AddIdempotencyFeature(services, configuration);"], before: true, ["        AddOrphanedUserDataFeature(services);"], "AddOrphanedUserDataFeature(services);");
+        editor.Place(
+            module,
+            ["private static void AddIdempotencyFeature("],
+            before: true,
+            [.. AuthorErasureMethod().Select(line => "    " + line), string.Empty],
+            "private static void AddOrphanedUserDataFeature(");
+        editor.Using(module, $"{spec.Prefix}.Application.Core.Common.Ports");
+        editor.Using(module, $"{spec.Prefix}.Infrastructure.Persistence.Features.OrphanedUserData.Adapters.Policies");
     }
 
     internal static (string Module, string Anchor, string Line, string[] Usings) DirectoryModule(FeatureSpec spec, string adapter)

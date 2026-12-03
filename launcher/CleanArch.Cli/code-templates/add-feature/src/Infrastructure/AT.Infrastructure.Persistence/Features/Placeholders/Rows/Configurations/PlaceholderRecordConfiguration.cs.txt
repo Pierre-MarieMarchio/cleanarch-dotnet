@@ -65,6 +65,14 @@ internal sealed class PlaceholderRecordConfiguration : IEntityTypeConfiguration<
 #if aggregate
         builder.Property(record => record.LastModifiedBy);
 #endif
+#if aggregate && !owner
+
+        builder.HasIndex(record => record.CreatedBy)
+            .HasDatabaseName("IX_Placeholders_CreatedBy");
+
+        builder.HasIndex(record => record.LastModifiedBy)
+            .HasDatabaseName("IX_Placeholders_LastModifiedBy");
+#endif
 #if etag
 
         builder.Property(record => record.Version).IsVersion();

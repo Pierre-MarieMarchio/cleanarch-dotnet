@@ -41,6 +41,20 @@ internal static class FeaturePage
         return new Emission(path, PageText(File.ReadAllText(template), spec, plan));
     }
 
+    private static string Access(FeatureSpec spec, string plural, string singular)
+    {
+        if (spec.Access == "owner")
+        {
+            string fate = spec.Deletion == "anonymise" ? "anonymised" : "deleted";
+
+            return $"each authenticated caller, on their own {plural} only; once an account is deleted, its {plural} are {fate}";
+        }
+
+        return spec.Model == "aggregate"
+            ? $"every authenticated caller, on the same {plural}; once an account is deleted, the sweep erases it from the authors of every {singular}"
+            : $"every authenticated caller, on the same {plural}";
+    }
+
     internal static string PageText(string template, FeatureSpec spec, List<Emission> plan)
     {
         string plural = Separated(spec.Features, ' ');
@@ -49,10 +63,7 @@ internal static class FeaturePage
         string route = $"/api/v1/{Kebab(spec.Features)}";
         string item = $"{route}/{{{CSharpNames.Lower(spec.Type)}Id}}";
 
-        string fate = spec.Deletion == "anonymise" ? "anonymised" : "deleted";
-        string access = spec.Access == "owner"
-            ? $"each authenticated caller, on their own {plural} only; once an account is deleted, its {plural} are {fate}"
-            : $"every authenticated caller, on the same {plural}";
+        string access = Access(spec, plural, singular);
 
         string shape = (spec.Model == "record"
                 ? "a service over a store, with no domain model"

@@ -64,6 +64,9 @@ using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Tracking;
 using AppTemplate.Infrastructure.Persistence.Features.Notes.Access.Queries;
 using AppTemplate.Infrastructure.Persistence.Features.Notes.Access.Stores;
 //#endif
+//#if (anyFeature)
+using AppTemplate.Infrastructure.Persistence.Features.OrphanedUserData.Adapters.Policies;
+//#endif
 //#if (reminders)
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Queries;
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Repositories;
@@ -118,6 +121,9 @@ public static class PersistenceModule
         //#endif
         //#if (notes)
         AddNotesFeature(services);
+        //#endif
+        //#if (anyFeature)
+        AddOrphanedUserDataFeature(services);
         //#endif
         AddIdempotencyFeature(services, configuration);
         AddContext(services, connectionString);
@@ -233,6 +239,11 @@ public static class PersistenceModule
         services.TryAddScoped<ISettledReminderStore, SettledReminderStore>();
         services.TryAddSingleton<IReminderDiagnostics, ReminderDiagnostics>();
     }
+
+    //#endif
+    //#if (anyFeature)
+    private static void AddOrphanedUserDataFeature(IServiceCollection services) =>
+        services.AddScoped<IUserDataErasurePolicy, SharedAuthorErasurePolicy<AppDbContext>>();
 
     //#endif
     private static void AddIdempotencyFeature(IServiceCollection services, IConfiguration configuration)
