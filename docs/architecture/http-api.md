@@ -224,8 +224,8 @@ The metadata lives in the body, which every client already parses: `items`, `pag
 
 Sortable fields are a whitelist each feature declares in its `ICollectionPolicy`, with its default
 sort, its page sizes and its number of terms. A field name is canonicalised against the whitelist in
-the application, and persistence turns it into a column through an exhaustive `switch` whose default
-arm throws, so no caller string reaches a query. Each sortable field has an index that leads with
+the application, and persistence turns it into a column through the feature's sort table, which
+throws on a field it does not hold, so no caller string reaches a query. Each sortable field has an index that leads with
 `OwnerId` and ends with `Id`, and `Id` closes every `ORDER BY`, so rows with equal keys never swap
 between pages.
 

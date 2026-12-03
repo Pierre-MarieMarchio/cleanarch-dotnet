@@ -14,7 +14,7 @@ namespace AppTemplate.Infrastructure.Persistence.Features.Notes.Access.Queries;
 
 internal sealed class NoteQueries(AppDbContext context) : INoteQueries
 {
-    public async Task<PagedResult<NoteSummaryDto>> GetForOwnerAsync(
+    public Task<PagedResult<NoteSummaryDto>> GetForOwnerAsync(
         UserId ownerId,
         FeaturePageRequest<NoteFilter> request,
         CancellationToken cancellationToken = default)
@@ -26,9 +26,7 @@ internal sealed class NoteQueries(AppDbContext context) : INoteQueries
             .AsNoTracking()
             .Where(note => note.OwnerId == ownerId.Value);
 
-        return request.Paging.Mode == PagingMode.Offset
-            ? await GetOffsetPageAsync(owned, request, cancellationToken)
-            : await GetKeysetPageAsync(owned, request, cancellationToken);
+        return owned.ToPageAsync(request.Paging, request.Sort, NoteSortMap.Table, _toSummary, cancellationToken);
     }
 
     public Task<Versioned<NoteDto>?> GetAsync(
@@ -45,57 +43,6 @@ internal sealed class NoteQueries(AppDbContext context) : INoteQueries
                 new NoteDto(note.Id, note.Title, note.Body, note.CreatedAt, note.LastModifiedAt),
                 note.Version))
             .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    private static async Task<PagedResult<NoteSummaryDto>> GetOffsetPageAsync(
-        IQueryable<NoteRecord> owned,
-        FeaturePageRequest<NoteFilter> request,
-        CancellationToken cancellationToken)
-    {
-        int totalCount = await owned.CountAsync(cancellationToken);
-
-        int page = request.Paging.Page!.Value;
-        int pageSize = request.Paging.PageSize;
-
-        var items = await NoteSortMap.ApplyOrder(owned, request.Sort)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(_toSummary)
-            .ToListAsync(cancellationToken);
-
-        return PagedResult.Offset(items, page, pageSize, totalCount);
-    }
-
-    private static async Task<PagedResult<NoteSummaryDto>> GetKeysetPageAsync(
-        IQueryable<NoteRecord> owned,
-        FeaturePageRequest<NoteFilter> request,
-        CancellationToken cancellationToken)
-    {
-        var term = request.Sort.Terms[0];
-        int pageSize = request.Paging.PageSize;
-
-        var keysetSource = request.Paging.Cursor is { } cursor
-            ? NoteSortMap.ApplyKeyset(owned, term, cursor)
-            : owned;
-
-        var items = await NoteSortMap.ApplyOrder(keysetSource, request.Sort)
-            .Take(pageSize + 1)
-            .Select(_toSummary)
-            .ToListAsync(cancellationToken);
-
-        bool hasNext = items.Count > pageSize;
-        var page = hasNext ? items.GetRange(0, pageSize) : items;
-
-        string? nextCursor = null;
-
-        if (hasNext)
-        {
-            var last = page[^1];
-
-            nextCursor = Cursor.After(term, NoteSortMap.KeyOf(last, term.Field), last.Id).Encode();
-        }
-
-        return PagedResult.Keyset(page, pageSize, nextCursor);
     }
 
     public Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
