@@ -134,6 +134,20 @@ read of a list meets it. An aggregate the scope removed stays removed for the sc
 answers nothing and a read of a list leaves it out, although its row stays in the table until the
 save deletes it.
 
+The feature writes neither the identity map nor the flush by hand. Its repository derives from
+`AggregateRepository`, whose `LoadOrTrack` asks the tracker first and maps a row only for an aggregate
+the scope has not met. Its tracker derives from `AggregateTracker`, given the record's version column
+and the mapper's `WriteTo`, and serves the repository and the save interceptors as one instance per
+scope through `IAggregateTracker<TAggregate, TRecord>`. At the save, the tracker writes each live
+aggregate onto its row, skips one the scope removed, and names the version the aggregate was read at,
+so a concurrent write is a conflict. `AggregateTrackerFlushTests` holds the flush, and
+`SharedInstanceRegistrationTests` the one instance.
+<!--#if (todoLists)-->
+
+The to-do list's tracker alone overrides the flush: a change to one of its items or tags also touches
+the list's row, so the list's version moves with its children.
+<!--#endif-->
+
 The mapper is total in one direction, so everything stored becomes domain state. Onto a tracked row
 it writes the domain's columns and leaves the version and the audit stamps alone, so EF's own diff
 decides what to write. A mapper that forgets a property loses data without failing anything, so a

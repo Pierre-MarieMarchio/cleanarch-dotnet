@@ -26,12 +26,15 @@ using AppTemplate.Application.Features.TodoLists.Ports.TodoItemTagQueries;
 using AppTemplate.Application.Features.TodoLists.Ports.TodoListQueries;
 //#endif
 //#if (files)
+using AppTemplate.Domain.Features.Files.Model.Entities;
 using AppTemplate.Domain.Features.Files.Repositories;
 //#endif
 //#if (reminders)
+using AppTemplate.Domain.Features.Reminders.Model.Entities;
 using AppTemplate.Domain.Features.Reminders.Repositories;
 //#endif
 //#if (todoLists)
+using AppTemplate.Domain.Features.TodoLists.Model.Entities;
 using AppTemplate.Domain.Features.TodoLists.Repositories;
 //#endif
 using AppTemplate.Infrastructure.Core;
@@ -58,6 +61,7 @@ using AppTemplate.Infrastructure.Persistence.Features.Files.Access.Repositories;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Adapters.Checkpoints;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Adapters.Locks;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Mapping;
+using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Models;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Tracking;
 //#endif
 //#if (notes)
@@ -73,12 +77,14 @@ using AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Repositor
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Stores;
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Adapters.Observability;
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Mapping;
+using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Models;
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Tracking;
 //#endif
 //#if (todoLists)
 using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Access.Queries;
 using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Access.Repositories;
 using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Mapping;
+using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Models;
 using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Tracking;
 //#endif
 using Microsoft.Extensions.Configuration;
@@ -157,12 +163,14 @@ public static class PersistenceModule
         services.Any(descriptor => descriptor.ServiceType == typeof(AppDbContext));
 
     //#if (canAddFeature)
-    private static void AddScopedTracker<TTracker, TTrackerPort>(IServiceCollection services)
-        where TTracker : class, TTrackerPort, IAggregateFlusher, IDomainEventSource
-        where TTrackerPort : class
+    private static void AddScopedTracker<TTracker, TAggregate, TRecord>(IServiceCollection services)
+        where TTracker : class, IAggregateTracker<TAggregate, TRecord>
+        where TAggregate : class
+        where TRecord : class
     {
         services.TryAddScoped<TTracker>();
-        services.TryAddScoped<TTrackerPort>(provider => provider.GetRequiredService<TTracker>());
+        services.TryAddScoped<IAggregateTracker<TAggregate, TRecord>>(
+            provider => provider.GetRequiredService<TTracker>());
         services.AddScoped<IAggregateFlusher>(provider => provider.GetRequiredService<TTracker>());
         services.AddScoped<IDomainEventSource>(provider => provider.GetRequiredService<TTracker>());
     }
@@ -194,7 +202,7 @@ public static class PersistenceModule
     {
         services.TryAddSingleton<ITodoListMapper, TodoListMapper>();
 
-        AddScopedTracker<TodoListTracker, ITodoListTracker>(services);
+        AddScopedTracker<TodoListTracker, TodoList, TodoListRecord>(services);
 
         services.TryAddScoped<ITodoListRepository, TodoListRepository>();
         services.TryAddScoped<ITodoListQueries, TodoListQueries>();
@@ -210,7 +218,7 @@ public static class PersistenceModule
 
         services.TryAddSingleton<IStoredFileMapper, StoredFileMapper>();
 
-        AddScopedTracker<StoredFileTracker, IStoredFileTracker>(services);
+        AddScopedTracker<StoredFileTracker, StoredFile, StoredFileRecord>(services);
 
         services.TryAddScoped<IStoredFileRepository, StoredFileRepository>();
         services.TryAddScoped<IStoredFileQueries, StoredFileQueries>();
@@ -232,7 +240,7 @@ public static class PersistenceModule
     {
         services.TryAddSingleton<IReminderMapper, ReminderMapper>();
 
-        AddScopedTracker<ReminderTracker, IReminderTracker>(services);
+        AddScopedTracker<ReminderTracker, Reminder, ReminderRecord>(services);
 
         services.TryAddScoped<IReminderRepository, ReminderRepository>();
         services.TryAddScoped<IReminderQueries, ReminderQueries>();

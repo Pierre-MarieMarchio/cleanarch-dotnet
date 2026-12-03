@@ -60,7 +60,7 @@ host composed without it is one `ContainerCompositionTests` builds under strict 
 ## Infrastructure
 
 `AppTemplate.Infrastructure.Core` holds what several modules need and none owns: the unit of work,
-the three save interceptors, the aggregate tracker base, the clock, mail templating, the cache
+the three save interceptors, the aggregate tracker and repository bases, the clock, mail templating, the cache
 adapter and the database options. It references `AppTemplate.Application.Core` only, and holds no
 database provider: which database a context reaches is its module's choice.
 

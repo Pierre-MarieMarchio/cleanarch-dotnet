@@ -1,11 +1,12 @@
 ﻿using AppTemplate.Infrastructure.Core.Common.Saving.Tracking;
-using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Core.UnitTests.Common.Saving.DomainEvents;
 
-internal sealed class ProbeTracker() : AggregateTracker<Probe, ProbeRecord>(record => record.Version)
+internal sealed class ProbeTracker(Action<Probe, ProbeRecord> writeTo)
+    : AggregateTracker<Probe, ProbeRecord>(record => record.Version, writeTo)
 {
-    public override void FlushTo(DbContext context)
+    public ProbeTracker()
+        : this((_, _) => { })
     {
     }
 }
