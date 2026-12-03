@@ -145,7 +145,7 @@ internal static class EndToEndCommand
         {
             defaults["EXTERNAL_AUTH_AUTHORITY"] = "https://identity-provider.invalid/";
             defaults["EXTERNAL_AUTH_AUDIENCE"] = "end-to-end";
-            if (ProjectLayout.RendersAWebAppOnTheServer(project))
+            if (ProjectLayout.SignsInOnTheServer(project))
             {
                 defaults["EXTERNAL_AUTH_INTERACTIVE_CLIENT_ID"] = "end-to-end";
             }
