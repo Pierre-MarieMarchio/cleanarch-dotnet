@@ -108,10 +108,10 @@ src/Infrastructure/
   AT.Infrastructure.Core                Common/{Caching,Contexts,Options,Saving,Templating}
                                         no Features/
   AT.Infrastructure.Persistence
-<!--#if (anyFeature)-->
+<!--#if (canAddFeature)-->
                                         Common/{Contexts,Idempotency,Leases,Queries}
 <!--#endif-->
-<!--#if (!anyFeature)-->
+<!--#if (!canAddFeature)-->
                                         Common/{Contexts,Idempotency,Leases}
 <!--#endif-->
                                         Features/<F>/{Access/{Queries,Repositories,Stores},

@@ -2073,6 +2073,13 @@
           ]
         },
         {
+          "condition": "(!canAddFeature)",
+          "exclude": [
+            "src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/**",
+            "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Common/Queries/**"
+          ]
+        },
+        {
           "condition": "(!tagging)",
           "exclude": [
             "src/Domain/AT.Domain/Common/Tagging/**",

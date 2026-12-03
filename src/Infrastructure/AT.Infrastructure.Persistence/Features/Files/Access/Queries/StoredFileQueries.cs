@@ -15,7 +15,7 @@ namespace AppTemplate.Infrastructure.Persistence.Features.Files.Access.Queries;
 
 internal sealed class StoredFileQueries(AppDbContext context) : IStoredFileQueries
 {
-    public async Task<PagedResult<StoredFileDto>> GetForOwnerAsync(
+    public Task<PagedResult<StoredFileDto>> GetForOwnerAsync(
         UserId ownerId,
         FeaturePageRequest<StoredFileFilter> request,
         CancellationToken cancellationToken = default)
@@ -28,9 +28,7 @@ internal sealed class StoredFileQueries(AppDbContext context) : IStoredFileQueri
 
         var filtered = ApplyFilter(owned, request.Filter);
 
-        return request.Paging.Mode == PagingMode.Offset
-            ? await GetOffsetPageAsync(filtered, request, cancellationToken)
-            : await GetKeysetPageAsync(filtered, request, cancellationToken);
+        return filtered.ToPageAsync(request.Paging, request.Sort, StoredFileSortMap.Table, _toDto, cancellationToken);
     }
 
     public Task<Versioned<StoredFileDto>?> GetDetailAsync(
@@ -127,57 +125,6 @@ internal sealed class StoredFileQueries(AppDbContext context) : IStoredFileQueri
         }
 
         return source;
-    }
-
-    private static async Task<PagedResult<StoredFileDto>> GetOffsetPageAsync(
-        IQueryable<StoredFileRecord> filtered,
-        FeaturePageRequest<StoredFileFilter> request,
-        CancellationToken cancellationToken)
-    {
-        int totalCount = await filtered.CountAsync(cancellationToken);
-
-        int page = request.Paging.Page!.Value;
-        int pageSize = request.Paging.PageSize;
-
-        var items = await StoredFileSortMap.ApplyOrder(filtered, request.Sort)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(_toDto)
-            .ToListAsync(cancellationToken);
-
-        return PagedResult.Offset(items, page, pageSize, totalCount);
-    }
-
-    private static async Task<PagedResult<StoredFileDto>> GetKeysetPageAsync(
-        IQueryable<StoredFileRecord> filtered,
-        FeaturePageRequest<StoredFileFilter> request,
-        CancellationToken cancellationToken)
-    {
-        var term = request.Sort.Terms[0];
-        int pageSize = request.Paging.PageSize;
-
-        var keysetSource = request.Paging.Cursor is { } cursor
-            ? StoredFileSortMap.ApplyKeyset(filtered, term, cursor)
-            : filtered;
-
-        var items = await StoredFileSortMap.ApplyOrder(keysetSource, request.Sort)
-            .Take(pageSize + 1)
-            .Select(_toDto)
-            .ToListAsync(cancellationToken);
-
-        bool hasNext = items.Count > pageSize;
-        var page = hasNext ? items.GetRange(0, pageSize) : items;
-
-        string? nextCursor = null;
-
-        if (hasNext)
-        {
-            var last = page[^1];
-
-            nextCursor = Cursor.After(term, StoredFileSortMap.KeyOf(last, term.Field), last.Id).Encode();
-        }
-
-        return PagedResult.Keyset(page, pageSize, nextCursor);
     }
 
     private static readonly Expression<Func<StoredFileRecord, StoredFileDto>> _toDto =

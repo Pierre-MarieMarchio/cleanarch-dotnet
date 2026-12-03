@@ -1,7 +1,4 @@
-﻿using System.Globalization;
-using AppTemplate.Application.Core.Common.Collections;
-using AppTemplate.Application.Core.Common.Policies;
-using AppTemplate.Application.Features.Notes.Model.Dtos;
+﻿using AppTemplate.Application.Core.Common.Collections;
 using AppTemplate.Application.Features.Notes.Model.Policies;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
@@ -32,7 +29,7 @@ public sealed class NoteSortMapTests
         using var context = AProbeContext();
         var sort = SortOrder.Parse($"{field}:asc", _policy).Value;
 
-        string sql = NoteSortMap.ApplyOrder(context.Notes, sort).ToQueryString();
+        string sql = NoteSortMap.Table.ApplyOrder(context.Notes, sort).ToQueryString();
 
         sql.TrimEnd().ShouldEndWith($"ORDER BY n.\"{ColumnOf(field)}\", n.\"Id\"");
     }
@@ -44,18 +41,9 @@ public sealed class NoteSortMapTests
         using var context = AProbeContext();
         var sort = SortOrder.Parse($"{field}:desc", _policy).Value;
 
-        string sql = NoteSortMap.ApplyOrder(context.Notes, sort).ToQueryString();
+        string sql = NoteSortMap.Table.ApplyOrder(context.Notes, sort).ToQueryString();
 
         sql.TrimEnd().ShouldEndWith($"ORDER BY n.\"{ColumnOf(field)}\" DESC, n.\"Id\" DESC");
-    }
-
-    [Fact]
-    public void ApplyOrder_AFieldNotOnTheWhitelist_Throws()
-    {
-        using var context = AProbeContext();
-        var sort = SortOrder.Parse("bogus", new AllowsOnlyBogusFieldPolicy()).Value;
-
-        Should.Throw<InvalidOperationException>(() => NoteSortMap.ApplyOrder(context.Notes, sort));
     }
 
     [Fact]
@@ -64,9 +52,9 @@ public sealed class NoteSortMapTests
         using var context = AProbeContext();
         var term = SortOrder.Parse("title:asc", _policy).Value.Terms[0];
 
-        string sql = NoteSortMap.ApplyKeyset(context.Notes, term, ACursor(term, "Groceries")).ToQueryString();
+        string sql = NoteSortMap.Table.ApplyKeyset(context.Notes, term, ACursor(term, "Groceries")).ToQueryString();
 
-        sql.ShouldContain("WHERE n.\"Title\" > @cursor_Key OR (n.\"Title\" = @cursor_Key AND n.\"Id\" > @cursor_Id)");
+        sql.ShouldContain("WHERE n.\"Title\" > @title OR (n.\"Title\" = @title AND n.\"Id\" > @id)");
     }
 
     [Fact]
@@ -75,44 +63,13 @@ public sealed class NoteSortMapTests
         using var context = AProbeContext();
         var term = SortOrder.Parse("createdAt:desc", _policy).Value.Terms[0];
 
-        string sql = NoteSortMap.ApplyKeyset(context.Notes, term, ACursor(term, DateTimeOffset.UtcNow.ToString("O")))
+        string sql = NoteSortMap.Table.ApplyKeyset(context.Notes, term, ACursor(term, DateTimeOffset.UtcNow.ToString("O")))
             .ToQueryString();
 
-        sql.ShouldContain("WHERE n.\"CreatedAt\" < @key OR (n.\"CreatedAt\" = @key AND n.\"Id\" < @cursor_Id)");
+        sql.ShouldContain("WHERE n.\"CreatedAt\" < @createdAt OR (n.\"CreatedAt\" = @createdAt AND n.\"Id\" < @id)");
     }
-
-    [Fact]
-    public void ApplyKeyset_AnUnparseableDateKey_Throws()
-    {
-        using var context = AProbeContext();
-        var term = SortOrder.Parse("createdAt", _policy).Value.Terms[0];
-
-        Should.Throw<InvalidOperationException>(
-            () => NoteSortMap.ApplyKeyset(context.Notes, term, ACursor(term, "not-a-date")));
-    }
-
-    [Fact]
-    public void KeyOf_Title_ReadsTheTitleVerbatim() =>
-        NoteSortMap.KeyOf(ASummary(title: "Groceries"), NoteCollectionPolicy.TitleField).ShouldBe("Groceries");
-
-    [Fact]
-    public void KeyOf_CreatedAt_FormatsRoundTrippably()
-    {
-        var instant = new DateTimeOffset(2024, 1, 1, 0, 0, 0, 123, TimeSpan.Zero);
-
-        string key = NoteSortMap.KeyOf(ASummary(createdAt: instant), NoteCollectionPolicy.CreatedAtField);
-
-        DateTimeOffset.Parse(key, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ShouldBe(instant);
-    }
-
-    [Fact]
-    public void KeyOf_AFieldNotOnTheWhitelist_Throws() =>
-        Should.Throw<InvalidOperationException>(() => NoteSortMap.KeyOf(ASummary(), "bogus"));
 
     private static string ColumnOf(string field) => char.ToUpperInvariant(field[0]) + field[1..];
-
-    private static NoteSummaryDto ASummary(string title = "Any", DateTimeOffset createdAt = default) =>
-        new(Guid.CreateVersion7(), title, createdAt, null);
 
     private static Cursor ACursor(SortTerm term, string key) => Cursor.After(term, key, Guid.CreateVersion7());
 
@@ -121,16 +78,4 @@ public sealed class NoteSortMapTests
             .UseDatabase(DatabaseProvider.DesignTimeConnectionString)
             .Options);
 
-    private sealed class AllowsOnlyBogusFieldPolicy : ICollectionPolicy
-    {
-        public IReadOnlyList<SortableField> SortableFields { get; } = [SortableField.Keyset("bogus")];
-
-        public string DefaultSort => "bogus";
-
-        public int MaxSortTerms => 3;
-
-        public int MaxPageSize => 100;
-
-        public int DefaultPageSize => 20;
-    }
 }
