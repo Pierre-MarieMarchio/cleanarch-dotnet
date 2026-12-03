@@ -420,6 +420,10 @@
       "type": "computed",
       "value": "(hasApi)"
     },
+    "webHost": {
+      "type": "computed",
+      "value": "(hasHttp || presentationBlazorServer || presentationMcp)"
+    },
     "jobsWorker": {
       "type": "computed",
       "value": "(!hasApi)",

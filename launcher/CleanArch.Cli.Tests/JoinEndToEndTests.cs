@@ -68,6 +68,28 @@ public sealed partial class JoinEndToEndTests : IDisposable
             "These files differ from what --presentation worker writes, though its join moved the jobs and made the lines the worker's README lists.");
     }
 
+    [Theory]
+    [InlineData("wpf")]
+    [InlineData("avalonia")]
+    public void ADesktopClientAddedLater_AndJoined_PlacesItsProjectInTheLayoutAsAProjectGeneratedWithIt(string framework)
+    {
+        string package = PackTheTemplates();
+        string hive = Path.Combine(_root, "hive");
+        string generated = Path.Combine(_root, "generated");
+        string added = Path.Combine(_root, "added");
+        DotNet(_root, ["new", "install", package, "--debug:custom-hive", hive]);
+
+        DotNet(_root, ["new", "cleanarch-webapi", "-n", "Acme.Shop", "-o", generated, "--presentation", "api", "--presentation", framework, "--debug:custom-hive", hive]);
+        DotNet(_root, ["new", "cleanarch-webapi", "-n", "Acme.Shop", "-o", added, "--debug:custom-hive", hive]);
+        Execute(added, "git", ["init", "--quiet"]);
+        Execute(added, "git", ["add", "--all"]);
+        Execute(added, "git", ["-c", "user.name=Launcher tests", "-c", "user.email=launcher-tests@example.invalid", "commit", "--quiet", "--message", "The project as generated"]);
+        DotNet(added, ["new", "cleanarch-presentation", "-n", "Desktop", "--framework", framework, "--project-name", "Acme.Shop", "--debug:custom-hive", hive]);
+        Join(_steps.PresentationJoin(added, "Acme.Shop.Desktop"));
+
+        Tree(added)[_layout].ShouldBe(Tree(generated)[_layout], $"{framework}: its join places the client by the lines the layout holds in a project with an HTTP host.");
+    }
+
     [Fact]
     public void TheMcpServerAddedLater_AndJoined_IndexesItsPagesAsAProjectGeneratedWithIt()
     {
@@ -96,6 +118,8 @@ public sealed partial class JoinEndToEndTests : IDisposable
     }
 
     private const string _overview = "docs/getting-started/overview.md";
+
+    private const string _layout = "docs/reference/project-layout.md";
 
     private const string _decisionIndex = "docs/decisions/index.md";
 

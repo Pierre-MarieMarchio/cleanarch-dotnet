@@ -2923,7 +2923,7 @@ public sealed class TemplatePackagingTests
 
     private static bool ChoosesTheStarterOrReadsTheProject(JsonElement symbol, string facet) =>
         Facet(symbol, facet) is { } value
-        && (value.Contains("framework == ", StringComparison.Ordinal) || value.Contains("hasApi", StringComparison.Ordinal));
+        && (value.Contains("framework == ", StringComparison.Ordinal) || value.Contains("hasApi", StringComparison.Ordinal) || value.Contains("hasHttp", StringComparison.Ordinal));
 
     private static string PresentationDescriptor(string presentation) =>
         Path.Combine(StarterProject(presentation), "scaffold.json");
