@@ -43,8 +43,9 @@ same item each pass it, so as many as run in parallel, less one, can land over t
 Rescheduling clears the failed attempts the reminder had counted.
 
 Two consumers keep the state true without a call from the caller. When a to-do item is completed,
-`CancelRemindersOnTodoItemCompletedConsumer` cancels its pending reminders. When an account is
-deleted, `DeleteRemindersOnAccountDeletedConsumer` removes the owner's reminders.
+`CancelRemindersOnTodoItemCompletedConsumer` reads the item again and cancels its pending reminders
+only if it is still completed: an item reopened before the consumer runs keeps them. When an account
+is deleted, `DeleteRemindersOnAccountDeletedConsumer` removes the owner's reminders.
 
 An MCP server, when this project holds one, offers two tools in its `Features/Reminders/Tools` folder:
 `list_reminders`, which needs the `read` scope of the caller's credential, and `schedule_reminder`, which
