@@ -10,6 +10,8 @@ public sealed class AuthenticationExternalOptions
 
     public bool RequireHttpsMetadata { get; set; } = true;
 
+    public string? TokenType { get; set; }
+
     public string SubjectClaim { get; set; } = "sub";
 
     public string EmailClaim { get; set; } = "email";

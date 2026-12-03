@@ -32,11 +32,13 @@ internal static class TestTokens
         string subject,
         string audience = McpHost.Resource,
         string scopes = ReadAndWrite,
-        string scopeClaim = "scope") =>
+        string scopeClaim = "scope",
+        string type = JwtConstants.HeaderType) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Issuer,
             Audience = audience,
+            TokenType = type,
             Subject = new ClaimsIdentity([new Claim("sub", subject), new Claim(scopeClaim, scopes)]),
             Expires = DateTime.UtcNow.AddMinutes(5),
             SigningCredentials = new SigningCredentials(_providerKey, SecurityAlgorithms.RsaSha256),

@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using AppTemplate.Application.Features.Notes.Services;
 //#endif
 //#if (externalAuth)
+using AppTemplate.Presentation.Core.Common.Security;
 using AppTemplate.PresentationAppMcp.Common.Hosting;
 //#endif
 using AppTemplate.PresentationAppMcp.UnitTests.TestSupport;
@@ -177,6 +178,26 @@ public sealed class McpAuthorizationTests
         using var response = await http.PostAsync("/mcp", ToolsList(), Cancellation);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task OnceTheTokenTypeIsSet_ATokenOfAnotherType_IsRefused()
+    {
+        await using var host = new McpHost(services =>
+        {
+            ProbeTools.Offer(services);
+            services.Configure<AuthenticationExternalOptions>(options => options.TokenType = "at+jwt");
+        });
+        using var http = host.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", TestTokens.For("alice"));
+
+        using var refused = await http.PostAsync("/mcp", ToolsList(), Cancellation);
+        await using var client = await host.ConnectAsync(TestTokens.For("alice", type: "at+jwt"), Cancellation);
+
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.Unauthorized,
+            "an id_token issued to a client whose id is the server's resource passes every other check.");
+        (await client.CallToolAsync(ProbeTools.Reads, cancellationToken: Cancellation)).IsError.ShouldNotBe(true);
     }
     //#endif
     //#if (localAuth)
