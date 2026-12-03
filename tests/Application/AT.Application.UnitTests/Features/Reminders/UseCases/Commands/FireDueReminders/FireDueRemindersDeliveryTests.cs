@@ -146,6 +146,36 @@ public sealed class FireDueRemindersDeliveryTests
         _store.Committed(reminder.Id).State.ShouldBe(ReminderState.Fired);
     }
 
+    [Fact]
+    public async Task AStopRightAfterTheSend_StillRecordsTheReminderAsFired()
+    {
+        var reminder = Seed(minutesOverdue: 1);
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        _notifier.OnNotify = _ => stopping.Cancel();
+
+        await RunPassAsync(_start, stopping.Token);
+        _notifier.OnNotify = null;
+        await RunPassAsync(_start.AddMinutes(1));
+
+        _store.Committed(reminder.Id).State.ShouldBe(ReminderState.Fired);
+        _notifier.CountFor(reminder).ShouldBe(1, "the mail went out before the stop, so it never goes again");
+    }
+
+    [Fact]
+    public async Task AStopRightAfterAFailedSend_StillRecordsTheFailure()
+    {
+        var reminder = Seed(minutesOverdue: 1);
+        _notifier.FailFor.Add(reminder.TodoItemId);
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        _notifier.OnNotify = _ => stopping.Cancel();
+
+        await RunPassAsync(_start, stopping.Token);
+
+        var committed = _store.Committed(reminder.Id);
+        committed.FailedAttempts.ShouldBe(1);
+        committed.NextAttemptAt.ShouldBe(_start + TimeSpan.FromMinutes(1));
+    }
+
     private Reminder Seed(int minutesOverdue)
     {
         var reminder = AReminder.Rehydrated(_ownerId, dueAt: _start.AddMinutes(-minutesOverdue));
@@ -154,7 +184,7 @@ public sealed class FireDueRemindersDeliveryTests
         return reminder;
     }
 
-    private async Task RunPassAsync(DateTimeOffset now)
+    private async Task RunPassAsync(DateTimeOffset now, CancellationToken? stopping = null)
     {
         _store.StartNewScope();
 
@@ -169,7 +199,7 @@ public sealed class FireDueRemindersDeliveryTests
             _lease,
             NullLogger<FireDueRemindersCommandHandler>.Instance);
 
-        await useCase.Handle(new FireDueRemindersCommand(), TestToken);
+        await useCase.Handle(new FireDueRemindersCommand(), stopping ?? TestToken);
     }
 
     private static IReminderRecipientDirectory Recipients()

@@ -71,7 +71,7 @@ public sealed class FireDueRemindersTests
         await _notifier.Received(1).NotifyAsync(
             new ReminderNotification(reminder.OwnerId, _recipient, reminder.TodoItemId, reminder.DueAt),
             TestToken);
-        await _unitOfWork.Received(1).SaveChangesAsync(TestToken);
+        await _unitOfWork.Received(1).SaveChangesAsync(CancellationToken.None);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class FireDueRemindersTests
 
         await UseCase().Handle(new FireDueRemindersCommand(), TestToken);
 
-        await _unitOfWork.Received(5).SaveChangesAsync(TestToken);
+        await _unitOfWork.Received(5).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -174,7 +174,8 @@ public sealed class FireDueRemindersTests
 
         await UseCase().Handle(new FireDueRemindersCommand(), TestToken);
 
-        await _unitOfWork.Received(2).SaveChangesAsync(TestToken);
+        await _unitOfWork.Received(1).SaveChangesAsync(TestToken);
+        await _unitOfWork.Received(1).SaveChangesAsync(CancellationToken.None);
     }
 
     [Fact]
