@@ -3,6 +3,7 @@ using AppTemplate.Application.Core.Common.UseCases;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -23,43 +24,30 @@ public static class ObservabilityExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(host);
 
+        IConfigurationSection section = configuration.GetSection(TelemetryOptions.SectionName);
+
         services.AddOptions<TelemetryOptions>()
-            .Bind(configuration.GetSection(TelemetryOptions.SectionName))
+            .Bind(section)
             .ValidateOnStart();
 
-        services.AddSingleton<IValidateOptions<TelemetryOptions>, TelemetryOptionsValidator>();
+        services.AddSingleton<IValidateOptions<TelemetryOptions>>(new TelemetryOptionsValidator(section));
 
-        var telemetry = configuration.GetSection(TelemetryOptions.SectionName).Get<TelemetryOptions>()
-            ?? new TelemetryOptions();
+        var telemetry = section.Get<TelemetryOptions>() ?? new TelemetryOptions();
 
         if (!telemetry.Enabled)
         {
             return services;
         }
 
-        var endpoint = new Uri(telemetry.OtlpEndpoint!, UriKind.Absolute);
-
         services.AddOpenTelemetry()
-            .ConfigureResource(resource => resource.AddService(
-                serviceName: telemetry.ServiceName ?? SimpleNameOf(host),
-                serviceVersion: VersionOf(host),
-                serviceInstanceId: Environment.MachineName))
+            .ConfigureResource(resource => DescribeTheHostUnlessTheStandardVariablesDo(resource, host))
             .WithTracing(builder =>
             {
-                builder.SetSampler(
-                    new ParentBasedSampler(new TraceIdRatioBasedSampler(telemetry.TracesSamplingRatio)));
-
                 builder.AddHttpClientInstrumentation();
 
                 builder.AddSource(UseCaseInstruments.Name);
 
                 tracing?.Invoke(builder);
-
-                builder.AddOtlpExporter(exporter =>
-                {
-                    exporter.Endpoint = endpoint;
-                    exporter.Protocol = telemetry.OtlpProtocol;
-                });
             })
             .WithMetrics(builder =>
             {
@@ -70,23 +58,20 @@ public static class ObservabilityExtensions
                 builder.AddMeter(UseCaseInstruments.Name);
 
                 metrics?.Invoke(builder);
-
-                builder.AddOtlpExporter(exporter =>
-                {
-                    exporter.Endpoint = endpoint;
-                    exporter.Protocol = telemetry.OtlpProtocol;
-                });
             })
-            .WithLogging(
-                builder => builder.AddOtlpExporter(exporter =>
-                {
-                    exporter.Endpoint = endpoint;
-                    exporter.Protocol = telemetry.OtlpProtocol;
-                }),
-                ExportWhatTheJsonConsoleWrites);
+            .WithLogging(configureBuilder: null, ExportWhatTheJsonConsoleWrites)
+            .UseOtlpExporter();
 
         return services;
     }
+
+    private static void DescribeTheHostUnlessTheStandardVariablesDo(ResourceBuilder resource, Assembly host) =>
+        resource
+            .AddService(
+                serviceName: SimpleNameOf(host),
+                serviceVersion: VersionOf(host),
+                serviceInstanceId: Environment.MachineName)
+            .AddEnvironmentVariableDetector();
 
     private static void ExportWhatTheJsonConsoleWrites(OpenTelemetryLoggerOptions options)
     {

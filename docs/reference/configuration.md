@@ -567,11 +567,10 @@ The MCP server reads this section too, for the problems it answers over HTTP.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `Enabled` | bool | `false` | Off registers no instrumentation and no exporter. On exports the logs, traces and metrics over OTLP; the logs also stay on the JSON console. An exported log carries its formatted message, its scopes and its structured values, as the console does. |
-| `OtlpEndpoint` | string | `""` | For example `http://collector:4317`. One endpoint for the logs, traces and metrics. |
-| `OtlpProtocol` | string | `Grpc` | `Grpc` or `HttpProtobuf`. |
-| `ServiceName` | string | the host's assembly name | Blank is refused; remove the key instead. |
-| `TracesSamplingRatio` | double | `1.0` | Over 0, at most 1. |
+| `Enabled` | bool | `false` | The only switch. Off registers no instrumentation and no exporter, whatever the `OTEL_*` variables say. On exports the logs, traces and metrics over OTLP, configured by [the standard variables](#standard-opentelemetry-variables); the logs also stay on the JSON console. An exported log carries its formatted message, its scopes and its structured values, as the console does. |
+
+Start-up refuses `OtlpEndpoint`, `OtlpProtocol`, `ServiceName` and `TracesSamplingRatio` in this
+section, each with the variable that replaces it, on or off, so an export never falls silent.
 
 ## Background jobs
 
@@ -685,3 +684,17 @@ Constants in code; to vary one per environment, promote it to an options class w
 | `ASPNETCORE_ENVIRONMENT` | `Development` loads `appsettings.Development.json`, serves OpenAPI and Scalar and migrates at start-up. |
 | <!--#endif--> |
 | `ASPNETCORE_HTTP_PORTS` | `8080` in the container. Do not also set `ASPNETCORE_URLS`, which wins. |
+
+### Standard OpenTelemetry variables
+
+Read by the SDK once `OpenTelemetry:Enabled` is on; [observability](../features/observability.md#export)
+says what each sets and what never to set.
+
+| Variable | Notes |
+|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | The collector for the logs, traces and metrics; `http://localhost:4317` when unset. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc`, the default, or `http/protobuf`. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Headers each export sends, such as a collector's key. |
+| `OTEL_SERVICE_NAME` | The service name; the host's assembly name when unset. |
+| `OTEL_RESOURCE_ATTRIBUTES` | More resource attributes; a `service.instance.id` here replaces the machine name. |
+| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | The sampler; every trace, a child following its parent, when unset. |

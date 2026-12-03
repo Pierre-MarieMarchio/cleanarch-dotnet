@@ -252,9 +252,9 @@ public sealed class ConfigurationSurfaceTests
             /*#if (api && sendsEmail)*/
             42,
             /*#elseif (api)
-            41,
+            38,
             #else
-            20,
+            19,
             #endif*/
             "Far fewer bindable members were found than the options classes declare, so the member " +
             "pattern has stopped matching the shape they are written in.");

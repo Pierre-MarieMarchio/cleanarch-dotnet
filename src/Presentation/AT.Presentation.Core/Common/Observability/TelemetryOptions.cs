@@ -1,5 +1,5 @@
-﻿using Microsoft.Extensions.Options;
-using OpenTelemetry.Exporter;
+﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Presentation.Core.Common.Observability;
 
@@ -8,64 +8,29 @@ public sealed class TelemetryOptions
     public const string SectionName = "OpenTelemetry";
 
     public bool Enabled { get; set; }
-
-    public string? OtlpEndpoint { get; set; }
-
-    public OtlpExportProtocol OtlpProtocol { get; set; } = OtlpExportProtocol.Grpc;
-
-    public string? ServiceName { get; set; }
-
-    public double TracesSamplingRatio { get; set; } = 1.0;
 }
 
-internal sealed class TelemetryOptionsValidator : IValidateOptions<TelemetryOptions>
+internal sealed class TelemetryOptionsValidator(IConfiguration section) : IValidateOptions<TelemetryOptions>
 {
+    private static readonly Dictionary<string, string> _replacementOfEachRetiredKey =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["OtlpEndpoint"] = "'OTEL_EXPORTER_OTLP_ENDPOINT'",
+            ["OtlpProtocol"] = "'OTEL_EXPORTER_OTLP_PROTOCOL', to 'grpc' or 'http/protobuf'",
+            ["ServiceName"] = "'OTEL_SERVICE_NAME'",
+            ["TracesSamplingRatio"] =
+                "'OTEL_TRACES_SAMPLER_ARG', with 'OTEL_TRACES_SAMPLER' set to 'parentbased_traceidratio'",
+        };
+
     public ValidateOptionsResult Validate(string? name, TelemetryOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        if (!options.Enabled)
-        {
-            return ValidateOptionsResult.Success;
-        }
-
-        var failures = new List<string>();
-
-        if (string.IsNullOrWhiteSpace(options.OtlpEndpoint))
-        {
-            failures.Add(
-                $"'{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.OtlpEndpoint)}' is required " +
-                $"when '{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.Enabled)}' is true.");
-        }
-        else if (!Uri.TryCreate(options.OtlpEndpoint, UriKind.Absolute, out var endpoint)
-            || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps))
-        {
-            failures.Add(
-                $"'{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.OtlpEndpoint)}' must be an " +
-                $"absolute http or https URL, such as 'http://localhost:4317'. It is " +
-                $"'{options.OtlpEndpoint}'.");
-        }
-
-        if (!Enum.IsDefined(options.OtlpProtocol))
-        {
-            failures.Add(
-                $"'{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.OtlpProtocol)}' must be " +
-                "'Grpc' or 'HttpProtobuf'.");
-        }
-
-        if (options.ServiceName is not null && string.IsNullOrWhiteSpace(options.ServiceName))
-        {
-            failures.Add(
-                $"'{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.ServiceName)}' is present but " +
-                "blank. Remove the key to fall back to the assembly name.");
-        }
-
-        if (options.TracesSamplingRatio is not (> 0 and <= 1))
-        {
-            failures.Add(
-                $"'{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.TracesSamplingRatio)}' must be " +
-                $"greater than 0 and at most 1. It is '{options.TracesSamplingRatio}'.");
-        }
+        List<string> failures = [.. section.GetChildren()
+            .Where(key => _replacementOfEachRetiredKey.ContainsKey(key.Key))
+            .Select(key =>
+                $"'{TelemetryOptions.SectionName}:{key.Key}' is no longer read; " +
+                $"set {_replacementOfEachRetiredKey[key.Key]} instead.")];
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
