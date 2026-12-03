@@ -110,15 +110,24 @@ internal static partial class MigrationsCommand
     {
         var bundle = new Command("bundle", "Bundle each context's migrations into a self-contained executable under artifacts/migrate.");
         Option<string> configuration = BuildSettings.AddConfiguration(bundle);
+        Option<string?> targetRuntime = new("--target-runtime")
+        {
+            Description = "The runtime identifier the bundles run on, as in linux-x64, passed to dotnet ef as it is; the machine's own without it.",
+        };
+        bundle.Options.Add(targetRuntime);
         if (context.Project is { } project)
         {
-            bundle.SetAction(parseResult => RunBundle(project, context.Shell(parseResult), parseResult.GetRequiredValue(configuration)));
+            bundle.SetAction(parseResult => RunBundle(
+                project,
+                context.Shell(parseResult),
+                parseResult.GetRequiredValue(configuration),
+                parseResult.GetValue(targetRuntime) is { } runtime ? ["--target-runtime", runtime] : []));
         }
 
         return bundle;
     }
 
-    private static int RunBundle(LocatedProject project, Shell shell, string configuration)
+    private static int RunBundle(LocatedProject project, Shell shell, string configuration, string[] targetRuntime)
     {
         if (PersistenceContexts.WithoutInitialMigration(project, $"{Tool.Name} {Name} bundle", ProjectLayout.Contexts(project)) is { } refusal)
         {
@@ -130,9 +139,6 @@ internal static partial class MigrationsCommand
             project.Root,
             context,
             ["migrations", "bundle"],
-            "--configuration", configuration,
-            "--self-contained",
-            "--force",
-            "--output", Path.Combine("artifacts", "migrate", context == auth ? "efbundle-identity" : "efbundle"))))));
+            ["--configuration", configuration, "--self-contained", .. targetRuntime, "--force", "--output", Path.Combine("artifacts", "migrate", context == auth ? "efbundle-identity" : "efbundle")])))));
     }
 }

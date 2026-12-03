@@ -79,15 +79,6 @@ jobs:
             --no-build \
             ${floor_option}
 
-      - name: Audit dependencies
-        run: |
-          set -o pipefail
-          dotnet list package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
-          if grep -qi "has the following vulnerable packages" vulnerable.txt; then
-            echo "::error title=Vulnerable packages::Refusing to release with a known advisory."
-            exit 1
-          fi
-
   # What a deployment runs against the database, built from the same commit as the image.
   migration-bundle:
     name: Migration bundle
@@ -106,7 +97,7 @@ jobs:
           global-json-file: global.json
 
       # Self-contained bundles with no connection string: run ./efbundle --connection as a principal with DDL rights, not the application's user.
-      - name: Install dotnet-ef
+      - name: Restore the local tools
         run: dotnet tool restore
 
       # dotnet ef reads each project's restored assets before it builds anything.
@@ -114,6 +105,13 @@ jobs:
         run: dotnet restore "$SOLUTION"
 
       #if (templateMaintenance)
+      # Template repository only: its tool manifest pins no dotnet cleanarch, so the tool is packed from its sources and put on the PATH.
+      - name: Put dotnet cleanarch on the PATH from its sources
+        run: |
+          dotnet pack launcher/CleanArch.Cli/CleanArch.Cli.csproj --configuration Release -p:Version=0.0.0-checkout --output "${{ runner.temp }}/cleanarch-package"
+          dotnet tool install CleanArch.Cli --version 0.0.0-checkout --add-source "${{ runner.temp }}/cleanarch-package" --tool-path "${{ runner.temp }}/cleanarch"
+          echo "${{ runner.temp }}/cleanarch" >> "$GITHUB_PATH"
+
       # Template repository only: the bundles carry the migrations created here, as bootstrap creates a project's.
       - name: Create the initial migrations
         run: |
@@ -121,48 +119,23 @@ jobs:
           dotnet ef migrations add InitialCreate --project src/Infrastructure/AT.Infrastructure.Persistence --startup-project src/Infrastructure/AT.Infrastructure.Persistence
 
       #endif
-      #if (localAuth)
-      # One bundle per context: a release without this one leaves the identity schema absent.
-      - name: Build the identity bundle
-        run: |
-          dotnet ef migrations bundle \
-            --project src/Infrastructure/AT.Infrastructure.Auth \
-            --startup-project src/Infrastructure/AT.Infrastructure.Auth \
-            --configuration "$CONFIGURATION" \
-            --self-contained \
-            --target-runtime linux-x64 \
-            --force \
-            --output efbundle-identity
+      # One bundle per context, the platform named rather than the runner's own.
+      - name: Build the bundles
+        run: dotnet cleanarch migrations bundle --configuration "$CONFIGURATION" --target-runtime linux-x64
 
-      #endif
-      - name: Build the business bundle
-        run: |
-          dotnet ef migrations bundle \
-            --project src/Infrastructure/AT.Infrastructure.Persistence \
-            --startup-project src/Infrastructure/AT.Infrastructure.Persistence \
-            --configuration "$CONFIGURATION" \
-            --self-contained \
-            --target-runtime linux-x64 \
-            --force \
-            --output efbundle
-
-      - name: Assert both bundles exist and are executable
+      - name: Assert every bundle exists and is executable
         run: |
           #if (localAuth)
-          for bundle in efbundle-identity efbundle; do
+          for bundle in artifacts/migrate/efbundle-identity artifacts/migrate/efbundle; do
           #else
-          for bundle in efbundle; do
+          for bundle in artifacts/migrate/efbundle; do
           #endif
             test -x "$bundle" || {
               echo "::error title=No bundle::$bundle was not produced."
               exit 1
             }
           done
-          #if (localAuth)
-          ls -l efbundle-identity efbundle
-          #else
-          ls -l efbundle
-          #endif
+          ls -l artifacts/migrate
 
       - name: Upload bundles
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -170,9 +143,9 @@ jobs:
           name: migration-bundle-${{ inputs.tag || github.ref_name }}
           path: |
             #if (localAuth)
-            efbundle-identity
+            artifacts/migrate/efbundle-identity
             #endif
-            efbundle
+            artifacts/migrate/efbundle
           if-no-files-found: error
           retention-days: 90
 

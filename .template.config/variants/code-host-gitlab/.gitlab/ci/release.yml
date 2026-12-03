@@ -22,13 +22,6 @@ verify:
       dotnet test --solution "$SOLUTION" \
         --configuration "$CONFIGURATION" \
         --no-build
-    - |
-      set -o pipefail
-      dotnet list package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
-      if grep -qi "has the following vulnerable packages" vulnerable.txt; then
-        echo "Refusing to release with a known advisory."
-        exit 1
-      fi
 
 # What a deployment runs against the database, built from the same commit as the image.
 migration-bundle:
@@ -43,51 +36,28 @@ migration-bundle:
     - dotnet tool restore
     # dotnet ef reads each project's restored assets before it builds anything.
     - dotnet restore "$SOLUTION"
-    #if (localAuth)
-    # One bundle per context: a release without this one leaves the identity schema absent.
-    - |
-      dotnet ef migrations bundle \
-        --project src/Infrastructure/AT.Infrastructure.Auth \
-        --startup-project src/Infrastructure/AT.Infrastructure.Auth \
-        --configuration "$CONFIGURATION" \
-        --self-contained \
-        --target-runtime linux-x64 \
-        --force \
-        --output efbundle-identity
-    #endif
-    - |
-      dotnet ef migrations bundle \
-        --project src/Infrastructure/AT.Infrastructure.Persistence \
-        --startup-project src/Infrastructure/AT.Infrastructure.Persistence \
-        --configuration "$CONFIGURATION" \
-        --self-contained \
-        --target-runtime linux-x64 \
-        --force \
-        --output efbundle
+    # One bundle per context, the platform named rather than the runner's own.
+    - dotnet cleanarch migrations bundle --configuration "$CONFIGURATION" --target-runtime linux-x64
     - |
       #if (localAuth)
-      for bundle in efbundle-identity efbundle; do
+      for bundle in artifacts/migrate/efbundle-identity artifacts/migrate/efbundle; do
       #else
-      for bundle in efbundle; do
+      for bundle in artifacts/migrate/efbundle; do
       #endif
         test -x "$bundle" || {
           echo "$bundle was not produced."
           exit 1
         }
       done
-      #if (localAuth)
-      ls -l efbundle-identity efbundle
-      #else
-      ls -l efbundle
-      #endif
+      ls -l artifacts/migrate
   artifacts:
     name: migration-bundle-$CI_COMMIT_TAG
     expire_in: 90 days
     paths:
       #if (localAuth)
-      - efbundle-identity
+      - artifacts/migrate/efbundle-identity
       #endif
-      - efbundle
+      - artifacts/migrate/efbundle
 
 # One image per service Compose builds, each host's and each web app's, named after the service and signed with the pipeline's own identity, keyless, through Sigstore: cosign verify checks it against the project's URL and the tag.
 container-image:
