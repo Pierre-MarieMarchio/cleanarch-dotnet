@@ -98,16 +98,20 @@ nothing. Alert on a flat series: that is a loop that stopped.
 ## Traces
 
 <!--#if (postgreSql)-->
-Traces cover incoming requests (health probes excluded), outgoing `HttpClient` calls and Npgsql
-commands.
+The API's traces cover incoming requests (health probes excluded) and outgoing `HttpClient` calls.
+The persistence module registers the Npgsql instrumentation itself, so every host that composes it
+traces its SQL commands and exports the Npgsql connection pool's meter, the worker and the other
+starters as much as the API, with nothing to add to their `AddServices`.
 <!--#endif-->
 <!--#if (sqlServer)-->
-Traces cover incoming requests (health probes excluded), outgoing `HttpClient` calls and SqlClient
-commands.
+The API's traces cover incoming requests (health probes excluded) and outgoing `HttpClient` calls.
+The persistence module registers the SqlClient instrumentation itself, so every host that composes
+it traces its SQL commands and exports SqlClient's `db.client.operation.duration` meter, the worker
+and the other starters as much as the API, with nothing to add to their `AddServices`.
 <!--#endif-->
 <!--#if (sqlite)-->
-Traces cover incoming requests (health probes excluded) and outgoing `HttpClient` calls; SQLite
-commands are not traced.
+The API's traces cover incoming requests (health probes excluded) and outgoing `HttpClient` calls.
+SQLite has no instrumentation package: its commands are traced in no host.
 <!--#endif-->
 Every use case adds a span named after its message, from the `AppTemplate.UseCases` source, tagged
 with its `outcome` and, on a failure, its `error_code`.

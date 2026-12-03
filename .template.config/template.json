@@ -1758,7 +1758,6 @@
             "src/Infrastructure/AT.Infrastructure.Core/Common/Contexts/DatabaseProvider.cs",
             "src/Infrastructure/AT.Infrastructure.Persistence/Common/Leases/LeaderLease.cs",
             "src/Infrastructure/AT.Infrastructure.Persistence/Features/Files/Adapters/Locks/OwnerQuotaLock.cs",
-            "src/Presentation/AT.Api/Common/Observability/DatabaseInstrumentation.cs",
             "docker-compose.database.yml",
             "tests/Infrastructure/AT.Infrastructure.Core.UnitTests/Common/Contexts/DatabaseProviderTests.cs",
             "tests/Infrastructure/AT.Infrastructure.Core.UnitTests/Common/Saving/UniqueViolationFault.cs",
@@ -1782,7 +1781,8 @@
             "src/Infrastructure/AT.Infrastructure.Persistence/Common/Leases/AdvisoryLockKey.cs",
             "tests/Integration/AT.Api.IntegrationTests/Files/OwnerQuotaLockTransactionTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Infrastructure/LostCommitAcknowledgement.cs",
-            "tests/Integration/AT.Infrastructure.Auth.IntegrationTests/Fixtures/ResourceReaperSwitch.cs"
+            "tests/Integration/AT.Infrastructure.Auth.IntegrationTests/Fixtures/ResourceReaperSwitch.cs",
+            "tests/Presentation/AT.Api.UnitTests/Common/Observability/DatabaseTelemetryTests.cs"
           ]
         },
         {

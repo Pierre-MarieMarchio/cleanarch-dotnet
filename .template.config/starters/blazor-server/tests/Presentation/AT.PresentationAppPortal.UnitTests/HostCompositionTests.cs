@@ -1,4 +1,8 @@
-﻿using System.Security.Claims;
+﻿//#if (!sqlite)
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
+//#endif
+using System.Security.Claims;
 using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Domain.Core.Common.Events;
@@ -12,6 +16,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+//#if (!sqlite)
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+//#endif
 using Shouldly;
 using Xunit;
 
@@ -19,6 +27,15 @@ namespace AppTemplate.PresentationAppPortal.UnitTests;
 
 public sealed class HostCompositionTests
 {
+    //#if (!sqlite)
+    private const string _sqlSource =
+        /*#if (sqlServer)
+        "OpenTelemetry.Instrumentation.SqlClient";
+        #else*/
+        "Npgsql";
+        //#endif
+
+    //#endif
     private static readonly Guid _caller = Guid.CreateVersion7();
 
     [Fact]
@@ -30,6 +47,35 @@ public sealed class HostCompositionTests
         circuit.ServiceProvider.GetRequiredService<OperationScope>().ShouldNotBeNull();
     }
 
+    //#if (!sqlite)
+    [Fact]
+    public void TheHost_TracesItsSql_WhenTelemetryIsOn()
+    {
+        using var host = new PresentationHost(settings: new Dictionary<string, string?>
+        {
+            ["OpenTelemetry:Enabled"] = "true",
+        });
+
+        host.Services.GetRequiredService<TracerProvider>();
+        using var sql = new ActivitySource(_sqlSource);
+
+        sql.HasListeners().ShouldBeTrue(
+            "The persistence module registers the provider's instrumentation, so that no host has to repeat it.");
+
+
+        host.Services.GetRequiredService<MeterProvider>();
+
+        using var meter = new Meter(_sqlSource);
+
+
+        meter.CreateCounter<long>("probe").Enabled.ShouldBeTrue(
+
+            "The persistence module registers the provider's meter as well, so that every host exports its "
+
+            + "database metrics.");
+    }
+
+    //#endif
     [Fact]
     public void TheHostUnderTest_ReadsNoUserSecrets()
     {

@@ -1,4 +1,8 @@
-﻿using System.Reflection;
+﻿//#if (!sqlite)
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
+//#endif
+using System.Reflection;
 //#if (localAuth)
 using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 //#endif
@@ -16,6 +20,10 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 //#endif
 using ModelContextProtocol.Server;
+//#if (!sqlite)
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+//#endif
 using Shouldly;
 using Xunit;
 
@@ -23,6 +31,15 @@ namespace AppTemplate.PresentationAppMcp.UnitTests;
 
 public sealed class HostCompositionTests
 {
+    //#if (!sqlite)
+    private const string _sqlSource =
+        /*#if (sqlServer)
+        "OpenTelemetry.Instrumentation.SqlClient";
+        #else*/
+        "Npgsql";
+        //#endif
+
+    //#endif
     [Fact]
     public async Task TheHostContainer_BuildsUnderDevelopmentsStrictValidation()
     {
@@ -75,6 +92,35 @@ public sealed class HostCompositionTests
         }
     }
 
+    //#if (!sqlite)
+    [Fact]
+    public async Task TheHost_TracesItsSql_WhenTelemetryIsOn()
+    {
+        await using var host = new McpHost(settings: new Dictionary<string, string?>
+        {
+            ["OpenTelemetry:Enabled"] = "true",
+        });
+
+        host.Services.GetRequiredService<TracerProvider>();
+        using var sql = new ActivitySource(_sqlSource);
+
+        sql.HasListeners().ShouldBeTrue(
+            "The persistence module registers the provider's instrumentation, so that no host has to repeat it.");
+
+
+        host.Services.GetRequiredService<MeterProvider>();
+
+        using var meter = new Meter(_sqlSource);
+
+
+        meter.CreateCounter<long>("probe").Enabled.ShouldBeTrue(
+
+            "The persistence module registers the provider's meter as well, so that every host exports its "
+
+            + "database metrics.");
+    }
+
+    //#endif
     [Fact]
     public async Task EveryToolType_ResolvesTheUseCasesItCalls()
     {
