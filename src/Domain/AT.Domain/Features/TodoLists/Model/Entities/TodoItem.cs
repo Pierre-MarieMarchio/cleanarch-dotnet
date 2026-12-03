@@ -74,19 +74,20 @@ public sealed class TodoItem : Entity<Guid>
         Description = normalisedDescription;
     }
 
-    internal void Complete(DateTimeOffset completedAt)
+    internal bool Complete(DateTimeOffset completedAt)
     {
-        if (IsCompleted)
-        {
-            throw new DomainException($"Item '{Title}' is already completed.");
-        }
-
         if (completedAt == default)
         {
             throw new DomainException("A completion instant must be a real instant.");
         }
 
+        if (IsCompleted)
+        {
+            return false;
+        }
+
         CompletedAt = completedAt;
+        return true;
     }
 
     internal bool Reopen()

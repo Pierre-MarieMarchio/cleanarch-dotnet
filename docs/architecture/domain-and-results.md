@@ -48,7 +48,8 @@ reminders of a completed or removed item commit only when one changed.
 <!--#if (todoLists)-->
 `TodoList` is the worked case. Item titles are unique within a list and a list holds at most
 `TodoList.MaxItems` items, so the repository loads every item and tag with the list, and no route
-reaches an item without naming its list.
+reaches an item without naming its list. `TodoItem.Complete` and `TodoItem.Reopen` answer whether
+they changed the item, and the list raises its completion or reopening event only when they did.
 <!--#endif-->
 <!--#if (tagging)-->
 A tag set belongs to its aggregate: the aggregate chooses the cap and owns the set, while the rules

@@ -259,27 +259,27 @@ public sealed class TodoListTests
     }
 
     [Fact]
-    public void CompleteItem_Rejects_AnAlreadyCompletedItem()
+    public void CompleteItem_KeepsTheFirstInstant_WhenTheItemIsAlreadyCompleted()
     {
         var list = ANewList();
         var itemId = list.AddItem("Buy milk", null);
         var firstCompletion = _now.AddHours(1);
         list.CompleteItem(itemId, firstCompletion);
 
-        Should.Throw<DomainException>(() => list.CompleteItem(itemId, _now.AddHours(2)));
+        list.CompleteItem(itemId, _now.AddHours(2));
 
         list.Items.ShouldHaveSingleItem().CompletedAt.ShouldBe(firstCompletion);
     }
 
     [Fact]
-    public void CompleteItem_RaisesNoEvent_WhenTheItemRefusesTheChange()
+    public void CompleteItem_RaisesNoEvent_WhenTheItemIsAlreadyCompleted()
     {
         var list = ANewList();
         var itemId = list.AddItem("Buy milk", null);
         list.CompleteItem(itemId, _now);
         list.ClearDomainEvents();
 
-        Should.Throw<DomainException>(() => list.CompleteItem(itemId, _now.AddHours(1)));
+        list.CompleteItem(itemId, _now.AddHours(1));
 
         list.DomainEvents.ShouldBeEmpty();
     }

@@ -2,8 +2,8 @@
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Application.Core.Common.Validation;
-using AppTemplate.Application.Features.TodoLists.Helpers;
 using AppTemplate.Application.Features.TodoLists.Model.Dtos;
+using AppTemplate.Application.Features.TodoLists.Model.Errors;
 using AppTemplate.Application.Features.TodoLists.Model.Mapping;
 using AppTemplate.Application.Features.TodoLists.Services;
 using Mediator;
@@ -36,11 +36,9 @@ public sealed class UpdateTodoItemCommandHandler(
 
         var todoList = access.Value;
 
-        var found = todoList.RequireItem(command.TodoItemId);
-
-        if (found.IsFailure)
+        if (todoList.FindItem(command.TodoItemId) is null)
         {
-            return found.To<Versioned<TodoItemDto>>();
+            return Result.Failure<Versioned<TodoItemDto>>(TodoListErrors.ItemNotFound(command.TodoItemId));
         }
 
         var update = DomainGuard.Try(() =>

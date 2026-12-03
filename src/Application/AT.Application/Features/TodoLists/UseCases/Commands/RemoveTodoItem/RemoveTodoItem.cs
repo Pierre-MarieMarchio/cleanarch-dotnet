@@ -1,8 +1,8 @@
 ﻿using AppTemplate.Application.Core.Common.Concurrency;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
-using AppTemplate.Application.Features.TodoLists.Helpers;
 using AppTemplate.Application.Features.TodoLists.Model.Dtos;
+using AppTemplate.Application.Features.TodoLists.Model.Errors;
 using AppTemplate.Application.Features.TodoLists.Model.Mapping;
 using AppTemplate.Application.Features.TodoLists.Services;
 using Mediator;
@@ -34,11 +34,9 @@ public sealed class RemoveTodoItemCommandHandler(
 
         var todoList = access.Value;
 
-        var found = todoList.RequireItem(command.TodoItemId);
-
-        if (found.IsFailure)
+        if (todoList.FindItem(command.TodoItemId) is null)
         {
-            return found.To<Versioned<TodoListDetailDto>>();
+            return Result.Failure<Versioned<TodoListDetailDto>>(TodoListErrors.ItemNotFound(command.TodoItemId));
         }
 
         todoList.RemoveItem(command.TodoItemId, timeProvider.GetUtcNow());
