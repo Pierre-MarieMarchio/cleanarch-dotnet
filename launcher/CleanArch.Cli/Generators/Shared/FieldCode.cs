@@ -427,53 +427,19 @@ internal static class FieldCode
         };
     }
 
-    internal static string CursorKey(Field field) =>
-        field.Kind == FieldKind.String
-            ? $"summary.{field.Name}"
-            : $"summary.{field.Name}.ToString(\"O\", CultureInfo.InvariantCulture)";
-
-    internal static string KeysetMethod(Field field) =>
-        field.Kind == FieldKind.String
+    internal static string SortColumn(Field field) =>
+        IsKeyset(field)
             ? $$"""
-                    private static IQueryable<%A%Record> Apply{{field.Name}}Keyset(
-                        IQueryable<%A%Record> source,
-                        SortDirection direction,
-                        Cursor cursor) =>
-                        direction == SortDirection.Ascending
-                            ? source.Where(record =>
-                                record.{{field.Name}}.CompareTo(cursor.Key) > 0
-                                || (record.{{field.Name}} == cursor.Key && record.Id.CompareTo(cursor.Id) > 0))
-                            : source.Where(record =>
-                                record.{{field.Name}}.CompareTo(cursor.Key) < 0
-                                || (record.{{field.Name}} == cursor.Key && record.Id.CompareTo(cursor.Id) < 0));
+                            .Keyset(
+                                %A%CollectionPolicy.{{field.Name}}Field,
+                                record => record.{{field.Name}},
+                                summary => summary.{{field.Name}},
+                                after: (key, id) => record =>
+                                    record.{{field.Name}}.CompareTo(key) > 0 || (record.{{field.Name}} == key && record.Id.CompareTo(id) > 0),
+                                before: (key, id) => record =>
+                                    record.{{field.Name}}.CompareTo(key) < 0 || (record.{{field.Name}} == key && record.Id.CompareTo(id) < 0))
                 """
-            : $$"""
-                    private static IQueryable<%A%Record> Apply{{field.Name}}Keyset(
-                        IQueryable<%A%Record> source,
-                        SortDirection direction,
-                        Cursor cursor)
-                    {
-                        if (!DateTimeOffset.TryParse(
-                            cursor.Key,
-                            CultureInfo.InvariantCulture,
-                            DateTimeStyles.RoundtripKind,
-                            out DateTimeOffset parsed))
-                        {
-                            throw new InvalidOperationException(
-                                "The cursor's key is not a valid date/time: CursorKeys should have rejected it first.");
-                        }
-
-                        var key = parsed.ToUniversalTime();
-
-                        return direction == SortDirection.Ascending
-                            ? source.Where(record =>
-                                record.{{field.Name}}.CompareTo(key) > 0
-                                || (record.{{field.Name}} == key && record.Id.CompareTo(cursor.Id) > 0))
-                            : source.Where(record =>
-                                record.{{field.Name}}.CompareTo(key) < 0
-                                || (record.{{field.Name}} == key && record.Id.CompareTo(cursor.Id) < 0));
-                    }
-                """;
+            : $"            .OffsetOnly(%A%CollectionPolicy.{field.Name}Field, record => record.{field.Name})";
 
     internal static (decimal Low, decimal High) Range(Field field)
     {

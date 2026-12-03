@@ -602,16 +602,16 @@ public sealed partial class NewFeatureTests
 
     private static readonly (string Group, string Digest)[] _withFieldsDigests =
     [
-        ("record, owner, delete", "04a5bbfc8cdeb0d02a1f0bc820789a46d3a683dc8302b67b927fe653ad28eebd"),
-        ("record, owner, anonymise", "5e0d172c7661865b3cc8a68f6c6fcadf96376b412d6fa221666c779eac4a0474"),
-        ("record, shared", "0c8e5edd2131fa129b85946905a948716bd400b1c24512ccc1401458199e291c"),
-        ("aggregate, owner, delete", "59ea5d776bd67b4435327f34f5679918d5b0e607f0dcac554466d909a4b42322"),
-        ("aggregate, owner, anonymise", "f6cb41cece647afd33e21dc54703837ce81cf75ba15ae2883686443f04a2d820"),
-        ("aggregate, shared", "daa4693f572efc6307f21bccaad8ed64fdb46f41e6d23d03154696f0c94108d1"),
-        ("record, owner, delete, the project's first owner feature", "b2769aa1457baa4edeee6e7da2f899903b2940a35a8ac0a529f26bdbbeaac80f"),
-        ("record, owner, delete, without the API", "6c784d82330b87fbd5e83ac80482e50ccb22e5c87103b27848a6367cc8698709"),
-        ("record, owner, delete, on SQL Server", "04a5bbfc8cdeb0d02a1f0bc820789a46d3a683dc8302b67b927fe653ad28eebd"),
-        ("record, owner, delete, on SQLite", "d2c0a2211f12fa608e4a595aa8af39fd52a9813a061a9dcb91142e52d69b70d2"),
+        ("record, owner, delete", "21fa8145c9f0020dce771dd6c26c053eefd71978daa40a71d17c03330e5881e6"),
+        ("record, owner, anonymise", "48b5c5512b7eaf8bc39cb3300b11ee12429d86cc19a58701a8f775500a74f675"),
+        ("record, shared", "da59e3ff38ceabbcaf843a9d46a1b49807d364447560cf8d85eb0a610cf672d6"),
+        ("aggregate, owner, delete", "87277bf534981c626b6e0dceea851defb5107a01cce5984dc26def13ddfef764"),
+        ("aggregate, owner, anonymise", "6f70e4437ac1434ff9c38467fffa80c0e9b8c9cf5cc50f96bd309b29f72063fe"),
+        ("aggregate, shared", "73eda0708a681ce471ff785d0d11be204536e354a4af4bf30cafc9fa234fca09"),
+        ("record, owner, delete, the project's first owner feature", "96320920e96e53ac653c8a19eccdb376c2f93532c600e0ef8f40c78373dfe175"),
+        ("record, owner, delete, without the API", "31de14f188ed4358ba463611fa1ef66b87e06873255dd826d0bc1a8cc131c2b6"),
+        ("record, owner, delete, on SQL Server", "21fa8145c9f0020dce771dd6c26c053eefd71978daa40a71d17c03330e5881e6"),
+        ("record, owner, delete, on SQLite", "0f1d0eaa2b74d29dbf8ff035b78786a67a83e26e43e44cf414d628809d8a493d"),
     ];
 
     private static void WithFieldsCases(string scratch, Action<bool, string> expect)
@@ -688,14 +688,14 @@ public sealed partial class NewFeatureTests
 
     private static readonly (string Group, string Digest)[] _fieldAdditionDigests =
     [
-        ("record, owner, delete", "c1ecacf2622c045d5df15f23372a8e2c53e41cec59915b5e944b084f356a3076"),
-        ("record, shared, etag, get,list,update", "a9766e3628bd6a20a68a145f46267f8fadefa922ba21f75899ab85186cc2ee55"),
-        ("aggregate, owner, anonymise", "d23080bd98d05f9057749c3bd379b9398fb70242db98d60925ed35aafd60a55b"),
-        ("aggregate, shared, get,list,create", "879577922c6f58968e5e050aaae1d81e46844801fe04d24e0f32d0fd4afbd52c"),
-        ("record, owner, anonymise", "44af0c16a4be848191f8aa0e25e1276ae010a2c063dec033f9a6b8595568d617"),
-        ("aggregate, owner, delete", "01d81e30ee155d88155ed066c3314a6840bf04a34fe6a0a0836061dc7c96b615"),
-        ("record, owner, delete, without the API", "f0110c84db6e33aca50d6bc565afab210c7b85ff54d46fc24d139436b6dba785"),
-        ("record, shared, on SQLite", "0b0d7c00ab830a92f69b35d47fcf11725bb355d7270e129a45de888a12b0aa60"),
+        ("record, owner, delete", "aa2b46c5614fedb18b315f9f4cd1f2ae02f6ace87d777c6b5829101d23766120"),
+        ("record, shared, etag, get,list,update", "b0c1594892e508f4b87b2cacfc382d378862623b822d7291646a1737a92af63e"),
+        ("aggregate, owner, anonymise", "3b806c59c5ca7670499613dd2554c7b78d141ce2895b9b3c98e70a61fb9298d6"),
+        ("aggregate, shared, get,list,create", "ee92708e5353ea26db2b267badd34d689b3173a53725a4189821f2bcea7bdb8a"),
+        ("record, owner, anonymise", "1fa3bb1234b29cc9a98b8f6988bb175852c4155e33e6236160837e3d19911ddb"),
+        ("aggregate, owner, delete", "de2a4d95c2f2138480413982412b1749965a4ff08f3bacbc553f0a7f19f9d88c"),
+        ("record, owner, delete, without the API", "cc779e479d7d9f60482507f41a8c50b9dcb4a6b0b30ab785ccd6508f48230aef"),
+        ("record, shared, on SQLite", "a2b00f4e28f78b4a207157c21651d75e8d6978d45828f4d1cd0ef122cc4f3e5a"),
     ];
 
     private static void FieldAdditionOutputCases(string scratch, Action<bool, string> expect)

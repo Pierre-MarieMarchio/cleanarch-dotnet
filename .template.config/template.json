@@ -1978,7 +1978,6 @@
             "tests/Application/AT.Application.Core.UnitTests/Features/OrphanedUserData/**",
             "src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory.cs",
             "src/Infrastructure/AT.Infrastructure.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory.cs",
-            "src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/OwnerIdPage.cs",
             "src/Infrastructure/AT.Infrastructure.Persistence/Features/OrphanedUserData/**",
             "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Features/OrphanedUserData/**",
             "src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",

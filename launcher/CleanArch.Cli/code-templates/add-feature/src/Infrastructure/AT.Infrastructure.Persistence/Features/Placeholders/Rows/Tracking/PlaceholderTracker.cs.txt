@@ -2,32 +2,8 @@ using AppTemplate.Domain.Features.Placeholders.Model.Entities;
 using AppTemplate.Infrastructure.Core.Common.Saving.Tracking;
 using AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Mapping;
 using AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Models;
-using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Tracking;
 
 internal sealed class PlaceholderTracker(IPlaceholderMapper mapper)
-    : AggregateTracker<Placeholder, PlaceholderRecord>(record => record.Version), IPlaceholderTracker
-{
-    public override void FlushTo(DbContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        foreach (var tracked in TrackedAggregates)
-        {
-            var entry = context.Entry(tracked.Record);
-
-            if (tracked.IsRemoved || entry.State is EntityState.Deleted or EntityState.Detached)
-            {
-                continue;
-            }
-
-            mapper.WriteTo(tracked.Aggregate, tracked.Record);
-
-            if (entry.State != EntityState.Added)
-            {
-                entry.Property(record => record.Version).OriginalValue = tracked.Aggregate.Version;
-            }
-        }
-    }
-}
+    : AggregateTracker<Placeholder, PlaceholderRecord>(record => record.Version, mapper.WriteTo);

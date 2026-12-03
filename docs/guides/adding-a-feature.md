@@ -149,9 +149,8 @@ deleted leaves no column naming it and a second pass changes nothing, and erasin
 who modified the row last and when, and raises its version.
 <!--#endif-->
 The project's first feature that holds an account's id, an owner feature or a shared aggregate, makes
-six more, for the account-deletion sweep it brings with it; a tree with neither the local accounts nor
-an external identity mapping refuses it, having no directory to ask whether an account is gone. One
-of them adds `Queries` to the `Common/` words of Persistence, the folder of `OwnerIdPage`.
+five more, for the account-deletion sweep it brings with it; a tree with neither the local accounts nor
+an external identity mapping refuses it, having no directory to ask whether an account is gone.
 Each edit is placed beside a line the command finds, and every one is checked before anything
 is written: when a line is missing because the file changed, it writes nothing, prints the edits to
 make by hand and names the one that failed. An edit already in place counts as made, never repeated.
@@ -219,8 +218,16 @@ shows.
 
 ### Persistence
 
-The record's columns, indexes and constraints in its EF configuration. The store or the repository
-stays one capability; [ports and adapters](../architecture/ports-and-adapters.md) names the shapes.
+The record's columns, indexes and constraints in its EF configuration, and, for `aggregate`, the
+mapper between the aggregate and its rows.
+<!--#if (canAddFeature)-->
+A list adds a line to its sort table for each field it sorts by; the paging, the tracker's flush and
+the repository's identity map are shared, as
+[shared mechanisms](../architecture/shared-mechanisms.md#pagination) and the
+[persistence model](../architecture/persistence-model.md) say.
+<!--#endif-->
+The store or the repository stays one capability;
+[ports and adapters](../architecture/ports-and-adapters.md) names the shapes.
 
 <!--#if (api)-->
 ### API
@@ -347,8 +354,8 @@ by hand, in each place below:
 - the commands or the content DTO, the DTOs, the summary when it holds the field, the validator's
   rule with the same message, and the mapping from the aggregate or the record;
 - the record's property, its column in the EF configuration with its length or precision, and the
-  sort index and the collection policy's field when it sorts; the mapper both ways, the store's
-  writes and the queries' projections;
+  sort index, the collection policy's field and the sort table's line when it sorts; the mapper both
+  ways, the store's writes and the queries' projections;
 <!--#if (api)-->
 - the request contracts, with `[property: JsonRequired]` on a value type and the documentation of
   each parameter, the responses, their mapping and the controller's call;

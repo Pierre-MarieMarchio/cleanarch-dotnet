@@ -149,7 +149,7 @@ internal static class FeatureReport
             if (!IsRecord)
             {
                 output.WriteLine($"       services.TryAddSingleton<I{a}Mapper, {a}Mapper>();");
-                output.WriteLine($"       AddScopedTracker<{a}Tracker, I{a}Tracker>(services);");
+                output.WriteLine($"       AddScopedTracker<{a}Tracker, {a}, {a}Record>(services);");
                 output.WriteLine($"       services.TryAddScoped<I{a}Repository, {a}Repository>();");
             }
 
@@ -216,16 +216,12 @@ internal static class FeatureReport
             output.WriteLine();
             UserAccountDirectory(adapter);
             output.WriteLine();
-            output.WriteLine($" 10. {FeatureEdits.LayoutConventions(spec)}: \"Queries\", after");
-            output.WriteLine($"     {FeatureEdits.CommonQueriesAnchor} in the Common/ vocabulary of {Persistence},");
-            output.WriteLine("     the folder that OwnerIdPage.cs, written with this feature, opens");
-            output.WriteLine();
             AuthorErasure();
         }
 
         private void AuthorErasure()
         {
-            output.WriteLine($" 11. {Persistence}/PersistenceModule.cs: AddOrphanedUserDataFeature(services); before");
+            output.WriteLine($" 10. {Persistence}/PersistenceModule.cs: AddOrphanedUserDataFeature(services); before");
             output.WriteLine("     AddIdempotencyFeature(services, configuration);, the policy that erases a deleted account from");
             output.WriteLine("     the authors of every audited row no account owns, declared beside the other features:");
 

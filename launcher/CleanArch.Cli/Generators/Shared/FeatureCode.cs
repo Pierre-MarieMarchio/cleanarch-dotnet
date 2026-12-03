@@ -459,7 +459,6 @@ internal static class FeatureCode
             Add($"{_core}/Common/Ports/IUserDataErasurePolicy.cs");
             Add($"{_core}/Common/Ports/IUserAccountDirectory.cs");
             Add($"{_core}/Common/Ports/UserContact.cs");
-            Add("src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/OwnerIdPage.cs");
             Add("src/Infrastructure/AT.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy.cs");
             Add($"{_core}/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs");
             Add($"{_host}/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs", extra: jobs, host: jobsHost);
@@ -516,7 +515,6 @@ internal static class FeatureCode
             Add($"{_persistence}/Access/Stores/PlaceholderStore.cs", "record && store");
             Add($"{_persistence}/Rows/Mapping/IPlaceholderMapper.cs", "aggregate");
             Add($"{_persistence}/Rows/Mapping/PlaceholderMapper.cs", "aggregate");
-            Add($"{_persistence}/Rows/Tracking/IPlaceholderTracker.cs", "aggregate");
             Add($"{_persistence}/Rows/Tracking/PlaceholderTracker.cs", "aggregate");
             Add($"{_persistence}/Access/Repositories/PlaceholderRepository.cs", "aggregate && writes");
             Add($"{_persistence}/Access/Queries/PlaceholderQueries.cs", "reads");

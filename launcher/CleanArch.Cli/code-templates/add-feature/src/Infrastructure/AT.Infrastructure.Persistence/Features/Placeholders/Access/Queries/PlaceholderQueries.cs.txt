@@ -6,7 +6,7 @@ using AppTemplate.Application.Features.Placeholders.Model.Dtos; //?PlaceholderSu
 using AppTemplate.Application.Features.Placeholders.Ports.PlaceholderQueries;
 using AppTemplate.Domain.Core.Common.Primitives; //?UserId
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
-using AppTemplate.Infrastructure.Persistence.Common.Queries; //?ToOwnerIdPageAsync
+using AppTemplate.Infrastructure.Persistence.Common.Queries; //?ToPageAsync|ToOwnerIdPageAsync
 using AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Models; //?PlaceholderRecord
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +15,7 @@ namespace AppTemplate.Infrastructure.Persistence.Features.Placeholders.Access.Qu
 internal sealed class PlaceholderQueries(AppDbContext context) : IPlaceholderQueries
 {
 #if list
-    public async Task<PagedResult<PlaceholderSummaryDto>> %ListQuery%(
+    public Task<PagedResult<PlaceholderSummaryDto>> %ListQuery%(
 #if owner
         UserId ownerId,
 #endif
@@ -32,9 +32,7 @@ internal sealed class PlaceholderQueries(AppDbContext context) : IPlaceholderQue
         scoped = scoped.Where(record => record.OwnerId == ownerId.Value);
 #endif
 
-        return request.Paging.Mode == PagingMode.Offset
-            ? await GetOffsetPageAsync(scoped, request, cancellationToken)
-            : await GetKeysetPageAsync(scoped, request, cancellationToken);
+        return scoped.ToPageAsync(request.Paging, request.Sort, PlaceholderSortMap.Table, _toSummary, cancellationToken);
     }
 
 #endif
@@ -85,57 +83,6 @@ internal sealed class PlaceholderQueries(AppDbContext context) : IPlaceholderQue
 
 #endif
 #if list
-    private static async Task<PagedResult<PlaceholderSummaryDto>> GetOffsetPageAsync(
-        IQueryable<PlaceholderRecord> scoped,
-        FeaturePageRequest<PlaceholderFilter> request,
-        CancellationToken cancellationToken)
-    {
-        int totalCount = await scoped.CountAsync(cancellationToken);
-
-        int page = request.Paging.Page!.Value;
-        int pageSize = request.Paging.PageSize;
-
-        var items = await PlaceholderSortMap.ApplyOrder(scoped, request.Sort)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(_toSummary)
-            .ToListAsync(cancellationToken);
-
-        return PagedResult.Offset(items, page, pageSize, totalCount);
-    }
-
-    private static async Task<PagedResult<PlaceholderSummaryDto>> GetKeysetPageAsync(
-        IQueryable<PlaceholderRecord> scoped,
-        FeaturePageRequest<PlaceholderFilter> request,
-        CancellationToken cancellationToken)
-    {
-        var term = request.Sort.Terms[0];
-        int pageSize = request.Paging.PageSize;
-
-        var keysetSource = request.Paging.Cursor is { } cursor
-            ? PlaceholderSortMap.ApplyKeyset(scoped, term, cursor)
-            : scoped;
-
-        var items = await PlaceholderSortMap.ApplyOrder(keysetSource, request.Sort)
-            .Take(pageSize + 1)
-            .Select(_toSummary)
-            .ToListAsync(cancellationToken);
-
-        bool hasNext = items.Count > pageSize;
-        var page = hasNext ? items.GetRange(0, pageSize) : items;
-
-        string? nextCursor = null;
-
-        if (hasNext)
-        {
-            var last = page[^1];
-
-            nextCursor = Cursor.After(term, PlaceholderSortMap.KeyOf(last, term.Field), last.Id).Encode();
-        }
-
-        return PagedResult.Keyset(page, pageSize, nextCursor);
-    }
-
     private static readonly Expression<Func<PlaceholderRecord, PlaceholderSummaryDto>> _toSummary =
         record => new PlaceholderSummaryDto(record.Id, /*#each field where summary*/record.%field.Name%, /*#end*/record.CreatedAt, record.LastModifiedAt);
 #endif

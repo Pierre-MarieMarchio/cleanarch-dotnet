@@ -487,7 +487,6 @@ public sealed class RemoveFeatureTests
         Put(root, "src/Infrastructure/A.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs", _appDbContext);
         Put(root, "src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs", "        AddIdempotencyFeature(services, configuration);\n    private static void AddIdempotencyFeature(\n");
         Put(root, "src/Application/A.Application/ApplicationModule.cs", "    private static void AddFeature(this IServiceCollection services, string vertical)\n");
-        Put(root, NewFeatureTests.LayoutConventionsPath, NewFeatureTests.BareLayoutConventions);
         Put(root, "docs/README.md", "# Documentation\n");
         Put(root, "docs/reference/api.md", "## Routes\n\n## Error codes\n\n### Resources\n\n| `code` | Status | When |\n|---|---|---|\n");
     }
@@ -764,7 +763,6 @@ public sealed class RemoveFeatureTests
         "src/Application/A.Application.Core/Common/Ports/IUserDataErasurePolicy.cs",
         "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs",
         "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
-        "src/Infrastructure/A.Infrastructure.Persistence/Common/Queries/OwnerIdPage.cs",
         "src/Infrastructure/A.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy.cs",
         "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
@@ -781,9 +779,6 @@ public sealed class RemoveFeatureTests
 
         expect(Generate(alone, widgets) == 0, "The generator refused Widgets in a bare tree.");
         expect(_sharedFiles.All(file => File.Exists(Path.Combine(alone, file))), "The first owner feature did not bring the shared files.");
-        expect(
-            File.ReadAllText(Path.Combine(alone, NewFeatureTests.LayoutConventionsPath)).Contains("\"Queries\",", StringComparison.Ordinal),
-            "The first owner feature did not add the Common/ word of the folder OwnerIdPage.cs opens.");
         Commit(alone);
 
         var report = Invoke(alone, "Widgets");

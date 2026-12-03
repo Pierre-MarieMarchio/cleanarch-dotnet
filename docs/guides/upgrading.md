@@ -116,6 +116,30 @@ solution, the test projects and the pages, and check the move with `dotnet build
 user secrets follow its project file, so its generated passwords survive the move.
 
 <!--#endif-->
+<!--#if (canAddFeature)-->
+## A feature generated before the shared pagers and trackers
+
+A feature that `add feature` wrote before the paging, the tracker's flush and the repository's
+identity map were shared keeps its own copies, and they keep working as long as the project keeps
+its `AggregateTracker.cs`. The report does not name them: it compares the template's generations,
+which hold none of this project's generated features, and reads no `.feature-manifest/`. Taking the
+newer `AggregateTracker.cs` asks one change of each such feature; the rest is optional and only
+shortens it, as `add feature` now writes it:
+
+- `Rows/Tracking/<Feature>Tracker.cs`: pass the mapper's writer as the constructor's second
+  argument, `(record => record.Version, mapper.WriteTo)`, and delete its `FlushTo`. This change is
+  required once the newer `AggregateTracker.cs` is in.
+- `Rows/Tracking/I<Feature>Tracker.cs`: delete it, and name
+  `IAggregateTracker<<Feature>, <Feature>Record>` in its place in the repository and in
+  `AddScopedTracker<<Feature>Tracker, <Feature>, <Feature>Record>(services)` in `PersistenceModule.cs`.
+- `Access/Repositories/<Feature>Repository.cs`: derive from `AggregateRepository<<Feature>,
+  <Feature>Record>`, passing it the tracker, `mapper.ToAggregate` and `record => record.Id`, and
+  delete its `LoadOrTrack`.
+- `Access/Queries/<Feature>SortMap.cs` and `<Feature>Queries.cs`: replace the map by a `SortTable`,
+  one line per sortable field, and the two page methods by `ToPageAsync`, as
+  [shared mechanisms](../architecture/shared-mechanisms.md#pagination) shows.
+
+<!--#endif-->
 ## A project that sets the old mail keys
 
 A project generated before the SMTP keys moved under `Email:Smtp`, and the Postmark section under

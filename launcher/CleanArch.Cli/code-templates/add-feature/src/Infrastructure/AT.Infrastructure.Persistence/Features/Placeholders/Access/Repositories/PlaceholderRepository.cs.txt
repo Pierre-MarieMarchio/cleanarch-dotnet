@@ -1,10 +1,10 @@
 using AppTemplate.Domain.Core.Common.Primitives; //?UserId
 using AppTemplate.Domain.Features.Placeholders.Model.Entities;
 using AppTemplate.Domain.Features.Placeholders.Repositories;
+using AppTemplate.Infrastructure.Core.Common.Saving.Tracking;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Mapping;
-using AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Models; //?PlaceholderRecord
-using AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Tracking;
+using AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Models;
 using Microsoft.EntityFrameworkCore; //?FirstOrDefaultAsync|ToListAsync
 
 namespace AppTemplate.Infrastructure.Persistence.Features.Placeholders.Access.Repositories;
@@ -12,7 +12,8 @@ namespace AppTemplate.Infrastructure.Persistence.Features.Placeholders.Access.Re
 internal sealed class PlaceholderRepository(
     AppDbContext context,
     IPlaceholderMapper mapper,
-    IPlaceholderTracker tracker) : IPlaceholderRepository
+    IAggregateTracker<Placeholder, PlaceholderRecord> tracker)
+    : AggregateRepository<Placeholder, PlaceholderRecord>(tracker, mapper.ToAggregate, record => record.Id), IPlaceholderRepository
 {
 #if changesOne
 #if owner
@@ -20,12 +21,12 @@ internal sealed class PlaceholderRepository(
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
-        if (tracker.IsRemoved(id))
+        if (Tracker.IsRemoved(id))
         {
             return null;
         }
 
-        if (tracker.Find(id) is { } alreadyLoaded)
+        if (Tracker.Find(id) is { } alreadyLoaded)
         {
             return alreadyLoaded.OwnerId == ownerId ? alreadyLoaded : null;
         }
@@ -39,12 +40,12 @@ internal sealed class PlaceholderRepository(
 #else
     public async Task<Placeholder?> GetAsync(Guid id, CancellationToken cancellationToken)
     {
-        if (tracker.IsRemoved(id))
+        if (Tracker.IsRemoved(id))
         {
             return null;
         }
 
-        if (tracker.Find(id) is { } alreadyLoaded)
+        if (Tracker.Find(id) is { } alreadyLoaded)
         {
             return alreadyLoaded;
         }
@@ -69,7 +70,7 @@ internal sealed class PlaceholderRepository(
             .Where(record => record.OwnerId == ownerId.Value)
             .ToListAsync(cancellationToken);
 
-        return [.. records.Where(record => !tracker.IsRemoved(record.Id)).Select(LoadOrTrack)];
+        return LoadOrTrackAll(records);
     }
 
 #endif
@@ -81,7 +82,7 @@ internal sealed class PlaceholderRepository(
         var record = mapper.ToNewRecord(aggregate);
 
         context.Placeholders.Add(record);
-        tracker.Track(aggregate, record);
+        Tracker.Track(aggregate, record);
     }
 
 #endif
@@ -90,28 +91,14 @@ internal sealed class PlaceholderRepository(
     {
         ArgumentNullException.ThrowIfNull(aggregate);
 
-        if (tracker.FindRecord(aggregate.Id) is not { } record)
+        if (Tracker.FindRecord(aggregate.Id) is not { } record)
         {
             return;
         }
 
         context.Placeholders.Remove(record);
-        tracker.MarkRemoved(aggregate, record);
+        Tracker.MarkRemoved(aggregate, record);
     }
 
-#endif
-#if (changesOne || owner)
-    private Placeholder LoadOrTrack(PlaceholderRecord record)
-    {
-        if (tracker.Find(record.Id) is { } alreadyLoaded)
-        {
-            return alreadyLoaded;
-        }
-
-        var aggregate = mapper.ToAggregate(record);
-        tracker.Track(aggregate, record);
-
-        return aggregate;
-    }
 #endif
 }

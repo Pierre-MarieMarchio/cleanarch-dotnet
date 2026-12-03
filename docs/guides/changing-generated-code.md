@@ -234,7 +234,7 @@ gives them. This block writes a constructor's parameters, one per line:
 | `AnonymisedAccessors` | its accessors in the aggregate, settable when it is anonymised |
 | `WireParameter`, `WireDocumentation` | its parameter on an HTTP request, and that parameter's documentation |
 | `Sample` | a valid value for a test |
-| `Sorting`, `CursorKey`, `KeysetMethod` | how the list sorts by it, its cursor's key, and the keyset method |
+| `Sorting`, `SortColumn` | how the list sorts by it, and its entry in the feature's sort table |
 
 | Trait | Holds for a field that |
 |---|---|
@@ -419,7 +419,7 @@ It takes the flags of add feature, those of every report, and these:
 | Flag | Holds when |
 |---|---|
 | `api` | The project has the API, so the feature's routes and its refusal join the API reference. |
-| `reaction` | The project had no feature that holds an account's id, an owner one or a shared aggregate, so the account-deleted reaction ships with this one, in six more edits. |
+| `reaction` | The project had no feature that holds an account's id, an owner one or a shared aggregate, so the account-deleted reaction ships with this one, in five more edits. |
 | `fieldTests` | The integration test of the fields is written, and the database fixture truncates the feature's schema. |
 | `sorted` | A field sorts the list. |
 | `kept` | Under `anonymise`, a field is kept as it was: one that is not a string, a text or nullable. |
