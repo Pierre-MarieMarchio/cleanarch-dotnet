@@ -26,6 +26,22 @@ internal sealed class IdempotencyStore(
 
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
+        if (await TryInsertAsync(context, key, expiresAt, claimedUntil, ct))
+        {
+            return IdempotencyClaim.Claimed();
+        }
+
+        return await ClaimExistingAsync(context, key, expiresAt, claimedUntil, ct)
+            ?? await InsertOnceMoreAsync(context, key, expiresAt, claimedUntil, ct);
+    }
+
+    private async Task<bool> TryInsertAsync(
+        AppDbContext context,
+        IdempotencyKey key,
+        DateTimeOffset expiresAt,
+        DateTimeOffset claimedUntil,
+        CancellationToken ct)
+    {
         EntityEntry<IdempotencyRecord> entry = context.IdempotencyKeys.Add(new IdempotencyRecord
         {
             UserId = key.UserId,
@@ -41,24 +57,36 @@ internal sealed class IdempotencyStore(
         try
         {
             await context.SaveChangesAsync(ct);
-            return IdempotencyClaim.Claimed();
+            return true;
         }
         catch (DbUpdateException exception) when (DatabaseProvider.IsUniqueViolation(exception))
         {
             entry.State = EntityState.Detached;
-
-            return await ClaimExistingAsync(context, key, expiresAt, claimedUntil, ct);
+            return false;
         }
     }
 
-    private async Task<IdempotencyClaim> ClaimExistingAsync(
+    private async Task<IdempotencyClaim> InsertOnceMoreAsync(
+        AppDbContext context,
+        IdempotencyKey key,
+        DateTimeOffset expiresAt,
+        DateTimeOffset claimedUntil,
+        CancellationToken ct) =>
+        await TryInsertAsync(context, key, expiresAt, claimedUntil, ct)
+            ? IdempotencyClaim.Claimed()
+            : IdempotencyClaim.InProgress();
+
+    private async Task<IdempotencyClaim?> ClaimExistingAsync(
         AppDbContext context,
         IdempotencyKey key,
         DateTimeOffset expiresAt,
         DateTimeOffset claimedUntil,
         CancellationToken ct)
     {
-        var existing = await ReadAsync(context, key, ct);
+        if (await ReadAsync(context, key, ct) is not { } existing)
+        {
+            return null;
+        }
 
         if (!string.Equals(existing.Fingerprint, key.Fingerprint, StringComparison.Ordinal))
         {
@@ -87,13 +115,13 @@ internal sealed class IdempotencyStore(
             return IdempotencyClaim.Claimed();
         }
 
-        return Decide(key, await ReadAsync(context, key, ct));
+        return await ReadAsync(context, key, ct) is { } current ? Decide(key, current) : null;
     }
 
-    private static Task<IdempotencyRecord> ReadAsync(AppDbContext context, IdempotencyKey key, CancellationToken ct) =>
+    private static Task<IdempotencyRecord?> ReadAsync(AppDbContext context, IdempotencyKey key, CancellationToken ct) =>
         context.IdempotencyKeys
             .AsNoTracking()
-            .SingleAsync(record => record.UserId == key.UserId && record.Key == key.Key, ct);
+            .SingleOrDefaultAsync(record => record.UserId == key.UserId && record.Key == key.Key, ct);
 
     public async Task CompleteAsync(IdempotencyKey key, IdempotentResponse response, CancellationToken ct = default)
     {
