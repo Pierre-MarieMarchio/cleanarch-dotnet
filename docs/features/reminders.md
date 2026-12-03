@@ -17,13 +17,14 @@ once. A reminder belongs to its creator: another caller's reminder answers `404`
 exactly as a missing one does ([ADR 0004](../decisions/0004-ownership-is-in-the-query.md)). Once an
 account is deleted, its reminders are deleted too, as [deleting an account](accounts.md#deleting-an-account) says.
 
-A reminder is in one of three states, and a client must handle all three:
+A reminder's `status` is one of four values, and a client must handle all four:
 
-| `state` | Meaning |
+| `status` | Meaning |
 |---|---|
-| `Pending` | waiting for its due date; the only state that can be rescheduled |
-| `Fired` | the mail was sent; terminal, and it can no longer be cancelled |
-| `Cancelled` | the owner cancelled it, the item was completed or deleted, or the owner's account is gone |
+| `pending` | waiting for its due date or its next attempt; the only status that can be rescheduled |
+| `fired` | the mail was sent; terminal, and it can no longer be cancelled |
+| `cancelled` | the owner cancelled it, the item was completed or deleted, or the owner's account is gone |
+| `failed` | every allowed attempt to send the mail failed; terminal, and it can no longer be cancelled |
 
 ## How it works
 
@@ -56,11 +57,13 @@ oldest first. For each one:
 
 1. If the item no longer exists or is completed, the reminder is cancelled.
 2. If its owner has no account to notify, the reminder is cancelled and a warning is logged.
-3. Otherwise `IReminderNotifier` sends the mail. On success the reminder becomes `Fired` and raises
+3. Otherwise `IReminderNotifier` sends the mail. On success the reminder becomes `fired` and raises
    `ReminderFiredDomainEvent`.
 4. If sending fails, the reminder counts the failure and is not tried again before a delay that
    starts at one minute, doubles on each failure and stops growing at one hour
-   (`src/Domain/AT.Domain.Core/Common/Retries/RetryBackoff.cs`). It stays `Pending`.
+   (`src/Domain/AT.Domain.Core/Common/Retries/RetryBackoff.cs`). It stays `pending` until its tenth
+   failed attempt, `Reminder.MaxAttempts`, some four hours after the first: it then becomes `failed`,
+   leaves the passes for good, and a warning naming it is logged.
 
 Once `IReminderNotifier` has answered, the outcome of the attempt is committed even when the host is
 stopping: a stop between the send and its record does not send the mail again. A send the stop
@@ -95,7 +98,7 @@ The API serves Reminders for a signed-in caller, under the item for listing and 
 | `GET /api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | `200`, the caller's reminders for the item, cancelled ones included; an unknown or foreign item answers an empty list, not `404`, since a reminder outlives its item |
 | `POST /api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | `201`; `404` `reminder.targetNotFound`; `409` for a due date in the past; `Idempotency-Key` accepted |
 | `PUT /api/v1/reminders/{reminderId}` | `200`; `404`; `409` when the reminder is no longer pending; `412`; `428` |
-| `DELETE /api/v1/reminders/{reminderId}` | `204`; `404`; `409` when the reminder has fired; `412`; `428` |
+| `DELETE /api/v1/reminders/{reminderId}` | `204`; `404`; `409` when the reminder has fired or failed; `412`; `428` |
 
 ```bash
 API=http://localhost:8080    # http://localhost:5187 on the host
@@ -121,7 +124,7 @@ No HTTP route serves Reminders in this project: a host that holds the applicatio
 | [`Email`](../reference/configuration.md#mail) | the transport of the mail and its settings |
 | [`Localization:DefaultCulture`](../reference/configuration.md#localization) | the language of the mail |
 
-With `Jobs:Reminders:Enabled` off, or `Jobs:Enabled` off, no reminder is ever sent: they stay `Pending`.
+With `Jobs:Reminders:Enabled` off, or `Jobs:Enabled` off, no reminder is ever sent: they stay `pending`.
 
 ## Tests
 

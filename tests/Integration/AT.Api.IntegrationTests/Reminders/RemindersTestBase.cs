@@ -4,7 +4,11 @@ using System.Runtime.CompilerServices;
 using AppTemplate.Api.Features.Reminders.Contracts.Requests;
 using AppTemplate.Api.Features.Reminders.Contracts.Responses;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
+using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Features.Reminders.UseCases.Commands.FireDueReminders;
+using AppTemplate.Domain.Core.Common.Primitives;
+using AppTemplate.Domain.Features.Reminders.Model.Entities;
+using AppTemplate.Domain.Features.Reminders.Repositories;
 using AppTemplate.Infrastructure.InMemory.Features.Reminders;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using Mediator;
@@ -123,6 +127,21 @@ public abstract class RemindersTestBase(ApiFixture fixture) : IntegrationTestBas
                 DatabaseServer.Value(nextAttemptAt),
                 DatabaseServer.Value(reminderId)),
             TestToken);
+    }
+
+    protected async Task FailEveryAttemptAsync(Guid ownerId, Guid reminderId)
+    {
+        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
+        var reminder = await scope.ServiceProvider.GetRequiredService<IReminderRepository>()
+            .GetAsync(UserId.Create(ownerId), reminderId, TestToken)
+            ?? throw new InvalidOperationException($"Reminder '{reminderId}' is not stored.");
+
+        for (int attempt = 0; attempt < Reminder.MaxAttempts; attempt++)
+        {
+            reminder.RecordFailure(Clock.GetUtcNow());
+        }
+
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(TestToken);
     }
 
     protected async Task CompleteTodoItemWithoutRaisingAnEventAsync(Guid todoItemId, DateTimeOffset completedAt)

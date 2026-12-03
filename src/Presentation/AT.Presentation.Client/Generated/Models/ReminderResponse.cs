@@ -21,7 +21,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
         public Guid? Id { get; set; }
         /// <summary>When the reminder actually fired, or `null` before it does.</summary>
         public DateTimeOffset? NotifiedAt { get; set; }
-        /// <summary>`pending`, `fired` or `cancelled`, never going back to an earlier value.</summary>
+        /// <summary>`pending`, `fired`, `cancelled` or `failed`, never going back to an earlier value.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Status { get; set; }

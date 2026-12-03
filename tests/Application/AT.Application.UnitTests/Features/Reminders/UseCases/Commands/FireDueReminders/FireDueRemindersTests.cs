@@ -11,6 +11,7 @@ using AppTemplate.Domain.Core.Common.Retries;
 using AppTemplate.Domain.Features.Reminders.Model.Entities;
 using AppTemplate.Domain.Features.Reminders.Model.ValueObjects;
 using AppTemplate.Domain.Features.Reminders.Repositories;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -153,6 +154,29 @@ public sealed class FireDueRemindersTests
     }
 
     [Fact]
+    public async Task TheLastAllowedFailure_GivesTheReminderUpAndSaysSoInAWarning()
+    {
+        var reminder = AReminder.Rehydrated(
+            _ownerId,
+            dueAt: _now.AddHours(-5),
+            failedAttempts: Reminder.MaxAttempts - 1,
+            nextAttemptAt: _now.AddMinutes(-1));
+        GivenDueReminders(reminder);
+        GivenCompletionStates((reminder.TodoItemId, false));
+        _notifier.NotifyAsync(Arg.Any<ReminderNotification>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("the address is refused for good"));
+        var logger = new RecordingLogger<FireDueRemindersCommandHandler>();
+
+        await UseCase(logger).Handle(new FireDueRemindersCommand(), TestToken);
+
+        reminder.State.ShouldBe(ReminderState.Failed);
+        await _unitOfWork.Received(1).SaveChangesAsync(CancellationToken.None);
+        logger.Entries.ShouldContain(entry => entry.Level == LogLevel.Warning
+            && entry.Message.Contains(reminder.Id.ToString(), StringComparison.Ordinal)
+            && entry.Message.Contains("given up", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task EveryReminderOfTheBatch_IsCommittedOnItsOwn()
     {
         var reminders = Enumerable.Range(0, 5).Select(_ => ADueReminder()).ToArray();
@@ -274,7 +298,7 @@ public sealed class FireDueRemindersTests
         exception.Message.ShouldBe("the due query is broken");
     }
 
-    private FireDueRemindersCommandHandler UseCase() => new(
+    private FireDueRemindersCommandHandler UseCase(ILogger<FireDueRemindersCommandHandler>? logger = null) => new(
         _repository,
         _todoItems,
         _notifier,
@@ -283,7 +307,7 @@ public sealed class FireDueRemindersTests
         _unitOfWork,
         TheClock.At(_now),
         _lease,
-        NullLogger<FireDueRemindersCommandHandler>.Instance);
+        logger ?? NullLogger<FireDueRemindersCommandHandler>.Instance);
 
     private void GivenTheLeaseIsGranted() =>
         _lease.TryRunExclusivelyAsync(

@@ -10902,7 +10902,7 @@
           },
           "status": {
             "type": "string",
-            "description": "`pending`, `fired` or `cancelled`, never going back to an earlier value."
+            "description": "`pending`, `fired`, `cancelled` or `failed`, never going back to an earlier value."
           },
           "notifiedAt": {
             "type": [
