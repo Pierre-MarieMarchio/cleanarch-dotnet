@@ -57,16 +57,14 @@ only once Aspire can import a Compose file as its model, or the deployment moves
 | <!--#if (files)--> |
 | `objectstore` | a container, SeaweedFS with its bucket, on port 9000 | `objectstore` |
 | <!--#endif--> |
-| <!--#if (api)--> |
-| `api` | a process, on port 8080, once the containers are healthy | `api` |
-| <!--#endif--> |
-| <!--#if (!api && localAuth)--> |
+| <!--#if (localAuth)--> |
 | `migrate-identity` | a container built from the `Dockerfile`'s `migrate` stage, which applies the identity schema's migrations once the database is healthy, then exits | `migrate-identity` |
 | <!--#endif--> |
-| <!--#if (!api)--> |
 | `migrate` | a container built from the `Dockerfile`'s `migrate` stage, which applies the business schema's migrations, then exits | `migrate` |
+| <!--#if (api)--> |
+| `api` | a process, on port 8080, once the containers are healthy and `migrate` has completed; it runs in Development, where it applies pending migrations at start, and finds none left | `api` |
 | <!--#endif--> |
-| `worker` | a process, once the API is healthy, or without the API once the containers are and `migrate` has completed | `worker` |
+| `worker` | a process, once the containers are healthy and `migrate` has completed | `worker` |
 | `presentation-<name>` | a process for each portal and MCP server, on a port the dashboard shows | `presentation-<name>` |
 | `web-<name>` | a container built from the app's `Dockerfile`, relaying to the API, on the port `cleanarch.json` records for the app | `web-<name>` |
 

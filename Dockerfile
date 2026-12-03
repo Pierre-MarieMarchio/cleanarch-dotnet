@@ -1,9 +1,6 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-# Every host's image, from the repository root: docker build --build-arg PROJECT=src/Presentation/<host folder> -t <image> .
-#if (!api)
-# A persistence context's migrations, which no host of this project applies: add --target migrate and the context's project folder as PROJECT.
-#endif
+# Every host's image, from the repository root: docker build --build-arg PROJECT=src/Presentation/<host folder> -t <image> .; a context's migrations, which run before the hosts, add --target migrate and the context's project folder as PROJECT.
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS restore
 
 ARG PROJECT
@@ -23,7 +20,6 @@ RUN dotnet restore "${PROJECT:?pass --build-arg PROJECT=<the project folder>}" -
 RUN mkdir -p /writable/App_Data
 #endif
 
-#if (!api)
 FROM restore AS bundle
 
 ARG PROJECT
@@ -43,7 +39,6 @@ RUN case "$TARGETARCH" in amd64) arch=x64 ;; *) arch="$TARGETARCH" ;; esac \
     && /tools/dotnet-ef migrations bundle --project "$PROJECT" --startup-project "$PROJECT" --configuration "$BUILD_CONFIGURATION" \
         --target-runtime "linux-$arch" --output /bundle/efbundle
 
-#endif
 FROM restore AS build
 
 ARG PROJECT
@@ -79,8 +74,6 @@ WORKDIR /app
 COPY --from=restore --chown=$APP_UID /writable/App_Data App_Data
 #endif
 
-#if (!api)
-
 # Runs once, before the hosts: the bundle reads ConnectionStrings__Default, as the hosts do.
 FROM runtime AS migrate
 
@@ -89,7 +82,6 @@ COPY --from=bundle /bundle/efbundle efbundle
 USER $APP_UID
 
 ENTRYPOINT ["./efbundle"]
-#endif
 
 FROM runtime
 

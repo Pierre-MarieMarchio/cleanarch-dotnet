@@ -24,10 +24,9 @@ public sealed class MigrationRunnerTests
         built.Where(service => service.Target != MigrateStage && _runnerName.IsMatch(service.Name)).Select(service => service.Name).ShouldBeEmpty(
             $"The releases leave out each service whose name matches {RunnerName}, so these images would never ship: rename them.");
     }
-    //#if (!api)
 
     [Fact]
-    public void WithoutTheApi_ComposeMigratesEachContext_BeforeEveryHost()
+    public void ComposeMigratesEachContext_BeforeEveryHost_TheApiIncluded()
     {
         var services = ComposeServices.Read().ToDictionary(service => service.Name, StringComparer.Ordinal);
 
@@ -39,18 +38,17 @@ public sealed class MigrationRunnerTests
         //#endif
 
         services.Values
-            .Where(service => service.IsBuilt && service.Target is null && service.Project is not null && !service.Project.EndsWith(".Api", StringComparison.Ordinal))
+            .Where(service => service.IsBuilt && service.Target is null && service.Project is not null)
             .Where(host => host.DependsOn.GetValueOrDefault("migrate") != "service_completed_successfully")
             .Select(host => host.Name)
-            .ShouldBeEmpty("Without the API no host migrates, so each one starts once migrate completed: add migrate with condition service_completed_successfully to its depends_on.");
+            .ShouldBeEmpty("The migration services apply the schema before the hosts, so each host, the API included, starts once migrate completed: add migrate with condition service_completed_successfully to its depends_on.");
     }
 
     private static string RunnerProject(Dictionary<string, ComposeService> services, string name)
     {
-        services.ShouldContainKey(name, $"Without the API no host migrates, so Compose runs {name} once, before the hosts.");
+        services.ShouldContainKey(name, $"Compose runs {name} once, before the hosts.");
         var runner = services[name];
         runner.Target.ShouldBe(MigrateStage, $"{name} builds the Dockerfile's migrate stage, which runs the bundle of its PROJECT.");
         return runner.Project.ShouldNotBeNull($"{name} names its context's project as PROJECT.");
     }
-    //#endif
 }

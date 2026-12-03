@@ -117,10 +117,9 @@ services:
     networks: [backend]
 
   #endif
-  #if (!api)
   #if (localAuth)
   migrate-identity:
-    # Applies the identity schema's migrations, then exits: without the API, no host migrates.
+    # Applies the identity schema's migrations, then exits, before the business ones.
     extends:
       file: docker-compose.database.yml
       service: database-client
@@ -139,7 +138,7 @@ services:
 
   #endif
   migrate:
-    # Applies the business schema's migrations, then exits; every host waits for it, since without the API none migrates.
+    # Applies the business schema's migrations, then exits; every host waits for it, so the schema is ready before any host starts.
     extends:
       file: docker-compose.database.yml
       service: database-client
@@ -162,7 +161,6 @@ services:
     #endif
     networks: [backend]
 
-  #endif
   #if (presentationBlazorServer)
   presentation-presentation-app-portal:
     # The presentation project reads the hosts' settings with its own composition, and runs neither jobs nor migrations.
@@ -197,12 +195,12 @@ services:
     ports:
       - "${STACK_PUBLISH_ADDRESS:-127.0.0.1}:${PRESENTATION_PRESENTATION_APP_PORTAL_HOST_PORT:-8090}:8080"
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       #if (api)
       api:
         condition: service_started
       #else
-      migrate:
-        condition: service_completed_successfully
       #if (serverDatabase)
       db:
         condition: service_healthy
@@ -239,12 +237,12 @@ services:
     ports:
       - "${STACK_PUBLISH_ADDRESS:-127.0.0.1}:${PRESENTATION_PRESENTATION_APP_MCP_HOST_PORT:-8091}:8080"
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       #if (api)
       api:
         condition: service_started
       #else
-      migrate:
-        condition: service_completed_successfully
       #if (serverDatabase)
       db:
         condition: service_healthy
@@ -315,8 +313,9 @@ services:
       ReverseProxy__KnownNetworks__0: ${STACK_BACKEND_SUBNET:-172.30.0.0/24}
     ports:
       - "${STACK_PUBLISH_ADDRESS:-127.0.0.1}:${API_HOST_PORT:-8080}:8080"
-    #if (serverDatabase || sendsEmail || files)
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       #if (serverDatabase)
       db:
         condition: service_healthy
@@ -329,7 +328,6 @@ services:
       objectstore:
         condition: service_healthy
       #endif
-    #endif
     networks: [backend]
 
   #endif
@@ -374,10 +372,6 @@ services:
 
       #endif
     depends_on:
-      #if (api)
-      api:
-        condition: service_started
-      #else
       migrate:
         condition: service_completed_successfully
       #if (serverDatabase)
@@ -391,7 +385,6 @@ services:
       #if (files)
       objectstore:
         condition: service_healthy
-      #endif
       #endif
     networks: [backend]
 

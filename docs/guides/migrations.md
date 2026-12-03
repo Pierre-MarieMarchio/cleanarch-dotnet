@@ -130,9 +130,25 @@ alone.
 
 ## Apply them
 
+<!--#if (api)-->
 In Development, the API applies pending migrations at start.
 <!--#if (localAuth)-->
 It applies authentication's first, because the seed writes to its tables.
+<!--#endif-->
+<!--#if (aspire)-->
+Under Compose and under the app host, the `migrate` services apply them first, before any host
+starts, so the API finds none left.
+<!--#else-->
+Under Compose, the `migrate` services apply them first, before any host starts, so the API finds
+none left.
+<!--#endif-->
+<!--#else-->
+<!--#if (aspire)-->
+Under Compose and under the app host, the `migrate` services apply them before any host starts; no
+host migrates.
+<!--#else-->
+Under Compose, the `migrate` services apply them before any host starts; no host migrates.
+<!--#endif-->
 <!--#endif-->
 <!--#if (serverDatabase)-->
 Every other environment starts without touching the schema; a release applies them as its own step,

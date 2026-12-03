@@ -390,7 +390,7 @@ stack is released with no change to the pipeline. `ReleaseImageTests` holds that
 image for every host under `src/Presentation` and every web app, and for nothing else but the
 migration runners.
 <!--#endif-->
-<!--#if ((githubCi || gitlabCi) && serverDatabase && !api)-->
+<!--#if ((githubCi || gitlabCi) && serverDatabase)-->
 The release leaves out `migrate` and every `migrate-<context>` service, which run the migrations for
 the local stack: it ships the bundles themselves. `MigrationRunnerTests` holds that only those
 services bear such a name.
