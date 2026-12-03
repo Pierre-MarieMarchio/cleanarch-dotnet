@@ -131,6 +131,18 @@ public sealed class SigningKeyDirectoryTests : IDisposable
         (await CreateDirectory().GetAsync(Provider(), TestToken)).ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("http://www.googleapis.com/oauth2/v3/certs")]
+    [InlineData("/oauth2/v3/certs")]
+    public async Task GetAsync_RefusesADiscoveryDocumentWhoseKeySetIsNotAnAbsoluteHttpsUrl(string jwksUri)
+    {
+        _endpoint.Answer(_metadataAddress, $$"""{"issuer":"https://accounts.google.com","jwks_uri":"{{jwksUri}}"}""");
+        _endpoint.Answer("http://www.googleapis.com/oauth2/v3/certs", KeySet(_key, "current"));
+
+        (await CreateDirectory().GetAsync(ProviderByDiscovery(), TestToken)).ShouldBeEmpty();
+        _endpoint.RequestCount.ShouldBe(1, "the key set is never fetched from an address the configuration could not hold.");
+    }
+
     [Fact]
     public async Task GetAsync_ReturnsNothingWhenTheDiscoveryDocumentNamesNoKeySet()
     {
