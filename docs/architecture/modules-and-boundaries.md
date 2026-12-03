@@ -88,9 +88,17 @@ it.
 It reads the features inside authentication too, in `AppTemplate.Application.Auth` and
 `AppTemplate.Infrastructure.Auth`, where a feature reaches another through its `Ports` alone. What
 several of them share has no feature of its own: ASP.NET Core Identity's user and role rows and the
-directory over them sit in `Common/Identity/` of the infrastructure project, which knows no feature,
-and the rules they share, re-authentication and credential invalidation, sit in `Common/` of the
-application project, which sees a feature only through its `Ports`, as the same test checks.
+directory over them sit in `Common/Identity/` of the infrastructure project. Like the rest of that
+`Common/`, it knows no feature: `AuthDbContext` applies every row configuration it finds in its
+assembly and declares no set for a feature's rows, so the adapters read them through `Set<T>()` and
+`EveryModuleCommon_KnowsNoFeature` holds the whole folder with no exception.
+An adapter that reads an account by its id goes through that directory, `IAppUserDirectory`, rather
+than through `UserManager`; the directory also discards what a failed request left pending on the
+account and builds the account's claims, which `UserManager` does not offer as such. A lookup by
+email or by external login has nothing to add to `UserManager`'s `FindByEmailAsync` and
+`FindByLoginAsync`, and calls them directly. The rules the features share, re-authentication and
+credential invalidation, sit in `Common/` of the application project, which sees a feature only
+through its `Ports`, as the same test checks.
 <!--#endif-->
 `ModuleDependencyTests` keeps the `Common/` folders free of features, `PortConventionTests`
 refuses a port nobody calls, and `ContainerCompositionTests` a port with no registration.
