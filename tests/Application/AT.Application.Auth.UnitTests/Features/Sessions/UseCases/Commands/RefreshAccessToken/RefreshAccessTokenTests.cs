@@ -114,14 +114,14 @@ public sealed class RefreshAccessTokenTests
     }
 
     [Fact]
-    public async Task NoSecondGrant_IsIssued()
+    public async Task NoNewSession_IsStarted()
     {
         var userId = GivenTheGrantRotates();
         _accounts.CanSignInAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
 
         await _useCase.Handle(new RefreshAccessTokenCommand("presented"), TestToken);
 
-        await _sessionTokens.DidNotReceiveWithAnyArgs().IssueRefreshTokenAsync(default, Arg.Any<SessionClient>(), Arg.Any<CancellationToken>());
+        await _sessionTokens.DidNotReceiveWithAnyArgs().StartSessionAsync(default!, default!, Arg.Any<CancellationToken>());
     }
 
     [Fact]

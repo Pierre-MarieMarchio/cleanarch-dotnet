@@ -1,6 +1,7 @@
 ﻿using System.Data;
 using System.Data.Common;
 using System.Globalization;
+using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
@@ -65,6 +66,11 @@ public sealed class GrantTableFixture : IAsyncLifetime
         Compose(
             _configuration ?? throw new InvalidOperationException($"{nameof(GrantTableFixture)} has not been initialised."),
             services => services.ConfigureDbContext<AuthDbContext>(options => options.AddInterceptors(interceptors)));
+
+    public ServiceProvider ComposeWith(Action<IServiceCollection> adjust) =>
+        Compose(
+            _configuration ?? throw new InvalidOperationException($"{nameof(GrantTableFixture)} has not been initialised."),
+            adjust);
 
     public ServiceProvider ComposeWith(IReadOnlyDictionary<string, string?> settings) =>
         Compose(new ConfigurationBuilder()
@@ -155,6 +161,7 @@ public sealed class GrantTableFixture : IAsyncLifetime
 
         services.AddLogging();
         services.AddSingleton<IAuditActor, AnonymousAuditActor>();
+        services.AddSingleton<ICurrentLanguage>(new FixedLanguage("en"));
         services.AddSingleton(ProductionEnvironment());
         services.AddAccountsCore(configuration);
         adjust?.Invoke(services);

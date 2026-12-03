@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
@@ -22,7 +21,6 @@ public sealed class LoginTests
 
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly ISessionTokensService _sessionTokens = Substitute.For<ISessionTokensService>();
-    private readonly IAccessTokenIssuer _accessTokens = Substitute.For<IAccessTokenIssuer>();
     private readonly ITwoFactorService _twoFactor = Substitute.For<ITwoFactorService>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
 
@@ -37,7 +35,6 @@ public sealed class LoginTests
             new LoginCommandHandler(
                 _accounts,
                 _sessionTokens,
-                _accessTokens,
                 _twoFactor,
                 _securityEventLog,
                 _currentSession).Handle,
@@ -171,8 +168,6 @@ public sealed class LoginTests
         await _useCase.Handle(AValidRequest(), TestToken);
 
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
-
-        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -187,7 +182,6 @@ public sealed class LoginTests
 
         result.IsFailure.ShouldBeTrue();
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
-        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -218,17 +212,13 @@ public sealed class LoginTests
     }
 
     [Fact]
-    public async Task BothTokens_AreIssuedForTheVerifiedAccount()
+    public async Task OneSession_IsStartedForTheVerifiedAccountAndItsClient()
     {
         var account = GivenTheCredentialIsVerified();
 
         await _useCase.Handle(AValidRequest(), TestToken);
 
-        await _sessionTokens.Received(1).IssueRefreshTokenAsync(account.UserId, _client, Arg.Any<CancellationToken>());
-        await _accessTokens.Received(1).IssueAsync(
-            account.UserId,
-            _refreshToken.SessionId,
-            Arg.Any<CancellationToken>());
+        await _sessionTokens.Received(1).StartSessionAsync(account, _client, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -245,7 +235,6 @@ public sealed class LoginTests
         var challenge = result.Value.ShouldBeOfType<LoginOutcome.TwoFactorRequired>();
         challenge.ChallengeToken.ShouldBe("a-challenge-token");
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
-        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -270,16 +259,10 @@ public sealed class LoginTests
         _accounts.VerifyCredentialAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(CredentialCheckOutcome.Verified(account));
 
-        _accessTokens.IssueAsync(account.UserId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(new IssuedAccessToken("access-token", _accessTokenExpiry));
-
-        _sessionTokens.IssueRefreshTokenAsync(account.UserId, Arg.Any<SessionClient>(), Arg.Any<CancellationToken>())
-            .Returns(_refreshToken);
+        _sessionTokens.StartEachSessionWith("access-token", _accessTokenExpiry, "refresh-token", _refreshTokenExpiry);
 
         return account;
     }
-
-    private static readonly IssuedRefreshToken _refreshToken = new("refresh-token", _refreshTokenExpiry, Guid.CreateVersion7());
 
     [Fact]
     public void TheCommandsText_NamesThePasswordButNeverPrintsIt()

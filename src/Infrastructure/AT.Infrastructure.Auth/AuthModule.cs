@@ -60,6 +60,7 @@ public static class AuthModule
 
         services.TryAddScoped<ISecurityEventOriginProvider, UnknownSecurityEventOriginProvider>();
         services.TryAddScoped<IAccessTokenIssuer, NoSessionAccessTokenIssuer>();
+        services.TryAddScoped<IFirstAccessTokenIssuer, NoSessionAccessTokenIssuer>();
         //#if (anyFeature)
         services.Replace(ServiceDescriptor.Scoped<IUserAccountDirectory, AccountUserAccountDirectory>());
         //#endif
@@ -84,6 +85,7 @@ public static class AuthModule
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
 
         services.Replace(ServiceDescriptor.Scoped<IAccessTokenIssuer, AccessTokenIssuer>());
+        services.Replace(ServiceDescriptor.Scoped<IFirstAccessTokenIssuer, AccessTokenIssuer>());
         services.AddSingleton<SessionTokenVerifier>();
         services.AddScoped<SecurityStampVerifier>();
         services.AddScoped(provider => new SessionPrincipalVerifier(provider.GetRequiredService<SecurityStampVerifier>()));

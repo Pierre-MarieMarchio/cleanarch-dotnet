@@ -2,7 +2,6 @@
 using AppTemplate.Application.Auth.Features.Passkeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Results;
@@ -16,7 +15,6 @@ public sealed class CompletePasskeySignInCommandHandler(
     IPasskeyService passkeys,
     IAccountsService accounts,
     ISessionTokensService sessionTokens,
-    IAccessTokenIssuer accessTokens,
     ISecurityEventLog securityEventLog,
     ICurrentSession currentSession) : ICommandHandler<CompletePasskeySignInCommand, Result<LoginOutcome>>
 {
@@ -47,21 +45,7 @@ public sealed class CompletePasskeySignInCommandHandler(
 
         await securityEventLog.RecordAsync(SecurityEvent.PasskeySignInSucceeded(account.UserId));
 
-        var refreshToken = await sessionTokens.IssueRefreshTokenAsync(
-            account.UserId,
-            currentSession.Client,
-            cancellationToken);
-        var accessToken = await accessTokens.IssueAsync(
-            account.UserId,
-            refreshToken.SessionId,
-            cancellationToken);
-
-        return Result.Success<LoginOutcome>(new LoginOutcome.Authenticated(
-            account.UserId,
-            account.Email,
-            accessToken.Value,
-            accessToken.ExpiresAt,
-            refreshToken.Value,
-            refreshToken.ExpiresAt));
+        return Result.Success<LoginOutcome>(
+            await sessionTokens.StartSessionAsync(account, currentSession.Client, cancellationToken));
     }
 }

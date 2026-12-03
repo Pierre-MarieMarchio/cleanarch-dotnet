@@ -34,6 +34,9 @@ public sealed class AuthModuleHalvesTests
         var refusal = await Should.ThrowAsync<NotSupportedException>(
             () => scope.ServiceProvider.GetRequiredService<IAccessTokenIssuer>().IssueAsync(Guid.NewGuid(), Guid.NewGuid()));
         refusal.Message.ShouldContain(nameof(AuthModule.AddSessionTokens));
+        await Should.ThrowAsync<NotSupportedException>(
+            () => scope.ServiceProvider.GetRequiredService<IFirstAccessTokenIssuer>()
+                .IssueFirstAsync(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow));
         (await provider.GetRequiredService<IAuthenticationSchemeProvider>().GetAllSchemesAsync()).ShouldBeEmpty();
     }
 
@@ -46,6 +49,8 @@ public sealed class AuthModuleHalvesTests
         foreach (var services in new[] { accountsFirst, sessionsFirst })
         {
             services.Single(descriptor => descriptor.ServiceType == typeof(IAccessTokenIssuer))
+                .ImplementationType.ShouldBe(typeof(AccessTokenIssuer));
+            services.Single(descriptor => descriptor.ServiceType == typeof(IFirstAccessTokenIssuer))
                 .ImplementationType.ShouldBe(typeof(AccessTokenIssuer));
         }
     }

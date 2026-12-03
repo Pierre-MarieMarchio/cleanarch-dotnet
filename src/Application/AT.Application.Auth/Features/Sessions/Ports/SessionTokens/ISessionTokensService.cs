@@ -1,9 +1,11 @@
-﻿namespace AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+
+namespace AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 
 public interface ISessionTokensService
 {
-    Task<IssuedRefreshToken> IssueRefreshTokenAsync(
-        Guid userId,
+    Task<LoginOutcome.Authenticated> StartSessionAsync(
+        AccountIdentity account,
         SessionClient client,
         CancellationToken cancellationToken = default);
 

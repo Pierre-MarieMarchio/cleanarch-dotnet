@@ -91,8 +91,11 @@ scheme, whose events call both, and the portal its cookie. The API
 calls both, as does any host that signs a caller in; a host that only checks a credential it did not
 issue, or only runs the jobs, calls the first alone. Such a host needs no `Jwt:Key`, so whoever
 compromises it cannot forge a token for the API. The use cases that sign a caller in are registered
-there all the same, since Mediator registers every handler of the module, but the access-token issuer
-such a host resolves refuses, and its message names `AddSessionTokens`.
+there all the same, since Mediator registers every handler of the module, but each of them starts
+its session through `ISessionTokensService.StartSessionAsync`, which refuses on such a host with a
+message naming `AddSessionTokens`. It signs the access token first and writes the session after, so
+a refused sign-in leaves no session for `GET /api/v1/auth/sessions` to list, as `SessionStartTests`
+and `SessionTokensServiceTests` show.
 
 ### Sessions
 
@@ -104,7 +107,9 @@ carries a `sid` claim naming it. `GET /api/v1/auth/sessions` lists the caller's 
 Every access token of a session carries the instant of its sign-in as `auth_time`, a refresh
 included, so holding a refresh token never passes for having just signed in. A token without `sid`
 is refused, as `SessionlessTokenTests` shows, and no token is issued for a session that no longer
-exists. A token issued before `auth_time` existed carries none and counts as an old sign-in.
+exists. A refresh asks once whether the account may still sign in; the rotation itself never reads
+the account, since deleting one deletes its grants, as `RefreshTokenRotationTests` shows. A token
+issued before `auth_time` existed carries none and counts as an old sign-in.
 `RecentSignInTests` refreshes a session past five minutes and is asked to sign in again.
 
 A credential change (password, second factor, passkey removal) ends every other session; a
