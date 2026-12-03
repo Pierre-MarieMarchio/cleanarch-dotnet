@@ -276,6 +276,60 @@ formatted with the rest. `test --no-integration` and `check` build it, with ever
 <!--#if (githubCi || gitlabCi)-->
 CI runs the command in the `end-to-end` job, and fails on a red test.
 <!--#endif-->
+
+## The load smoke
+
+`tests/Load/smoke.js` ramps ten virtual users of k6 against a running stack, under thresholds that
+describe a broken system: fewer than 1% of requests failed, 99% of checks passed, and the 95th
+percentile under ten seconds.
+<!--#if (localAuth && (todoLists || notes || files))-->
+Its setup registers an account, confirms it from the mail mailpit holds, through mailpit's API, as a
+user confirms it, and signs in; each user then reads the health endpoints and a page of the first
+example feature the project holds, to-do lists, notes or files. A `429` there counts as an answer:
+every user sends from one address, past the rate limiter's permits for it. The limiter answers
+before the token and the route are checked, so the setup reads one page first and stops the run
+unless it gets a `200`.
+
+```bash
+k6 run -e BASE_URL=http://localhost:8080 -e MAILPIT_URL=http://localhost:8025 tests/Load/smoke.js
+```
+<!--#endif-->
+<!--#if (externalAuth && (todoLists || notes || files))-->
+Each user reads the health endpoints and, with the token `ACCESS_TOKEN` gives it, one your identity
+provider issued, a page of the first example feature the project holds, to-do lists, notes or files.
+A `429` there counts as an answer: every user sends from one address, past the rate limiter's permits
+for it. The limiter answers before the token and the route are checked, so the setup reads one page
+first and stops the run unless it gets a `200`. Without a token it reads the health endpoints alone,
+and says so in its output.
+
+```bash
+k6 run -e BASE_URL=http://localhost:8080 -e ACCESS_TOKEN=<token> tests/Load/smoke.js
+```
+<!--#if (githubCi)-->
+
+In CI, `load.yml` gives the smoke the repository secret `LOAD_ACCESS_TOKEN` as its token, and starts
+the stack on the provider the repository variables `EXTERNAL_AUTH_AUTHORITY` and
+`EXTERNAL_AUTH_AUDIENCE` name; without them, it starts on a placeholder provider that no token passes.
+<!--#endif-->
+<!--#if (gitlabCi)-->
+
+In CI, `load` gives the smoke the masked CI/CD variable `LOAD_ACCESS_TOKEN` as its token, and starts
+the stack on the provider the CI/CD variables `EXTERNAL_AUTH_AUTHORITY` and `EXTERNAL_AUTH_AUDIENCE`
+name; without them, it starts on a placeholder provider that no token passes.
+<!--#endif-->
+<!--#if (githubCi || gitlabCi)-->
+That one token serves every weekly run, so the provider has to issue it for that use and for long
+enough: an expired token stops the run at its setup.
+<!--#endif-->
+<!--#endif-->
+<!--#if (!todoLists && !notes && !files)-->
+The project holds no feature to page, so each user reads the health endpoints alone, and the run
+says so in its output.
+
+```bash
+k6 run -e BASE_URL=http://localhost:8080 tests/Load/smoke.js
+```
+<!--#endif-->
 <!--#endif-->
 <!--#if (anyWeb)-->
 

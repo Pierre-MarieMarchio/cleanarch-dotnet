@@ -65,4 +65,12 @@ load:
       tar -xzf /tmp/k6.tar.gz -C /tmp
       install -m 0755 "/tmp/${archive}/k6" /usr/local/bin/k6
       k6 version
+    #if (localAuth)
+    # The account the smoke signs in with is confirmed from mailpit's API.
+    - k6 run -e BASE_URL=http://$STACK_HOST:8080 -e MAILPIT_URL=http://$STACK_HOST:8025 tests/Load/smoke.js
+    #elseif (externalAuth)
+    # LOAD_ACCESS_TOKEN, an optional masked CI/CD variable: a token the provider issued for the stack's audience; without it the smoke reads the health endpoints alone.
+    - k6 run -e BASE_URL=http://$STACK_HOST:8080 -e ACCESS_TOKEN="$LOAD_ACCESS_TOKEN" tests/Load/smoke.js
+    #else
     - k6 run -e BASE_URL=http://$STACK_HOST:8080 tests/Load/smoke.js
+    #endif

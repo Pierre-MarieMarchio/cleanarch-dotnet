@@ -211,9 +211,8 @@ the migrations are.
 <!--#if (githubCi && api)-->
 The load smoke runs weekly and on demand, never on a change: a hosted runner's timings say nothing
 about this code, and its thresholds describe a broken system, so a red run is a broken stack and
-fails. A `429` counts as an answer: every virtual user sends from the runner's one address, past the
-rate limiter's permits for it. Run it against your own stack with
-`k6 run -e BASE_URL=http://localhost:8080 tests/Load/smoke.js`.
+fails. [The load smoke](testing.md#the-load-smoke) says what it reads and how to run it against your
+own stack.
 
 <!--#endif-->
 <!--#if (githubCi)-->
@@ -323,9 +322,8 @@ Secret Detection jobs beside it. GitLab keeps a schedule in the project's settin
 create one under **Build > Pipeline schedules**, on the default branch, weekly, such as
 `41 5 * * 1`; its **Run** button runs it on demand. A shared runner's
 timings say nothing about this code, and the thresholds describe a broken system, so a red run is a
-broken stack and fails the pipeline. A `429` counts as an answer: every virtual user sends from the
-runner's one address, past the rate limiter's permits for it. Run it against your own stack with
-`k6 run -e BASE_URL=http://localhost:8080 tests/Load/smoke.js`.
+broken stack and fails the pipeline. [The load smoke](testing.md#the-load-smoke) says what it reads
+and how to run it against your own stack.
 <!--#endif-->
 <!--#endif-->
 <!--#if (sonar)-->
