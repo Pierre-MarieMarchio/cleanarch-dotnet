@@ -132,8 +132,17 @@ which resolves the registration of a service at a given position in a scope of i
 caller as the pass has none, so an item that fails leaves nothing staged for the next.
 `IsolatedRegistrationRunnerTests` holds it.
 <!--#if (anyFeature)-->
-The orphaned user data sweep applies each policy to each owner this way: a policy that fails for one
-owner touches neither the next owner nor the next policy. A pass converges: a deleting policy leaves
+The orphaned user data sweep walks each `IUserDataErasurePolicy` a page at a time:
+`ListDataOwnerIdsAsync(after, limit)` lists up to 500 owner ids past the last id of the page before,
+and `IUserAccountDirectory.FindMissingAsync` answers in one query which of them no longer have an
+account, so a pass costs two queries per page rather than one per owner. The database orders and
+compares the ids, since SQL Server orders a `uniqueidentifier` otherwise than `System.Guid` and SQLite
+compares text: a page sorted or merged in memory would skip owners. `OwnerIdPage` writes that query
+once for every feature. Only the owners found missing go through the policy, each one this way: a
+policy that fails for one owner touches neither the next owner nor the next policy. A policy whose
+listing fails, or whose page the directory cannot answer, is logged and retried at the next pass,
+with no owner taken for gone, and the next policy is swept all the same. `SweepOrphanedUserDataTests`
+holds both. A pass converges: a deleting policy leaves
 no row of the owner, and an anonymising one hands the rows to `UserId.DeletedAccount`, which no
 feature lists among its owners, so the next pass sweeps nothing.
 <!--#endif-->

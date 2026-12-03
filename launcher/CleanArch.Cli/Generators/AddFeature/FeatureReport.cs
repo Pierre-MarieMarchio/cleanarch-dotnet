@@ -128,7 +128,7 @@ internal static class FeatureReport
                 string verb = spec.Deletion == "anonymise" ? "Anonymise" : "Delete";
 
                 output.WriteLine($"       services.AddDomainEventConsumer<UserAccountDeleted, {verb}{a}OnAccountDeletedConsumer>();");
-                output.WriteLine($"       services.AddScoped<IDeletedAccountDataPolicy, {verb}{a}OnAccountDeletedConsumer>();");
+                output.WriteLine($"       services.AddScoped<IUserDataErasurePolicy, {verb}{a}OnAccountDeletedConsumer>();");
                 output.WriteLine("     // the declared fate of this feature's data once the account that owned it is gone, applied");
                 output.WriteLine("     // by the consumer when the fact arrives and by the sweep when it never does");
             }
@@ -220,6 +220,10 @@ internal static class FeatureReport
             UserAccountDirectory(adapter);
             output.WriteLine();
             DirectoryDouble();
+            output.WriteLine();
+            output.WriteLine($" 12. {FeatureEdits.LayoutConventions(spec)}: \"Queries\", after");
+            output.WriteLine($"     {FeatureEdits.CommonQueriesAnchor} in the Common/ vocabulary of {Persistence},");
+            output.WriteLine("     the folder that OwnerIdPage.cs, written with this feature, opens");
         }
 
         private void UserAccountDirectory(string adapter)

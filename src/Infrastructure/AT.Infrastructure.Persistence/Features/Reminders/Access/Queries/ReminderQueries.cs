@@ -4,6 +4,7 @@ using AppTemplate.Application.Features.Reminders.Ports.ReminderQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.Reminders.Model.ValueObjects;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Common.Queries;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Queries;
@@ -72,15 +73,12 @@ internal sealed class ReminderQueries(AppDbContext context) : IReminderQueries
                 cancellationToken);
     }
 
-    public async Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
-        CancellationToken cancellationToken = default)
-    {
-        var ids = await context.Reminders
+    public Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
+        UserId? after,
+        int limit,
+        CancellationToken cancellationToken = default) =>
+        context.Reminders
             .AsNoTracking()
             .Select(reminder => reminder.OwnerId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        return [.. ids.Select(UserId.Create)];
-    }
+            .ToOwnerIdPageAsync(after, limit, cancellationToken);
 }

@@ -16,23 +16,21 @@ internal sealed class DeleteStoredFilesOnAccountDeletedConsumer(
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
     ILogger<DeleteStoredFilesOnAccountDeletedConsumer> logger)
-    : IDomainEventConsumer<UserAccountDeleted>, IDeletedAccountDataPolicy
+    : IDomainEventConsumer<UserAccountDeleted>, IUserDataErasurePolicy
 {
-    public Task ConsumeAsync(UserAccountDeleted domainEvent, CancellationToken cancellationToken = default)
+    public async Task ConsumeAsync(UserAccountDeleted domainEvent, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
 
-        return ApplyAsync(domainEvent.UserId, cancellationToken);
+        if (!await accounts.ExistsAsync(domainEvent.UserId, cancellationToken))
+        {
+            await ApplyAsync(domainEvent.UserId, cancellationToken);
+        }
     }
 
     public async Task<bool> ApplyAsync(UserId owner, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(owner);
-
-        if (await accounts.ExistsAsync(owner, cancellationToken))
-        {
-            return false;
-        }
 
         var owned = await files.GetForOwnerAsync(owner, cancellationToken);
 
@@ -56,8 +54,10 @@ internal sealed class DeleteStoredFilesOnAccountDeletedConsumer(
     }
 
     public Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
+        UserId? after,
+        int limit,
         CancellationToken cancellationToken = default) =>
-        queries.ListDataOwnerIdsAsync(cancellationToken);
+        queries.ListDataOwnerIdsAsync(after, limit, cancellationToken);
 
     private async Task ReclaimContentAsync(
         UserId owner,

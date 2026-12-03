@@ -23,17 +23,18 @@ internal static class FeatureRemoval
 
     internal static readonly Regex[] _sharedPaths =
     [
-        Rx(@"^src/Application/[^/]+\.Application\.Core/Common/Ports/(IDeletedAccountDataPolicy|IUserAccountDirectory|UserContact)\.cs$"),
+        Rx(@"^src/Application/[^/]+\.Application\.Core/Common/Ports/(IUserDataErasurePolicy|IUserAccountDirectory|UserContact)\.cs$"),
         Rx(@"^src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData\.cs$"),
         Rx(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/OrphanedUserDataSweep(JobsExtensions|Options)\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory\.cs$"),
+        Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Common/Queries/OwnerIdPage\.cs$"),
     ];
 
     internal static readonly Regex _sharedFolder = Rx(@"^(src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData)/");
 
     internal static readonly Regex _sharedUse = Rx(
-        @"\b(IDeletedAccountDataPolicy|IUserAccountDirectory|UserContact|SweepOrphanedUserDataCommand(Handler)?|AddOrphanedUserDataSweep(Jobs)?|OrphanedUserDataSweepOptions|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory)\b|\.Features\.OrphanedUserData\b");
+        @"\b(IUserDataErasurePolicy|IUserAccountDirectory|UserContact|SweepOrphanedUserDataCommand(Handler)?|AddOrphanedUserDataSweep(Jobs)?|OrphanedUserDataSweepOptions|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory|OwnerIdPage|ToOwnerIdPageAsync)\b|\.Features\.OrphanedUserData\b");
 
     internal static readonly Regex _consumer = Rx(
         @"^(src|tests)/[^/]+/[^/]+/Features/[A-Z][A-Za-z0-9]*/Services/Consumers/(?<base>[A-Z][A-Za-z0-9]*)/[A-Z][A-Za-z0-9]*On\k<base>Consumer(Tests)?\.cs$");
@@ -315,7 +316,7 @@ internal static class FeatureRemoval
         if (dependents.Count > 0)
         {
             blockers.Add(
-                "The account-deletion files this manifest brought (IDeletedAccountDataPolicy, IUserAccountDirectory, the sweep, its job and the account directory) "
+                "The account-deletion files this manifest brought (IUserDataErasurePolicy, IUserAccountDirectory, the sweep, its job, the account directory and the owner page query) "
                 + $"are still used by {string.Join(", ", dependents.Select(dependent => $"{dependent.Name} ({dependent.How})"))}. "
                 + $"Deleting them would break those features' build. Remove those features first, or remove {features} by hand and keep these files "
                 + "(docs/guides/removing-features.md, \"Remove a generated feature\").");

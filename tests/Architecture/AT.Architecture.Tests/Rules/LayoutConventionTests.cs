@@ -185,7 +185,7 @@ public sealed class LayoutConventionTests
         ["src/Infrastructure/AT.Infrastructure.Persistence"] =
             [
                 "Contexts", "Idempotency", "Leases",
-                //#if (nameSearch)
+                //#if (anyFeature || nameSearch)
                 "Queries",
                 //#endif
             ],

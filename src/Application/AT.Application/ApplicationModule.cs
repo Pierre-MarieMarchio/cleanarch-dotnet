@@ -78,7 +78,7 @@ public static class ApplicationModule
         services.AddDomainEventConsumer<TodoItemCompletedDomainEvent, LogTodoItemCompletedConsumer>();
 
         services.AddDomainEventConsumer<UserAccountDeleted, DeleteTodoListsOnAccountDeletedConsumer>();
-        services.AddScoped<IDeletedAccountDataPolicy, DeleteTodoListsOnAccountDeletedConsumer>();
+        services.AddScoped<IUserDataErasurePolicy, DeleteTodoListsOnAccountDeletedConsumer>();
 
         return services;
     }
@@ -98,7 +98,7 @@ public static class ApplicationModule
         services.AddDomainEventConsumer<TodoListDeletedDomainEvent, CancelRemindersOnTodoListDeletedConsumer>();
 
         services.AddDomainEventConsumer<UserAccountDeleted, DeleteRemindersOnAccountDeletedConsumer>();
-        services.AddScoped<IDeletedAccountDataPolicy, DeleteRemindersOnAccountDeletedConsumer>();
+        services.AddScoped<IUserDataErasurePolicy, DeleteRemindersOnAccountDeletedConsumer>();
 
         return services;
     }
@@ -124,7 +124,7 @@ public static class ApplicationModule
             StoredFileDeletedDomainEvent, ReclaimContentOnStoredFileDeletedConsumer>();
 
         services.AddDomainEventConsumer<UserAccountDeleted, DeleteStoredFilesOnAccountDeletedConsumer>();
-        services.AddScoped<IDeletedAccountDataPolicy, DeleteStoredFilesOnAccountDeletedConsumer>();
+        services.AddScoped<IUserDataErasurePolicy, DeleteStoredFilesOnAccountDeletedConsumer>();
 
         return services;
     }
@@ -139,7 +139,7 @@ public static class ApplicationModule
         services.AddScoped<INoteService, NoteService>();
 
         services.AddDomainEventConsumer<UserAccountDeleted, DeleteNotesOnAccountDeletedConsumer>();
-        services.AddScoped<IDeletedAccountDataPolicy, DeleteNotesOnAccountDeletedConsumer>();
+        services.AddScoped<IUserDataErasurePolicy, DeleteNotesOnAccountDeletedConsumer>();
 
         return services;
     }

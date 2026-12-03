@@ -1973,14 +1973,16 @@
           "exclude": [
             "src/Application/AT.Application.Core/Common/Ports/IUserAccountDirectory.cs",
             "src/Application/AT.Application.Core/Common/Ports/UserContact.cs",
-            "src/Application/AT.Application.Core/Common/Ports/IDeletedAccountDataPolicy.cs",
+            "src/Application/AT.Application.Core/Common/Ports/IUserDataErasurePolicy.cs",
             "src/Application/AT.Application.Core/Features/OrphanedUserData/**",
             "tests/Application/AT.Application.Core.UnitTests/Features/OrphanedUserData/**",
             "src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory.cs",
             "src/Infrastructure/AT.Infrastructure.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory.cs",
+            "src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/OwnerIdPage.cs",
             "src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
             "src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",
             "tests/Infrastructure/AT.Infrastructure.Auth.UnitTests/Features/Accounts/Adapters/Directories/AccountUserAccountDirectoryTests.cs",
+            "tests/Integration/AT.Infrastructure.Auth.IntegrationTests/Features/Accounts/Adapters/Directories/AccountUserAccountDirectoryTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Features/ExternalIdentity/ExternalIdentityUserAccountDirectoryTests.cs"
           ]
         },
@@ -2064,8 +2066,8 @@
         {
           "condition": "(!nameSearch)",
           "exclude": [
-            "src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/**",
-            "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Common/Queries/**"
+            "src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/LikePattern.cs",
+            "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Common/Queries/LikePatternTests.cs"
           ]
         },
         {

@@ -130,17 +130,14 @@ internal sealed class TodoListQueries(AppDbContext context) : ITodoListQueries
         return PagedResult.Keyset(page, pageSize, nextCursor);
     }
 
-    public async Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
-        CancellationToken cancellationToken = default)
-    {
-        var ids = await context.TodoLists
+    public Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
+        UserId? after,
+        int limit,
+        CancellationToken cancellationToken = default) =>
+        context.TodoLists
             .AsNoTracking()
             .Select(list => list.OwnerId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        return [.. ids.Select(UserId.Create)];
-    }
+            .ToOwnerIdPageAsync(after, limit, cancellationToken);
 
     private static readonly Expression<Func<TodoListRecord, TodoListSummaryDto>> _toSummary =
         list => new TodoListSummaryDto(

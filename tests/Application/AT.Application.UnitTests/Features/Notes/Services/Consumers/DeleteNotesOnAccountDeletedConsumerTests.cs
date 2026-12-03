@@ -13,6 +13,7 @@ namespace AppTemplate.Application.UnitTests.Features.Notes.Services.Consumers;
 public sealed class DeleteNotesOnAccountDeletedConsumerTests
 {
     private static readonly UserId _ownerId = UserId.Create(Guid.CreateVersion7());
+    private static readonly UserId _cursor = UserId.Create(Guid.CreateVersion7());
 
     private readonly INoteStore _notes = Substitute.For<INoteStore>();
     private readonly INoteQueries _queries = Substitute.For<INoteQueries>();
@@ -24,12 +25,12 @@ public sealed class DeleteNotesOnAccountDeletedConsumerTests
     [Fact]
     public async Task TheOwnersNotes_AreStagedForRemovalAndCommitted()
     {
-        GivenTheAccountIsGone();
         _notes.StageRemovalForOwnerAsync(_ownerId, Arg.Any<CancellationToken>()).Returns(3);
 
         bool applied = await Consumer().ApplyAsync(_ownerId, TestToken);
 
         applied.ShouldBeTrue();
+        _accounts.ReceivedCalls().ShouldBeEmpty();
         await _unitOfWork.Received(1).SaveChangesAsync(TestToken);
     }
 
@@ -39,9 +40,8 @@ public sealed class DeleteNotesOnAccountDeletedConsumerTests
         GivenTheAccountIsBack();
         _notes.StageRemovalForOwnerAsync(_ownerId, Arg.Any<CancellationToken>()).Returns(3);
 
-        bool applied = await Consumer().ApplyAsync(_ownerId, TestToken);
+        await Consumer().ConsumeAsync(new UserAccountDeleted(_ownerId, DateTimeOffset.UtcNow), TestToken);
 
-        applied.ShouldBeFalse();
         _notes.ReceivedCalls().ShouldBeEmpty();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -49,7 +49,6 @@ public sealed class DeleteNotesOnAccountDeletedConsumerTests
     [Fact]
     public async Task AnOwnerWithNoNotesLeft_CommitsNothing()
     {
-        GivenTheAccountIsGone();
         _notes.StageRemovalForOwnerAsync(_ownerId, Arg.Any<CancellationToken>()).Returns(0);
 
         bool applied = await Consumer().ApplyAsync(_ownerId, TestToken);
@@ -61,10 +60,10 @@ public sealed class DeleteNotesOnAccountDeletedConsumerTests
     [Fact]
     public async Task TheSweepsOwnerListing_IsTheQueriesPortsAnswer()
     {
-        _queries.ListDataOwnerIdsAsync(Arg.Any<CancellationToken>())
+        _queries.ListDataOwnerIdsAsync(_cursor, 50, Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<UserId>)[_ownerId]);
 
-        var owners = await Consumer().ListDataOwnerIdsAsync(TestToken);
+        var owners = await Consumer().ListDataOwnerIdsAsync(_cursor, 50, TestToken);
 
         owners.ShouldBe([_ownerId]);
     }

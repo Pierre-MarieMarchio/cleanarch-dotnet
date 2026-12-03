@@ -28,5 +28,8 @@ public interface IStoredFileQueries
         IReadOnlyList<string> candidateObjectKeys,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
+        UserId? after,
+        int limit,
+        CancellationToken cancellationToken = default);
 }

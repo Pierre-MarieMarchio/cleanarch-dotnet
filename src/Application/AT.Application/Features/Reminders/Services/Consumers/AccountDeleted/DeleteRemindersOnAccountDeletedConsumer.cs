@@ -10,23 +10,21 @@ internal sealed class DeleteRemindersOnAccountDeletedConsumer(
     IReminderRepository reminders,
     IReminderQueries queries,
     IUserAccountDirectory accounts,
-    IUnitOfWork unitOfWork) : IDomainEventConsumer<UserAccountDeleted>, IDeletedAccountDataPolicy
+    IUnitOfWork unitOfWork) : IDomainEventConsumer<UserAccountDeleted>, IUserDataErasurePolicy
 {
-    public Task ConsumeAsync(UserAccountDeleted domainEvent, CancellationToken cancellationToken = default)
+    public async Task ConsumeAsync(UserAccountDeleted domainEvent, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
 
-        return ApplyAsync(domainEvent.UserId, cancellationToken);
+        if (!await accounts.ExistsAsync(domainEvent.UserId, cancellationToken))
+        {
+            await ApplyAsync(domainEvent.UserId, cancellationToken);
+        }
     }
 
     public async Task<bool> ApplyAsync(UserId owner, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(owner);
-
-        if (await accounts.ExistsAsync(owner, cancellationToken))
-        {
-            return false;
-        }
 
         var owned = await reminders.GetForOwnerAsync(owner, cancellationToken);
 
@@ -46,6 +44,8 @@ internal sealed class DeleteRemindersOnAccountDeletedConsumer(
     }
 
     public Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
+        UserId? after,
+        int limit,
         CancellationToken cancellationToken = default) =>
-        queries.ListDataOwnerIdsAsync(cancellationToken);
+        queries.ListDataOwnerIdsAsync(after, limit, cancellationToken);
 }

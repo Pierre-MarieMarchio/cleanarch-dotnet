@@ -26,6 +26,7 @@ public sealed class ExternalIdentityUserAccountDirectoryTests(ApiFixture fixture
 
         (await directory.ExistsAsync(owner, TestToken)).ShouldBeTrue();
         (await directory.FindContactAsync(owner, TestToken)).ShouldBe(new UserContact("ada@example.com", "Ada", "fr"));
+        (await directory.FindMissingAsync([owner, UserId.Create(Guid.CreateVersion7())], TestToken)).ShouldNotContain(owner);
     }
 
     [Fact]
@@ -37,6 +38,7 @@ public sealed class ExternalIdentityUserAccountDirectoryTests(ApiFixture fixture
 
         (await directory.ExistsAsync(stranger, TestToken)).ShouldBeFalse();
         (await directory.FindContactAsync(stranger, TestToken)).ShouldBeNull();
+        (await directory.FindMissingAsync([stranger], TestToken)).ShouldBe([stranger]);
     }
 }
 #endif*/

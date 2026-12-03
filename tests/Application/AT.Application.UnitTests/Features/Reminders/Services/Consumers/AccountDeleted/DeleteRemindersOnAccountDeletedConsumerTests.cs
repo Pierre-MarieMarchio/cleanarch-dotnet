@@ -16,6 +16,7 @@ namespace AppTemplate.Application.UnitTests.Features.Reminders.Services.Consumer
 public sealed class DeleteRemindersOnAccountDeletedConsumerTests
 {
     private static readonly UserId _ownerId = UserId.Create(Guid.CreateVersion7());
+    private static readonly UserId _cursor = UserId.Create(Guid.CreateVersion7());
 
     private readonly IReminderRepository _repository = Substitute.For<IReminderRepository>();
     private readonly IReminderQueries _queries = Substitute.For<IReminderQueries>();
@@ -29,12 +30,12 @@ public sealed class DeleteRemindersOnAccountDeletedConsumerTests
     {
         var pending = AReminder.OwnedBy(_ownerId, todoItemId: Guid.CreateVersion7());
         var fired = AReminder.Rehydrated(_ownerId, TheClock.DefaultInstant, ReminderState.Fired, notifiedAt: TheClock.DefaultInstant);
-        GivenTheAccountIsGone();
         GivenTheOwnerHolds(pending, fired);
 
         bool applied = await Consumer().ApplyAsync(_ownerId, TestToken);
 
         applied.ShouldBeTrue();
+        _accounts.ReceivedCalls().ShouldBeEmpty();
         _repository.Received(1).Remove(pending);
         _repository.Received(1).Remove(fired);
         await _unitOfWork.Received(1).SaveChangesAsync(TestToken);
@@ -46,9 +47,8 @@ public sealed class DeleteRemindersOnAccountDeletedConsumerTests
         GivenTheAccountIsBack();
         GivenTheOwnerHolds(AReminder.OwnedBy(_ownerId, todoItemId: Guid.CreateVersion7()));
 
-        bool applied = await Consumer().ApplyAsync(_ownerId, TestToken);
+        await Consumer().ConsumeAsync(new UserAccountDeleted(_ownerId, DateTimeOffset.UtcNow), TestToken);
 
-        applied.ShouldBeFalse();
         _repository.ReceivedCalls().ShouldBeEmpty();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -56,7 +56,6 @@ public sealed class DeleteRemindersOnAccountDeletedConsumerTests
     [Fact]
     public async Task AnOwnerWithNoRemindersLeft_CommitsNothing()
     {
-        GivenTheAccountIsGone();
         GivenTheOwnerHolds();
 
         bool applied = await Consumer().ApplyAsync(_ownerId, TestToken);
@@ -68,10 +67,10 @@ public sealed class DeleteRemindersOnAccountDeletedConsumerTests
     [Fact]
     public async Task TheSweepsOwnerListing_IsTheQueriesPortsAnswer()
     {
-        _queries.ListDataOwnerIdsAsync(Arg.Any<CancellationToken>())
+        _queries.ListDataOwnerIdsAsync(_cursor, 50, Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<UserId>)[_ownerId]);
 
-        var owners = await Consumer().ListDataOwnerIdsAsync(TestToken);
+        var owners = await Consumer().ListDataOwnerIdsAsync(_cursor, 50, TestToken);
 
         owners.ShouldBe([_ownerId]);
     }

@@ -80,7 +80,7 @@ When several features each answer the same request, the port is declared once, u
 every implementation. The caller never declares the port it needs: the owner would then implement an
 interface from each caller's folder, and removing a caller would edit the owner.
 <!--#if (anyFeature)-->
-`IDeletedAccountDataPolicy` is the worked case, which every feature that owns user data implements
+`IUserDataErasurePolicy` is the worked case, which every feature that owns user data implements
 and `SweepOrphanedUserData`, the sweep of the data deleted accounts leave behind, calls.
 <!--#endif-->
 

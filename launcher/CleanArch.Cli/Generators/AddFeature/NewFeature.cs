@@ -150,7 +150,7 @@ internal static class NewFeature
     private static string? Reaction(string root, string prefix, bool hasApi, List<string> problems)
     {
         string policyPort = System.IO.Path.Combine(
-            root, "src", "Application", FolderOf(prefix, "Application.Core"), "Common", "Ports", "IDeletedAccountDataPolicy.cs");
+            root, "src", "Application", FolderOf(prefix, "Application.Core"), "Common", "Ports", "IUserDataErasurePolicy.cs");
 
         if (File.Exists(policyPort))
         {

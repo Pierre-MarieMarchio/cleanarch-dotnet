@@ -6,6 +6,7 @@ using AppTemplate.Application.Features.Placeholders.Model.Dtos; //?PlaceholderSu
 using AppTemplate.Application.Features.Placeholders.Ports.PlaceholderQueries;
 using AppTemplate.Domain.Core.Common.Primitives; //?UserId
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Common.Queries; //?ToOwnerIdPageAsync
 using AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Models; //?PlaceholderRecord
 using Microsoft.EntityFrameworkCore;
 
@@ -70,20 +71,17 @@ internal sealed class PlaceholderQueries(AppDbContext context) : IPlaceholderQue
 
 #endif
 #if owner
-    public async Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
-        CancellationToken cancellationToken = default)
-    {
-        var ids = await context.Placeholders
+    public Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
+        UserId? after,
+        int limit,
+        CancellationToken cancellationToken = default) =>
+        context.Placeholders
             .AsNoTracking()
 #if anonymise
             .Where(record => record.OwnerId != UserId.DeletedAccount.Value)
 #endif
             .Select(record => record.OwnerId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        return [.. ids.Select(UserId.Create)];
-    }
+            .ToOwnerIdPageAsync(after, limit, cancellationToken);
 
 #endif
 #if list
