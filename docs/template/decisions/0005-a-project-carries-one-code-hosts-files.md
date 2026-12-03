@@ -71,7 +71,7 @@ live on, and the gate the template proves was no longer the one the project ran.
 - A generated project reads as written for its host, and the pages condition on it; under `none`
   they say that CI and dependency updates are the team's to add.
 - Each host's files evolve together: a step added to one host's gate is added to every other's, and
-  `TemplatePackagingTests.AGitLabProject_RunsEveryCommandOfTheGitHubGate` pairs the gate jobs of
+  `TemplatePackagingTests.AGitLabProject_RunsEveryCommandOfTheGitHubGate` pairs the gate job of
   `ci.yml` with GitLab's.
 - A GitLab pipeline is never run by the template's own CI, which runs on GitHub. GitLab's schema,
   the template gate and `gitlab-ci-local` prove it on every pull request that changes it; a GitLab CE
