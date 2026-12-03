@@ -9,6 +9,8 @@ namespace AppTemplate.Domain.Features.Reminders.Model.Entities;
 
 public sealed class Reminder : AuditableAggregateRoot<Guid>, IOwnedAggregate
 {
+    public const int MaxAttempts = 10;
+
     private Reminder(Guid id, UserId ownerId, Guid todoListId, Guid todoItemId, DateTimeOffset dueAt)
         : base(id)
     {
@@ -92,6 +94,11 @@ public sealed class Reminder : AuditableAggregateRoot<Guid>, IOwnedAggregate
             throw new DomainException("A reminder that has never failed cannot be waiting for a retry.");
         }
 
+        if (stored.State == ReminderState.Failed && (stored.FailedAttempts == 0 || stored.NextAttemptAt is not null))
+        {
+            throw new DomainException("A failed reminder must have failed at least once and wait for no retry.");
+        }
+
         return new Reminder(stored.Id, stored.OwnerId, stored.TodoListId, stored.TodoItemId, stored.DueAt)
         {
             State = stored.State,
@@ -122,14 +129,23 @@ public sealed class Reminder : AuditableAggregateRoot<Guid>, IOwnedAggregate
         }
 
         FailedAttempts++;
+
+        if (FailedAttempts >= MaxAttempts)
+        {
+            State = ReminderState.Failed;
+            NextAttemptAt = null;
+
+            return;
+        }
+
         NextAttemptAt = now + RetryBackoff.After(FailedAttempts);
     }
 
     public void Cancel()
     {
-        if (State == ReminderState.Fired)
+        if (State is ReminderState.Fired or ReminderState.Failed)
         {
-            throw new DomainException("A reminder that has already fired cannot be cancelled.");
+            throw new DomainException("A reminder that has already fired or failed cannot be cancelled.");
         }
 
         State = ReminderState.Cancelled;

@@ -130,6 +130,21 @@ public sealed class FireDueRemindersDeliveryTests
     }
 
     [Fact]
+    public async Task AReminderThatAlwaysFails_IsTriedUpToTheCapThenNeverAgain()
+    {
+        var reminder = Seed(minutesOverdue: 1);
+        _notifier.FailFor.Add(reminder.TodoItemId);
+
+        for (int hour = 0; hour < 24; hour++)
+        {
+            await RunPassAsync(_start.AddHours(hour));
+        }
+
+        _notifier.CountFor(reminder).ShouldBe(Reminder.MaxAttempts);
+        _store.Committed(reminder.Id).State.ShouldBe(ReminderState.Failed);
+    }
+
+    [Fact]
     public async Task AReminderThatFailsThenRecovers_IsDeliveredExactlyOnce()
     {
         var reminder = Seed(minutesOverdue: 1);

@@ -9,7 +9,7 @@ using Xunit;
 
 namespace AppTemplate.Api.IntegrationTests.Reminders;
 
-public sealed class ReminderRepositoryTests(ApiFixture fixture) : IntegrationTestBase(fixture)
+public sealed class ReminderRepositoryTests(ApiFixture fixture) : RemindersTestBase(fixture)
 {
     private static readonly UserId _owner = UserId.Create(Guid.CreateVersion7());
 
@@ -41,6 +41,21 @@ public sealed class ReminderRepositoryTests(ApiFixture fixture) : IntegrationTes
         (await repository.GetForOwnerAsync(_owner, TestToken)).ShouldNotContain(
             reminder => reminder.Id == reminderId,
             "the scope removed it: the row it has not deleted yet must not come back through a list");
+    }
+
+    [Fact]
+    public async Task AReminderGivenUp_IsNoLongerDue()
+    {
+        var reminderId = await AStoredReminderAsync();
+        await FailEveryAttemptAsync(_owner.Value, reminderId);
+
+        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
+        var due = await scope.ServiceProvider.GetRequiredService<IReminderRepository>()
+            .GetDueAsync(Clock.GetUtcNow().AddDays(1), batchSize: 10_000, TestToken);
+
+        due.ShouldNotContain(
+            reminder => reminder.Id == reminderId,
+            "a reminder given up after its last allowed attempt must never take a place in a pass again");
     }
 
     private async Task<Guid> AStoredReminderAsync()

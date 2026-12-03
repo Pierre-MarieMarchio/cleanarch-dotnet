@@ -112,6 +112,29 @@ public sealed class ReminderLifecycleTests(ApiFixture fixture) : RemindersTestBa
     }
 
     [Fact]
+    public async Task AReminderGivenUp_ReadsFailed_AndCanBeNeitherCancelledNorRescheduled()
+    {
+        var (client, _, session) = await SignInAsync();
+        var listId = await CreateTodoListAsync(client, "Chores");
+        var itemId = await AddTodoItemAsync(client, listId, "Water the plants");
+        var reminder = await ScheduleReminderAsync(client, listId, itemId, Clock.GetUtcNow().AddDays(1));
+
+        await FailEveryAttemptAsync(session.UserId, reminder.Id);
+
+        (await GetRemindersForItemAsync(client, listId, itemId)).Reminders.Single().Status.ShouldBe("failed");
+
+        using var cancelled = await CancelAsync(client, reminder.Id);
+        cancelled.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ApiJson.ReadProblemAsync(cancelled, TestToken)).Code.ShouldBe("domain.invariantViolated");
+
+        using var rescheduled = await RescheduleAsync(client, reminder.Id, Clock.GetUtcNow().AddDays(2));
+        rescheduled.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ApiJson.ReadProblemAsync(rescheduled, TestToken)).Code.ShouldBe("domain.invariantViolated");
+
+        (await GetRemindersForItemAsync(client, listId, itemId)).Reminders.Single().Status.ShouldBe("failed");
+    }
+
+    [Fact]
     public async Task Scheduling_NeedsNoIfMatchBecauseNothingExistsYetToNameAVersionOf()
     {
         var (client, _, _) = await SignInAsync();

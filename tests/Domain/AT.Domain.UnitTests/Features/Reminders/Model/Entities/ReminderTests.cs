@@ -338,14 +338,92 @@ public sealed class ReminderTests
     [Theory]
     [InlineData(ReminderState.Fired)]
     [InlineData(ReminderState.Cancelled)]
+    [InlineData(ReminderState.Failed)]
     public void RecordFailure_Rejects_AReminderThatIsNoLongerPending(ReminderState state)
     {
         var reminder = ARehydratedReminder(
             state: state,
-            notifiedAt: state == ReminderState.Fired ? _now.AddMinutes(-1) : null);
+            notifiedAt: state == ReminderState.Fired ? _now.AddMinutes(-1) : null,
+            failedAttempts: state == ReminderState.Failed ? Reminder.MaxAttempts : 0);
 
         Should.Throw<DomainException>(() => reminder.RecordFailure(_now));
     }
+
+    [Fact]
+    public void RecordFailure_KeepsTheReminderPending_UntilTheLastAllowedAttempt()
+    {
+        var reminder = ARehydratedReminder();
+
+        for (int attempt = 1; attempt < Reminder.MaxAttempts; attempt++)
+        {
+            reminder.RecordFailure(_now);
+        }
+
+        reminder.State.ShouldBe(ReminderState.Pending);
+        reminder.NextAttemptAt.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void RecordFailure_OnTheLastAllowedAttempt_GivesTheReminderUpForGood()
+    {
+        var reminder = ARehydratedReminder(
+            failedAttempts: Reminder.MaxAttempts - 1,
+            nextAttemptAt: _now.AddMinutes(-1));
+
+        reminder.RecordFailure(_now);
+
+        reminder.State.ShouldBe(ReminderState.Failed);
+        reminder.FailedAttempts.ShouldBe(Reminder.MaxAttempts);
+        reminder.NextAttemptAt.ShouldBeNull("a reminder given up waits for no further attempt");
+    }
+
+    [Fact]
+    public void RecordFailure_GivesUpAStoredReminderThatIsAlreadyPastTheCap()
+    {
+        var reminder = ARehydratedReminder(
+            failedAttempts: Reminder.MaxAttempts + 3,
+            nextAttemptAt: _now.AddMinutes(-1));
+
+        reminder.RecordFailure(_now);
+
+        reminder.State.ShouldBe(ReminderState.Failed);
+    }
+
+    [Fact]
+    public void Cancel_Rejects_AFailedReminder()
+    {
+        var reminder = ARehydratedReminder(state: ReminderState.Failed, failedAttempts: Reminder.MaxAttempts);
+
+        Should.Throw<DomainException>(() => reminder.Cancel());
+
+        reminder.State.ShouldBe(ReminderState.Failed);
+    }
+
+    [Fact]
+    public void Reschedule_Rejects_AFailedReminder()
+    {
+        var reminder = ARehydratedReminder(state: ReminderState.Failed, failedAttempts: Reminder.MaxAttempts);
+
+        Should.Throw<DomainException>(() => reminder.Reschedule(_now.AddDays(1), _now));
+    }
+
+    [Fact]
+    public void Rehydrate_Restores_AFailedReminder_WhateverTheCountItStoppedAt()
+    {
+        var reminder = ARehydratedReminder(state: ReminderState.Failed, failedAttempts: 3);
+
+        reminder.State.ShouldBe(ReminderState.Failed);
+        reminder.FailedAttempts.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Rehydrate_Rejects_AFailedReminderThatNeverFailed() =>
+        Should.Throw<DomainException>(() => ARehydratedReminder(state: ReminderState.Failed, failedAttempts: 0));
+
+    [Fact]
+    public void Rehydrate_Rejects_AFailedReminderWaitingForAnotherAttempt() =>
+        Should.Throw<DomainException>(
+            () => ARehydratedReminder(state: ReminderState.Failed, failedAttempts: 2, nextAttemptAt: _now));
 
     [Fact]
     public void Reschedule_ForgetsThePreviousFailures()
@@ -424,6 +502,7 @@ public sealed class ReminderTests
     [Theory]
     [InlineData(ReminderState.Pending)]
     [InlineData(ReminderState.Cancelled)]
+    [InlineData(ReminderState.Failed)]
     public void Rehydrate_Rejects_ANotificationInstantOnAReminderThatNeverFired(ReminderState state) =>
         Should.Throw<DomainException>(
             () => Reminder.Rehydrate(new ReminderSnapshot
@@ -435,7 +514,7 @@ public sealed class ReminderTests
                 DueAt = _now.AddDays(-1),
                 State = state,
                 NotifiedAt = _now.AddDays(-1),
-                FailedAttempts = 0,
+                FailedAttempts = state == ReminderState.Failed ? 1 : 0,
                 NextAttemptAt = null,
             }));
 }

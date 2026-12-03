@@ -5,6 +5,7 @@ using AppTemplate.Application.Features.Reminders.Ports.ReminderNotifier;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
 using AppTemplate.Application.Features.TodoLists.Ports.TodoItemQueries;
 using AppTemplate.Domain.Features.Reminders.Model.Entities;
+using AppTemplate.Domain.Features.Reminders.Model.ValueObjects;
 using AppTemplate.Domain.Features.Reminders.Repositories;
 using Mediator;
 using Microsoft.Extensions.Logging;
@@ -124,15 +125,7 @@ public sealed class FireDueRemindersCommandHandler(
         catch (Exception exception)
         {
             reminder.RecordFailure(now);
-
-            logger.LogWarning(
-                exception,
-                "Notifying reminder {ReminderId} for owner {OwnerId} failed (attempt {FailedAttempts}); " +
-                "it will not be tried again before {NextAttemptAt}.",
-                reminder.Id,
-                reminder.OwnerId,
-                reminder.FailedAttempts,
-                reminder.NextAttemptAt);
+            LogFailedAttempt(reminder, exception);
 
             return await TryRecordTheAttemptEvenWhileStoppingAsync(reminder) ? Outcome.Settled : Outcome.Conflicted;
         }
@@ -140,6 +133,31 @@ public sealed class FireDueRemindersCommandHandler(
         reminder.MarkNotified(now);
 
         return await TryRecordTheAttemptEvenWhileStoppingAsync(reminder) ? Outcome.Notified : Outcome.Conflicted;
+    }
+
+    private void LogFailedAttempt(Reminder reminder, Exception exception)
+    {
+        if (reminder.State == ReminderState.Failed)
+        {
+            logger.LogWarning(
+                exception,
+                "Notifying reminder {ReminderId} for owner {OwnerId} failed {FailedAttempts} times; " +
+                "it is given up and will not be tried again.",
+                reminder.Id,
+                reminder.OwnerId,
+                reminder.FailedAttempts);
+
+            return;
+        }
+
+        logger.LogWarning(
+            exception,
+            "Notifying reminder {ReminderId} for owner {OwnerId} failed (attempt {FailedAttempts}); " +
+            "it will not be tried again before {NextAttemptAt}.",
+            reminder.Id,
+            reminder.OwnerId,
+            reminder.FailedAttempts,
+            reminder.NextAttemptAt);
     }
 
     private Task<bool> TrySaveAsync(Reminder reminder, CancellationToken cancellationToken) =>

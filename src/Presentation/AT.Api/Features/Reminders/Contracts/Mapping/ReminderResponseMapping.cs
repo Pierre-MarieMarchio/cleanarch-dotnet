@@ -39,6 +39,7 @@ internal static class ReminderResponseMapping
         ReminderState.Pending => "pending",
         ReminderState.Fired => "fired",
         ReminderState.Cancelled => "cancelled",
+        ReminderState.Failed => "failed",
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Unknown reminder state."),
     };
 }

@@ -8379,7 +8379,7 @@ export interface components {
              * @description When the reminder actually fired, or `null` before it does.
              */
             notifiedAt: null | string;
-            /** @description `pending`, `fired` or `cancelled`, never going back to an earlier value. */
+            /** @description `pending`, `fired`, `cancelled` or `failed`, never going back to an earlier value. */
             status: string;
             /** Format: uuid */
             todoItemId: string;

@@ -7,4 +7,6 @@ public enum ReminderState
     Fired,
 
     Cancelled,
+
+    Failed,
 }
