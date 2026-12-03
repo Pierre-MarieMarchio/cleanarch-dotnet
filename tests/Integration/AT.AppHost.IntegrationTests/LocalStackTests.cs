@@ -12,7 +12,7 @@ public sealed class LocalStackTests
     private static readonly TimeSpan _startLimit = TimeSpan.FromMinutes(5);
 
     [Fact]
-    public async Task EveryResourceOfTheStack_StartsAndPassesItsHealthChecks_AndTheApiAnswersItsHealthEndpoint()
+    public async Task EveryResourceOfTheStack_StartsAndPassesItsHealthChecks_OrCompletesWhereItRunsOnce_AndTheApiAnswersItsHealthEndpoint()
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(_startLimit);
@@ -29,9 +29,21 @@ public sealed class LocalStackTests
         var started = builder.Resources.Where(static resource => resource is DotnetProjectResource or ContainerResource).ToList();
         started.ShouldNotBeEmpty("the app host declares the API or the worker in every shape; a stack of nothing is broken.");
 
+        var runOnce = started
+            .SelectMany(static resource => resource.Annotations.OfType<WaitAnnotation>())
+            .Where(static wait => wait.WaitType == WaitType.WaitForCompletion)
+            .Select(static wait => wait.Resource)
+            .ToHashSet();
+
         foreach (var resource in started)
         {
-            if (resource.Annotations.OfType<HealthCheckAnnotation>().Any())
+            if (runOnce.Contains(resource))
+            {
+                var finished = await app.ResourceNotifications.WaitForResourceAsync(
+                    resource.Name, static update => KnownResourceStates.TerminalStates.Contains(update.Snapshot.State?.Text), limit.Token);
+                finished.Snapshot.ExitCode.ShouldBe(0, $"{resource.Name} runs once before the resources that wait for it, which start only when it succeeds.");
+            }
+            else if (resource.Annotations.OfType<HealthCheckAnnotation>().Any())
             {
                 await app.ResourceNotifications.WaitForResourceHealthyAsync(resource.Name, limit.Token);
             }

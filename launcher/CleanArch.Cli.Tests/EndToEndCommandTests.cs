@@ -233,7 +233,7 @@ public sealed class EndToEndCommandTests : IDisposable
     }
 
     [Fact]
-    public void AProjectWithoutTheApi_ChecksAndStartsItsHosts_ButRunsNoTests()
+    public void AProjectWithoutTheApi_ChecksItsHostsButNotItsMigrationRunner_StartsThem_AndRunsNoTests()
     {
         using var project = new SampleProject(Project("local", files: false, presentation: "worker"));
         _withTheApi = false;
@@ -294,6 +294,10 @@ public sealed class EndToEndCommandTests : IDisposable
             },
             """;
         const string worker = """
+            "migrate": {
+              "build": { "context": "/repository", "dockerfile": "Dockerfile", "target": "migrate", "args": { "PROJECT": "src/Infrastructure/AS.Infrastructure.Persistence" } },
+              "image": "acme-shop-migrate:dev"
+            },
             "worker": {
               "build": { "context": "/repository", "dockerfile": "Dockerfile", "args": { "PROJECT": "src/Presentation/AS.Worker" } }
             },

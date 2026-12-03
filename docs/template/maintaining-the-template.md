@@ -454,12 +454,12 @@ the root file includes it under the same marker, with a workflow rule that lets 
 Its jobs run on a tag alone, pushed or picked in Run pipeline, which stands for the workflow's `tag`
 input; every job of the gate extends the hidden `.gate`, whose rules keep it off a tag, as `ci.yml`
 runs on none, so a release runs the gate once, in `verify`. `migration-bundle` keeps the bundles as
-artifacts for the 90 days `retention-days` keeps them, and `container-image` fans out over a
-`parallel: matrix:` of `COMPONENT` and `DOCKERFILE`, as the workflow's matrix does, which the worker's
-join edits as it edits `release.yml`. It builds on the Docker-in-Docker service with the binfmt,
-BuildKit and SBOM scanner images `release.yml` pins, pushes to `$CI_REGISTRY_IMAGE/<component>` with
-the tags and labels `docker/metadata-action` computes (but the licence, which GitLab does not expose),
-and stands for `attest-build-provenance` with a keyless `cosign sign` of the index digest, which
+artifacts for the 90 days `retention-days` keeps them, and `container-image` builds with
+`docker buildx bake`, one after the other, the services the workflow's `images` job lists: each one
+Compose builds, the `migrate` ones apart, which run a bundle for the local stack. It builds on the
+Docker-in-Docker service with the binfmt, BuildKit and SBOM scanner images `release.yml` pins,
+pushes to `$CI_REGISTRY_IMAGE/<service>` with the tags and labels `docker/metadata-action` computes
+(but the licence, which GitLab does not expose), and stands for `attest-build-provenance` with a keyless `cosign sign` of the index digest, which
 carries BuildKit's SBOM and provenance, through Sigstore and the job's `SIGSTORE_ID_TOKEN`. The
 workflow's GitHub Actions cache has no counterpart: a release builds without one rather than push a
 cache image beside the release's.

@@ -25,6 +25,8 @@ public sealed class LocalStackParityTests
         ["worker"] = "in this checkout, the source of a host the defaults leave out",
         ["web-placeholder-site"] = "in this checkout, the source of a web app the defaults leave out",
         ["web-framework-site"] = "in this checkout, the source of a web app the defaults leave out",
+        ["migrate"] = "in this checkout, the source of the migrations a project without the API runs, where the app host runs them too",
+        ["migrate-identity"] = "in this checkout, the source of the migrations a project without the API runs, where the app host runs them too",
         //#endif
     };
 
@@ -74,6 +76,11 @@ public sealed class LocalStackParityTests
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
+    private static readonly Regex _extendedService = new(
+        @"^      service:\s*(?<name>\S+)\s*$",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
     private static readonly Regex _publishedPort = new(
         @"^\s+-\s+""127\.0\.0\.1:\$\{[A-Z0-9_]+:-(?<port>\d+)\}:\d+""\s*$",
         RegexOptions.CultureInvariant,
@@ -104,7 +111,7 @@ public sealed class LocalStackParityTests
 
         AppHostResources()
             .OfType<ContainerResource>()
-            .Where(container => images.ContainsKey(container.Name))
+            .Where(container => images.ContainsKey(container.Name) && !container.Annotations.OfType<DockerfileBuildAnnotation>().Any())
             .Select(container => (container.Name, Compose: images[container.Name], AppHost: ImageOf(container)))
             .Where(pair => pair.Compose != pair.AppHost)
             .Select(pair => $"{pair.Name}: Compose runs {pair.Compose}, the app host {pair.AppHost}")
@@ -281,6 +288,33 @@ public sealed class LocalStackParityTests
     }
 
     [Fact]
+    public void AProjectWithoutTheApi_RunsTheMigrationsTheComposeServicesRun_BeforeItsHosts()
+    {
+        var root = Directory.CreateTempSubdirectory("local-stack-");
+
+        try
+        {
+            var resources = AppHostResources(ProjectRecordingTheWorkerAlone(root.FullName));
+            var migrate = Migration(resources, root.FullName, "migrate", "Persistence");
+            var worker = resources.OfType<DotnetProjectResource>().Single(project => project.Name == "worker");
+
+            worker.Annotations.OfType<WaitAnnotation>().ShouldContain(
+                wait => wait.Resource == migrate && wait.WaitType == WaitType.WaitForCompletion,
+                "Without the API no host migrates, so the worker starts once migrate completed, as under Compose.");
+            //#if (localAuth)
+            var identity = Migration(resources, root.FullName, "migrate-identity", "Auth");
+            migrate.Annotations.OfType<WaitAnnotation>().ShouldContain(
+                wait => wait.Resource == identity && wait.WaitType == WaitType.WaitForCompletion,
+                "The business migrations run once the identity ones completed, as under Compose.");
+            //#endif
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void EveryAspirePackage_IsAtTheSameVersion()
     {
         var versions = XDocument.Load(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "Directory.Packages.props"))
@@ -364,6 +398,53 @@ public sealed class LocalStackParityTests
             }
             """);
 
+        return WithTheComposeFiles(root);
+    }
+
+    private static ContainerResource Migration(List<IResource> resources, string root, string name, string module)
+    {
+        var migration = resources.OfType<ContainerResource>().SingleOrDefault(container => container.Name == name);
+        migration.ShouldNotBeNull($"Without the API no host migrates, so the app host runs {name}, as Compose does.");
+        var build = migration.Annotations.OfType<DockerfileBuildAnnotation>().Single();
+
+        build.ContextPath.ShouldBe(root);
+        build.DockerfilePath.ShouldBe(Path.Combine(root, "Dockerfile"));
+        build.Stage.ShouldBe(MigrationRunnerTests.MigrateStage, $"{name} builds the Dockerfile's migrate stage, as its Compose service does.");
+        build.BuildArguments.GetValueOrDefault("PROJECT").ShouldBe($"src/Infrastructure/Infrastructure.{module}", $"{name} bundles the {module} module's migrations.");
+
+        return migration;
+    }
+
+    private static string ProjectRecordingTheWorkerAlone(string root)
+    {
+        string[] projects =
+        [
+            Path.Combine("src", "Presentation", "Worker", "AppTemplate.Worker.csproj"),
+            Path.Combine("src", "Infrastructure", "Infrastructure.Persistence", "AppTemplate.Infrastructure.Persistence.csproj"),
+            Path.Combine("src", "Infrastructure", "Infrastructure.Auth", "AppTemplate.Infrastructure.Auth.csproj"),
+        ];
+
+        foreach (string project in projects.Select(project => Path.Combine(root, project)))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(project)!);
+            File.WriteAllText(project, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        }
+
+        File.WriteAllText(Path.Combine(root, "Dockerfile"), string.Empty);
+        File.WriteAllText(
+            Path.Combine(root, "cleanarch.json"),
+            """
+            {
+              "name": "AppTemplate",
+              "presentation": [{ "name": "Worker", "framework": "worker" }]
+            }
+            """);
+
+        return WithTheComposeFiles(root);
+    }
+
+    private static string WithTheComposeFiles(string root)
+    {
         foreach (string file in ComposeFiles.WithTheDatabase().Where(file => Path.GetDirectoryName(file) == ProjectReferenceGraph.RepositoryRoot))
         {
             File.Copy(file, Path.Combine(root, Path.GetFileName(file)));
@@ -439,6 +520,7 @@ public sealed class LocalStackParityTests
     private static Dictionary<string, HashSet<string>> ComposeEnvironments()
     {
         var environments = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var extended = new Dictionary<string, string>(StringComparer.Ordinal);
         string? inEnvironment = null;
 
         foreach ((string service, string line) in ComposeFiles.ServiceLines(ComposeFiles.WithTheDatabase()))
@@ -449,6 +531,10 @@ public sealed class LocalStackParityTests
             {
                 inEnvironment = service;
             }
+            else if (inEnvironment != service && _extendedService.Match(line) is { Success: true } parent)
+            {
+                extended[service] = parent.Groups["name"].Value;
+            }
             else if (inEnvironment != service || _serviceKey.IsMatch(line) || ComposeFiles.StartsAService(line))
             {
                 inEnvironment = null;
@@ -457,6 +543,11 @@ public sealed class LocalStackParityTests
             {
                 environments[service].Add(variable.Groups["name"].Value);
             }
+        }
+
+        foreach ((string service, string parent) in extended.Where(pair => environments.ContainsKey(pair.Value)))
+        {
+            environments[service].UnionWith(environments[parent]);
         }
 
         return environments;

@@ -899,6 +899,23 @@ public sealed class TemplatePackagingTests
     }
 
     [Fact]
+    public void EveryReleasePipeline_ListsTheImagesItPublishes_WithoutTheMigrationRunners()
+    {
+        string root = ProjectReferenceGraph.RepositoryRoot;
+        string[] pipelines =
+        [
+            Path.Combine(root, ".github", "workflows", "release.yml"),
+            Path.Combine(root, ".template.config", "variants", "code-host-gitlab", ".gitlab", "ci", "release.yml"),
+        ];
+
+        pipelines
+            .Where(pipeline => !File.ReadLines(pipeline).Any(line => line.Contains("docker buildx bake", StringComparison.Ordinal) && line.Contains(MigrationRunnerTests.RunnerName, StringComparison.Ordinal)))
+            .Select(RepositoryTree.Relative)
+            .ShouldBeEmpty(
+                $"A migrate service runs a bundle for the local stack, and the release ships the bundles themselves: the line that lists the images bake builds leaves out each service matching {MigrationRunnerTests.RunnerName}.");
+    }
+
+    [Fact]
     public void AGitLabProject_RunsEveryCommandOfTheGitHubStackWebAndReleaseJobs()
     {
         string root = ProjectReferenceGraph.RepositoryRoot;

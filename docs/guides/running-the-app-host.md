@@ -60,7 +60,13 @@ only once Aspire can import a Compose file as its model, or the deployment moves
 | <!--#if (api)--> |
 | `api` | a process, on port 8080, once the containers are healthy | `api` |
 | <!--#endif--> |
-| `worker` | a process, once the API is healthy, or the containers without the API | `worker` |
+| <!--#if (!api && localAuth)--> |
+| `migrate-identity` | a container built from the `Dockerfile`'s `migrate` stage, which applies the identity schema's migrations once the database is healthy, then exits | `migrate-identity` |
+| <!--#endif--> |
+| <!--#if (!api)--> |
+| `migrate` | a container built from the `Dockerfile`'s `migrate` stage, which applies the business schema's migrations, then exits | `migrate` |
+| <!--#endif--> |
+| `worker` | a process, once the API is healthy, or without the API once the containers are and `migrate` has completed | `worker` |
 | `presentation-<name>` | a process for each portal and MCP server, on a port the dashboard shows | `presentation-<name>` |
 | `web-<name>` | a container built from the app's `Dockerfile`, relaying to the API, on the port `cleanarch.json` records for the app | `web-<name>` |
 
@@ -127,6 +133,9 @@ string as no value, and stops the stack on a required parameter that has none.
 ## Check
 
 The dashboard lists every resource as running, healthy where it has a health check.
+<!--#if (!api)-->
+The migration containers alone show as finished, with exit code 0.
+<!--#endif-->
 <!--#if (api)-->
 `curl http://localhost:8080/health` answers `200`.
 <!--#endif-->

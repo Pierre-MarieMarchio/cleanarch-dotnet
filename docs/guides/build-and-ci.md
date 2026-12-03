@@ -387,8 +387,13 @@ to verify an image.
 The release lists the images from `docker compose config` and builds each with `docker buildx bake`,
 from the context, Dockerfile and arguments its service names, so a host or a web app added to the
 stack is released with no change to the pipeline. `ReleaseImageTests` holds that Compose builds an
-image for every host under `src/Presentation` and every app under `src/Web/apps`, and for nothing
-else.
+image for every host under `src/Presentation` and every web app, and for nothing else but the
+migration runners.
+<!--#endif-->
+<!--#if ((githubCi || gitlabCi) && serverDatabase && !api)-->
+The release leaves out `migrate` and every `migrate-<context>` service, which run the migrations for
+the local stack: it ships the bundles themselves. `MigrationRunnerTests` holds that only those
+services bear such a name.
 <!--#endif-->
 <!--#if (gitlabCi && serverDatabase)-->
 

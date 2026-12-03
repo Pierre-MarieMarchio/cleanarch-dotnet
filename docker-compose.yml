@@ -117,6 +117,52 @@ services:
     networks: [backend]
 
   #endif
+  #if (!api)
+  #if (localAuth)
+  migrate-identity:
+    # Applies the identity schema's migrations, then exits: without the API, no host migrates.
+    extends:
+      file: docker-compose.database.yml
+      service: database-client
+    image: app-template-migrate-identity:dev
+    build:
+      context: .
+      target: migrate
+      args:
+        PROJECT: src/Infrastructure/AT.Infrastructure.Auth
+    #if (serverDatabase)
+    depends_on:
+      db:
+        condition: service_healthy
+    #endif
+    networks: [backend]
+
+  #endif
+  migrate:
+    # Applies the business schema's migrations, then exits; every host waits for it, since without the API none migrates.
+    extends:
+      file: docker-compose.database.yml
+      service: database-client
+    image: app-template-migrate:dev
+    build:
+      context: .
+      target: migrate
+      args:
+        PROJECT: src/Infrastructure/AT.Infrastructure.Persistence
+    #if (localAuth || serverDatabase)
+    depends_on:
+      #if (localAuth)
+      migrate-identity:
+        condition: service_completed_successfully
+      #endif
+      #if (serverDatabase)
+      db:
+        condition: service_healthy
+      #endif
+    #endif
+    networks: [backend]
+
+  #endif
   #if (presentationBlazorServer)
   presentation-presentation-app-portal:
     # The presentation project reads the hosts' settings with its own composition, and runs neither jobs nor migrations.
@@ -155,6 +201,8 @@ services:
       api:
         condition: service_started
       #else
+      migrate:
+        condition: service_completed_successfully
       #if (serverDatabase)
       db:
         condition: service_healthy
@@ -195,6 +243,8 @@ services:
       api:
         condition: service_started
       #else
+      migrate:
+        condition: service_completed_successfully
       #if (serverDatabase)
       db:
         condition: service_healthy
@@ -328,6 +378,8 @@ services:
       api:
         condition: service_started
       #else
+      migrate:
+        condition: service_completed_successfully
       #if (serverDatabase)
       db:
         condition: service_healthy
