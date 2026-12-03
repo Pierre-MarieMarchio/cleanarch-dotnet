@@ -101,7 +101,8 @@ Under `/api/v1/auth/accounts`, `Administrator` policy; a write on one's own acco
 <!--#if (todoLists)-->
 ### To-do lists
 
-Under `/api/v1/todo-lists`; items are reached through their list, and writes answer the list.
+Under `/api/v1/todo-lists`; items are reached through their list. Creating or renaming a list
+answers the list, a write to an item answers the item, and removing an item answers the list it left.
 
 | Method | Route | Success | Notes |
 |---|---|---|---|
