@@ -28,15 +28,8 @@ public static class ObservabilityExtensions
                     instrumentation.EnrichWithHttpRequest = static (activity, request) =>
                         activity.SetTag(_traceIdentifierTagName, request.HttpContext.TraceIdentifier);
                 });
-
-                tracer.AddDatabaseInstrumentation();
             },
-            meter =>
-            {
-                meter.AddAspNetCoreInstrumentation();
-
-                meter.AddDatabaseInstrumentation();
-            });
+            meter => meter.AddAspNetCoreInstrumentation());
     }
 
     private static bool IsHealthProbe(PathString path) =>

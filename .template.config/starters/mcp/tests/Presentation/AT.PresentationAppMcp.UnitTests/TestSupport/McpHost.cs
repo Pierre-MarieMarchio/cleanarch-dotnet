@@ -17,7 +17,9 @@ using Mediator;
 
 namespace AppTemplate.PresentationAppMcp.UnitTests.TestSupport;
 
-internal sealed class McpHost(Action<IServiceCollection>? replace = null) : WebApplicationFactory<Program>
+internal sealed class McpHost(
+    Action<IServiceCollection>? replace = null,
+    IReadOnlyDictionary<string, string?>? settings = null) : WebApplicationFactory<Program>
 {
     internal const string Resource = "http://localhost/mcp";
 
@@ -69,7 +71,7 @@ internal sealed class McpHost(Action<IServiceCollection>? replace = null) : WebA
         builder.UseEnvironment("Development");
         builder.ConfigureAppConfiguration((_, configuration) => ForgetTheDevelopersUserSecrets(configuration));
 
-        foreach ((string key, string? value) in Settings)
+        foreach ((string key, string? value) in Settings.Concat(settings ?? new Dictionary<string, string?>()))
         {
             builder.UseSetting(key, value);
         }

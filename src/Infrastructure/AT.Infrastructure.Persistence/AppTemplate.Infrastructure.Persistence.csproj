@@ -7,6 +7,15 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <!--#if (postgreSql)-->
+    <PackageReference Include="Npgsql.OpenTelemetry" />
+    <!--#endif-->
+    <!--#if (!sqlite)-->
+    <PackageReference Include="OpenTelemetry.Api.ProviderBuilderExtensions" />
+    <!--#endif-->
+    <!--#if (sqlServer)-->
+    <PackageReference Include="OpenTelemetry.Instrumentation.SqlClient" />
+    <!--#endif-->
   </ItemGroup>
 
   <ItemGroup>

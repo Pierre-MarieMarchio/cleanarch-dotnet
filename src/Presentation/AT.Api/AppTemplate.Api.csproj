@@ -36,13 +36,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
-    <!--#if (postgreSql)-->
-    <PackageReference Include="Npgsql.OpenTelemetry" />
-    <!--#endif-->
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
-    <!--#if (sqlServer)-->
-    <PackageReference Include="OpenTelemetry.Instrumentation.SqlClient" />
-    <!--#endif-->
     <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
 

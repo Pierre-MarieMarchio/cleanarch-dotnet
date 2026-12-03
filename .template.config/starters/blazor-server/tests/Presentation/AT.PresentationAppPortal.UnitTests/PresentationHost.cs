@@ -29,8 +29,14 @@ internal sealed class PresentationHost : WebApplicationFactory<Program>
 
     private readonly List<Type> _useCases = [];
 
-    internal PresentationHost(ClaimsPrincipal? caller = null, Action<IServiceCollection>? configure = null)
+    private readonly IReadOnlyDictionary<string, string?> _settings;
+
+    internal PresentationHost(
+        ClaimsPrincipal? caller = null,
+        Action<IServiceCollection>? configure = null,
+        IReadOnlyDictionary<string, string?>? settings = null)
     {
+        _settings = settings ?? new Dictionary<string, string?>();
         _caller = caller ?? new ClaimsPrincipal(new ClaimsIdentity());
         _configure = configure;
     }
@@ -63,7 +69,7 @@ internal sealed class PresentationHost : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
         builder.ConfigureAppConfiguration((_, configuration) => ForgetTheDevelopersUserSecrets(configuration));
 
-        foreach ((string key, string? value) in Settings)
+        foreach ((string key, string? value) in Settings.Concat(_settings))
         {
             builder.UseSetting(key, value);
         }

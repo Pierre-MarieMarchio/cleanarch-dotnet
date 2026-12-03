@@ -1,4 +1,6 @@
-﻿//#if (localAuth)
+﻿using System.Diagnostics;
+using System.Diagnostics.Metrics;
+//#if (localAuth)
 using Microsoft.Extensions.Configuration;
 //#endif
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +19,8 @@ using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 using AppTemplate.Presentation.Core.Common.Jobs;
 using AppTemplate.Worker.Common.Security;
 using AppTemplate.Worker.UnitTests.TestSupport;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 using Shouldly;
 using Xunit;
 
@@ -25,6 +29,13 @@ namespace AppTemplate.Worker.UnitTests;
 [Collection(WorkerHostCollectionDefinition.Name)]
 public sealed class WorkerCompositionTests
 {
+    private const string _sqlSource =
+        /*#if (sqlServer)
+        "OpenTelemetry.Instrumentation.SqlClient";
+        #else*/
+        "Npgsql";
+        //#endif
+
     [Fact]
     public void TheWorker_BuildsUnderDevelopmentsStrictValidation()
     {
@@ -114,6 +125,34 @@ public sealed class WorkerCompositionTests
 
         worker.Services.GetRequiredService<IOptions<HostOptions>>().Value.BackgroundServiceExceptionBehavior
             .ShouldBe(BackgroundServiceExceptionBehavior.StopHost, "The worker serves no probe: its process ending is the only sign a loop died.");
+    }
+
+    [Fact]
+    public void TheWorker_TracesItsSql_WhenTelemetryIsOn()
+    {
+        using var worker = WorkerHost.Build(new Dictionary<string, string?>
+        {
+            ["OpenTelemetry:Enabled"] = "true",
+        });
+
+        worker.Services.GetRequiredService<TracerProvider>();
+        using var sql = new ActivitySource(_sqlSource);
+
+        sql.HasListeners().ShouldBeTrue(
+            "The worker's passes are mostly database work: the persistence module registers the " +
+            "provider's instrumentation, so that no host has to repeat it.");
+
+
+        worker.Services.GetRequiredService<MeterProvider>();
+
+        using var meter = new Meter(_sqlSource);
+
+
+        meter.CreateCounter<long>("probe").Enabled.ShouldBeTrue(
+
+            "The persistence module registers the provider's meter as well, so that every host exports its "
+
+            + "database metrics.");
     }
 
     [Fact]

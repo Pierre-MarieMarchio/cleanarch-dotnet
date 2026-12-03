@@ -14,6 +14,13 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+//#if (postgreSql)
+using Npgsql;
+//#endif
+//#if (!sqlite)
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+//#endif
 
 namespace AppTemplate.Infrastructure.Persistence;
 
@@ -40,6 +47,9 @@ public static class PersistenceModule
         AddIdempotencyFeature(services, configuration);
         AddContext(services, connectionString);
         AddContextFactory(services);
+        //#if (!sqlite)
+        AddDatabaseTelemetry(services);
+        //#endif
 
         return services.AddAdapters(typeof(PersistenceModule).Assembly);
     }
@@ -95,4 +105,19 @@ public static class PersistenceModule
     }
 
     private static void AddContextFactory(IServiceCollection services) => services.AddDbContextFactory<AppDbContext>(lifetime: ServiceLifetime.Scoped);
+    //#if (!sqlite)
+
+    private static void AddDatabaseTelemetry(IServiceCollection services)
+    {
+        /*#if (sqlServer)
+        services.ConfigureOpenTelemetryTracerProvider((_, tracing) => tracing.AddSqlClientInstrumentation());
+
+        services.ConfigureOpenTelemetryMeterProvider((_, metrics) => metrics.AddSqlClientInstrumentation());
+        #else*/
+        services.ConfigureOpenTelemetryTracerProvider((_, tracing) => tracing.AddNpgsql());
+
+        services.ConfigureOpenTelemetryMeterProvider((_, metrics) => metrics.AddMeter("Npgsql"));
+        //#endif
+    }
+    //#endif
 }
