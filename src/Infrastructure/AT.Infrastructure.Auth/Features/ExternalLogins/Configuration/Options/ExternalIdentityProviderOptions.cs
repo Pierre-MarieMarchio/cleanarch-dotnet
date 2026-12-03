@@ -11,4 +11,6 @@ public sealed class ExternalIdentityProviderOptions
     public string JwksUri { get; set; } = string.Empty;
 
     public string MetadataAddress { get; set; } = string.Empty;
+
+    public bool RequireNonce { get; set; } = true;
 }

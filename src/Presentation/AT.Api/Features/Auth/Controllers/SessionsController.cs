@@ -119,7 +119,7 @@ public sealed class SessionsController(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var command = new SignInWithExternalProviderCommand(request.Provider, request.IdToken);
+        var command = new SignInWithExternalProviderCommand(request.Provider, request.IdToken, request.Nonce);
         var response = AuthResponseMapping.ToExternalLoginResponse(
             await sender.Send(command, cancellationToken));
         //#if (browserSessions)

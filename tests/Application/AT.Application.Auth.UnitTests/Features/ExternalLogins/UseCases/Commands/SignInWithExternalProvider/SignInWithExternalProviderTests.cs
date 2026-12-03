@@ -70,7 +70,7 @@ public sealed class SignInWithExternalProviderTests
     public async Task AnIncompleteRequest_NeverReachesTheVerifier(string provider, string idToken)
     {
         var result = await _useCase.Handle(
-            new SignInWithExternalProviderCommand(provider, idToken),
+            new SignInWithExternalProviderCommand(provider, idToken, "a-nonce"),
             TestToken);
 
         result.IsFailure.ShouldBeTrue();
@@ -93,13 +93,13 @@ public sealed class SignInWithExternalProviderTests
     }
 
     [Fact]
-    public async Task TheTokenIsVerified_AgainstTheProviderTheRequestNamed()
+    public async Task TheTokenIsVerified_AgainstTheProviderAndTheNonceTheRequestNamed()
     {
         GivenTheToken(null);
 
-        await _useCase.Handle(new SignInWithExternalProviderCommand("apple", "an-id-token"), TestToken);
+        await _useCase.Handle(new SignInWithExternalProviderCommand("apple", "an-id-token", "a-nonce"), TestToken);
 
-        await _verifier.Received(1).VerifyAsync("apple", "an-id-token", Arg.Any<CancellationToken>());
+        await _verifier.Received(1).VerifyAsync("apple", "an-id-token", "a-nonce", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -397,7 +397,7 @@ public sealed class SignInWithExternalProviderTests
             Arg.Any<CancellationToken>());
     }
 
-    private static SignInWithExternalProviderCommand AValidRequest() => new(_provider, "an-id-token");
+    private static SignInWithExternalProviderCommand AValidRequest() => new(_provider, "an-id-token", "a-nonce");
 
     private static VerifiedExternalIdentity AVerifiedIdentity() =>
         new(_provider, _subject, _email, EmailVerified: true);
@@ -408,7 +408,7 @@ public sealed class SignInWithExternalProviderTests
     private static readonly IssuedRefreshToken _refreshToken = new("refresh-token", _refreshTokenExpiry, Guid.CreateVersion7());
 
     private void GivenTheToken(VerifiedExternalIdentity? identity) =>
-        _verifier.VerifyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _verifier.VerifyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(identity);
 
     private async Task<Error> RefusalFrom(Action arrange)

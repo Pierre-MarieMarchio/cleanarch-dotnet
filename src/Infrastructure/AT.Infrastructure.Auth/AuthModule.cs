@@ -30,6 +30,7 @@ using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seeding;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.Features.Passkeys.Access.Tables;
@@ -83,6 +84,7 @@ public static class AuthModule
 
         services.TryAddScoped<IRefreshTokenTable, RefreshTokenTable>();
         services.TryAddScoped<IRefreshTokenFamilyTable, RefreshTokenFamilyTable>();
+        services.TryAddScoped<ISpentExternalTokenTable, SpentExternalTokenTable>();
         services.TryAddScoped<ISpentPasskeyCeremonyTable, SpentPasskeyCeremonyTable>();
         //#if (accessKeys)
         services.TryAddScoped<IAccessKeyTable, AccessKeyTable>();

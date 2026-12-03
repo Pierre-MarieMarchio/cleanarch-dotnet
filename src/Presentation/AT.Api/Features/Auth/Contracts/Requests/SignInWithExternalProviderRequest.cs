@@ -8,11 +8,13 @@ namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 /// </summary>
 /// <param name="Provider">The provider's name as the operator wrote it in configuration.</param>
 /// <param name="IdToken">The OpenID Connect <c>id_token</c> the provider issued to the client.</param>
-public sealed record SignInWithExternalProviderRequest(string Provider, string IdToken)
+/// <param name="Nonce">The value whose SHA-256, in lowercase hex, the client gave the provider as <c>nonce</c>; null only for a provider whose <c>RequireNonce</c> is false.</param>
+public sealed record SignInWithExternalProviderRequest(string Provider, string IdToken, string? Nonce)
 {
     private bool PrintMembers(StringBuilder builder) =>
         RedactedMembers.Print(
             builder,
             (nameof(Provider), Provider),
-            (nameof(IdToken), RedactedMembers.Mark));
+            (nameof(IdToken), RedactedMembers.Mark),
+            (nameof(Nonce), RedactedMembers.Mark));
 }

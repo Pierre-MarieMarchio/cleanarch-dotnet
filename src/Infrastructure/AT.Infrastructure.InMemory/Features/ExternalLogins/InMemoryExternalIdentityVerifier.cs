@@ -8,6 +8,7 @@ internal sealed class InMemoryExternalIdentityVerifier(AcceptedExternalIdentitie
     public Task<VerifiedExternalIdentity?> VerifyAsync(
         string provider,
         string idToken,
+        string? nonce,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

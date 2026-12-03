@@ -134,6 +134,7 @@ its settings, and its deployment no key.
 | `Providers:<n>:Audiences:<m>` | string | — | At least one: this project's client id at the provider. |
 | `Providers:<n>:JwksUri` | string | — | Absolute `https`. Exactly one of this and `MetadataAddress`. |
 | `Providers:<n>:MetadataAddress` | string | — | Absolute `https`. OpenID Connect discovery. |
+| `Providers:<n>:RequireNonce` | bool | `true` | `false` lets a sign-in through this provider omit `nonce`, for an SDK that cannot set it; a token is still spent once, but one taken before its holder uses it signs in for whoever presents it. |
 
 ### `IdentityTokens`
 

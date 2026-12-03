@@ -264,6 +264,26 @@ with no secret. An identity is linked on (provider, subject); an existing accoun
 automatically only when both the provider and the account have proved the address. An armed second
 factor still applies.
 
+Each sign-in carries a nonce. The client draws a random value, gives the provider its SHA-256 in
+lowercase hex as the `nonce` parameter, and posts the value itself as `nonce` beside the `id_token`.
+The API refuses a token whose `nonce` claim is not that hash, so a token issued for another sign-in
+is refused, and the provider never sees the value, as in the native OpenID Connect flows of Apple
+and Firebase. A provider whose SDK does not let the client set the nonce, such as MSAL on mobile,
+sets `RequireNonce` to `false` in its entry: a sign-in through it may then omit `nonce`, and one that
+sends it is still checked. That entry gives up the binding: whoever obtains one of its unspent
+tokens, from a log or another app of the same client id, signs in as its user once before its
+holder does, so the setting stays `true` wherever the provider accepts a nonce.
+
+A token that verifies is then spent by one insert keyed on the hash of its signed part, the header
+and the payload, as a passkey state is, so the same `id_token` signs in once on any instance. The
+signature is left out of the key because an ECDSA signature can be rewritten into another valid one
+for the same token. Its row lives until two clock skews past the token's expiry, the latest an
+instance whose clock runs one skew behind could still accept it, and the next external sign-in
+deletes it, so no job runs. The lifetime check and the purge read the same clock.
+`ExternalIdentityVerifierTests` holds the nonce and its setting, the single use under a rewritten
+signature, the lifetime's bounds and the purge;
+`SpentExternalTokenTableTests` holds the insert that decides, on the project's database.
+
 ### Browsers: the refresh-token cookie
 
 A client sending `X-Refresh-Token-Mode: cookie` on `login`, `login/two-factor`, `login/external`,

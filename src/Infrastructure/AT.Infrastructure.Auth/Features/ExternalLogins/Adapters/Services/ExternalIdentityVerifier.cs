@@ -1,4 +1,8 @@
-﻿using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalIdentity;
+﻿using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
+using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalIdentity;
+using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Directories;
 using Microsoft.Extensions.Options;
@@ -9,7 +13,9 @@ namespace AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Adapters.Servi
 
 internal sealed class ExternalIdentityVerifier(
     IOptions<ExternalIdentityOptions> options,
-    ISigningKeyDirectory signingKeys) : IExternalIdentityVerifier
+    ISigningKeyDirectory signingKeys,
+    ISpentExternalTokenTable spentTokens,
+    TimeProvider timeProvider) : IExternalIdentityVerifier
 {
     private static readonly JsonWebTokenHandler _handler = new();
 
@@ -24,6 +30,7 @@ internal sealed class ExternalIdentityVerifier(
     public async Task<VerifiedExternalIdentity?> VerifyAsync(
         string provider,
         string idToken,
+        string? nonce,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -44,13 +51,12 @@ internal sealed class ExternalIdentityVerifier(
             validation = await ValidateAsync(idToken, configured, keys);
         }
 
-        if (!validation.IsValid || validation.SecurityToken is not JsonWebToken token)
-        {
-            return null;
-        }
-
-        if (!token.TryGetPayloadValue(JwtRegisteredClaimNames.Sub, out string? subject)
-            || string.IsNullOrWhiteSpace(subject))
+        if (!validation.IsValid
+            || validation.SecurityToken is not JsonWebToken token
+            || !IsBoundTo(token, nonce, configured.RequireNonce)
+            || !token.TryGetPayloadValue(JwtRegisteredClaimNames.Sub, out string? subject)
+            || string.IsNullOrWhiteSpace(subject)
+            || !await TrySpendAsync(token, cancellationToken))
         {
             return null;
         }
@@ -62,7 +68,7 @@ internal sealed class ExternalIdentityVerifier(
             ReadEmailVerified(token));
     }
 
-    private static Task<TokenValidationResult> ValidateAsync(
+    private Task<TokenValidationResult> ValidateAsync(
         string idToken,
         ExternalIdentityProviderOptions provider,
         IReadOnlyCollection<SecurityKey> keys) =>
@@ -82,7 +88,40 @@ internal sealed class ExternalIdentityVerifier(
                 IssuerSigningKeys = keys,
                 ValidAlgorithms = _permittedAlgorithms,
                 ClockSkew = _clockSkew,
+                LifetimeValidator = IsWithinLifetime,
             });
+
+    private bool IsWithinLifetime(
+        DateTime? notBefore,
+        DateTime? expires,
+        SecurityToken token,
+        TokenValidationParameters parameters)
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+
+        return expires is { } until
+            && now <= until.Add(_clockSkew)
+            && (notBefore is not { } from || now >= from.Subtract(_clockSkew));
+    }
+
+    private static bool IsBoundTo(JsonWebToken token, string? nonce, bool required) =>
+        nonce is null
+            ? !required
+            : token.TryGetPayloadValue(JwtRegisteredClaimNames.Nonce, out string? bound)
+                && string.Equals(bound, NonceHash(nonce), StringComparison.Ordinal);
+
+    private static string NonceHash(string nonce) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(nonce)));
+
+    private async Task<bool> TrySpendAsync(JsonWebToken token, CancellationToken cancellationToken)
+    {
+        await spentTokens.PurgeExpiredAsync(timeProvider.GetUtcNow().Subtract(2 * _clockSkew), cancellationToken);
+
+        return await spentTokens.TrySpendAsync(
+            Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes($"{token.EncodedHeader}.{token.EncodedPayload}"))),
+            new DateTimeOffset(token.ValidTo, TimeSpan.Zero),
+            cancellationToken);
+    }
 
     private static string? ReadEmail(JsonWebToken token) =>
         token.TryGetPayloadValue(JwtRegisteredClaimNames.Email, out string? email)

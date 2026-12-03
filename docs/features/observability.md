@@ -37,12 +37,12 @@ console.
 ### What never reaches a log
 
 No secret and no user content. A record's generated `ToString` prints every member, so a record of
-the application or presentation layers that carries a password, a token, a code or a key overrides
-`PrintMembers`: the member keeps its name and prints `RedactedMembers.Mark` in place of its value
+the application or presentation layers that carries a password, a token, a code, a key or a nonce
+overrides `PrintMembers`: the member keeps its name and prints `RedactedMembers.Mark` in place of its value
 (`src/Application/AT.Application.Core/Common/Redaction/RedactedMembers.cs`), and the record keeps
 its value equality and `with`. `SecretPrintingTests` holds it. A member whose type is not a value
 type and whose name matches one of the patterns the rule lists in one place (`*Password`, `*Token`,
-`*Code`, `*Codes`, `Key`, `SharedKey`, `IdToken`) fails its record until the record writes its own
+`*Code`, `*Codes`, `Key`, `SharedKey`, `IdToken`, `*Nonce`) fails its record until the record writes its own
 `PrintMembers`; `Value` counts too in a record whose own name matches, such as an issued token.
 The rule then prints each such record with a sentinel in every secret member, and fails it if the
 sentinel shows or the mark does not. The rule has one exception, `Error.Code`: a stable error code
