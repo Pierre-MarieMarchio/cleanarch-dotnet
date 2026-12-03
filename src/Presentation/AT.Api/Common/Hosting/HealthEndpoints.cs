@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Presentation.Core.Http.Security;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpLogging;
 
 namespace AppTemplate.Api.Common.Hosting;
 
@@ -26,12 +27,14 @@ public static class HealthEndpoints
         app.MapHealthChecks(PathPrefix, new HealthCheckOptions
         {
             Predicate = _ => false,
-        }).AllowAnonymous().DisableRateLimiting();
+        }).AllowAnonymous().DisableRateLimiting().WithHttpLogging(HttpLoggingFields.None);
 
         app.MapHealthChecks(_readyPath, new HealthCheckOptions
         {
             Predicate = check => check.Tags.Contains(ReadyTag),
-        }).AllowAnonymous().RequireRateLimiting(RateLimitingRegistration.ReadinessPolicy);
+        }).AllowAnonymous()
+            .RequireRateLimiting(RateLimitingRegistration.ReadinessPolicy)
+            .WithHttpLogging(HttpLoggingFields.None);
 
         return app;
     }

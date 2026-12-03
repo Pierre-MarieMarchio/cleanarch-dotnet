@@ -121,7 +121,7 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
             Case.Insensitive,
             "The framework's own writer answers the W3C id of the active trace; every problem of this project answers the request's trace identifier instead.");
         Fixture.Logs.Snapshot().ShouldContain(
-            record => record.Message.Contains($"traceIdentifier {traceId}, trace {trace}", StringComparison.Ordinal),
+            record => record.Category == CapturedLogs.RequestLogCategory && record.Carries(traceId) && record.Carries(trace),
             "The request log names the trace identifier beside the trace, which is how a traceId a caller reports is found.");
     }
 

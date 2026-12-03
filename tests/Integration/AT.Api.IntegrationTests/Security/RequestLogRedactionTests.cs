@@ -75,7 +75,7 @@ public sealed class RequestLogRedactionTests(ApiFixture fixture) : IntegrationTe
 
         foreach (string name in new[] { "Authorization", "Cookie", "Set-Cookie", _credential })
         {
-            written.Where(record => record.Message.Contains(name, StringComparison.OrdinalIgnoreCase))
+            written.Where(record => record.Carries(name, StringComparison.OrdinalIgnoreCase))
                 .ShouldBeEmpty($"A log entry mentions '{name}'.");
         }
     }
@@ -83,21 +83,23 @@ public sealed class RequestLogRedactionTests(ApiFixture fixture) : IntegrationTe
     [Fact]
     public async Task TheRequestLog_CarriesTheTraceIdentifierFromTheProblemDetails()
     {
-        var client = CreateClient();
+        string traceId = await RequestTheUnservedRouteAsync();
 
-        using var response = await client.GetAsync(new Uri(_unservedRoute, UriKind.Relative), TestToken);
-        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
-
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestToken));
-
-        string? traceId = document.RootElement.GetProperty("traceId").GetString();
-        traceId.ShouldNotBeNullOrWhiteSpace();
-
-        Fixture.Logs.Snapshot()
-            .Where(record => record.Message.Contains(traceId, StringComparison.Ordinal))
+        RequestLog()
+            .Where(record => record.Carries(traceId))
             .ShouldNotBeEmpty(
-                $"No log entry carries the traceId '{traceId}' that the response handed the caller, " +
+                $"No request log entry carries the traceId '{traceId}' that the response handed the caller, " +
                 "so the identifier in the response cannot be looked up.");
+    }
+
+    [Fact]
+    public async Task OneRequest_WritesOneRequestLogEntry()
+    {
+        await RequestTheUnservedRouteAsync();
+
+        RequestLog().ShouldHaveSingleItem(
+            "The request, its response and its duration belong to one entry; split, they have to be " +
+            "joined back by identifier before they say anything.");
     }
 
     [Fact]
@@ -112,6 +114,22 @@ public sealed class RequestLogRedactionTests(ApiFixture fixture) : IntegrationTe
             .Where(record => record.Message.Contains("/health", StringComparison.Ordinal))
             .ShouldBeEmpty();
     }
+
+    private async Task<string> RequestTheUnservedRouteAsync()
+    {
+        using var response = await CreateClient().GetAsync(new Uri(_unservedRoute, UriKind.Relative), TestToken);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestToken));
+
+        string? traceId = document.RootElement.GetProperty("traceId").GetString();
+        traceId.ShouldNotBeNullOrWhiteSpace();
+
+        return traceId;
+    }
+
+    private List<LogRecord> RequestLog() =>
+        [.. Fixture.Logs.Snapshot().Where(record => record.Category == CapturedLogs.RequestLogCategory)];
     //#if (localAuth)
 
     private static string Abbreviate(string secret) =>
