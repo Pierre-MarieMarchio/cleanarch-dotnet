@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Application.Core.Common.Ports;
-using AppTemplate.Domain.Features.Reminders.Model.ValueObjects;
 using AppTemplate.Domain.Features.Reminders.Repositories;
 using AppTemplate.Domain.Features.TodoLists.Model.Events;
 
@@ -20,18 +19,10 @@ internal sealed class CancelRemindersOnTodoItemRemovedConsumer(
             domainEvent.OwnerId,
             domainEvent.TodoItemId,
             cancellationToken);
-        var pending = candidates.Where(reminder => reminder.State == ReminderState.Pending).ToArray();
 
-        if (pending.Length == 0)
-        {
-            return;
-        }
-
-        foreach (var reminder in pending)
-        {
-            reminder.Cancel();
-        }
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await unitOfWork.ApplyThenSaveIfChangedAsync(
+            candidates,
+            reminder => reminder.CancelIfPending(),
+            cancellationToken);
     }
 }

@@ -246,6 +246,34 @@ public sealed class ReminderTests
     }
 
     [Fact]
+    public void CancelIfPending_CancelsAPendingReminder_AndSaysSo()
+    {
+        var reminder = AReminder();
+
+        reminder.CancelIfPending().ShouldBeTrue();
+
+        reminder.State.ShouldBe(ReminderState.Cancelled);
+    }
+
+    [Theory]
+    [InlineData(ReminderState.Cancelled)]
+    [InlineData(ReminderState.Fired)]
+    [InlineData(ReminderState.Failed)]
+    public void CancelIfPending_LeavesASettledReminderAsItIs_AndSaysSo(ReminderState state)
+    {
+        var reminder = state switch
+        {
+            ReminderState.Fired => ARehydratedReminder(state: state, notifiedAt: _now),
+            ReminderState.Failed => ARehydratedReminder(state: state, failedAttempts: Reminder.MaxAttempts),
+            _ => ARehydratedReminder(state: state),
+        };
+
+        reminder.CancelIfPending().ShouldBeFalse();
+
+        reminder.State.ShouldBe(state);
+    }
+
+    [Fact]
     public void Cancel_Rejects_AReminderAlreadyFired()
     {
         var reminder = ARehydratedReminder(dueAt: _now.AddDays(-1));

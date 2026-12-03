@@ -33,4 +33,29 @@ public static class UnitOfWorkExtensions
             return false;
         }
     }
+
+    public static async Task<bool> ApplyThenSaveIfChangedAsync<TAggregate>(
+        this IUnitOfWork unitOfWork,
+        IEnumerable<TAggregate> aggregates,
+        Func<TAggregate, bool> transition,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+        ArgumentNullException.ThrowIfNull(aggregates);
+        ArgumentNullException.ThrowIfNull(transition);
+
+        bool changed = false;
+
+        foreach (var aggregate in aggregates)
+        {
+            changed |= transition(aggregate);
+        }
+
+        if (changed)
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return changed;
+    }
 }

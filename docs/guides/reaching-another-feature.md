@@ -108,8 +108,9 @@ anything is left to do, does it, and commits a transaction of its own, since it 
 raising one. Running it twice is then running it once.
 <!--#if (reminders)-->
 `CancelRemindersOnTodoItemCompletedConsumer` is the worked case: it reads the item's completion
-again and stops if the item was reopened or is gone, then loads the item's reminders, keeps the
-pending ones, and commits only when one is left to cancel.
+again and stops if the item was reopened or is gone, then loads the item's reminders, cancels the
+pending ones with `Reminder.CancelIfPending` through `ApplyThenSaveIfChangedAsync`, and commits
+only when one was cancelled.
 <!--#endif-->
 
 ### Leave it unconsumed
