@@ -26,8 +26,8 @@ internal static class FeatureRemoval
         Rx(@"^src/Application/[^/]+\.Application\.Core/Common/Ports/(IDeletedAccountDataPolicy|IUserAccountDirectory)\.cs$"),
         Rx(@"^src/Application/[^/]+\.Application\.Core/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData\.cs$"),
         Rx(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/DeletedAccountSweep(JobsExtensions|Options)\.cs$"),
-        Rx(@"^src/Presentation/[^/]+/Features/Auth/Composition/AccountUserAccountDirectory\.cs$"),
-        Rx(@"^src/Presentation/[^/]+/Features/ExternalIdentity/Composition/ExternalIdentityUserAccountDirectory\.cs$"),
+        Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$"),
+        Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory\.cs$"),
     ];
 
     internal static readonly Regex _sharedFolder = Rx(@"^(src/Application/[^/]+\.Application\.Core/Features/DeletedAccounts)/");
@@ -40,7 +40,7 @@ internal static class FeatureRemoval
 
     internal static readonly HashSet<string> _sharedHosts = new(StringComparer.Ordinal)
     {
-        "DeletedAccounts", "Auth", "ExternalIdentity", "BackgroundJobs",
+        "DeletedAccounts", "Accounts", "Auth", "ExternalIdentity", "BackgroundJobs",
     };
 
     internal static int Run(RemoveFeatureRequest request, GenerationContext context) =>
@@ -365,13 +365,13 @@ internal static class FeatureRemoval
                 continue;
             }
 
+            string[] code = RemovalScan.Code(lines);
+
             for (int i = 0; i < lines.Length; i++)
             {
-                string text = lines[i]?.Trim() ?? string.Empty;
-
-                if (!text.StartsWith("//", StringComparison.Ordinal) && _sharedUse.IsMatch(text))
+                if (_sharedUse.IsMatch(code[i]))
                 {
-                    SharedUse(relative, i + 1, text, features, dependents, uses);
+                    SharedUse(relative, i + 1, lines[i]!.Trim(), features, dependents, uses);
                 }
             }
         }

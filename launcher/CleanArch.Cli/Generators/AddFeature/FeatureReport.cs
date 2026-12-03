@@ -224,40 +224,20 @@ internal static class FeatureReport
 
         private void UserAccountDirectory(string adapter)
         {
-            string directory = adapter == "Auth" ? "AccountUserAccountDirectory" : "ExternalIdentityUserAccountDirectory";
+            var (module, anchor, line, usings) = FeatureEdits.DirectoryModule(spec, adapter);
 
-            output.WriteLine($" 10. {DirectoryComposition(adapter)}: services.AddScoped<IUserAccountDirectory, {directory}>();");
-            output.WriteLine("     with the using of Application.Core's ports; the directory shares the composition's namespace");
-
-            foreach (string host in _hosts.Skip(1))
-            {
-                output.WriteLine($"     and in {HostComposition(root, host, adapter)}, beside the directory written for that host");
-            }
-        }
-
-        private string DirectoryComposition(string adapter)
-        {
-            if (!spec.HasApi)
-            {
-                return HostComposition(root, _hosts[0], adapter);
-            }
-
-            string api = ProjectOf(spec, "src/Presentation", "Api");
-
-            return adapter == "Auth"
-                ? $"{api}/Features/Auth/Composition/AuthComposition.cs"
-                : $"{api}/Features/ExternalIdentity/Composition/ExternalAuthenticationComposition.cs";
+            output.WriteLine($" 10. {module}: {line}");
+            output.WriteLine($"     after {anchor}");
+            output.WriteLine($"     with using {string.Join("; and using ", usings)}; every host that composes the module gets the directory");
         }
 
         private void DirectoryDouble()
         {
             output.WriteLine($" 11. {ProjectOf(spec, "tests/Architecture", "Architecture.Tests")}/Composition/HostComposition.cs: services.AddDeletedAccountSweep();");
             output.WriteLine("     after services.AddPurgeExpiredIdempotencyKeys(); in each composition, and in AddHostSuppliedAdapters");
-            output.WriteLine(spec.HasApi
-                ? "     and AddBackgroundOnlyAdapters the double that stands in for the directory the API composes:"
-                : "     and AddBackgroundOnlyAdapters the double that stands in for the directory the hosts compose:");
-            output.WriteLine("       services.AddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();");
-            output.WriteLine("     declared beside the other doubles, or the container tests cannot resolve the feature's consumer:");
+            output.WriteLine("     and AddBackgroundOnlyAdapters the double that stands in for the directory where no account module is composed:");
+            output.WriteLine("       services.TryAddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();");
+            output.WriteLine("     with using Microsoft.Extensions.DependencyInjection.Extensions;, the double declared beside the others:");
 
             foreach (string line in FeatureEdits.DirectoryDouble())
             {

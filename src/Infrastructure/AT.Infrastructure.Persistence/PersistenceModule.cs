@@ -47,6 +47,9 @@ using AppTemplate.Infrastructure.Persistence.Common.Leases;
 //#if (externalAuth)
 using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Access.Queries;
 using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Access.Stores;
+//#if (anyFeature)
+using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Adapters.Directories;
+//#endif
 //#endif
 //#if (files)
 using AppTemplate.Infrastructure.Persistence.Features.Files.Access.Queries;
@@ -134,6 +137,9 @@ public static class PersistenceModule
         services.TryAddScoped<IExternalIdentityStore, ExternalIdentityStore>();
         services.TryAddScoped<IExternalIdentityQueries, ExternalIdentityQueries>();
         services.TryAddScoped<IRoleAssignmentQueries, RoleAssignmentQueries>();
+        //#if (anyFeature)
+        services.TryAddScoped<IUserAccountDirectory, ExternalIdentityUserAccountDirectory>();
+        //#endif
 
         return services;
     }

@@ -138,14 +138,16 @@ with it. Each edit is placed beside a line the command finds, and every one is c
 is written: when a line is missing because the file changed, it writes nothing, prints the edits to
 make by hand and names the one that failed. An edit already in place counts as made, never repeated.
 <!--#if ((presentationBlazorServer || presentationMcp) && api)-->
-Each host composes itself, so the call goes in the `Program.cs` of the portal or the MCP server too, and a first
-owner feature writes and registers each host's account directory beside the API's; the edits name
-both ([composition](../architecture/layers-and-projects.md#composition)).
+Each host composes itself, so the call goes in the `Program.cs` of the portal or the MCP server too
+([composition](../architecture/layers-and-projects.md#composition)). The account directory a first
+owner feature brings goes into the module that owns the accounts, once, and every host that composes
+it gets it.
 <!--#endif-->
 <!--#if (!api)-->
-Each host composes itself, so the call goes in every host's `Program.cs`, and a first owner feature
-writes and registers each host's account directory; the edits name every host
-([composition](../architecture/layers-and-projects.md#composition)).
+Each host composes itself, so the call goes in every host's `Program.cs`
+([composition](../architecture/layers-and-projects.md#composition)). The account directory a first
+owner feature brings goes into the module that owns the accounts, once, and every host that composes
+it gets it.
 <!--#endif-->
 <!--#if (presentationMcp)-->
 The feature brings no tool: the MCP server offers a use case only once its tool is declared by hand,

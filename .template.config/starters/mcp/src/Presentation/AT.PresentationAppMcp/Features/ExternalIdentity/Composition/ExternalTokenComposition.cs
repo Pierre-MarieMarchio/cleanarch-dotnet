@@ -1,7 +1,4 @@
 ﻿using AppTemplate.Application;
-//#if (anyFeature)
-using AppTemplate.Application.Core.Common.Ports;
-//#endif
 //#if (reminders)
 using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
 //#endif
@@ -31,10 +28,6 @@ internal static class ExternalTokenComposition
 
         services.AddExternalIdentity();
         services.AddExternalIdentityPersistence(configuration);
-        //#if (anyFeature)
-
-        services.AddScoped<IUserAccountDirectory, ExternalIdentityUserAccountDirectory>();
-        //#endif
         //#if (reminders)
         services.AddScoped<IReminderRecipientDirectory, ExternalIdentityReminderRecipientDirectory>();
         //#endif

@@ -37,7 +37,13 @@ public sealed class LayoutConventionTests
             [
                 "Access/Queries", "Access/Repositories", "Access/Stores",
                 //#if (files)
-                "Adapters/Checkpoints", "Adapters/Locks",
+                "Adapters/Checkpoints",
+                //#endif
+                //#if (externalAuth)
+                "Adapters/Directories",
+                //#endif
+                //#if (files)
+                "Adapters/Locks",
                 //#endif
                 "Adapters/Observability",
                 "Rows/Configurations", "Rows/Mapping", "Rows/Models", "Rows/Tracking",

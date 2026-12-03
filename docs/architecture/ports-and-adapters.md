@@ -51,7 +51,12 @@ The cross-cutting ports, and what implements each:
 | `IDomainEventPublisher` | `DomainEventPublisher` |
 | `IIsolatedRegistrationRunner` | `IsolatedRegistrationRunner`, a scope per run from the host's `IChildScopeFactory` |
 | <!--#if (anyFeature)--> |
-| `IUserAccountDirectory` | the host, over the accounts it knows |
+| <!--#if (localAuth)--> |
+| `IUserAccountDirectory` | `AccountUserAccountDirectory`, in the accounts module, over the accounts it holds |
+| <!--#endif--> |
+| <!--#if (externalAuth)--> |
+| `IUserAccountDirectory` | `ExternalIdentityUserAccountDirectory`, in the persistence module, over the external identity mapping |
+| <!--#endif--> |
 | `IDeletedAccountDataPolicy` | each feature that owns user data |
 <!--#endif-->
 

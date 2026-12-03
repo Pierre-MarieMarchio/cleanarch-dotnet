@@ -101,7 +101,8 @@ In tests, the in-memory module replaces it with a `FakeTimeProvider`, which move
 
 ## Current user and audit actor
 
-Two ports answer two different questions, and the host answers both.
+Two ports answer two different questions. The host answers who is calling; the persistence
+mechanisms in `AppTemplate.Infrastructure.Core` answer whom the stamps name, from it.
 
 | Port | Question | In a request | In a background job |
 |---|---|---|---|
@@ -114,9 +115,12 @@ anonymous would let a use case that needs an owner proceed as though one existed
 `ICurrentUser` throws instead. The audit actor can answer, nobody, so a write from a job is stamped
 with no author rather than failing.
 
+`AddSavingInterceptors` registers `CurrentUserAuditActor`, which names whoever `ICurrentUser` names;
+`BackgroundAuditActor` names nobody, since a background `ICurrentUser` throws rather than answer.
 A job opens each pass with `CreateBackgroundScope()`, which marks the scope so both ports answer the
-background way. `EveryBackgroundService_OpensItsScopeAsABackgroundScope` holds it. A process with no
-requests at all composes `AddNoCallerIdentity()` from `AppTemplate.Presentation.Core`.
+background way: the API picks the actor by that mark. `EveryBackgroundService_OpensItsScopeAsABackgroundScope`
+holds it. A process with no requests at all composes `AddNoCallerIdentity()` from
+`AppTemplate.Presentation.Core` and `AddBackgroundAuditActor()` from `AppTemplate.Infrastructure.Core`.
 
 A domain event consumer runs in a scope of its own, opened through `IChildScopeFactory`, which runs
 as the caller of the scope that raised the event: a request's consumer reads that request, which

@@ -1,12 +1,18 @@
 ﻿using System.Collections;
-//#if (localAuth)
+//#if (localAuth || anyFeature)
 using AppTemplate.Application.Core.Common.Ports;
 //#endif
 using AppTemplate.Application.Core.Common.UseCases;
 using AppTemplate.Architecture.Tests.Fixtures;
+//#if (localAuth && anyFeature)
+using AppTemplate.Infrastructure.Auth;
+//#endif
 //#if (localAuth)
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 //#endif
+/*#if (externalAuth && anyFeature)
+using AppTemplate.Infrastructure.Persistence;
+#endif*/
 using Mediator;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -221,6 +227,40 @@ public sealed class ContainerCompositionTests
             "The reminder job reads a recipient's address through these ports, from a scope with no " +
             "request; one only the API's own composition could satisfy would fail there.",
             HostComposition.ComposeBackgroundOnlyWithExternalIdentity);
+    }
+
+    //#endif
+    //#if (anyFeature)
+    [Fact]
+    public void TheAccountDirectory_IsTheOneTheModuleOwningTheAccountsRegisters()
+    {
+        /*#if (localAuth)*/
+        var owner = typeof(AuthModule).Assembly;
+        ServiceCollection[] compositions =
+        [
+            HostComposition.ComposeApi(HostComposition.Configuration()),
+            HostComposition.ComposeBackgroundOnly(HostComposition.Configuration()),
+        ];
+        /*#else
+        var owner = typeof(PersistenceModule).Assembly;
+        ServiceCollection[] compositions =
+        [
+            HostComposition.ComposeApiWithExternalIdentity(HostComposition.Configuration()),
+            HostComposition.ComposeBackgroundOnlyWithExternalIdentity(HostComposition.Configuration()),
+        ];
+        #endif*/
+
+        foreach (var services in compositions)
+        {
+            using var provider = services.BuildServiceProvider(HostComposition.StrictValidation);
+            using var scope = provider.CreateScope();
+
+            scope.ServiceProvider.GetRequiredService<IUserAccountDirectory>().GetType().Assembly.ShouldBe(
+                owner,
+                "The module that owns the accounts registers the one account directory every host composes " +
+                "with it; a host that answers the port itself, or a module that stopped registering it, " +
+                "leaves the hosts to keep copies a fix would not reach.");
+        }
     }
 
     //#endif

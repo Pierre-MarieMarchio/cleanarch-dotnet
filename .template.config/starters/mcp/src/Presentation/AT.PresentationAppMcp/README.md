@@ -958,9 +958,10 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   add:
 
   ```markdown
-  Each host composes itself, so the call goes in the `Program.cs` of the portal or the MCP server too, and a first
-  owner feature writes and registers each host's account directory beside the API's; the edits name
-  both ([composition](../architecture/layers-and-projects.md#composition)).
+  Each host composes itself, so the call goes in the `Program.cs` of the portal or the MCP server too
+  ([composition](../architecture/layers-and-projects.md#composition)). The account directory a first
+  owner feature brings goes into the module that owns the accounts, once, and every host that composes
+  it gets it.
   The feature brings no tool: the MCP server offers a use case only once its tool is declared by hand,
   as the [presentation projects](../features/presentation.md#declaring-a-tool) shows.
   ```

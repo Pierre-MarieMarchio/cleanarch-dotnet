@@ -17,6 +17,9 @@ using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.Sessions;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
+//#if (anyFeature)
+using AppTemplate.Application.Core.Common.Ports;
+//#endif
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Common.Options;
 //#if (accessKeys)
@@ -116,6 +119,9 @@ public static class AuthModule
         services.TryAddScoped<ISecurityEventOriginProvider, UnknownSecurityEventOriginProvider>();
 
         services.AddScoped<IAppUserDirectory, AppUserDirectory>();
+        //#if (anyFeature)
+        services.TryAddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();
+        //#endif
         services.TryAddScoped<IAccessTokenIssuer, NoSessionAccessTokenIssuer>();
 
         AddExternalIdentityKeys(services);

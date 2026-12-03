@@ -111,19 +111,6 @@ internal static class FeatureCode
         Directory.EnumerateFiles(folder, "*.csproj")
             .Any(project => File.ReadAllText(project).Contains(".Presentation.Client.csproj", StringComparison.Ordinal));
 
-    internal static string HostComposition(string root, string host, string adapter)
-    {
-        string folder = Full(root, $"{Presentation}/{host}");
-        string module = adapter == "Auth" ? "AddAccountsCore(" : "AddExternalIdentityPersistence(";
-
-        string? found = Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
-            .Where(file => !file.Contains($"{System.IO.Path.DirectorySeparatorChar}obj{System.IO.Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal)
-            .FirstOrDefault(file => File.ReadAllText(file).Contains(module, StringComparison.Ordinal));
-
-        return System.IO.Path.GetRelativePath(root, found ?? System.IO.Path.Combine(folder, "Program.cs")).Replace('\\', '/');
-    }
-
     internal static string ProjectOf(FeatureSpec spec, string layer, string project) =>
         $"{layer}/{FolderOf(spec.Prefix, project)}";
 
@@ -471,20 +458,9 @@ internal static class FeatureCode
             Add($"{_core}/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData.cs");
             Add($"{_host}/Features/BackgroundJobs/Jobs/DeletedAccountSweepJobsExtensions.cs", extra: jobs, host: jobsHost);
             Add($"{_host}/Features/BackgroundJobs/Jobs/DeletedAccountSweepOptions.cs", extra: jobs, host: jobsHost);
-
-            foreach (string host in ComposingHosts(root, spec))
-            {
-                var named = new Dictionary<string, string>(StringComparer.Ordinal) { ["H"] = ProjectInFolder(spec.Prefix, host) };
-
-                if (adapter == "Auth")
-                {
-                    Add($"{_host}/Features/Auth/Composition/AccountUserAccountDirectory.cs", extra: named, host: host);
-                }
-                else
-                {
-                    Add($"{_host}/Features/ExternalIdentity/Composition/ExternalIdentityUserAccountDirectory.cs", extra: named, host: host);
-                }
-            }
+            Add(adapter == "Auth"
+                ? "src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory.cs"
+                : "src/Infrastructure/AT.Infrastructure.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory.cs");
         }
 
         internal void Domain()
