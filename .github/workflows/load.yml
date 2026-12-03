@@ -94,8 +94,20 @@ jobs:
           sudo install -m 0755 "/tmp/${archive}/k6" /usr/local/bin/k6
           k6 version
 
+      #if (localAuth)
+      # The account the smoke signs in with is confirmed from mailpit's API.
+      - name: Smoke
+        run: k6 run -e BASE_URL=http://localhost:8080 -e MAILPIT_URL=http://localhost:8025 tests/Load/smoke.js
+      #elseif (externalAuth)
+      # LOAD_ACCESS_TOKEN, an optional repository secret: a token the provider issued for the stack's audience; without it the smoke reads the health endpoints alone.
+      - name: Smoke
+        env:
+          LOAD_ACCESS_TOKEN: ${{ secrets.LOAD_ACCESS_TOKEN }}
+        run: k6 run -e BASE_URL=http://localhost:8080 -e ACCESS_TOKEN="$LOAD_ACCESS_TOKEN" tests/Load/smoke.js
+      #else
       - name: Smoke
         run: k6 run -e BASE_URL=http://localhost:8080 tests/Load/smoke.js
+      #endif
 
       - name: Stack logs on failure
         if: failure()
