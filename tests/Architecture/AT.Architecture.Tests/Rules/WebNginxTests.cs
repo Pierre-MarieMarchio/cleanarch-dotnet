@@ -1,4 +1,4 @@
-﻿//#if (files)
+﻿//#if (files && api)
 using System.Globalization;
 using System.Reflection;
 //#endif
@@ -18,6 +18,7 @@ public sealed class WebNginxTests
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
+    //#if (files && api)
     private static readonly Regex _apiLocation = new(
         @"location /api/ \{(?<body>[^}]*)\}",
         RegexOptions.CultureInvariant,
@@ -27,6 +28,7 @@ public sealed class WebNginxTests
         @"^\s*client_max_body_size\s+(?<mebibytes>\d+)m;",
         RegexOptions.CultureInvariant | RegexOptions.Multiline,
         TimeSpan.FromSeconds(1));
+    //#endif
 
     [Theory]
     [InlineData("assets/index-BWx3k_9a.js", true)]
@@ -62,6 +64,7 @@ public sealed class WebNginxTests
         }
     }
     //#if (files)
+    //#if (api)
 
     [Fact]
     public void EveryApiLocation_AcceptsTheLargestBodyTheApiAccepts()
@@ -93,6 +96,7 @@ public sealed class WebNginxTests
 
     private static long ConstantOf(Type type, string name) =>
         (long)type.GetField(name, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static)!.GetRawConstantValue()!;
+    //#endif
     /*#else
     [Fact]
     public void WithoutFiles_NoApiLocationSetsABodySize()
