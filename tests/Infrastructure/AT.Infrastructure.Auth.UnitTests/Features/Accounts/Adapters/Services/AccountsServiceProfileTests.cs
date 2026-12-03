@@ -19,12 +19,14 @@ public sealed class AccountsServiceProfileTests
 
     private readonly IUserEmailStore<AppUser> _store = Substitute.For<IUserEmailStore<AppUser>, IUserRoleStore<AppUser>>();
 
+    private readonly IAppUserDirectory _directory = Substitute.For<IAppUserDirectory>();
+
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task AnUnknownId_ReturnsNull()
     {
-        _store.FindByIdAsync(_userId.ToString("D"), Arg.Any<CancellationToken>()).Returns((AppUser?)null);
+        _directory.FindByIdAsync(_userId, Arg.Any<CancellationToken>()).Returns((AppUser?)null);
 
         var profile = await CreateAccounts().FindProfileAsync(_userId, TestToken);
 
@@ -45,7 +47,7 @@ public sealed class AccountsServiceProfileTests
             CreatedAt = createdAt,
         };
 
-        _store.FindByIdAsync(_userId.ToString("D"), Arg.Any<CancellationToken>()).Returns(user);
+        _directory.FindByIdAsync(_userId, Arg.Any<CancellationToken>()).Returns(user);
         ((IUserRoleStore<AppUser>)_store).GetRolesAsync(user, Arg.Any<CancellationToken>()).Returns(["Administrator"]);
 
         var profile = await CreateAccounts().FindProfileAsync(_userId, TestToken);
@@ -86,7 +88,7 @@ public sealed class AccountsServiceProfileTests
         return new AccountsService(
             userManager,
             signInManager,
-            Substitute.For<IAppUserDirectory>(),
+            _directory,
             new FixedLanguage("en"),
             new FakeTimeProvider());
     }

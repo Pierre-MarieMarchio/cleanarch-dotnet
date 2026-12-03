@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Infrastructure.Auth.Common.Identity;
@@ -201,9 +200,7 @@ internal sealed class AccountsService(
 
     public async Task<UserProfile?> FindProfileAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var user = await userManager.FindByIdAsync(userId.ToString("D", CultureInfo.InvariantCulture));
+        var user = await directory.FindByIdAsync(userId, cancellationToken);
 
         if (user is null)
         {
