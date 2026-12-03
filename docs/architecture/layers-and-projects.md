@@ -42,7 +42,8 @@ framework; `TheDomainLayer_DependsOnNothing` holds it.
 
 <!--#if (anyFeature)-->
 `AppTemplate.Application.Core` also holds the use cases no business feature owns: the purge of
-expired idempotency keys, and the leased sweep of the data deleted accounts leave behind.
+expired idempotency keys, and `SweepOrphanedUserData`, the leased sweep of the data deleted accounts
+leave behind, in `src/Application/AT.Application.Core/Features/OrphanedUserData/`.
 <!--#endif-->
 <!--#if (!anyFeature)-->
 `AppTemplate.Application.Core` also holds the one use case no business feature owns: the purge of
@@ -319,7 +320,7 @@ builder.Services.AddNotes();
 <!--#endif-->
 builder.Services.AddPurgeExpiredIdempotencyKeys();
 <!--#if (anyFeature)-->
-builder.Services.AddDeletedAccountSweep();
+builder.Services.AddOrphanedUserDataSweep();
 <!--#endif-->
 builder.Services.AddCacheStore();
 builder.Services.AddPersistenceModule(builder.Configuration);

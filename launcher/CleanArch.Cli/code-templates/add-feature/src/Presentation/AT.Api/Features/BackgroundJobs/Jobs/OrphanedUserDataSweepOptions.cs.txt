@@ -1,0 +1,6 @@
+namespace %J%.Features.BackgroundJobs.Jobs;
+
+internal sealed class OrphanedUserDataSweepOptions
+{
+    public bool SweepOrphanedUserDataEnabled { get; set; } = true;
+}

@@ -456,9 +456,9 @@ internal static class FeatureCode
             Add($"{_core}/Common/Ports/IDeletedAccountDataPolicy.cs");
             Add($"{_core}/Common/Ports/IUserAccountDirectory.cs");
             Add($"{_core}/Common/Ports/UserContact.cs");
-            Add($"{_core}/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData.cs");
-            Add($"{_host}/Features/BackgroundJobs/Jobs/DeletedAccountSweepJobsExtensions.cs", extra: jobs, host: jobsHost);
-            Add($"{_host}/Features/BackgroundJobs/Jobs/DeletedAccountSweepOptions.cs", extra: jobs, host: jobsHost);
+            Add($"{_core}/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs");
+            Add($"{_host}/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs", extra: jobs, host: jobsHost);
+            Add($"{_host}/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs", extra: jobs, host: jobsHost);
             Add(adapter == "Auth"
                 ? "src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory.cs"
                 : "src/Infrastructure/AT.Infrastructure.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory.cs");

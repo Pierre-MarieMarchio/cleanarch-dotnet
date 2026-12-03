@@ -527,11 +527,11 @@ public sealed partial class NewFeatureTests
         string firstOwner = NewTree(scratch, reaction: false);
         var owned = Invoke(firstOwner, "Orders", "Order", "--access", "owner", "--deletion", "delete");
         string sweep = System.IO.Path.Combine(
-            firstOwner, "src/Application/A.Application.Core/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData.cs");
+            firstOwner, "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs");
 
         expect(
-            owned.Code == 0 && File.Exists(sweep) && File.ReadAllText(sweep).Contains("\"acme.accounts.sweep-deleted-data\"", StringComparison.Ordinal),
-            $"The deleted-account sweep of a project's first owner feature does not name its lease after the project: {owned.Error}");
+            owned.Code == 0 && File.Exists(sweep) && File.ReadAllText(sweep).Contains("\"acme.user-data.sweep-orphaned\"", StringComparison.Ordinal),
+            $"The orphaned user data sweep of a project's first owner feature does not name its lease after the project: {owned.Error}");
 
         string[] leaks = [.. Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
             .Where(path => File.ReadAllText(path).Contains("AppTemplate", StringComparison.Ordinal))
@@ -1296,9 +1296,9 @@ public sealed partial class NewFeatureTests
             !File.Exists(System.IO.Path.Combine(shipped, "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs")),
             "A tree that ships the reaction had its account directory re-emitted.");
         expect(present.Output.Contains("Six edits", StringComparison.Ordinal), "A tree that ships the reaction was told to edit more than six places.");
-        expect(!present.Output.Contains("AddDeletedAccountSweep", StringComparison.Ordinal), "A tree that ships the reaction was told to register its sweep again.");
+        expect(!present.Output.Contains("AddOrphanedUserDataSweep", StringComparison.Ordinal), "A tree that ships the reaction was told to register its sweep again.");
         expect(
-            !File.ReadAllText(System.IO.Path.Combine(shipped, "tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs")).Contains("AddDeletedAccountSweep", StringComparison.Ordinal),
+            !File.ReadAllText(System.IO.Path.Combine(shipped, "tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs")).Contains("AddOrphanedUserDataSweep", StringComparison.Ordinal),
             "A tree that ships the reaction had its sweep registered again.");
 
         string bare = NewTree(scratch, reaction: false);
@@ -1313,9 +1313,9 @@ public sealed partial class NewFeatureTests
             "src/Application/A.Application.Core/Common/Ports/IDeletedAccountDataPolicy.cs",
             "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs",
             "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
-            "src/Application/A.Application.Core/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData.cs",
-            "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepJobsExtensions.cs",
-            "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepOptions.cs",
+            "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs",
+            "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
+            "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",
             "src/Infrastructure/A.Infrastructure.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory.cs",
         ];
 
@@ -1330,17 +1330,17 @@ public sealed partial class NewFeatureTests
         }
 
         expect(first.Output.Contains("Eleven edits", StringComparison.Ordinal), "The reaction's registrations were not printed as edits.");
-        expect(first.Output.Contains("AddDeletedAccountSweep", StringComparison.Ordinal), "The sweep registration was not printed.");
+        expect(first.Output.Contains("AddOrphanedUserDataSweep", StringComparison.Ordinal), "The sweep registration was not printed.");
 
         (string Path, string Line, int Count)[] wiring =
         [
-            ("src/Application/A.Application.Core/ApplicationCoreModule.cs", "public static IServiceCollection AddDeletedAccountSweep(this IServiceCollection services)", 1),
-            ("src/Presentation/A.Api/Program.cs", "builder.Services.AddDeletedAccountSweep();", 1),
-            ("src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "services.AddDeletedAccountSweepJobs(configuration);", 1),
+            ("src/Application/A.Application.Core/ApplicationCoreModule.cs", "public static IServiceCollection AddOrphanedUserDataSweep(this IServiceCollection services)", 1),
+            ("src/Presentation/A.Api/Program.cs", "builder.Services.AddOrphanedUserDataSweep();", 1),
+            ("src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "services.AddOrphanedUserDataSweepJobs(configuration);", 1),
             (_authModulePath, "services.TryAddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();", 1),
             (_authModulePath, "using Acme.Application.Core.Common.Ports;", 1),
             ("src/Presentation/A.Api/Features/Auth/Composition/AuthComposition.cs", "services.AddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();", 0),
-            ("tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs", "services.AddDeletedAccountSweep();", 2),
+            ("tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs", "services.AddOrphanedUserDataSweep();", 2),
             ("tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs", "services.TryAddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();", 2),
             ("tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs", "using Microsoft.Extensions.DependencyInjection.Extensions;", 1),
             ("tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs", "internal sealed class ArchitectureTestUserAccountDirectory : IUserAccountDirectory", 1),
@@ -1362,7 +1362,7 @@ public sealed partial class NewFeatureTests
         string hostEdit = eleventh < 0 ? string.Empty : first.Output[eleventh..];
 
         expect(
-            first.Output.Contains(" 11. tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs: services.AddDeletedAccountSweep();", StringComparison.Ordinal),
+            first.Output.Contains(" 11. tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs: services.AddOrphanedUserDataSweep();", StringComparison.Ordinal),
             "The architecture tests' composition was not printed as the eleventh edit.");
         string[] hostLines =
         [
@@ -1460,19 +1460,19 @@ public sealed partial class NewFeatureTests
 
         var workingTree = Snapshot(working);
         var swept = Invoke(working, "Widgets", "Widget", "--access", "owner", "--deletion", "delete");
-        string sweepJobs = System.IO.Path.Combine(worker, "Features/BackgroundJobs/Jobs/DeletedAccountSweepJobsExtensions.cs");
+        string sweepJobs = System.IO.Path.Combine(worker, "Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs");
 
         expect(swept.Code == 0, $"An owner feature into a tree whose jobs run in a worker was refused: {swept.Error.Split('\n')[0]}");
         expect(
             File.Exists(sweepJobs)
                 && File.ReadAllText(sweepJobs).Contains("namespace Acme.Worker.Features.BackgroundJobs.Jobs;", StringComparison.Ordinal)
                 && File.ReadAllText(sweepJobs).Contains("using Acme.Worker.Features.Maintenance.Jobs;", StringComparison.Ordinal),
-            "The deleted-account sweep's jobs were not written into the host that runs the jobs, in its namespace.");
+            "The orphaned user data sweep's jobs were not written into the host that runs the jobs, in its namespace.");
         expect(
             !Directory.Exists(System.IO.Path.Combine(working, "src/Presentation/A.Api/Features/BackgroundJobs")),
-            "The deleted-account sweep's jobs were written into the API, which runs no job in this tree.");
+            "The orphaned user data sweep's jobs were written into the API, which runs no job in this tree.");
         expect(
-            swept.Output.Contains("  8. src/Presentation/A.Worker/Program.cs: builder.Services.AddDeletedAccountSweep();", StringComparison.Ordinal)
+            swept.Output.Contains("  8. src/Presentation/A.Worker/Program.cs: builder.Services.AddOrphanedUserDataSweep();", StringComparison.Ordinal)
                 && swept.Output.Contains("  9. src/Presentation/A.Worker/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs:", StringComparison.Ordinal),
             "The sweep's registrations were not printed for the host that runs the jobs.");
         expect(
@@ -1581,7 +1581,7 @@ public sealed partial class NewFeatureTests
         expect(reacted.Code == 0, $"A first owner feature without the API was refused: {reacted.Error.Split('\n')[0]}");
         expect(
             File.Exists(System.IO.Path.Combine(bare, "src/Infrastructure/A.Infrastructure.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory.cs"))
-                && File.Exists(System.IO.Path.Combine(bare, "src/Presentation/A.Worker/Features/BackgroundJobs/Jobs/DeletedAccountSweepJobsExtensions.cs"))
+                && File.Exists(System.IO.Path.Combine(bare, "src/Presentation/A.Worker/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs"))
                 && !Directory.Exists(System.IO.Path.Combine(bare, "src/Presentation/A.Api")),
             "A first owner feature without the API did not read the identity from the hosts, or wrote into the API.");
         expect(
@@ -1704,8 +1704,8 @@ public sealed partial class NewFeatureTests
     private static readonly Regex[] _removableSharedPaths =
     [
         new(@"^src/Application/[^/]+\.Application\.Core/Common/Ports/(IDeletedAccountDataPolicy|IUserAccountDirectory|UserContact)\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
-        new(@"^src/Application/[^/]+\.Application\.Core/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
-        new(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/DeletedAccountSweep(JobsExtensions|Options)\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
+        new(@"^src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
+        new(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/OrphanedUserDataSweep(JobsExtensions|Options)\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
     ];
@@ -2004,7 +2004,7 @@ public sealed partial class NewFeatureTests
         ("aggregate, owner, delete", "4d1597798da0137ba2bbefd342ed7fac46a6929bd8d960f7d2a5cf3d42ab57b2"),
         ("aggregate, owner, anonymise", "b71e1709919690d25630c7695ab7d8ecdaaa0b9b3c047bca71d4dcfc8e24bb07"),
         ("aggregate, shared", "0dfe8424637aae6b97d7f2e86ec40c14aea6cc57016237dc487a72262562b6b6"),
-        ("record, owner, delete, the project's first owner feature", "07fd3ff2baf2a98536b6fbe8288121116b0ae64a56f30c577e7dcbf5ed18b4ba"),
+        ("record, owner, delete, the project's first owner feature", "3a9563f4919d304476c0034b2041f8a90023d0693849a2de3b95f141d50adf38"),
         ("record, owner, delete, on SQL Server", "ed162abe442ab23bc3cad2b36d0fe59936eb6ab46adf94be1c2b173dad10dd36"),
         ("record, owner, delete, on SQLite", "d21e32374e2b7969742d0fe310288cb63de39f19a3f053aef0fa44c23cc5ed53"),
         ("record, owner, delete, without the API", "ec880959a0c5bde3e4abdabb9bdefa62c11d2d334cea99735330591785cfbf1d"),

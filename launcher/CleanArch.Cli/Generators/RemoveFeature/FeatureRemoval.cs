@@ -24,23 +24,23 @@ internal static class FeatureRemoval
     internal static readonly Regex[] _sharedPaths =
     [
         Rx(@"^src/Application/[^/]+\.Application\.Core/Common/Ports/(IDeletedAccountDataPolicy|IUserAccountDirectory|UserContact)\.cs$"),
-        Rx(@"^src/Application/[^/]+\.Application\.Core/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData\.cs$"),
-        Rx(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/DeletedAccountSweep(JobsExtensions|Options)\.cs$"),
+        Rx(@"^src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData\.cs$"),
+        Rx(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/OrphanedUserDataSweep(JobsExtensions|Options)\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory\.cs$"),
     ];
 
-    internal static readonly Regex _sharedFolder = Rx(@"^(src/Application/[^/]+\.Application\.Core/Features/DeletedAccounts)/");
+    internal static readonly Regex _sharedFolder = Rx(@"^(src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData)/");
 
     internal static readonly Regex _sharedUse = Rx(
-        @"\b(IDeletedAccountDataPolicy|IUserAccountDirectory|UserContact|SweepDeletedAccountDataCommand(Handler)?|AddDeletedAccountSweep(Jobs)?|DeletedAccountSweepOptions|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory)\b|\.Features\.DeletedAccounts\b");
+        @"\b(IDeletedAccountDataPolicy|IUserAccountDirectory|UserContact|SweepOrphanedUserDataCommand(Handler)?|AddOrphanedUserDataSweep(Jobs)?|OrphanedUserDataSweepOptions|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory)\b|\.Features\.OrphanedUserData\b");
 
     internal static readonly Regex _consumer = Rx(
         @"^(src|tests)/[^/]+/[^/]+/Features/[A-Z][A-Za-z0-9]*/Services/Consumers/(?<base>[A-Z][A-Za-z0-9]*)/[A-Z][A-Za-z0-9]*On\k<base>Consumer(Tests)?\.cs$");
 
     internal static readonly HashSet<string> _sharedHosts = new(StringComparer.Ordinal)
     {
-        "DeletedAccounts", "Accounts", "Auth", "ExternalIdentity", "BackgroundJobs",
+        "OrphanedUserData", "Accounts", "Auth", "ExternalIdentity", "BackgroundJobs",
     };
 
     internal static int Run(RemoveFeatureRequest request, GenerationContext context) =>
@@ -325,7 +325,7 @@ internal static class FeatureRemoval
         {
             blockers.Add(
                 $"{uses.Count} line(s) no manifest records still register the account-deletion files this manifest brought "
-                + "(AddDeletedAccountSweep, AddDeletedAccountSweepJobs, the IUserAccountDirectory adapter, the architecture tests' double): undo them first.");
+                + "(AddOrphanedUserDataSweep, AddOrphanedUserDataSweepJobs, the IUserAccountDirectory adapter, the architecture tests' double): undo them first.");
         }
     }
 

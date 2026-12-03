@@ -36,7 +36,7 @@ public static class BackgroundJobsModule
 
         services.AddMaintenanceJobs(configuration);
         //#if (anyFeature)
-        services.AddDeletedAccountSweepJobs(configuration);
+        services.AddOrphanedUserDataSweepJobs(configuration);
         //#endif
         //#if (reminders)
         services.AddReminderJobs(configuration);

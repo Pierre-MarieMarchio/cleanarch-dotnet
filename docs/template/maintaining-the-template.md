@@ -157,7 +157,7 @@ ask it in the stack for its page or its redirect to the sign-in page, for the si
 and for `/health`. The leg that adds a first app adds the presentation project too, with
 `cleanarch-presentation`, makes the edits its `README.md` lists with the generated project's
 `add presentation`, and from there runs as those three do. The legs that pass `--presentation worker`
-build and test the worker with the rest; the generator leg among them writes the deleted-account sweep
+build and test the worker with the rest; the generator leg among them writes the orphaned user data sweep
 into the worker, and the three that start the stack fail unless the worker, still running, logs a
 completed pass within two minutes of the stack being up, and the API, where the leg holds one, starts
 no job loop. The worker-alone leg holds no API; its stack, as every stack, starts its hosts only once

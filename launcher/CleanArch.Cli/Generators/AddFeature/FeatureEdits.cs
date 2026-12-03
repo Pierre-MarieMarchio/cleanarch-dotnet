@@ -10,7 +10,7 @@ internal static class FeatureEdits
 {
     internal static string[] SweepMethod() =>
     [
-        "public static IServiceCollection AddDeletedAccountSweep(this IServiceCollection services)",
+        "public static IServiceCollection AddOrphanedUserDataSweep(this IServiceCollection services)",
         "{",
         "    ArgumentNullException.ThrowIfNull(services);",
         string.Empty,
@@ -238,7 +238,7 @@ internal static class FeatureEdits
             ["public static IServiceCollection AddUseCasePipeline("],
             before: true,
             [.. SweepMethod().Select(line => line.Length == 0 ? line : "    " + line), string.Empty],
-            "public static IServiceCollection AddDeletedAccountSweep(");
+            "public static IServiceCollection AddOrphanedUserDataSweep(");
 
         string program = $"src/Presentation/{jobsHost}/Program.cs";
         editor.Step = $"edit 8 ({program})";
@@ -246,13 +246,13 @@ internal static class FeatureEdits
             program,
             ["builder.Services.AddPurgeExpiredIdempotencyKeys();"],
             before: false,
-            [string.Empty, "builder.Services.AddDeletedAccountSweep();"],
-            "builder.Services.AddDeletedAccountSweep();");
+            [string.Empty, "builder.Services.AddOrphanedUserDataSweep();"],
+            "builder.Services.AddOrphanedUserDataSweep();");
         editor.Using(program, $"{p}.Application.Core");
 
         string jobs = $"src/Presentation/{jobsHost}/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs";
         editor.Step = $"edit 9 ({jobs})";
-        editor.Place(jobs, ["services.AddMaintenanceJobs(configuration);"], before: false, ["        services.AddDeletedAccountSweepJobs(configuration);"], "services.AddDeletedAccountSweepJobs(");
+        editor.Place(jobs, ["services.AddMaintenanceJobs(configuration);"], before: false, ["        services.AddOrphanedUserDataSweepJobs(configuration);"], "services.AddOrphanedUserDataSweepJobs(");
 
         DirectoryRegistration(editor, spec, adapter);
         PlaceDirectoryDouble(editor, composition);
@@ -291,7 +291,7 @@ internal static class FeatureEdits
         string[] anchors = ["services.AddScoped<ICurrentUser, ArchitectureTestCurrentUser>();", "services.AddBackgroundAuditActor();"];
 
         editor.Step = $"edit 11 ({composition})";
-        editor.PlaceInEachMethod(composition, "services.AddPurgeExpiredIdempotencyKeys();", before: false, "        services.AddDeletedAccountSweep();");
+        editor.PlaceInEachMethod(composition, "services.AddPurgeExpiredIdempotencyKeys();", before: false, "        services.AddOrphanedUserDataSweep();");
 
         foreach (string anchor in anchors)
         {

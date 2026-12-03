@@ -1974,12 +1974,12 @@
             "src/Application/AT.Application.Core/Common/Ports/IUserAccountDirectory.cs",
             "src/Application/AT.Application.Core/Common/Ports/UserContact.cs",
             "src/Application/AT.Application.Core/Common/Ports/IDeletedAccountDataPolicy.cs",
-            "src/Application/AT.Application.Core/Features/DeletedAccounts/**",
-            "tests/Application/AT.Application.Core.UnitTests/Features/DeletedAccounts/**",
+            "src/Application/AT.Application.Core/Features/OrphanedUserData/**",
+            "tests/Application/AT.Application.Core.UnitTests/Features/OrphanedUserData/**",
             "src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory.cs",
             "src/Infrastructure/AT.Infrastructure.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory.cs",
-            "src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepJobsExtensions.cs",
-            "src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepOptions.cs",
+            "src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
+            "src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",
             "tests/Infrastructure/AT.Infrastructure.Auth.UnitTests/Features/Accounts/Adapters/Directories/AccountUserAccountDirectoryTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Features/ExternalIdentity/ExternalIdentityUserAccountDirectoryTests.cs"
           ]
@@ -2562,8 +2562,8 @@
         {
           "condition": "(!anyFeature)",
           "exclude": [
-            "Features/BackgroundJobs/Jobs/DeletedAccountSweepJobsExtensions.cs",
-            "Features/BackgroundJobs/Jobs/DeletedAccountSweepOptions.cs"
+            "Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
+            "Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs"
           ]
         }
       ]

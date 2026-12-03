@@ -598,11 +598,11 @@ composes, with the same keys as the API.
 
 <!--#endif-->
 <!--#if (anyFeature)-->
-### `Jobs:Maintenance:SweepDeletedAccountsDataEnabled`
+### `Jobs:Maintenance:SweepOrphanedUserDataEnabled`
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `SweepDeletedAccountsDataEnabled` | bool | `true` | A key of `Jobs:Maintenance`. The guarantee behind account deletion: keep it on. |
+| `SweepOrphanedUserDataEnabled` | bool | `true` | A key of `Jobs:Maintenance`. The guarantee behind account deletion: keep it on. |
 
 <!--#endif-->
 <!--#if (reminders)-->

@@ -66,7 +66,7 @@ builder.Services.AddNotes();
 builder.Services.AddPurgeExpiredIdempotencyKeys();
 //#if (anyFeature && !jobsWorker)
 
-builder.Services.AddDeletedAccountSweep();
+builder.Services.AddOrphanedUserDataSweep();
 //#endif
 
 builder.Services.AddCacheStore();

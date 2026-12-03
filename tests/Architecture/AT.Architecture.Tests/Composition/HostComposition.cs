@@ -140,7 +140,7 @@ internal static class HostComposition
         //#endif
         services.AddPurgeExpiredIdempotencyKeys();
         //#if (anyFeature)
-        services.AddDeletedAccountSweep();
+        services.AddOrphanedUserDataSweep();
         //#endif
         services.AddCacheStore();
         services.AddPersistenceModule(configuration);
@@ -182,7 +182,7 @@ internal static class HostComposition
         //#endif
         services.AddPurgeExpiredIdempotencyKeys();
         //#if (anyFeature)
-        services.AddDeletedAccountSweep();
+        services.AddOrphanedUserDataSweep();
         //#endif
         services.AddCacheStore();
         services.AddPersistenceModule(configuration);
@@ -252,7 +252,7 @@ internal static class HostComposition
         //#endif
         services.AddPurgeExpiredIdempotencyKeys();
         //#if (anyFeature)
-        services.AddDeletedAccountSweep();
+        services.AddOrphanedUserDataSweep();
         //#endif
         services.AddCacheStore();
         services.AddPersistenceModule(configuration);
@@ -294,7 +294,7 @@ internal static class HostComposition
         //#endif
         services.AddPurgeExpiredIdempotencyKeys();
         //#if (anyFeature)
-        services.AddDeletedAccountSweep();
+        services.AddOrphanedUserDataSweep();
         //#endif
         services.AddCacheStore();
         /*#if (localAuth)*/
@@ -333,7 +333,7 @@ internal static class HostComposition
         //#endif
         services.AddPurgeExpiredIdempotencyKeys();
         //#if (anyFeature)
-        services.AddDeletedAccountSweep();
+        services.AddOrphanedUserDataSweep();
         //#endif
         services.AddCacheStore();
         services.AddPersistenceModule(configuration);

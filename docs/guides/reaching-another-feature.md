@@ -81,7 +81,7 @@ every implementation. The caller never declares the port it needs: the owner wou
 interface from each caller's folder, and removing a caller would edit the owner.
 <!--#if (anyFeature)-->
 `IDeletedAccountDataPolicy` is the worked case, which every feature that owns user data implements
-and the account-deletion sweep calls.
+and `SweepOrphanedUserData`, the sweep of the data deleted accounts leave behind, calls.
 <!--#endif-->
 
 ## A domain event
@@ -135,7 +135,7 @@ process stops between the commit and the consumer. A reaction whose loss would m
 sweep behind it: a job under a lease that re-derives the same effect from the stored state, so the
 event only makes it prompt ([background jobs](../features/background-jobs.md)).
 <!--#if (anyFeature)-->
-The account-deletion sweep is the worked case, behind the consumers of `UserAccountDeleted`.
+`SweepOrphanedUserData` is the worked case, behind the consumers of `UserAccountDeleted`.
 <!--#endif-->
 
 ### Test it
