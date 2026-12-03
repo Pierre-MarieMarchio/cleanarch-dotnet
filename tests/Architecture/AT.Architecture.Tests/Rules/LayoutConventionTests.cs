@@ -46,6 +46,9 @@ public sealed class LayoutConventionTests
                 "Adapters/Locks",
                 //#endif
                 "Adapters/Observability",
+                //#if (anyFeature || canAddFeature)
+                "Adapters/Policies",
+                //#endif
                 "Rows/Configurations", "Rows/Mapping", "Rows/Models", "Rows/Tracking",
             ],
         /*#if (api && jobsWorker && publicApi)

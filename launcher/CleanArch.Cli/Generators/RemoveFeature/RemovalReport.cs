@@ -158,7 +158,7 @@ internal static class RemovalReport
         }
 
         output.WriteLine();
-        output.WriteLine($"Shared by every owner feature (brought by this one into a tree generated with none): {analysis.Shared.Count} file(s)");
+        output.WriteLine($"Shared by every feature that holds an account's id (brought by this one into a tree generated with none): {analysis.Shared.Count} file(s)");
 
         foreach (string file in analysis.Shared)
         {

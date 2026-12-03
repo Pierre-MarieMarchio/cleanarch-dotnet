@@ -25,7 +25,8 @@ internal static class NewFeature
         + "  --deletion     required with --access owner. The fate of the feature's rows when the\n"
         + "                 account that owns them is deleted: delete removes them, anonymise\n"
         + "                 rewrites what identifies the owner and keeps the rows.\n"
-        + "                 Refused with --access shared, which owns no user data.\n"
+        + "                 Refused with --access shared: no account owns its rows, and the sweep\n"
+        + "                 erases a deleted account from the authors of an aggregate's rows.\n"
         + "  --operations   default: all five. create needs get.\n"
         + "  --model        default: record, a service over a store, no domain model.\n"
         + "                 aggregate: one use case per operation over a domain aggregate.\n"
@@ -93,7 +94,7 @@ internal static class NewFeature
 
         string prefix = project.File.Name;
         bool hasApi = Directory.Exists(Full(root, $"{Presentation}/{FolderOf(prefix, "Api")}"));
-        string? reaction = request.Access == "owner" ? Reaction(root, prefix, hasApi, problems) : null;
+        string? reaction = HoldsAccountIds(request.Access, model) ? Reaction(root, prefix, hasApi, problems) : null;
 
         return new FeatureSpec(prefix, request.Features, request.Type, request.Access, request.Deletion ?? string.Empty, operations, model, concurrency, reaction, hasApi, fields, tablePrefixes);
     }
@@ -114,10 +115,16 @@ internal static class NewFeature
         else if (access == "shared" && request.Deletion is not null)
         {
             problems.Add(
-                "--deletion names the fate of user data and --access shared holds none: every authenticated "
-                + "caller reaches the same rows, which no account owns. Leave --deletion out.");
+                "--deletion names the fate of the rows an account owns, and no account owns those of --access shared: "
+                + "every authenticated caller reaches the same rows. Under --model aggregate they keep the id of "
+                + "who wrote them in CreatedBy and LastModifiedBy, and the orphaned user data sweep erases a deleted "
+                + "account from those columns whatever the feature declares, so there is no fate to choose. "
+                + "Leave --deletion out.");
         }
     }
+
+    private static bool HoldsAccountIds(string access, string model) =>
+        access == "owner" || (access == "shared" && model == "aggregate");
 
     private static void CheckDeletion(string? deletion, List<string> problems)
     {

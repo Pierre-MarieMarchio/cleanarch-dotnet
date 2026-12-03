@@ -9,6 +9,7 @@ namespace AppTemplate.Architecture.Tests.Rules;
 public sealed class FeatureIsolationTests
 {
     private const string _applicationFeatures = "AppTemplate.Application.Features";
+    private const string _applicationCoreFeatures = "AppTemplate.Application.Core.Features";
     private const string _persistenceFeatures = "AppTemplate.Infrastructure.Persistence.Features";
     private const string _domainFeatures = "AppTemplate.Domain.Features";
 
@@ -52,7 +53,10 @@ public sealed class FeatureIsolationTests
 
         persistence
             .Except(application, StringComparer.Ordinal)
-            .ShouldBeEmpty("A feature has persistence code but no application folder, so it is not a subject.");
+            .Except(FeaturesIn(ArchitectureAssemblies.ApplicationCore, _applicationCoreFeatures), StringComparer.Ordinal)
+            .ShouldBeEmpty(
+                "A feature has persistence code but no application folder, neither in the application project nor "
+                + "in the application core, so it is not a subject.");
 
         domain
             .Except(application, StringComparer.Ordinal)

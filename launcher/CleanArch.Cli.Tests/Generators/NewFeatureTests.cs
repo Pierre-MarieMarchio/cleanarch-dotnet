@@ -421,7 +421,7 @@ public sealed partial class NewFeatureTests
             """),
     ];
 
-    private const string _removalRefusal = "remove feature refuses to remove this feature while another owner feature still uses these files.";
+    private const string _removalRefusal = "remove feature refuses to remove this feature while another feature that holds one still uses these files.";
 
     internal static (int Code, string Output, string Error) Invoke(string root, params string[] args) => Invoke(root, _ => 0, args);
 
@@ -752,7 +752,7 @@ public sealed partial class NewFeatureTests
                 $"[{edit}] the refusal does not name the edit that failed: {result.Error.Split('\n')[0]}");
             expect(result.Error.Contains("Nothing was written", StringComparison.Ordinal), $"[{edit}] the refusal does not say nothing was written.");
             expect(
-                result.Output.Contains("Twelve edits", StringComparison.Ordinal) && result.Output.Contains(" 12. ", StringComparison.Ordinal),
+                result.Output.Contains("Thirteen edits", StringComparison.Ordinal) && result.Output.Contains(" 13. ", StringComparison.Ordinal),
                 $"[{edit}] the refusal does not print the edits to make by hand.");
         }
 
@@ -825,7 +825,7 @@ public sealed partial class NewFeatureTests
         expect(Same(before, Snapshot(root)), "A dry run wrote or edited a file.");
         expect(ran.Count == 0, $"A dry run ran {string.Join(", ", ran.Select(command => command.Display))}.");
         expect(
-            result.Output.Contains("Twelve edits", StringComparison.Ordinal)
+            result.Output.Contains("Thirteen edits", StringComparison.Ordinal)
                 && result.Output.Contains("  1. src/Infrastructure/A.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs", StringComparison.Ordinal)
                 && result.Output.Contains("dotnet cleanarch migrations add AddWidgets --no-build", StringComparison.Ordinal)
                 && result.Output.Contains("nothing was written and nothing was run", StringComparison.Ordinal),
@@ -1333,6 +1333,7 @@ public sealed partial class NewFeatureTests
             "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs",
             "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
             "src/Infrastructure/A.Infrastructure.Persistence/Common/Queries/OwnerIdPage.cs",
+            "src/Infrastructure/A.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy.cs",
             "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs",
             "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
             "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",
@@ -1349,7 +1350,7 @@ public sealed partial class NewFeatureTests
             }
         }
 
-        expect(first.Output.Contains("Twelve edits", StringComparison.Ordinal), "The reaction's registrations were not printed as edits.");
+        expect(first.Output.Contains("Thirteen edits", StringComparison.Ordinal), "The reaction's registrations were not printed as edits.");
         expect(first.Output.Contains("AddOrphanedUserDataSweep", StringComparison.Ordinal), "The sweep registration was not printed.");
 
         (string Path, string Line, int Count)[] wiring =
@@ -1367,6 +1368,9 @@ public sealed partial class NewFeatureTests
             ("src/Application/A.Application/ApplicationModule.cs", "services.AddDomainEventConsumer<UserAccountDeleted, DeleteWidgetOnAccountDeletedConsumer>();", 1),
             ("src/Application/A.Application/ApplicationModule.cs", "using Acme.Application.Core.Common.Events;", 1),
             (LayoutConventionsPath, "\"Queries\",", 1),
+            (_persistenceModulePath, "AddOrphanedUserDataFeature(services);", 1),
+            (_persistenceModulePath, "services.AddScoped<IUserDataErasurePolicy, SharedAuthorErasurePolicy<AppDbContext>>();", 1),
+            (_persistenceModulePath, "using Acme.Infrastructure.Persistence.Features.OrphanedUserData.Adapters.Policies;", 1),
         ];
 
         foreach (var (path, line, count) in wiring)
@@ -1404,7 +1408,7 @@ public sealed partial class NewFeatureTests
             first.Output.Contains(" 12. tests/Architecture/A.Architecture.Tests/Rules/LayoutConventionTests.cs: \"Queries\", after", StringComparison.Ordinal),
             "The Common/ word of Persistence was not printed as the twelfth edit.");
         expect(first.Output.Contains(_removalRefusal, StringComparison.Ordinal), "The first owner feature did not say that remove-feature holds it back while another one uses the shared files.");
-        ExpectRemovable(bare, bareTree, "Widgets", 8, expect);
+        ExpectRemovable(bare, bareTree, "Widgets", 9, expect);
 
         var second = Invoke(bare, "Sprockets", "Sprocket", "--access", "owner", "--deletion", "anonymise");
 
@@ -1424,11 +1428,31 @@ public sealed partial class NewFeatureTests
         expect(!File.Exists(System.IO.Path.Combine(other, "src/Application/A.Application.Core/Common/Ports/IUserDataErasurePolicy.cs")), "A shared feature brought the reaction with it.");
         expect(shared.Output.Contains("Six edits", StringComparison.Ordinal), "A shared feature was told to edit more than six places.");
 
+        string authored = NewTree(scratch, reaction: false);
+        var authoredTree = Snapshot(authored);
+        var aggregate = Invoke(authored, "Widgets", "Widget", "--access", "shared", "--model", "aggregate", "--concurrency", "etag");
+
+        expect(aggregate.Code == 0, $"A shared aggregate into a bare tree was refused: {aggregate.Error.Split('\n')[0]}");
+        expect(
+            aggregate.Output.Contains("Thirteen edits", StringComparison.Ordinal)
+                && Occurrences(authored, _persistenceModulePath, "AddOrphanedUserDataFeature(services);") == 1
+                && Occurrences(authored, "src/Presentation/A.Api/Program.cs", "builder.Services.AddOrphanedUserDataSweep();") == 1,
+            "A shared aggregate, whose rows keep their authors' ids, did not bring the sweep that erases a deleted one.");
+        expect(
+            !File.ReadAllText(System.IO.Path.Combine(authored, "src/Application/A.Application/ApplicationModule.cs")).Contains("UserAccountDeleted", StringComparison.Ordinal),
+            "A shared aggregate, which no account owns, was given a consumer of the account's deletion.");
+        expect(aggregate.Output.Contains(_removalRefusal, StringComparison.Ordinal), "A shared aggregate that brought the shared files did not say that remove-feature holds it back.");
+        string authorIndexes = File.ReadAllText(System.IO.Path.Combine(authored, "src/Infrastructure/A.Infrastructure.Persistence/Features/Widgets/Rows/Configurations/WidgetRecordConfiguration.cs"));
+        expect(
+            authorIndexes.Contains("IX_Widgets_CreatedBy", StringComparison.Ordinal) && authorIndexes.Contains("IX_Widgets_LastModifiedBy", StringComparison.Ordinal),
+            "A shared aggregate's author columns have no index, so the sweep reads its whole table for each deleted account.");
+        ExpectRemovable(authored, authoredTree, "Widgets", 9, expect);
+
         string external = ExternallyAuthenticatedTree(scratch);
         var externalTree = Snapshot(external);
         var mapped = Invoke(external, "Widgets", "Widget", "--access", "owner", "--deletion", "delete");
 
-        ExpectRemovable(external, externalTree, "Widgets", 8, expect);
+        ExpectRemovable(external, externalTree, "Widgets", 9, expect);
 
         expect(mapped.Code == 0, $"An owner feature into an externally authenticated bare tree was refused: {mapped.Error.Split('\n')[0]}");
         expect(
@@ -1460,7 +1484,7 @@ public sealed partial class NewFeatureTests
         expect(
             Occurrences(presented, "src/Presentation/A.Portal/Program.cs", "builder.Services.AddWidgets();") == 1,
             "The presentation host, which composes the features itself, was not given the feature's registration.");
-        ExpectRemovable(presented, presentedTree, "Widgets", 8, expect);
+        ExpectRemovable(presented, presentedTree, "Widgets", 9, expect);
 
         string desktop = System.IO.Path.Combine(presented, "src/Presentation/A.Desk");
 
@@ -1507,7 +1531,7 @@ public sealed partial class NewFeatureTests
             swept.Output.Contains("src/Presentation/A.Worker/Program.cs the same", StringComparison.Ordinal)
                 && !swept.Output.Contains("WorkerAuthComposition", StringComparison.Ordinal),
             "The worker, which composes the features its passes call, was not given the feature's registration, or was given a copy of the directory.");
-        ExpectRemovable(working, workingTree, "Widgets", 8, expect);
+        ExpectRemovable(working, workingTree, "Widgets", 9, expect);
 
         string publicApi = NewTree(scratch, reaction: false);
 
@@ -1519,6 +1543,12 @@ public sealed partial class NewFeatureTests
         expect(refused.Code == 1, "An owner feature into a tree with no accounts was not refused.");
         expect(refused.Error.Contains("neither the local accounts", StringComparison.Ordinal), "The refusal did not name the missing account directory.");
         expect(Same(before, Snapshot(publicApi)), "The refused tree was written to.");
+
+        var authorless = Invoke(publicApi, "Widgets", "Widget", "--access", "shared", "--model", "aggregate", "--concurrency", "etag");
+
+        expect(
+            authorless.Code == 1 && authorless.Error.Contains("neither the local accounts", StringComparison.Ordinal) && Same(before, Snapshot(publicApi)),
+            "A shared aggregate, whose authors the sweep must erase, was not refused in a tree with no account to ask.");
     }
 
     private static string WithPageTemplate(string root)
@@ -1737,6 +1767,7 @@ public sealed partial class NewFeatureTests
         new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Common/Queries/OwnerIdPage\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
+        new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
     ];
 
     private static int Occurrences(string root, string path, string line)
@@ -1940,7 +1971,7 @@ public sealed partial class NewFeatureTests
                     ".HasPrecision(Invoice.BudgetPrecision, Invoice.BudgetScale)", ".HasMaxLength(Invoice.NotesMaxLength);",
                     "IX_Invoices_OwnerId_Title_Id", "IX_Invoices_OwnerId_StartsAt_Id", "builder.Property(record => record.Reference);",
                 ],
-                ["IX_Invoices_OwnerId_Notes_Id", "IX_Invoices_OwnerId_Budget_Id", "IX_Invoices_OwnerId_Nickname_Id", "IX_Invoices_OwnerId_Paid_Id"]),
+                ["IX_Invoices_OwnerId_Notes_Id", "IX_Invoices_OwnerId_Budget_Id", "IX_Invoices_OwnerId_Nickname_Id", "IX_Invoices_OwnerId_Paid_Id", "IX_Invoices_CreatedBy"]),
             (aggregateRoot, "src/Application/A.Application/Features/Invoices/Model/Policies/InvoiceCollectionPolicy.cs",
                 ["SortableField.Keyset(TitleField),", "SortableField.OffsetOnly(CountField),", "SortableField.OffsetOnly(DueField),", "SortableField.Keyset(StartsAtField),"],
                 ["RatioField", "NotesField", "ReferenceField"]),
@@ -2032,8 +2063,8 @@ public sealed partial class NewFeatureTests
         ("record, shared", "6c9904f95a0c5a5f8d2a9ee6775785a42040b7b0856c1f4b8bb5aecb9a1c40ba"),
         ("aggregate, owner, delete", "f37d5155ca64ef612d4c352284d3c1d6eb62bacca7d80e48c0e1a303fbf564f4"),
         ("aggregate, owner, anonymise", "be20e8dc9d5cea8d0d910ee6c978742d97a55c1de94ac39cd121a512b738b98e"),
-        ("aggregate, shared", "0dfe8424637aae6b97d7f2e86ec40c14aea6cc57016237dc487a72262562b6b6"),
-        ("record, owner, delete, the project's first owner feature", "2625a562aa6997c754db14e1d8057977f85c60573a3746b3650ac1507bb1ba73"),
+        ("aggregate, shared", "944264378f6ae3ceaad396754e79dee3cb1aaaba013ad70f5027a5915c36d9eb"),
+        ("record, owner, delete, the project's first owner feature", "25b5db32b19b142ca8e3debf031e7e04cb1d6bf73496ce7dcaf1f8aca0e97c22"),
         ("record, owner, delete, on SQL Server", "b7aa29f162fff0ad341a591a6e30dec5a8b965ba664a61625524da36f6671203"),
         ("record, owner, delete, on SQLite", "91d70dd1d926790ba537a1472060a55e1808402f63abcb391be76f1e3bbe6251"),
         ("record, owner, delete, without the API", "0fa4b0695f31c0272a1c8a6a853753b7190a6300634e5022878bdf40c39a52a5"),

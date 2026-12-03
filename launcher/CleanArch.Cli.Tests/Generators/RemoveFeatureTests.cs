@@ -767,6 +767,7 @@ public sealed class RemoveFeatureTests
         "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs",
         "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
         "src/Infrastructure/A.Infrastructure.Persistence/Common/Queries/OwnerIdPage.cs",
+        "src/Infrastructure/A.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy.cs",
         "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",
@@ -839,6 +840,22 @@ public sealed class RemoveFeatureTests
         Commit(notes);
         expect(Invoke(notes, "Notes", "--apply").Code == 0, "(c) Notes was refused.");
         expect(Same(beforeNotes, Snapshot(notes)), $"(c) after removing both features the tree is not the bare one: {Differences(beforeNotes, Snapshot(notes))}");
+
+        string[] gadgets = ["Gadgets", "Gadget", "--access", "shared", "--model", "aggregate", "--concurrency", "etag"];
+        string authored = BareTree(scratch);
+        var beforeAuthored = Snapshot(authored);
+
+        expect(Generate(authored, gadgets) == 0, "(j) the generator refused a shared aggregate in a bare tree.");
+        expect(_sharedFiles.All(file => File.Exists(Path.Combine(authored, file))), "(j) the first shared aggregate did not bring the shared files.");
+        Commit(authored);
+        expect(Invoke(authored, "Gadgets", "--apply").Code == 0, "(j) the only shared aggregate was refused.");
+        expect(Same(beforeAuthored, Snapshot(authored)), $"(j) after removing the only shared aggregate the tree is not the bare one: {Differences(beforeAuthored, Snapshot(authored))}");
+
+        string mixed = WithWidgets();
+
+        expect(Generate(mixed, gadgets) == 0, "(k) the generator refused a shared aggregate beside an owner feature.");
+        Commit(mixed);
+        Refused(expect, "(k) a shared aggregate", mixed, "Widgets", "Gadgets (generated, --access shared --model aggregate)");
 
         string journal = WithWidgets();
 

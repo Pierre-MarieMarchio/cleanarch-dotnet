@@ -186,7 +186,35 @@ Stamps record the actor `IAuditActor` names: the caller in a request, nobody in 
 ([Shared mechanisms](shared-mechanisms.md#current-user-and-audit-actor) says who answers).
 An unattributed write stores null, never `Guid.Empty`. A modified row that says it is `IAuthorless`
 loses its creator and records nobody as its modifier, whoever calls: an anonymised row keeps no id of
-its deleted author, even when that account deleted itself in the same request.
+its deleted author, even when that account deleted itself in the same request. A modified row whose
+only changes set `CreatedBy` or `LastModifiedBy` to null keeps its modification stamp: erasing a
+deleted account from a row is no edit of what the row says, and stamping it would replace one author
+with the sweep's nobody. `AuditingSaveChangesInterceptorTests` holds both rules.
+<!--#if (anyFeature || canAddFeature)-->
+
+The orphaned user data sweep erases a deleted account from the authors of every audited row no account
+owns through `SharedAuthorErasurePolicy`. A record counts as owned when the model gives it a property
+named `OwnerId`, the name every owner feature and the generator use; the domain's `IOwnedAggregate`
+marks the aggregate, not the record the model holds. A record that keeps its owner under another name
+is swept as shared, so an owner column is named `OwnerId`. The policy skips owned and keyless types,
+reads through every query filter, and loads the rows that name the account a bounded number at a
+time, sets each column that holds it to null and saves each batch through the unit of work, rather
+than with `ExecuteUpdate`, even a generic one: the save puts the loaded version in its `WHERE` clause,
+so a caller who edited the row meanwhile turns the erasure into a conflict, which keeps the batches
+already saved and leaves the rest to the next pass, and it raises the version, so a caller who loaded
+the row before cannot overwrite the erasure unseen.
+<!--#if (versionCounter)-->
+A bulk update would skip the counter `VersionStampingSaveChangesInterceptor` raises, which is the
+lost update [Concurrency](#concurrency) describes.
+<!--#endif-->
+<!--#if (anyFeature)-->
+`SharedAuthorErasurePolicyTests` holds these rules, the version that rises among them, on a probe
+context whose database raises the version itself, and a generated shared aggregate's
+`<Feature>AuthorErasureTests` holds them against the database.
+<!--#else-->
+A generated shared aggregate's `<Feature>AuthorErasureTests` holds them against the database.
+<!--#endif-->
+<!--#endif-->
 
 ## Unit of work and the commit boundary
 

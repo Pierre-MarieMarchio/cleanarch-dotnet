@@ -116,15 +116,19 @@ src/Infrastructure/
                                         Features/<F>/{Access/{Queries,Repositories,Stores},
                                                       Rows/{Configurations,Mapping,Models,Tracking},
 <!--#if (files && externalAuth)-->
-                                                      Adapters/{Checkpoints,Directories,Locks,Observability}}
+                                                      Adapters/{Checkpoints,Directories,Locks,Observability,
+                                                                Policies}}
 <!--#endif-->
 <!--#if (files && !externalAuth)-->
-                                                      Adapters/{Checkpoints,Locks,Observability}}
+                                                      Adapters/{Checkpoints,Locks,Observability,Policies}}
 <!--#endif-->
 <!--#if (!files && externalAuth)-->
-                                                      Adapters/{Directories,Observability}}
+                                                      Adapters/{Directories,Observability,Policies}}
 <!--#endif-->
-<!--#if (!files && !externalAuth)-->
+<!--#if (!files && !externalAuth && (anyFeature || canAddFeature))-->
+                                                      Adapters/{Observability,Policies}}
+<!--#endif-->
+<!--#if (!files && !anyFeature && !canAddFeature)-->
                                                       Adapters/{Observability}}
 <!--#endif-->
                                         Migrations/
@@ -376,6 +380,9 @@ A type's suffix names its nature, and the nature names its folder:
 | `…Record`, `…Configuration`, `…Mapper`, `…Tracker` | `Rows/Models/`, `Rows/Configurations/`, `Rows/Mapping/`, `Rows/Tracking/` |
 | `…Service`, `…Factory`, `…Issuer`, `…Log`, `…Verifier` (infrastructure) | `Adapters/Services/` |
 | `…Provider`, `…Directory`, `…Scanner`, `…Inventory`, `…Transfer`, `…Lock`, `…Checkpoint` | the matching folder under `Adapters/` |
+| <!--#if (anyFeature || canAddFeature)--> |
+| `…Policy` (infrastructure), such as an erasure policy | `Adapters/Policies/` |
+| <!--#endif--> |
 | `…Diagnostics`, `…Instruments` | `Adapters/Observability/`; a job's, `Jobs/` |
 | `…Options`, `…Seeder` | `Configuration/Options/`, `Configuration/Seeding/`; a job's options, `Jobs/` |
 | `…Request`, `…Response`, `…Mapping` (wire) | `Contracts/Requests/`, `Contracts/Responses/`, `Contracts/Mapping/` |

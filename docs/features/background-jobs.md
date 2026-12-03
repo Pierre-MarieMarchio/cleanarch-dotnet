@@ -143,9 +143,12 @@ once for every feature. Only the owners found missing go through the policy, eac
 policy that fails for one owner touches neither the next owner nor the next policy. A policy whose
 listing fails, or whose page the directory cannot answer, is logged and retried at the next pass,
 with no owner taken for gone, and the next policy is swept all the same. `SweepOrphanedUserDataTests`
-holds both. A pass converges: a deleting policy leaves
-no row of the owner, and an anonymising one hands the rows to `UserId.DeletedAccount`, which no
-feature lists among its owners, so the next pass sweeps nothing.
+holds both. `SharedAuthorErasurePolicy` lists, as its owners, the ids held in `CreatedBy` and
+`LastModifiedBy` of every audited record without an `OwnerId`, in one query over all of them, and
+erases a deleted account from those columns, so a row no account owns keeps no author who is gone.
+A pass converges: a deleting policy leaves no row of the owner, an anonymising one hands the rows to
+`UserId.DeletedAccount`, which no feature lists among its owners, and the author policy leaves null
+where the id was, so the next pass sweeps nothing.
 <!--#endif-->
 
 ## Leases

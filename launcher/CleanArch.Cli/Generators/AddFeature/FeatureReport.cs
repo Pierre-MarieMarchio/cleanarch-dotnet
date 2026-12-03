@@ -194,7 +194,7 @@ internal static class FeatureReport
 
         private void Reaction()
         {
-            if (!IsOwner || spec.Reaction is not { } adapter)
+            if (spec.Reaction is not { } adapter)
             {
                 return;
             }
@@ -224,6 +224,23 @@ internal static class FeatureReport
             output.WriteLine($" 12. {FeatureEdits.LayoutConventions(spec)}: \"Queries\", after");
             output.WriteLine($"     {FeatureEdits.CommonQueriesAnchor} in the Common/ vocabulary of {Persistence},");
             output.WriteLine("     the folder that OwnerIdPage.cs, written with this feature, opens");
+            output.WriteLine();
+            AuthorErasure();
+        }
+
+        private void AuthorErasure()
+        {
+            output.WriteLine($" 13. {Persistence}/PersistenceModule.cs: AddOrphanedUserDataFeature(services); before");
+            output.WriteLine("     AddIdempotencyFeature(services, configuration);, the policy that erases a deleted account from");
+            output.WriteLine("     the authors of every audited row no account owns, declared beside the other features:");
+
+            foreach (string line in FeatureEdits.AuthorErasureMethod())
+            {
+                output.WriteLine("       " + line);
+            }
+
+            output.WriteLine($"     with using {spec.Prefix}.Application.Core.Common.Ports; and using");
+            output.WriteLine($"     {spec.Prefix}.Infrastructure.Persistence.Features.OrphanedUserData.Adapters.Policies;");
         }
 
         private void UserAccountDirectory(string adapter)

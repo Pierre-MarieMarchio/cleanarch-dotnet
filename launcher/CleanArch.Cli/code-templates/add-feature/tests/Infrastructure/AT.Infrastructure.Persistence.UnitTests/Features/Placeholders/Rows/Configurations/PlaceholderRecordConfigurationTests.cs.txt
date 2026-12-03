@@ -35,7 +35,11 @@ public sealed class PlaceholderRecordConfigurationTests
     [Fact]
     public void EverySortIndex_ServesASortableField_AndEndsWithTheId()
     {
+#if aggregate && !owner
+        var indexes = Entity().GetIndexes().Where(index => !IsAuthorIndex(index)).ToList();
+#else
         var indexes = Entity().GetIndexes().ToList();
+#endif
 
         indexes.Count.ShouldBe(PlaceholderCollectionPolicy.Instance.SortableFields.Count);
 
@@ -48,6 +52,16 @@ public sealed class PlaceholderRecordConfigurationTests
 #endif
             names[^1].ShouldBe(nameof(PlaceholderRecord.Id));
         }
+    }
+
+#endif
+#if aggregate && !owner
+    [Fact]
+    public void EachAuthorColumn_HasAnIndexOfItsOwn()
+    {
+        string[] authors = [nameof(PlaceholderRecord.CreatedBy), nameof(PlaceholderRecord.LastModifiedBy)];
+
+        Entity().GetIndexes().Where(IsAuthorIndex).Select(index => index.Properties[0].Name).ShouldBe(authors, ignoreOrder: true);
     }
 
 #endif
@@ -66,6 +80,11 @@ public sealed class PlaceholderRecordConfigurationTests
     }
 #endif
 
+#if aggregate && !owner
+    private static bool IsAuthorIndex(IIndex index) =>
+        index.Properties is [{ Name: nameof(PlaceholderRecord.CreatedBy) or nameof(PlaceholderRecord.LastModifiedBy) }];
+
+#endif
     private static IEntityType Entity()
     {
         using var context = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()

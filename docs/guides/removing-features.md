@@ -88,8 +88,9 @@ feature's page, builds once, and from that build adds the `Remove<Features>` mig
 <!--#endif-->
 An edit is found by its lines, beside the line it was placed beside or, when another feature's lines
 came between, wherever its lines stand once; an edit whose lines changed since stops `--apply`, naming
-the file, until they are put back or removed by hand and committed. The first owner feature holds the
-account-deletion files later ones share, so it goes last, and a feature another one uses goes after it.
+the file, until they are put back or removed by hand and committed. The first feature that holds an
+account's id, an owner feature or a shared aggregate, holds the account-deletion files later ones
+share, so it goes last, and a feature another one uses goes after it.
 <!--#if (todoLists && notes)-->
 
 A folder word of a layer that no feature is filed under any more fails

@@ -159,7 +159,10 @@ twice: a consumer of the fact is the fast path, and a leased sweep in the mainte
 (`Jobs:Maintenance:SweepOrphanedUserDataEnabled`) is the guarantee, since in-process
 publication is at most once. Both check that the account is really gone before writing, and both
 are idempotent. Every
-feature this project ships deletes.
+feature this project ships deletes. A row no account owns still names who wrote it in `CreatedBy` and
+`LastModifiedBy`, and the sweep alone erases a deleted account from those columns, in every audited
+record without an `OwnerId` (`SharedAuthorErasurePolicy`): the row stays for the callers who share
+it, and so does its last modification time.
 
 The account module deletes nothing but the account: the rest lives in features it does not know,
 in transactions it does not share. `UserAccountDeleted` is declared in the application core, so a
@@ -175,9 +178,10 @@ feature's consumer has its own test. A generated feature states its choice with
 `add feature --deletion delete|anonymise` ([Adding a feature](../guides/adding-a-feature.md)).
 <!--#endif-->
 <!--#if (!anyFeature)-->
-No feature reacts to it yet: the first feature that owns user data brings the consumer, the
-policy and the leased sweep, written by `add feature --deletion delete|anonymise`
-([Adding a feature](../guides/adding-a-feature.md)).
+No feature reacts to it yet: the first feature that holds an account's id brings the policy and the
+leased sweep, an owner feature written by `add feature --deletion delete|anonymise` with its
+consumer, and a shared aggregate with the policy that erases a deleted account from the authors of
+its rows ([Adding a feature](../guides/adding-a-feature.md)).
 <!--#endif-->
 
 <!--#if (localAuth)-->
