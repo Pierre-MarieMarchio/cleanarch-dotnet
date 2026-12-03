@@ -13,8 +13,11 @@ internal sealed class PlaceholderMapper : IPlaceholderMapper
 
         var aggregate = Placeholder.Rehydrate(
             record.Id,
-#if owner
+#if owner && !anonymise
             UserId.Create(record.OwnerId),
+#endif
+#if anonymise
+            record.OwnerId == UserId.DeletedAccount.Value ? UserId.DeletedAccount : UserId.Create(record.OwnerId),
 #endif
 //#each field separator ",\n"
             record.%field.Name%

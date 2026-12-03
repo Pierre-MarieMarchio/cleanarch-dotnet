@@ -50,4 +50,21 @@ public sealed class PlaceholderMapperFidelityTests
         roundTripped.LastModifiedAt.ShouldBe(modifiedAt);
         roundTripped.LastModifiedBy.ShouldBe(modifiedBy);
     }
+#if anonymise
+
+    [Fact]
+    public void AnAnonymisedRow_ComesBackOwnedByTheDeletedAccount()
+    {
+        var mapper = new PlaceholderMapper();
+        var record = mapper.ToNewRecord(Placeholder.Rehydrate(
+            new Guid("0199a3c4-1111-7000-8000-000000000002"),
+            UserId.Create(new Guid("4b7f1d92-4c8a-4f4b-9a1e-0d2f3c4b5a61")),
+//#each field separator ",\n"
+            %field.Sample%
+//#end "));"
+        record.OwnerId = UserId.DeletedAccount.Value;
+
+        mapper.ToAggregate(record).OwnerId.ShouldBe(UserId.DeletedAccount);
+    }
+#endif
 }
