@@ -107,8 +107,9 @@ re-derives its precondition: it loads what it changes, decides from the current 
 anything is left to do, does it, and commits a transaction of its own, since it runs after the
 raising one. Running it twice is then running it once.
 <!--#if (reminders)-->
-`CancelRemindersOnTodoItemCompletedConsumer` is the worked case: it loads the reminders of the
-completed item, keeps the pending ones, and commits only when one is left to cancel.
+`CancelRemindersOnTodoItemCompletedConsumer` is the worked case: it reads the item's completion
+again and stops if the item was reopened or is gone, then loads the item's reminders, keeps the
+pending ones, and commits only when one is left to cancel.
 <!--#endif-->
 
 ### Leave it unconsumed
