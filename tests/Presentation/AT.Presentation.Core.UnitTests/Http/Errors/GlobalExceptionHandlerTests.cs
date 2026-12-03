@@ -3,6 +3,7 @@ using AppTemplate.Application.Core.Common.Concurrency;
 using AppTemplate.Application.Core.Common.Validation;
 using AppTemplate.Domain.Core.Common.Exceptions;
 using AppTemplate.Presentation.Core.Http.Errors;
+using AppTemplate.Presentation.Core.UnitTests.TestDoubles;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.Timeouts;
@@ -122,6 +123,40 @@ public sealed class GlobalExceptionHandlerTests
         document.RootElement.GetProperty("code").GetString().ShouldBe("domain.invariantViolated");
         document.RootElement.GetProperty("code").GetString().ShouldBe(guardedCode);
         document.RootElement.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status409Conflict);
+    }
+
+    [Theory]
+    [InlineData("cancelled")]
+    [InlineData("timeout")]
+    [InlineData("conflict")]
+    [InlineData("unhandled")]
+    public async Task TryHandleAsync_ARequestLineCarryingLineBreaks_LogsOneLineThatStillNamesTheRequest(string outcome)
+    {
+        var logger = new RecordingLogger<GlobalExceptionHandler>();
+        var handler = new GlobalExceptionHandler(logger);
+        var httpContext = ProblemContext.Create();
+        httpContext.Request.Method = "GET\r\nFORGED";
+        httpContext.Request.Path = "/todo-lists\r\nFORGED entry";
+        httpContext.Response.Body = Stream.Null;
+
+        if (outcome == "timeout")
+        {
+            httpContext.Features.Set<IHttpRequestTimeoutFeature>(new FakeRequestTimeoutFeature());
+        }
+
+        Exception exception = outcome switch
+        {
+            "conflict" => new UniquenessConflictException("lost the race"),
+            "unhandled" => new InvalidOperationException("broken"),
+            _ => new OperationCanceledException(),
+        };
+
+        await handler.TryHandleAsync(httpContext, exception, TestContext.Current.CancellationToken);
+
+        string message = logger.Entries.ShouldHaveSingleItem().Message;
+        message.ShouldNotContain('\r', "A carriage return in a request line would let a caller write a forged entry in a text log.");
+        message.ShouldNotContain('\n', "A line feed in a request line would let a caller write a forged entry in a text log.");
+        message.ShouldContain("todo-lists", Case.Sensitive, "The entry still names the request it is about.");
     }
 
     private sealed class FakeRequestTimeoutFeature : IHttpRequestTimeoutFeature
