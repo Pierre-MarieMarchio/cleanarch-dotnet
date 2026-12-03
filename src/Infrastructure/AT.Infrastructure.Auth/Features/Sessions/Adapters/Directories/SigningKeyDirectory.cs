@@ -109,6 +109,14 @@ internal sealed class SigningKeyDirectory(
                 $"The discovery document at '{metadataAddress}' declares no '{_jwksUriMember}'.");
         }
 
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri)
+            || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"The discovery document at '{metadataAddress}' declares a '{_jwksUriMember}' that is not " +
+                $"an absolute https URL: '{address}'. The keys that sign identity tokens are fetched only over https.");
+        }
+
         return address;
     }
 
