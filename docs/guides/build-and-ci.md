@@ -189,7 +189,7 @@ CR, and `format` removes both.
 | `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the documentation index check `verify` runs first; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, each host that serves HTTP answering `/health` |
 | <!--#endif--> |
 | <!--#if (githubCi && serverDatabase)--> |
-| `.github/workflows/release.yml` | a `v*.*.*` tag | the gate again, the migration bundles, and one image per service Compose builds, each host's and each web app's, pushed to GHCR |
+| `.github/workflows/release.yml` | a `v*.*.*` tag | the formatting check, the build and the tests again, the migration bundles, and one image per service Compose builds, each host's and each web app's, pushed to GHCR |
 | <!--#endif--> |
 | <!--#if (githubCi && !anyWeb)--> |
 | `.github/workflows/codeql.yml` | push and pull request to `main` or `develop`, and weekly | CodeQL code scanning of the C# sources, read without a build; alerts land in the repository's Security tab |
@@ -374,7 +374,8 @@ only, so it reports less coverage than CI, and, the scanner running on Linux, na
 
 <!--#endif-->
 <!--#if (githubCi && serverDatabase)-->
-Push a tag such as `v1.2.3`. The release re-runs the gate, then publishes to GHCR one image per
+Push a tag such as `v1.2.3`. The release re-runs the formatting check, the build and the tests on a
+fresh restore, which reads the advisories again, then publishes to GHCR one image per
 service Compose builds, each host's and each web app's, named after the service, each as `1.2.3`,
 `1.2`, `1` and `latest` (a prerelease tag never moves `latest`), multi-arch, with an SBOM and a signed
 provenance attestation, and uploads the migration bundles built from the same commit. It needs no
@@ -383,7 +384,8 @@ secret beyond `GITHUB_TOKEN`. Applying the bundles is yours:
 <!--#endif-->
 <!--#if (gitlabCi && serverDatabase)-->
 Push a tag such as `v1.2.3`, or run the pipeline on an existing tag. `.gitlab/ci/release.yml`, which
-`.gitlab-ci.yml` includes, re-runs the gate in `verify`, then `container-image` publishes to the
+`.gitlab-ci.yml` includes, re-runs the formatting check, the build and the tests in `verify` on a
+fresh restore, which reads the advisories again, then `container-image` publishes to the
 project's container registry one image per service Compose builds, each host's and each web app's,
 named after the service, one after the other, each as `1.2.3`, `1.2`, `1` and `latest` (a prerelease
 tag never moves `latest`), multi-arch, with BuildKit's SBOM and provenance, signed by cosign with the

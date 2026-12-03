@@ -88,7 +88,7 @@ refused, since only a project with local accounts holds an identity context.
 |---|---|
 | `migrations add <Name>` | `dotnet ef migrations add`; `--no-build` reads the model from the context's last build. A migration with nothing in it, since the model has not changed, is deleted with what it wrote, the model snapshot restored, and the command fails |
 | `migrations add --check` | `dotnet ef migrations has-pending-model-changes`: fails while the model holds a change no migration holds; it takes no name |
-| `migrations bundle` | one self-contained bundle per context under `artifacts/migrate`; takes `--configuration` |
+| `migrations bundle` | one self-contained bundle per context under `artifacts/migrate`, for the machine's platform or the one `--target-runtime` names, as in `linux-x64`; takes `--configuration` |
 | `database update` | `dotnet ef database update` |
 
 Each of them is refused, running nothing, while a context it targets has no initial migration yet,

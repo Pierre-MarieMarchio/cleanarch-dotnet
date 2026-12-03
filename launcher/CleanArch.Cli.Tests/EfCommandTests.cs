@@ -77,6 +77,21 @@ public sealed class EfCommandTests : IDisposable
     }
 
     [Fact]
+    public void MigrationsBundle_PassesTheTargetRuntime_ToEachBundle_AndNamesNoneWithoutIt()
+    {
+        using var project = new SampleProject(SampleProject.Full);
+        WriteSnapshot(project, _auth);
+        WriteSnapshot(project, _persistence);
+
+        Run(["migrations", "bundle", "--target-runtime", "linux-x64"], project.Root).ShouldBe(CleanArchCommand.Succeeded);
+        Run(["migrations", "bundle"], project.Root).ShouldBe(CleanArchCommand.Succeeded);
+
+        _calls.Count.ShouldBe(4);
+        _calls.Take(2).ShouldAllBe(call => call.Arguments.SkipWhile(argument => argument != "--target-runtime").Skip(1).FirstOrDefault() == "linux-x64");
+        _calls.Skip(2).ShouldAllBe(call => !call.Arguments.Contains("--target-runtime"));
+    }
+
+    [Fact]
     public void MigrationsBundle_StopsAtTheFirstFailure_AndForwardsItsExitCode()
     {
         using var project = new SampleProject(SampleProject.Full);

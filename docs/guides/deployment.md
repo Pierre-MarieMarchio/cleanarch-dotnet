@@ -191,7 +191,8 @@ alone leaves half the schema absent.
 It writes one self-contained bundle, `artifacts/migrate/efbundle`.
 <!--#endif-->
 A bundle holds the migrations the commit carries, from the initial one bootstrap created onwards.
-Each carries no connection string and needs no SDK on the target:
+Each carries no connection string and needs no SDK on the target, and runs on the platform it was
+built on unless `--target-runtime` names another, as `--target-runtime linux-x64` does:
 
 <!--#if (postgreSql)-->
 ```bash
@@ -205,13 +206,15 @@ Each carries no connection string and needs no SDK on the target:
 <!--#endif-->
 <!--#if (githubCi)-->
 
-The release workflow builds the bundles from the tagged commit and uploads them as artifacts;
-running them is the deployment's step.
+The release workflow builds the bundles from the tagged commit with
+`dotnet cleanarch migrations bundle --configuration Release --target-runtime linux-x64` and uploads
+them as artifacts; running them is the deployment's step.
 <!--#endif-->
 <!--#if (gitlabCi)-->
 
-The release pipeline's `migration-bundle` job builds the bundles from the tagged commit and keeps
-them as its artifacts for 90 days; running them is the deployment's step.
+The release pipeline's `migration-bundle` job builds the bundles from the tagged commit with
+`dotnet cleanarch migrations bundle --configuration Release --target-runtime linux-x64` and keeps them
+as its artifacts for 90 days; running them is the deployment's step.
 <!--#endif-->
 
 Running migrations at release is a row of [the stack](../architecture/README.md#the-stack).
