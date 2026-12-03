@@ -2,7 +2,6 @@
 using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
@@ -13,7 +12,7 @@ public sealed record RemoveRoleCommand(Guid UserId, string Role) : ICommand<Resu
 
 public sealed class RemoveRoleCommandHandler(
     IAccountAdministrationService administration,
-    ISessionTokensService sessionTokens,
+    CredentialInvalidationPolicy credentialInvalidation,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser) : ICommandHandler<RemoveRoleCommand, Result>
 {
@@ -45,7 +44,7 @@ public sealed class RemoveRoleCommandHandler(
             return Result.Failure(ToError(change));
         }
 
-        await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, request.UserId, cancellationToken);
+        await credentialInvalidation.InvalidateAsync(request.UserId, cancellationToken);
         await securityEventLog.RecordAsync(SecurityEvent.RoleRevoked(request.UserId, request.Role));
 
         return Result.Success();

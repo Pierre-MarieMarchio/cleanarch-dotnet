@@ -120,15 +120,25 @@ arming or dropping the second factor, or removing a passkey spares that session,
 proved the new posture; a reset through a mailed link comes from no session and spares none, nor
 does an administrator's lock or role change, nor a token that names no session. The security stamp
 fails every access token at its next validation, but refresh tokens are this project's own and
-outlive a stamp rotation, so every rotation goes through `CredentialInvalidationPolicy`, which
-revokes the grants; Identity leaves the stamp alone on some changes that take access away, and the
-adapters rotate it themselves there. A new operation that rotates the stamp calls the policy.
+outlive a stamp rotation, so every credential change goes through `CredentialInvalidationPolicy`,
+which revokes the grants, rotates the stamp through `ISecurityStampService` and records the rotation,
+in that order, as `CredentialInvalidationPolicyTests` shows. Revoking first means a rotation that
+fails still leaves no grant behind: it retries once when another request wrote the account in
+between, then throws, and nothing is recorded; an account already gone has no stamp to turn and is
+not recorded either, as `SecurityStampServiceTests` shows. A use case that revokes another
+credential as well does so before calling the policy, for the same reason. Identity rotates the
+stamp on its own for some of these changes, so the stamp turns twice there; no use case issues a
+token between the two. A new operation that takes access away calls the policy rather than rotating
+the stamp itself.
 `logout-all` revokes every grant and rotates nothing, so the access token that asked lives out its
 few minutes.
 
 A session records its client's `User-Agent` at last use, so a holder can tell devices apart, and no
 address. Ending a session is two conditional statements, the family then its live grants, never a
-loop over grants, since the replay path is one an attacker can trigger at will.
+loop over grants, since the replay path is one an attacker can trigger at will. The rotation only
+reports a consumed token as a replay; `RefreshAccessToken` decides what it costs, ending every session
+of the account and recording `RefreshTokenReplayDetected`, as it does for an account that may no longer
+sign in.
 `SecurityStampRotationTests` and `RefreshTokenTests` replay the token in circulation after each
 change; `RefreshTokenRotationTests` proves on a real database that one of two simultaneous
 rotations wins. An access token that must end the instant its session does would need a check on

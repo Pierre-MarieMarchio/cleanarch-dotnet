@@ -165,8 +165,7 @@ public sealed class ConfirmEmailChangeTests
         new(
             new ConfirmEmailChangeCommandHandler(
                 _emailTokens,
-                _sessionTokens,
-                _securityEventLog,
+                TheCredentialInvalidationPolicy.Over(_sessionTokens, _securityEventLog),
                 _emailFactory,
                 _emailSender,
                 TheClock.Start(),

@@ -2,6 +2,7 @@
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 //#endif
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.SecurityStamps;
 using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.LockAccount;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
@@ -22,6 +23,13 @@ public sealed class LockAccountTests
     private readonly IAccountAdministrationService _administration = Substitute.For<IAccountAdministrationService>();
     private readonly ISessionTokensService _sessionTokens = Substitute.For<ISessionTokensService>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
+    private readonly ISecurityStampService _securityStamps = Substitute.For<ISecurityStampService>();
+    //#if (accessKeys)
+    private readonly IAccessKeysService _accessKeys = Substitute.For<IAccessKeysService>();
+    //#endif
+
+    public LockAccountTests() =>
+        _securityStamps.RotateAsync(default, default).ReturnsForAnyArgs(true);
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
@@ -111,6 +119,21 @@ public sealed class LockAccountTests
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
+    //#if (accessKeys)
+    [Fact]
+    public async Task AStampThatCannotTurn_StillLeavesTheAccessKeysRevoked()
+    {
+        GivenTheOutcomeIs(AccountAdministrationOutcome.Applied);
+        _securityStamps.RotateAsync(_targetId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<bool>(new InvalidOperationException("lost the race twice")));
+
+        await Should.ThrowAsync<InvalidOperationException>(
+            () => UseCase().Handle(new LockAccountCommand(_targetId), TestToken).AsTask());
+
+        await _accessKeys.Received(1).RevokeAllAsync(_targetId, Arg.Any<CancellationToken>());
+    }
+
+    //#endif
     private void GivenTheOutcomeIs(AccountAdministrationOutcome outcome) =>
         _administration.LockAsync(_targetId, Arg.Any<CancellationToken>()).Returns(outcome);
 
@@ -118,9 +141,9 @@ public sealed class LockAccountTests
         new(
             new LockAccountCommandHandler(
                 _administration,
-                _sessionTokens,
+                TheCredentialInvalidationPolicy.Over(_sessionTokens, _securityEventLog, _securityStamps),
                 //#if (accessKeys)
-                Substitute.For<IAccessKeysService>(),
+                _accessKeys,
                 //#endif
                 _securityEventLog,
                 currentUser).Handle,

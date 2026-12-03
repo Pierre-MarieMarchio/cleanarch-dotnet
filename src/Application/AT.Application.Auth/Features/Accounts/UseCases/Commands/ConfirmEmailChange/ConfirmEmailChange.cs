@@ -3,8 +3,6 @@ using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
-using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
@@ -24,8 +22,7 @@ public sealed record ConfirmEmailChangeCommand(string NewEmail, string Token) : 
 
 public sealed class ConfirmEmailChangeCommandHandler(
     IEmailTokensService emailTokens,
-    ISessionTokensService sessionTokens,
-    ISecurityEventLog securityEventLog,
+    CredentialInvalidationPolicy credentialInvalidation,
     IAccountEmailFactory emailFactory,
     IEmailSender emailSender,
     TimeProvider timeProvider,
@@ -63,7 +60,7 @@ public sealed class ConfirmEmailChangeCommandHandler(
             return Result.Failure(AccountsErrors.InvalidEmailChange);
         }
 
-        await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, userId.Value.Value, cancellationToken);
+        await credentialInvalidation.InvalidateAsync(userId.Value.Value, cancellationToken);
 
         if (confirmation.PreviousEmail is { } previousEmail)
         {

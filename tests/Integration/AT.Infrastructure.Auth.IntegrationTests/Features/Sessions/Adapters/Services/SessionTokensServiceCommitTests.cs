@@ -1,5 +1,4 @@
-﻿using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
+﻿using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
@@ -9,7 +8,6 @@ using AppTemplate.Infrastructure.Auth.IntegrationTests.Fixtures;
 using AppTemplate.Infrastructure.Core.Common.Saving;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Shouldly;
@@ -168,7 +166,5 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
             request.GetRequiredService<AuthDbContext>(),
             request.GetRequiredService<TimeProvider>(),
             language,
-            new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()),
-            Substitute.For<ISecurityEventLog>(),
-            NullLogger<SessionTokensService>.Instance);
+            new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()));
 }

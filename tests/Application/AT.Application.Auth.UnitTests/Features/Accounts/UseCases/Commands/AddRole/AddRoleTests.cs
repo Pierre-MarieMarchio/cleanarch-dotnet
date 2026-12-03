@@ -108,5 +108,5 @@ public sealed class AddRoleTests
     private void GivenTheOutcomeIs(AccountAdministrationOutcome change) =>
         _administration.GrantRoleAsync(_targetId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(change);
 
-    private ValidatedHandler<AddRoleCommand, Result> UseCase() => new(new AddRoleCommandHandler(_administration, _sessionTokens, _securityEventLog).Handle, new AddRoleCommandValidator());
+    private ValidatedHandler<AddRoleCommand, Result> UseCase() => new(new AddRoleCommandHandler(_administration, TheCredentialInvalidationPolicy.Over(_sessionTokens, _securityEventLog), _securityEventLog).Handle, new AddRoleCommandValidator());
 }

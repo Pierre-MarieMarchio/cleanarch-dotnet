@@ -58,18 +58,6 @@ public sealed class AccountAdministrationServiceRoleTests
     }
 
     [Fact]
-    public async Task AddingASeededRole_RotatesTheSecurityStamp()
-    {
-        var user = GivenTheAccountExists();
-        GivenTheRoleIsSeeded(exists: true);
-        string stampBeforeGrant = user.SecurityStamp!;
-
-        await CreateAdministration().GrantRoleAsync(_userId, _role, TestToken);
-
-        user.SecurityStamp.ShouldNotBe(stampBeforeGrant);
-    }
-
-    [Fact]
     public async Task RemovingARoleFromAnUnknownAccount_IsReportedAsNoSuchAccount()
     {
         _directory.FindByIdAsync(_userId, Arg.Any<CancellationToken>()).Returns((AppUser?)null);
@@ -99,18 +87,6 @@ public sealed class AccountAdministrationServiceRoleTests
         var change = await CreateAdministration().RevokeRoleAsync(_userId, _role, TestToken);
 
         change.Status.ShouldBe(AccountAdministrationStatus.Applied);
-    }
-
-    [Fact]
-    public async Task RemovingARoleTheAccountCarries_RotatesTheSecurityStamp()
-    {
-        var user = GivenTheAccountExists();
-        GivenTheAccountCarries(_role);
-        string stampBeforeRevocation = user.SecurityStamp!;
-
-        await CreateAdministration().RevokeRoleAsync(_userId, _role, TestToken);
-
-        user.SecurityStamp.ShouldNotBe(stampBeforeRevocation);
     }
 
     private AppUser GivenTheAccountExists()

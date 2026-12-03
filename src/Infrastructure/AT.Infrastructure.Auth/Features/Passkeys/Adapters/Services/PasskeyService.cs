@@ -143,8 +143,6 @@ internal sealed class PasskeyService(
             return false;
         }
 
-        await userManager.UpdateSecurityStampAsync(user);
-
         return true;
     }
 

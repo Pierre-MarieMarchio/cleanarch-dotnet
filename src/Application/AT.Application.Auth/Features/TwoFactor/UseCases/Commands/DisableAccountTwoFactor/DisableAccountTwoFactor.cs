@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Model.Errors;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Core.Common.Ports;
@@ -13,7 +12,7 @@ public sealed record DisableAccountTwoFactorCommand(Guid UserId) : ICommand<Resu
 
 public sealed class DisableAccountTwoFactorCommandHandler(
     ITwoFactorService twoFactor,
-    ISessionTokensService sessionTokens,
+    CredentialInvalidationPolicy credentialInvalidation,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser) : ICommandHandler<DisableAccountTwoFactorCommand, Result>
 {
@@ -47,7 +46,7 @@ public sealed class DisableAccountTwoFactorCommandHandler(
             return Result.Failure(ToError(disabled));
         }
 
-        await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, request.UserId, cancellationToken);
+        await credentialInvalidation.InvalidateAsync(request.UserId, cancellationToken);
         await securityEventLog.RecordAsync(SecurityEvent.TwoFactorDisabledByAdministrator(request.UserId));
 
         return Result.Success();

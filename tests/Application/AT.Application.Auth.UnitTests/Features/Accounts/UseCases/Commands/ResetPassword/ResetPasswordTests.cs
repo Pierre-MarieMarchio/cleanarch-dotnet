@@ -2,6 +2,7 @@
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 //#endif
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.SecurityStamps;
 using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.ResetPassword;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
@@ -18,18 +19,24 @@ public sealed class ResetPasswordTests
     private readonly IEmailTokensService _emailTokens = Substitute.For<IEmailTokensService>();
     private readonly ISessionTokensService _sessionTokens = Substitute.For<ISessionTokensService>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
+    private readonly ISecurityStampService _securityStamps = Substitute.For<ISecurityStampService>();
+    //#if (accessKeys)
+    private readonly IAccessKeysService _accessKeys = Substitute.For<IAccessKeysService>();
+    //#endif
     private readonly ValidatedHandler<ResetPasswordCommand, Result> _useCase;
 
-    public ResetPasswordTests() =>
+    public ResetPasswordTests()
+    {
+        _securityStamps.RotateAsync(default, default).ReturnsForAnyArgs(true);
         _useCase = new(
             new ResetPasswordCommandHandler(
                 _emailTokens,
-                _sessionTokens,
                 //#if (accessKeys)
-                Substitute.For<IAccessKeysService>(),
+                _accessKeys,
                 //#endif
-                _securityEventLog).Handle,
+                TheCredentialInvalidationPolicy.Over(_sessionTokens, _securityEventLog, _securityStamps)).Handle,
             new ResetPasswordCommandValidator());
+    }
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
@@ -115,6 +122,21 @@ public sealed class ResetPasswordTests
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
+    //#if (accessKeys)
+    [Fact]
+    public async Task AStampThatCannotTurn_StillLeavesTheAccessKeysRevoked()
+    {
+        var userId = Guid.CreateVersion7();
+        GivenTheOutcomeIs(PasswordResetOutcome.Succeeded(userId));
+        _securityStamps.RotateAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<bool>(new InvalidOperationException("lost the race twice")));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => _useCase.Handle(ARequest(), TestToken).AsTask());
+
+        await _accessKeys.Received(1).RevokeAllAsync(userId, Arg.Any<CancellationToken>());
+    }
+
+    //#endif
     private static ResetPasswordCommand ARequest() => new("someone@example.com", "a-token", "correct horse battery");
 
     private void GivenTheOutcomeIs(PasswordResetOutcome reset) =>

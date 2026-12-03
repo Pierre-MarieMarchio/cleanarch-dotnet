@@ -1,5 +1,4 @@
 ﻿using System.Security.Claims;
-using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
@@ -10,7 +9,6 @@ using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.IntegrationTests.Fixtures;
 using AppTemplate.Infrastructure.Core.Common.Saving;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Shouldly;
@@ -41,27 +39,25 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
 
         var refused = rotations.Single(rotation => !rotation.Succeeded);
         refused.Token.ShouldBeNull();
-        refused.UserId.ShouldBeNull();
+        refused.IsReplay.ShouldBeTrue("the loser presented a token the winner had just consumed.");
     }
 
     [Fact]
-    public async Task PresentingAConsumedToken_FailsAndRevokesTheWholeFamily()
+    public async Task PresentingAConsumedToken_IsReportedAsAReplayOfItsAccount()
     {
         var user = await fixture.CreateUserAsync(TestToken);
         var first = await IssueAsync(user.Id);
 
-        var rotated = await PresentAsync(first.Value);
-        rotated.Succeeded.ShouldBeTrue();
-
-        (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(1);
+        (await PresentAsync(first.Value)).Succeeded.ShouldBeTrue();
 
         var replayed = await PresentAsync(first.Value);
 
         replayed.Succeeded.ShouldBeFalse();
+        replayed.IsReplay.ShouldBeTrue();
+        replayed.UserId.ShouldBe(user.Id);
         (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(
-            0,
-            "presenting a consumed token is either a replay or a leak, so every grant for that " +
-            "account goes — otherwise whoever stole it keeps the successor they were issued.");
+            1,
+            "what a replay costs the account is the use case's decision: the rotation only reports it.");
     }
 
     [Fact]
@@ -73,6 +69,7 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
         var rotation = await PresentAsync("a-token-nobody-ever-issued");
 
         rotation.Succeeded.ShouldBeFalse();
+        rotation.IsReplay.ShouldBeFalse();
         (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(1);
     }
 
@@ -124,10 +121,10 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
         var presented = await PresentAsync(ended.Value);
 
         presented.Succeeded.ShouldBeFalse();
-        (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(
-            1,
+        presented.IsReplay.ShouldBeFalse(
             "ending one session must not be answered as a replay, which would end every session of " +
             "the account — the spared one included.");
+        (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(1);
         (await fixture.CountLiveSessionsAsync(user.Id, TestToken)).ShouldBe(1);
     }
 
@@ -156,21 +153,19 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
     {
         var user = await fixture.CreateUserAsync(TestToken);
         var issued = await IssueAsync(user.Id);
-        var log = Substitute.For<ISecurityEventLog>();
         var fault = new OneTimeFault(FaultPoint.BeforeTheSuccessorsInsert, transient: false);
 
         await using (var failing = fixture.ComposeWith(fault.Interceptors))
         {
-            await Should.ThrowAsync<Exception>(() => PresentThroughAsync(failing, issued.Value, log));
+            await Should.ThrowAsync<Exception>(() => PresentThroughAsync(failing, issued.Value));
         }
 
         fault.Fired.ShouldBeTrue();
 
-        var retried = await PresentThroughAsync(fixture.Services, issued.Value, log);
+        var retried = await PresentThroughAsync(fixture.Services, issued.Value);
 
         retried.Succeeded.ShouldBeTrue(
             "the failed attempt issued no successor, so it must not have consumed the grant either.");
-        await log.DidNotReceiveWithAnyArgs().RecordAsync(default!);
         (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(1);
     }
 
@@ -182,19 +177,17 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
     {
         var user = await fixture.CreateUserAsync(TestToken);
         var issued = await IssueAsync(user.Id);
-        var log = Substitute.For<ISecurityEventLog>();
         var fault = new OneTimeFault(point, transient: true);
 
         RefreshTokenRotation rotation;
 
         await using (var failing = fixture.ComposeWith(fault.Interceptors))
         {
-            rotation = await PresentThroughAsync(failing, issued.Value, log);
+            rotation = await PresentThroughAsync(failing, issued.Value);
         }
 
         fault.Fired.ShouldBeTrue();
         rotation.Succeeded.ShouldBeTrue();
-        await log.DidNotReceiveWithAnyArgs().RecordAsync(default!);
         (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(
             1,
             "exactly one successor: the retry neither lost the one it staged nor inserted it twice.");
@@ -264,18 +257,16 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
 
     private static async Task<RefreshTokenRotation> PresentThroughAsync(
         IServiceProvider services,
-        string presentedToken,
-        ISecurityEventLog log)
+        string presentedToken)
     {
         await using var scope = services.CreateAsyncScope();
 
-        return await CreateGrants(scope.ServiceProvider, log)
+        return await CreateGrants(scope.ServiceProvider)
             .RotateRefreshTokenAsync(presentedToken, SessionClient.Unknown, TestToken);
     }
 
     private static SessionTokensService CreateGrants(
         IServiceProvider scoped,
-        ISecurityEventLog? log = null,
         IRefreshTokenTable? table = null) =>
         new(
             table ?? scoped.GetRequiredService<IRefreshTokenTable>(),
@@ -286,9 +277,7 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
             scoped.GetRequiredService<AuthDbContext>(),
             scoped.GetRequiredService<TimeProvider>(),
             new FixedLanguage("en"),
-            new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()),
-            log ?? Substitute.For<ISecurityEventLog>(),
-            NullLogger<SessionTokensService>.Instance);
+            new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()));
 
     private sealed class RendezvousBeforeTheRotation(IRefreshTokenTable inner, Rendezvous? rendezvous) : IRefreshTokenTable
     {

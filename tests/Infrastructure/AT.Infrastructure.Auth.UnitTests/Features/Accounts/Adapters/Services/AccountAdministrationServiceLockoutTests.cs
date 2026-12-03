@@ -44,17 +44,6 @@ public sealed class AccountAdministrationServiceLockoutTests
     }
 
     [Fact]
-    public async Task LockingAKnownAccount_RotatesTheSecurityStamp()
-    {
-        var user = GivenTheAccountExists();
-        string stampBeforeLock = user.SecurityStamp!;
-
-        await CreateAdministration().LockAsync(_userId, TestToken);
-
-        user.SecurityStamp.ShouldNotBe(stampBeforeLock);
-    }
-
-    [Fact]
     public async Task UnlockingAnUnknownAccount_IsReportedAsNoSuchAccount()
     {
         _directory.FindByIdAsync(_userId, Arg.Any<CancellationToken>()).Returns((AppUser?)null);

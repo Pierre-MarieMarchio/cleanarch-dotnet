@@ -123,7 +123,7 @@ public sealed class RemoveRoleTests
         _administration.RevokeRoleAsync(_targetId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(change);
 
     private ValidatedHandler<RemoveRoleCommand, Result> UseCaseFor(ICurrentUser currentUser) =>
-        new(new RemoveRoleCommandHandler(_administration, _sessionTokens, _securityEventLog, currentUser).Handle, new RemoveRoleCommandValidator());
+        new(new RemoveRoleCommandHandler(_administration, TheCredentialInvalidationPolicy.Over(_sessionTokens, _securityEventLog), _securityEventLog, currentUser).Handle, new RemoveRoleCommandValidator());
 
     private ValidatedHandler<RemoveRoleCommand, Result> UseCase() => UseCaseFor(StubCurrentUser.WithId(_callerId));
 }

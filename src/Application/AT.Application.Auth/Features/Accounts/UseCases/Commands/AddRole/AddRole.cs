@@ -2,7 +2,6 @@
 using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
 
@@ -12,7 +11,7 @@ public sealed record AddRoleCommand(Guid UserId, string Role) : ICommand<Result>
 
 public sealed class AddRoleCommandHandler(
     IAccountAdministrationService administration,
-    ISessionTokensService sessionTokens,
+    CredentialInvalidationPolicy credentialInvalidation,
     ISecurityEventLog securityEventLog) : ICommandHandler<AddRoleCommand, Result>
 {
     public async ValueTask<Result> Handle(AddRoleCommand request, CancellationToken cancellationToken)
@@ -26,7 +25,7 @@ public sealed class AddRoleCommandHandler(
             return Result.Failure(ToError(change));
         }
 
-        await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, request.UserId, cancellationToken);
+        await credentialInvalidation.InvalidateAsync(request.UserId, cancellationToken);
         await securityEventLog.RecordAsync(SecurityEvent.RoleGranted(request.UserId, request.Role));
 
         return Result.Success();

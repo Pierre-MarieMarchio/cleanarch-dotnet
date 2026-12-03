@@ -5,7 +5,6 @@ using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
@@ -16,7 +15,7 @@ public sealed record LockAccountCommand(Guid UserId) : ICommand<Result>;
 
 public sealed class LockAccountCommandHandler(
     IAccountAdministrationService administration,
-    ISessionTokensService sessionTokens,
+    CredentialInvalidationPolicy credentialInvalidation,
     //#if (accessKeys)
     IAccessKeysService accessKeys,
     //#endif
@@ -51,10 +50,10 @@ public sealed class LockAccountCommandHandler(
             return Result.Failure(ToError(outcome.Status));
         }
 
-        await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, request.UserId, cancellationToken);
         //#if (accessKeys)
         await accessKeys.RevokeAllAsync(request.UserId, cancellationToken);
         //#endif
+        await credentialInvalidation.InvalidateAsync(request.UserId, cancellationToken);
         await securityEventLog.RecordAsync(SecurityEvent.AccountLockedByAdministrator(request.UserId));
 
         return Result.Success();

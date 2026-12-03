@@ -2,7 +2,6 @@
 using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Model.Errors;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Core.Common.Ports;
@@ -24,7 +23,7 @@ public sealed record DisableTwoFactorCommand(string? CurrentPassword, string? Tw
 public sealed class DisableTwoFactorCommandHandler(
     ITwoFactorService twoFactor,
     ReAuthenticationPolicy reAuthentication,
-    ISessionTokensService sessionTokens,
+    CredentialInvalidationPolicy credentialInvalidation,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser,
     ICurrentSession currentSession) : ICommandHandler<DisableTwoFactorCommand, Result>
@@ -67,9 +66,7 @@ public sealed class DisableTwoFactorCommandHandler(
 
         await securityEventLog.RecordAsync(SecurityEvent.TwoFactorDisabled(userId));
 
-        await CredentialInvalidationPolicy.InvalidateOtherSessionsAsync(
-            sessionTokens,
-            securityEventLog,
+        await credentialInvalidation.InvalidateOtherSessionsAsync(
             userId,
             currentSession.SessionId,
             cancellationToken);
