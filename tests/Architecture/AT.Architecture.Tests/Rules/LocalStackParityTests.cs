@@ -25,8 +25,6 @@ public sealed class LocalStackParityTests
         ["worker"] = "in this checkout, the source of a host the defaults leave out",
         ["web-placeholder-site"] = "in this checkout, the source of a web app the defaults leave out",
         ["web-framework-site"] = "in this checkout, the source of a web app the defaults leave out",
-        ["migrate"] = "in this checkout, the source of the migrations a project without the API runs, where the app host runs them too",
-        ["migrate-identity"] = "in this checkout, the source of the migrations a project without the API runs, where the app host runs them too",
         //#endif
     };
 
@@ -288,7 +286,20 @@ public sealed class LocalStackParityTests
     }
 
     [Fact]
-    public void AProjectWithoutTheApi_RunsTheMigrationsTheComposeServicesRun_BeforeItsHosts()
+    public void EveryHost_TheApiIncluded_StartsOnceTheMigrationsCompleted()
+    {
+        var resources = AppHostResources();
+        var migrate = resources.OfType<ContainerResource>().SingleOrDefault(container => container.Name == "migrate");
+
+        migrate.ShouldNotBeNull("The app host runs migrate before the hosts, as Compose does.");
+        resources.OfType<DotnetProjectResource>()
+            .Where(host => !host.Annotations.OfType<WaitAnnotation>().Any(wait => wait.Resource == migrate && wait.WaitType == WaitType.WaitForCompletion))
+            .Select(host => host.Name)
+            .ShouldBeEmpty("The migration services apply the schema before the hosts, so each host, the API included, starts once migrate completed, as under Compose.");
+    }
+
+    [Fact]
+    public void AProjectWithTheWorkerAlone_RunsTheMigrationsTheComposeServicesRun_BeforeIt()
     {
         var root = Directory.CreateTempSubdirectory("local-stack-");
 
@@ -300,7 +311,7 @@ public sealed class LocalStackParityTests
 
             worker.Annotations.OfType<WaitAnnotation>().ShouldContain(
                 wait => wait.Resource == migrate && wait.WaitType == WaitType.WaitForCompletion,
-                "Without the API no host migrates, so the worker starts once migrate completed, as under Compose.");
+                "The worker starts once migrate completed, as under Compose.");
             //#if (localAuth)
             var identity = Migration(resources, root.FullName, "migrate-identity", "Auth");
             migrate.Annotations.OfType<WaitAnnotation>().ShouldContain(
@@ -387,6 +398,13 @@ public sealed class LocalStackParityTests
         Directory.CreateDirectory(api);
         Directory.CreateDirectory(site);
         File.WriteAllText(Path.Combine(api, "AppTemplate.Api.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />");
+        foreach (string module in (string[])["Persistence", "Auth"])
+        {
+            string folder = Path.Combine(root, "src", "Infrastructure", $"Infrastructure.{module}");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, $"AppTemplate.Infrastructure.{module}.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        }
+
         File.WriteAllText(Path.Combine(site, "Dockerfile"), string.Empty);
         File.WriteAllText(
             Path.Combine(root, "cleanarch.json"),
@@ -404,7 +422,7 @@ public sealed class LocalStackParityTests
     private static ContainerResource Migration(List<IResource> resources, string root, string name, string module)
     {
         var migration = resources.OfType<ContainerResource>().SingleOrDefault(container => container.Name == name);
-        migration.ShouldNotBeNull($"Without the API no host migrates, so the app host runs {name}, as Compose does.");
+        migration.ShouldNotBeNull($"The app host runs {name} before the hosts, as Compose does.");
         var build = migration.Annotations.OfType<DockerfileBuildAnnotation>().Single();
 
         build.ContextPath.ShouldBe(root);

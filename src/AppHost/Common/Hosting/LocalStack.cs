@@ -109,13 +109,18 @@ internal sealed partial class LocalStack
     internal void AddHosts()
     {
         bool workerRunsTheJobs = _project.Presentation.Any(host => host.Framework == "worker");
+        var waitForTheSchema = WaitForTheServicesAndTheMigrations(AddMigrations());
         var api = _project.Presentation
             .Where(host => host.Framework == "api")
-            .Select(host => AddApi(host, runsTheJobs: !workerRunsTheJobs))
+            .Select(host => AddApi(host, waitForTheSchema, runsTheJobs: !workerRunsTheJobs))
             .SingleOrDefault();
         Action<IResourceBuilder<DotnetProjectResource>> waitForUpstream = api is null
-            ? WaitForTheServicesAndTheMigrations(AddMigrations())
-            : host => host.WaitFor(api);
+            ? waitForTheSchema
+            : host =>
+            {
+                waitForTheSchema(host);
+                host.WaitFor(api);
+            };
 
         foreach (var host in _project.Presentation)
         {
@@ -128,7 +133,7 @@ internal sealed partial class LocalStack
                     AddMcpServer(host, waitForUpstream);
                     break;
                 case "worker":
-                    AddWorker(host, waitForUpstream);
+                    AddWorker(host, waitForTheSchema);
                     break;
             }
         }
@@ -140,7 +145,10 @@ internal sealed partial class LocalStack
         }
     }
 
-    private IResourceBuilder<DotnetProjectResource> AddApi(PresentationProject host, bool runsTheJobs)
+    private IResourceBuilder<DotnetProjectResource> AddApi(
+        PresentationProject host,
+        Action<IResourceBuilder<DotnetProjectResource>> waitForTheSchema,
+        bool runsTheJobs)
     {
         var api = AddHost("api", host)
             .WithHttpEndpoint(port: 8080, name: "http")
@@ -149,7 +157,7 @@ internal sealed partial class LocalStack
             .WithEnvironment("ReverseProxy__KnownProxies__0", IPAddress.Loopback.ToString())
             .WithEnvironment("ReverseProxy__KnownProxies__1", IPAddress.IPv6Loopback.ToString());
 
-        WaitForTheServices(api);
+        waitForTheSchema(api);
         //#if (localAuth)
         WithSessionTokens(api);
         //#endif
@@ -188,8 +196,8 @@ internal sealed partial class LocalStack
         #endif*/
     }
 
-    private void AddWorker(PresentationProject host, Action<IResourceBuilder<DotnetProjectResource>> waitForUpstream) =>
-        waitForUpstream(WithJobs(AddHost("worker", host).WithEnvironment("DOTNET_ENVIRONMENT", "Development")));
+    private void AddWorker(PresentationProject host, Action<IResourceBuilder<DotnetProjectResource>> waitForTheSchema) =>
+        waitForTheSchema(WithJobs(AddHost("worker", host).WithEnvironment("DOTNET_ENVIRONMENT", "Development")));
 
     private Action<IResourceBuilder<DotnetProjectResource>> WaitForTheServicesAndTheMigrations(IResourceBuilder<ContainerResource> migrations) =>
         host =>

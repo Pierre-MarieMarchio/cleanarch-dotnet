@@ -119,12 +119,22 @@ the other passes are idempotent. The edits, to make by hand where the command st
 
   ```
 <!--#endif-->
-<!--#if (!files && !sendsEmail)-->
+<!--#if (!files && !sendsEmail && serverDatabase)-->
 - in `docker-compose.yml`, after the api service's last lines:
 
   ```yaml
         db:
           condition: service_healthy
+      networks: [backend]
+
+  ```
+<!--#endif-->
+<!--#if (!files && !sendsEmail && !serverDatabase)-->
+- in `docker-compose.yml`, after the api service's last lines:
+
+  ```yaml
+        migrate:
+          condition: service_completed_successfully
       networks: [backend]
 
   ```
@@ -173,8 +183,20 @@ the other passes are idempotent. The edits, to make by hand where the command st
 
   <!--#endif-->
       depends_on:
-        api:
+        migrate:
+          condition: service_completed_successfully
+  <!--#if (serverDatabase)-->
+        db:
+          condition: service_healthy
+  <!--#endif-->
+  <!--#if (sendsEmail)-->
+        mailpit:
           condition: service_started
+  <!--#endif-->
+  <!--#if (files)-->
+        objectstore:
+          condition: service_healthy
+  <!--#endif-->
       networks: [backend]
 
   ```
@@ -461,9 +483,11 @@ the other passes are idempotent. The edits, to make by hand where the command st
   then one per interval, ticks that elapse during a slow pass coalesced, and an immediate return on
   shutdown.
 
-  The worker migrates nothing. In Development the API migrates its database as it starts, and Compose
-  starts the worker beside it: a pass that runs before the migrations land fails, is logged and runs
-  again at its next interval. At release the migration bundles run before either host.
+  The worker migrates nothing: under Compose the `migrate` service applies the migrations and exits
+  before any host starts, the worker and the API alike, as
+  [first run](../getting-started/first-run.md#run-with-compose) shows, and at release the migration
+  bundles run before the hosts. The API, in Development, applies pending migrations at start, and
+  finds none left.
   Its tests are in `tests/Presentation/<Initials>.Worker.UnitTests`: `WorkerCompositionTests` builds the
   worker from its own `Program.cs` with every registration validated and resolves each use case's
   handler it composes in a background scope.
@@ -620,7 +644,7 @@ the other passes are idempotent. The edits, to make by hand where the command st
 - in `docs/guides/deployment.md`, before the line:
 
   ```markdown
-  ## Migrations at release
+  The schema is ready before any host starts: the `Dockerfile`'s `migrate` stage builds an image that
   ```
 
   add:

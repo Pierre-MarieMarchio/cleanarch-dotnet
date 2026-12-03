@@ -82,9 +82,11 @@ then one per interval, ticks that elapse during a slow pass coalesced, and an im
 shutdown.
 
 <!--#if (api)-->
-The worker migrates nothing. In Development the API migrates its database as it starts, and Compose
-starts the worker beside it: a pass that runs before the migrations land fails, is logged and runs
-again at its next interval. At release the migration bundles run before either host.
+The worker migrates nothing: under Compose the `migrate` service applies the migrations and exits
+before any host starts, the worker and the API alike, as
+[first run](../getting-started/first-run.md#run-with-compose) shows, and at release the migration
+bundles run before the hosts. The API, in Development, applies pending migrations at start, and
+finds none left.
 <!--#endif-->
 <!--#if (!api)-->
 The worker migrates nothing, and neither does any other host of this project: under Compose the

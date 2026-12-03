@@ -52,7 +52,7 @@ each of their values trades safety for a start that needs nothing. A deployment 
 | The local stack | A deployment |
 |---|---|
 | <!--#if (api)--> |
-| `ASPNETCORE_ENVIRONMENT=Development`, under which the API applies its migrations at start and serves its OpenAPI document and reference to anyone | `Production`, the default when the variable is unset |
+| `ASPNETCORE_ENVIRONMENT=Development`, under which the API applies pending migrations at start, none once the `migrate` services ran, and serves its OpenAPI document and reference to anyone | `Production`, the default when the variable is unset |
 | <!--#endif--> |
 | <!--#if (!api)--> |
 | `ASPNETCORE_ENVIRONMENT=Development`, under which the hosts relax what they refuse elsewhere | `Production`, the default when the variable is unset |
@@ -144,11 +144,10 @@ and whatever runs the container starts it again, as `restart: unless-stopped` do
 Give the worker such a restart policy wherever it runs. `WorkerCompositionTests` holds the default.
 
 <!--#endif-->
-<!--#if (!api)-->
-Without the API no host applies the migrations, so the `Dockerfile`'s `migrate` stage builds an image
-that does: given a persistence context's project as `PROJECT`, it bundles that context's migrations
-with `dotnet ef migrations bundle` and runs the bundle on the hosts' runtime, as the same user, with
-the `ConnectionStrings__Default` the hosts read.
+The schema is ready before any host starts: the `Dockerfile`'s `migrate` stage builds an image that
+applies it, given a persistence context's project as `PROJECT`, by bundling that context's migrations
+with `dotnet ef migrations bundle` and running the bundle on the hosts' runtime, as the same user,
+with the `ConnectionStrings__Default` the hosts read.
 <!--#if (localAuth)-->
 Compose runs `migrate-identity`, for the identity schema, then `migrate`, for the business one, each
 once, and starts every host once `migrate` has completed.
@@ -159,10 +158,13 @@ Compose runs `migrate` once and starts every host once it has completed.
 A release publishes no image of them: it ships the bundles themselves, which a deployment runs before
 the hosts, as [migrations at release](#migrations-at-release) says.
 <!--#endif-->
-`MigrationRunnerTests` holds that every host waits for them, and that the release leaves out each
-service so named.
-
+<!--#if (api)-->
+The API, in Development, still applies pending migrations at start, for `dotnet run`; after the
+`migrate` services it finds none.
 <!--#endif-->
+`MigrationRunnerTests` holds that every host, the API included, waits for them, and that the release
+leaves out each service so named.
+
 <!--#if (serverDatabase)-->
 ## Migrations at release
 

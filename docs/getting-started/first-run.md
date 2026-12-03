@@ -154,9 +154,20 @@ them.
 <!--#endif-->
 `.env` is git-ignored; the defaults in `.env.example` work on localhost. Compose stops at once on a
 missing variable rather than substituting an empty one, and `--wait` returns once every service
-runs, and is healthy where it declares a healthcheck, as the database does. The .NET hosts declare
-none, so the API answers `/health` a moment later: it runs in Development, so it applies its
-migrations at start, before it listens.
+runs, and is healthy where it declares a healthcheck, as the database does, the migrations apart,
+which have exited. The .NET hosts declare none, so the API answers `/health` a moment later.
+
+<!--#if (localAuth)-->
+Compose runs `migrate-identity`, then `migrate`, before the hosts: each applies one context's
+migrations from a bundle the `Dockerfile` builds, then exits, and the hosts start once both have
+completed. `docker compose ps --all` lists them exited with code 0. The API, which runs in
+Development, applies pending migrations at start, and under Compose finds none left.
+<!--#else-->
+Compose runs `migrate` before the hosts: it applies the migrations from a bundle the `Dockerfile`
+builds, then exits, and the hosts start once it has completed. `docker compose ps --all` lists it
+exited with code 0. The API, which runs in Development, applies pending migrations at start, and
+under Compose finds none left.
+<!--#endif-->
 
 | Service | Address |
 |---|---|
@@ -377,12 +388,10 @@ runs, and is healthy where it declares a healthcheck, the migrations apart, whic
 .NET hosts declare none: one that serves HTTP answers `/health` once it listens.
 
 <!--#if (localAuth)-->
-This project has no API, the host that applies the migrations at start, and no other host migrates, so
 Compose runs `migrate-identity`, then `migrate`, before the hosts: each applies one context's
 migrations from a bundle the `Dockerfile` builds, then exits, and the hosts start once both have
 completed. `docker compose ps --all` lists them exited with code 0.
 <!--#else-->
-This project has no API, the host that applies the migrations at start, and no other host migrates, so
 Compose runs `migrate` before the hosts: it applies the migrations from a bundle the `Dockerfile`
 builds, then exits, and the hosts start once it has completed. `docker compose ps --all` lists it
 exited with code 0.
