@@ -18,6 +18,7 @@ public sealed class AcceptanceSelectionTests
         "defaults",
         "several hosts, local auth, notes",
         "local auth, no files, no ci, no sonar",
+        "worker alone, local auth",
         "worker, mcp and blazor wasm, external auth, all examples",
         "sql server, avalonia, external auth, all examples",
         "no api, blazor server, mcp and worker, external auth, no agent files",

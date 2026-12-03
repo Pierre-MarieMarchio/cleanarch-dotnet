@@ -158,8 +158,10 @@ and for `/health`. The leg that adds a first app adds the presentation project t
 `cleanarch-presentation`, makes the edits its `README.md` lists with the generated project's
 `add presentation`, and from there runs as those three do. The legs that pass `--presentation worker`
 build and test the worker with the rest; the generator leg among them writes the deleted-account sweep
-into the worker, and the two that start the stack fail unless the worker, still running, logs a
-completed pass within two minutes of the stack being up, and the API starts no job loop. Each of
+into the worker, and the three that start the stack fail unless the worker, still running, logs a
+completed pass within two minutes of the stack being up, and the API, where the leg holds one, starts
+no job loop. The worker-alone leg holds no API; its stack, as every stack, starts its hosts only once
+`migrate-identity` and `migrate` have applied the migrations. Each of
 those checks greps the logs captured whole, since `grep -q` closing a pipe early fails the pipeline
 under `pipefail` and reads a logged pass as none. The legs that pass `--presentation mcp` with the API start the stack and
 call the MCP server over raw JSON-RPC: it answers `/health` and refuses a call without a credential; under
@@ -179,6 +181,7 @@ hosts.
 | defaults | none |
 | several hosts, local auth, notes | `--presentation blazor-server --presentation mcp --presentation worker --examples notes --files false --aspire true`, the API brought by the MCP server's access keys |
 | local auth, no files, no ci, no sonar | `--auth local --examples none --files false --ci false --sonar false --presentation api --presentation worker` |
+| worker alone, local auth | `--presentation worker`, every other option at its default |
 | worker, mcp and blazor wasm, external auth, all examples | `--presentation api --presentation mcp --presentation worker --auth external --examples all --files true --web blazor-wasm --code-host gitlab` |
 | sql server, avalonia, external auth, all examples | `--database sqlserver --auth external --examples all --files true --presentation avalonia` |
 | no api, blazor server, mcp and worker, external auth, no agent files | `--presentation blazor-server --presentation mcp --presentation worker --auth external --examples notes --files false --agent-files false` |
