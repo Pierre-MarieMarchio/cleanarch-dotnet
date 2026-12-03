@@ -17,6 +17,10 @@
       "longName": "has-client",
       "shortName": ""
     },
+    "hasHttp": {
+      "longName": "has-http",
+      "shortName": ""
+    },
     "projectNameNeedsTwoCharacters": {
       "longName": "project-name-needs-two-characters",
       "shortName": "",

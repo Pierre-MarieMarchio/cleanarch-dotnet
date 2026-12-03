@@ -91,6 +91,23 @@ public sealed partial class JoinEndToEndTests : IDisposable
     }
 
     [Fact]
+    public void ABlazorWebAssemblyAppAddedLater_AndJoined_PlacesItsClientInTheLayoutAsAProjectGeneratedWithIt()
+    {
+        string package = PackTheTemplates();
+        string hive = Path.Combine(_root, "hive");
+        string generated = Path.Combine(_root, "generated");
+        string added = Path.Combine(_root, "added");
+        DotNet(_root, ["new", "install", package, "--debug:custom-hive", hive]);
+
+        DotNet(_root, ["new", "cleanarch-webapi", "-n", "Acme.Shop", "-o", generated, "--web", "blazor-wasm", "--web-name", "Site", "--debug:custom-hive", hive]);
+        DotNet(_root, ["new", "cleanarch-webapi", "-n", "Acme.Shop", "-o", added, "--debug:custom-hive", hive]);
+        DotNet(added, ["new", "cleanarch-webapp", "-n", "Site", "--framework", "blazor-wasm", "--project-name", "Acme.Shop", "--scope", "acme-shop", "--workspace", "--debug:custom-hive", hive]);
+        Join(_steps.WebJoin(added, "Site", new WebJoinOptions("blazor-wasm")));
+
+        Tree(added)[_layout].ShouldBe(Tree(generated)[_layout], "Its join places the .NET client by the lines the layout holds in a project with an HTTP host.");
+    }
+
+    [Fact]
     public void TheMcpServerAddedLater_AndJoined_IndexesItsPagesAsAProjectGeneratedWithIt()
     {
         string package = PackTheTemplates();

@@ -146,6 +146,19 @@ public sealed class AddCommandTests : IDisposable
     }
 
     [Fact]
+    public void AddWebApp_ToAProjectWithoutAWebHost_TellsTheTemplateItHoldsNoHttpFolder()
+    {
+        using var project = new SampleProject(SampleProject.WorkerOnly);
+
+        Run(["add", "web-app", "--yes", "--name", "Site", "--framework", "blazor-wasm"], project.Root).ShouldBe(CleanArchCommand.Succeeded);
+
+        Lines().ShouldContain(
+            line => line.Contains("cleanarch-webapp -n Site --framework blazor-wasm ", StringComparison.Ordinal)
+                && line.Contains(" --has-http false", StringComparison.Ordinal),
+            "A project whose hosts serve no HTTP has no Http folder in Presentation.Core, by which a Blazor WebAssembly app's README places its client.");
+    }
+
+    [Fact]
     public void AddPresentation_RunsTheTemplate_ThenJoinsAndScaffolds()
     {
         using var project = new SampleProject(SampleProject.Api);

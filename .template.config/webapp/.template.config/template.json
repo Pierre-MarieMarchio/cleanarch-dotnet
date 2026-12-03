@@ -218,6 +218,17 @@
       "defaultValue": "false",
       "description": "The project holds src/Presentation/<initials>.Presentation.Client already, generated with --presentation avalonia, --presentation wpf or --web blazor-wasm, or added by cleanarch-presentation --framework avalonia or wpf: a Blazor WebAssembly app uses it, and the item template writes neither the client nor its tests nor its decision."
     },
+    "hasHttp": {
+      "type": "parameter",
+      "displayName": "Project holds the Http folder of Presentation.Core",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "The project holds src/Presentation/<initials>.Presentation.Core/Http, generated with a host that serves HTTP (the API, a portal or an MCP server) or added with the first of them: the README of a Blazor WebAssembly app places its client after it in the layout page."
+    },
+    "webHost": {
+      "type": "computed",
+      "value": "(hasHttp)"
+    },
     "auth": {
       "type": "parameter",
       "displayName": "Project authentication",
