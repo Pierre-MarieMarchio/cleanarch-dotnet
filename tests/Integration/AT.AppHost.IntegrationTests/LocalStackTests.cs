@@ -9,7 +9,8 @@ namespace AppTemplate.AppHost.IntegrationTests;
 
 public sealed class LocalStackTests
 {
-    private static readonly TimeSpan _startLimit = TimeSpan.FromMinutes(5);
+    // A runner without a build cache builds each migration image, a restore and a bundle, before any host starts.
+    private static readonly TimeSpan _startLimit = TimeSpan.FromMinutes(15);
 
     [Fact]
     public async Task EveryResourceOfTheStack_StartsAndPassesItsHealthChecks_OrCompletesWhereItRunsOnce_AndTheApiAnswersItsHealthEndpoint()
