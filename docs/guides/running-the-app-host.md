@@ -71,7 +71,8 @@ only once Aspire can import a Compose file as its model, or the deployment moves
 The app host reads the hosts and the web apps from `cleanarch.json`, so a host or an app the project
 gains later starts with the others; a desktop app is left to its own start. Each host gets the
 settings `docker-compose.yml` gives it, its connection string pointed at the app host's database,
-and `OpenTelemetry:Enabled` with the dashboard's OTLP endpoint, so its telemetry lands there.
+and `OpenTelemetry:Enabled` beside the `OTEL_*` variables Aspire gives it, so its telemetry lands in the
+dashboard.
 
 It differs from Compose in three ways. The hosts run on this machine in `Development`, not in their
 images. The containers keep no data between runs, so each run starts from an empty database. The

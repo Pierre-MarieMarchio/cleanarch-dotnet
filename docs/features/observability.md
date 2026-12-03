@@ -107,13 +107,40 @@ Every domain event consumer adds a span named after its type, from the same sour
 `consumer`, the `domain_event` it handles and its `outcome`; it opens inside the consumer's own scope.
 A simple-shape service is called outside the use-case pipeline and has neither span nor metric
 unless you add one: [the shapes](../architecture/feature-shapes.md#side-by-side) say so.
-Every trace is sampled unless `OpenTelemetry:TracesSamplingRatio` says otherwise. The
-service name and version are read from the `AppTemplate.Api` assembly; `OpenTelemetry:ServiceName`
-overrides the name when several deployments share a collector.
+Every trace is sampled, a child following its parent's decision, unless `OTEL_TRACES_SAMPLER` names
+another sampler. The service name and version are read from the `AppTemplate.Api` assembly and the
+instance from the machine name; `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` override them,
+when several deployments share a collector for instance.
+
+## Export
+
+`OpenTelemetry:Enabled` is the only switch. On, the host exports its logs, traces and metrics to one
+OTLP endpoint, read from the variables every OpenTelemetry SDK reads: an operator, a collector's
+sidecar or a platform sets them without translating anything.
+
+| Variable | What it sets | Unset |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | the collector, such as `http://collector:4317` | `http://localhost:4317`, a collector on the same machine or in the same pod |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` or `http/protobuf` | `grpc` |
+| `OTEL_EXPORTER_OTLP_HEADERS` | headers each export sends, such as a collector's key | none |
+| `OTEL_SERVICE_NAME` | the service name | the host's assembly name |
+| `OTEL_RESOURCE_ATTRIBUTES` | more resource attributes, such as `deployment.environment.name=prod` | the instance is the machine name |
+| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | the sampler, such as `parentbased_traceidratio` and `0.1` | every trace, a child following its parent |
+
+Off, nothing is registered, whatever these variables say: no exporter for logs, traces or metrics.
+An endpoint in the environment alone never turns the export on, so a platform that sets it for
+every process does not make a host export what its team did not decide to.
+
+Never set `OTEL_DOTNET_EXPERIMENTAL_ASPNETCORE_DISABLE_URL_QUERY_REDACTION` nor
+`OTEL_DOTNET_EXPERIMENTAL_HTTPCLIENT_DISABLE_URL_QUERY_REDACTION`: either exports the query strings of
+the requests the host receives or sends, with whatever token or personal value they carry.
+
+The exported scopes are the framework's: the request's identifier and path (never its query
+string), the connection's identifier, the trace and span identifiers. The project opens none of its
+own, and neither does the MCP SDK.
 
 An unreachable collector is harmless: start-up succeeds, and failed exports are reported on the
-exporter's own event source, not in the log. With `Enabled` false, nothing is registered: no
-exporter for logs, traces or metrics.
+exporter's own event source, not in the log.
 
 ## Health checks
 
@@ -144,10 +171,10 @@ it, as [the image](../guides/deployment.md#the-image) says.
 
 ## In the Aspire dashboard
 
-The app host turns `OpenTelemetry:Enabled` on for every host it starts, and sets
-`OpenTelemetry:OtlpEndpoint`, `OpenTelemetry:OtlpProtocol` and `OpenTelemetry:ServiceName` to its
-dashboard's OTLP endpoint and protocol and to the resource's name: the logs, traces and metrics of a
-local run land in the dashboard with no setting of yours, and Compose keeps exporting nothing.
+The app host turns `OpenTelemetry:Enabled` on for every host it starts and leaves the `OTEL_*`
+variables Aspire gives each resource as they are: its dashboard's endpoint, protocol and key, and the
+resource's name. The logs, traces and metrics of a local run land in the dashboard with no setting of
+yours, and Compose keeps exporting nothing.
 [Running the app host](../guides/running-the-app-host.md) says how to start it.
 <!--#endif-->
 
@@ -155,6 +182,6 @@ local run land in the dashboard with no setting of yours, and Compose keeps expo
 
 | Section | What it sets |
 |---|---|
-| [`OpenTelemetry`](../reference/configuration.md#opentelemetry) | the switch for the logs, traces and metrics, the OTLP endpoint and protocol, the service name, the trace sampling ratio |
+| [`OpenTelemetry`](../reference/configuration.md#opentelemetry) | the switch for the logs, traces and metrics; [the `OTEL_*` variables](#export) set the rest |
 | [`Shutdown`](../reference/configuration.md#shutdown) | how long in-flight requests drain |
 | [Standard ASP.NET Core keys](../reference/configuration.md#standard-aspnet-core-keys) | `Logging:LogLevel:*` |

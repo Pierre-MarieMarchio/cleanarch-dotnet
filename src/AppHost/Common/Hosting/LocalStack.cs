@@ -394,21 +394,9 @@ internal sealed partial class LocalStack
     {
         var variables = context.EnvironmentVariables;
 
-        if (!variables.TryGetValue("OTEL_EXPORTER_OTLP_ENDPOINT", out object? endpoint))
+        if (variables.ContainsKey("OTEL_EXPORTER_OTLP_ENDPOINT"))
         {
-            return;
-        }
-
-        variables["OpenTelemetry__Enabled"] = "true";
-        variables["OpenTelemetry__OtlpEndpoint"] = endpoint;
-        variables["OpenTelemetry__OtlpProtocol"] =
-            variables.TryGetValue("OTEL_EXPORTER_OTLP_PROTOCOL", out object? protocol) && protocol is "http/protobuf"
-                ? "HttpProtobuf"
-                : "Grpc";
-
-        if (variables.TryGetValue("OTEL_SERVICE_NAME", out object? serviceName))
-        {
-            variables["OpenTelemetry__ServiceName"] = serviceName;
+            variables["OpenTelemetry__Enabled"] = "true";
         }
     }
 

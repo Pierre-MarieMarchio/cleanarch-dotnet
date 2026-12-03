@@ -19,8 +19,6 @@ namespace AppTemplate.Api.UnitTests.Features.BackgroundJobs.Jobs;
 
 public sealed class BackgroundJobsTelemetryTests
 {
-    private const string _collector = "http://localhost:4317";
-
     [Fact]
     public void EnabledJobsAndTelemetry_BuildBothPipelines_AndListenToEveryJobSource()
     {
@@ -74,8 +72,6 @@ public sealed class BackgroundJobsTelemetryTests
             {
                 [$"{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.Enabled)}"] =
                     telemetryEnabled ? "true" : "false",
-                [$"{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.OtlpEndpoint)}"] =
-                    telemetryEnabled ? _collector : null,
                 [$"{JobsOptions.SectionName}:{nameof(JobsOptions.Enabled)}"] =
                     jobsEnabled ? "true" : "false",
             })
