@@ -2,7 +2,6 @@
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderDiagnostics;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderNotifier;
-using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
 using AppTemplate.Application.Features.Reminders.UseCases.Commands.FireDueReminders;
 using AppTemplate.Application.Features.TodoLists.Ports.TodoItemQueries;
 using AppTemplate.Application.UnitTests.TestDoubles;
@@ -24,12 +23,12 @@ public sealed class FireDueRemindersTests
 {
     private static readonly UserId _ownerId = UserId.Create(Guid.CreateVersion7());
     private static readonly DateTimeOffset _now = TheClock.DefaultInstant;
-    private static readonly ReminderRecipient _recipient = new("someone", "someone@example.com");
+    private static readonly UserContact _contact = new("someone@example.com", "Someone", "fr");
 
     private readonly IReminderRepository _repository = Substitute.For<IReminderRepository>();
     private readonly ITodoItemQueries _todoItems = Substitute.For<ITodoItemQueries>();
     private readonly IReminderNotifier _notifier = Substitute.For<IReminderNotifier>();
-    private readonly IReminderRecipientDirectory _recipients = Substitute.For<IReminderRecipientDirectory>();
+    private readonly IUserAccountDirectory _accounts = Substitute.For<IUserAccountDirectory>();
     private readonly IReminderDiagnostics _diagnostics = Substitute.For<IReminderDiagnostics>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ILeaderLease _lease = Substitute.For<ILeaderLease>();
@@ -37,7 +36,7 @@ public sealed class FireDueRemindersTests
     public FireDueRemindersTests()
     {
         GivenTheLeaseIsGranted();
-        _recipients.FindAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>()).Returns(_recipient);
+        _accounts.FindContactAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>()).Returns(_contact);
     }
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
@@ -58,7 +57,7 @@ public sealed class FireDueRemindersTests
     }
 
     [Fact]
-    public async Task APendingReminderOnAnIncompleteTarget_IsNotifiedAndMarkedFired()
+    public async Task APendingReminderOnAnIncompleteTarget_IsNotifiedAtItsOwnersAddressAndMarkedFired()
     {
         var reminder = ADueReminder();
         GivenDueReminders(reminder);
@@ -70,7 +69,7 @@ public sealed class FireDueRemindersTests
         reminder.State.ShouldBe(ReminderState.Fired);
         reminder.NotifiedAt.ShouldBe(_now);
         await _notifier.Received(1).NotifyAsync(
-            new ReminderNotification(reminder.OwnerId, _recipient, reminder.TodoItemId, reminder.DueAt),
+            new ReminderNotification(reminder.OwnerId, "someone@example.com", "Someone", reminder.TodoItemId, reminder.DueAt),
             TestToken);
         await _unitOfWork.Received(1).SaveChangesAsync(CancellationToken.None);
     }
@@ -81,7 +80,7 @@ public sealed class FireDueRemindersTests
         var reminder = ADueReminder();
         GivenDueReminders(reminder);
         GivenCompletionStates((reminder.TodoItemId, false));
-        _recipients.FindAsync(reminder.OwnerId, Arg.Any<CancellationToken>()).Returns((ReminderRecipient?)null);
+        _accounts.FindContactAsync(reminder.OwnerId, Arg.Any<CancellationToken>()).Returns((UserContact?)null);
 
         var result = await UseCase().Handle(new FireDueRemindersCommand(), TestToken);
 
@@ -90,6 +89,24 @@ public sealed class FireDueRemindersTests
         await _notifier.DidNotReceive().NotifyAsync(Arg.Any<ReminderNotification>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(TestToken);
         _diagnostics.DidNotReceive().RecordMissedCancellation();
+    }
+
+    [Fact]
+    public async Task AReminderWhoseOwnerHasNoAddress_IsCancelledAndSaysSo()
+    {
+        var reminder = ADueReminder();
+        GivenDueReminders(reminder);
+        GivenCompletionStates((reminder.TodoItemId, false));
+        _accounts.FindContactAsync(reminder.OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new UserContact(Email: null, "Someone", "fr"));
+        var logger = new RecordingLogger<FireDueRemindersCommandHandler>();
+
+        var result = await UseCase(logger).Handle(new FireDueRemindersCommand(), TestToken);
+
+        result.Value.ShouldBe(0);
+        reminder.State.ShouldBe(ReminderState.Cancelled);
+        await _notifier.DidNotReceive().NotifyAsync(Arg.Any<ReminderNotification>(), Arg.Any<CancellationToken>());
+        logger.Entries.ShouldHaveSingleItem().Message.ShouldContain("holds no email");
     }
 
     [Fact]
@@ -140,7 +157,7 @@ public sealed class FireDueRemindersTests
         GivenDueReminders(failing, succeeding);
         GivenCompletionStates((failing.TodoItemId, false), (succeeding.TodoItemId, false));
         _notifier.NotifyAsync(
-                new ReminderNotification(failing.OwnerId, _recipient, failing.TodoItemId, failing.DueAt),
+                Notification(failing),
                 Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("the relay is down"));
 
@@ -231,7 +248,7 @@ public sealed class FireDueRemindersTests
 
         result.Value.ShouldBe(0, "a notification whose commit lost is not counted as delivered");
         await _notifier.DidNotReceive().NotifyAsync(
-            new ReminderNotification(after.OwnerId, _recipient, after.TodoItemId, after.DueAt),
+            Notification(after),
             Arg.Any<CancellationToken>());
         after.State.ShouldBe(ReminderState.Pending);
     }
@@ -302,7 +319,7 @@ public sealed class FireDueRemindersTests
         _repository,
         _todoItems,
         _notifier,
-        _recipients,
+        _accounts,
         _diagnostics,
         _unitOfWork,
         TheClock.At(_now),
@@ -327,6 +344,9 @@ public sealed class FireDueRemindersTests
                 Arg.Any<Func<CancellationToken, Task>>(),
                 Arg.Any<CancellationToken>())
             .Returns(false);
+
+    private static ReminderNotification Notification(Reminder reminder) =>
+        new(reminder.OwnerId, "someone@example.com", "Someone", reminder.TodoItemId, reminder.DueAt);
 
     private static Reminder ADueReminder() =>
         AReminder.Rehydrated(_ownerId, dueAt: _now.AddMinutes(-1));

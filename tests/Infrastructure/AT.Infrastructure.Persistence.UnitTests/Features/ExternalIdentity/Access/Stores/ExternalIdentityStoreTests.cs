@@ -31,6 +31,7 @@ public sealed class ExternalIdentityStoreTests
             UserId.Create(Guid.CreateVersion7()),
             "someone@example.invalid",
             "Someone",
+            "en",
             new DateTimeOffset(2026, 6, 7, 8, 9, 10, TimeSpan.Zero));
 
     private sealed class OneContextFactory(DbUpdateException failure) : IDbContextFactory<AppDbContext>

@@ -8,8 +8,8 @@ public sealed partial class NewFeatureTests
 {
     private static readonly (string Group, string Digest)[] _reportDigests =
     [
-        ("add feature, applied", "8c966c7bfa62a7d9050eba63a76c2fdc06a2c265f4549ae663751c7be2045210"),
-        ("add feature, refused", "096646fe71309b3cbd551a235088fa87e17d0f1b5ed517c862a7c521c64135ef"),
+        ("add feature, applied", "3063b522732e054d4e8982f91d3804fd408bb9891aecab0bdc244fb91b8dccf0"),
+        ("add feature, refused", "e6c4c62a9b8b33fc062a4c6cfc98f04e2483940c9e5dc603a39deed328843b42"),
         ("add field, refused", "57755d63f42e79f60464dc1b24f09b8a7ffe513df500a6ea3cdae0b7bc379ed9"),
     ];
 

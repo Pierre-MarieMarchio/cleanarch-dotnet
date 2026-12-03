@@ -2,6 +2,7 @@
 using AppTemplate.Api.UnitTests.Composition;
 using AppTemplate.Application;
 using AppTemplate.Application.Core.Common.Events;
+using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Features.ExternalIdentity.Model.Dtos;
 using AppTemplate.Application.Features.ExternalIdentity.Ports.ExternalIdentityStore;
@@ -35,6 +36,7 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
 
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
     private readonly RecordingPublisher _published = new();
+    private readonly SwitchableLanguage _language = new();
     private string _database = null!;
     private SqliteConnection _keeper = null!;
     private ServiceProvider _services = null!;
@@ -68,6 +70,7 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
         services.AddExternalIdentityPersistence(configuration);
         services.AddSingleton<TimeProvider>(_clock);
         services.AddSingleton<IDomainEventPublisher>(_published);
+        services.AddSingleton<ICurrentLanguage>(_language);
         SqliteSavingHost.OnSqlite<AppDbContext>(services, _database);
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
@@ -131,6 +134,20 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
         row.Email.ShouldBe("new@example.com");
         row.DisplayName.ShouldBe("New");
         row.UserId.ShouldBe(owner.Value);
+    }
+
+    [Fact]
+    public async Task TheRequestsLanguage_IsKept_AndARequestInAnotherOneRefreshesIt()
+    {
+        _language.Tag = "fr-CA";
+        await ResolveAsync(Caller("subject-1", "a@example.com"));
+        (await RowsAsync()).Single().Language.ShouldBe("fr-CA");
+
+        _clock.Advance(TimeSpan.FromMinutes(10));
+        _language.Tag = "en";
+        await ResolveAsync(Caller("subject-1", "a@example.com"));
+
+        (await RowsAsync()).Single().Language.ShouldBe("en", "the account's language is that of its latest request, which background mails are written in.");
     }
 
     [Fact]
@@ -208,7 +225,7 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
         await using (var scope = _services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<IExternalIdentityStore>().TryAddAsync(
-                new ExternalIdentityLink("https://new.example.com", "new-subject", owner, "new@example.com", "New", _clock.GetUtcNow()),
+                new ExternalIdentityLink("https://new.example.com", "new-subject", owner, "new@example.com", "New", "en", _clock.GetUtcNow()),
                 TestToken);
         }
 
@@ -292,7 +309,7 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
     {
         await using var command = _keeper.CreateCommand();
         command.CommandText =
-            $"SELECT \"UserId\", \"Email\", \"DisplayName\", \"LastSeenAt\" FROM {_identitiesTable}";
+            $"SELECT \"UserId\", \"Email\", \"DisplayName\", \"LastSeenAt\", \"Language\" FROM {_identitiesTable}";
 
         await using var reader = await command.ExecuteReaderAsync(TestToken);
         List<Row> rows = [];
@@ -303,7 +320,8 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
                 reader.GetGuid(0),
                 await reader.IsDBNullAsync(1, TestToken) ? null : reader.GetString(1),
                 await reader.IsDBNullAsync(2, TestToken) ? null : reader.GetString(2),
-                LastSeenAtOf(reader)));
+                LastSeenAtOf(reader),
+                await reader.IsDBNullAsync(4, TestToken) ? null : reader.GetString(4)));
         }
 
         return rows;
@@ -325,7 +343,12 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
         await command.ExecuteNonQueryAsync(TestToken);
     }
 
-    private sealed record Row(Guid UserId, string? Email, string? DisplayName, DateTimeOffset LastSeenAt);
+    private sealed record Row(Guid UserId, string? Email, string? DisplayName, DateTimeOffset LastSeenAt, string? Language);
+
+    private sealed class SwitchableLanguage : ICurrentLanguage
+    {
+        public string Tag { get; set; } = "en";
+    }
 
     private sealed class RecordingPublisher : IDomainEventPublisher
     {

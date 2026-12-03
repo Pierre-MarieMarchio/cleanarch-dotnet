@@ -14,6 +14,8 @@ internal sealed class ExternalIdentityRecord
 
     public string? DisplayName { get; set; }
 
+    public string? Language { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset LastSeenAt { get; set; }

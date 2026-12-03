@@ -47,6 +47,12 @@ token to `POST /api/v1/auth/confirm-email`; `resend-confirmation-email` mails a 
 answers `204` whether or not the address exists. A confirmation token lives one day
 (`IdentityTokens:Lifespan`), since it waits for someone to open their mail.
 
+An account keeps a language: that of the request that registered it, then of each sign-in, as
+`ICurrentLanguage` reads it ([Email](email.md#templates-and-languages)). A mail written outside a
+request has no request to read it from, and `IUserAccountDirectory` hands this language with the
+address.
+`AccountsServiceRegisterTests` and `SessionTokensServiceCommitTests` hold both writes.
+
 ## Password reset and email change
 
 | Action | Route | What it takes | What it ends |

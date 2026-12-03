@@ -1,6 +1,7 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+﻿using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
+using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -11,35 +12,29 @@ public sealed class AccountUserAccountDirectoryTests
 {
     private static readonly Guid _ownerId = Guid.CreateVersion7();
 
-    private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
+    private readonly IAppUserDirectory _users = Substitute.For<IAppUserDirectory>();
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task AnIdTheUserStoreStillAnswers_IsAnAccount()
+    public async Task AnIdTheUserStoreStillAnswers_IsAnAccount_ReachedAtItsAddressInItsLanguage()
     {
-        _accounts.FindProfileAsync(_ownerId, Arg.Any<CancellationToken>())
-            .Returns(new UserProfile(
-                _ownerId,
-                "someone@example.com",
-                EmailConfirmed: true,
-                [],
-                DateTimeOffset.UnixEpoch,
-                TwoFactorEnabled: false,
-                HasPassword: true));
+        _users.FindByIdAsync(_ownerId, Arg.Any<CancellationToken>())
+            .Returns(new AppUser { Id = _ownerId, Email = "someone@example.com", Language = "fr-CA" });
+        var directory = new AccountUserAccountDirectory(_users);
 
-        bool exists = await new AccountUserAccountDirectory(_accounts).ExistsAsync(UserId.Create(_ownerId), TestToken);
-
-        exists.ShouldBeTrue();
+        (await directory.ExistsAsync(UserId.Create(_ownerId), TestToken)).ShouldBeTrue();
+        (await directory.FindContactAsync(UserId.Create(_ownerId), TestToken))
+            .ShouldBe(new UserContact("someone@example.com", DisplayName: null, "fr-CA"));
     }
 
     [Fact]
-    public async Task AnIdTheUserStoreNoLongerAnswers_IsNotAnAccount()
+    public async Task AnIdTheUserStoreNoLongerAnswers_IsNotAnAccount_AndHasNoContact()
     {
-        _accounts.FindProfileAsync(_ownerId, Arg.Any<CancellationToken>()).Returns((UserProfile?)null);
+        _users.FindByIdAsync(_ownerId, Arg.Any<CancellationToken>()).Returns((AppUser?)null);
+        var directory = new AccountUserAccountDirectory(_users);
 
-        bool exists = await new AccountUserAccountDirectory(_accounts).ExistsAsync(UserId.Create(_ownerId), TestToken);
-
-        exists.ShouldBeFalse();
+        (await directory.ExistsAsync(UserId.Create(_ownerId), TestToken)).ShouldBeFalse();
+        (await directory.FindContactAsync(UserId.Create(_ownerId), TestToken)).ShouldBeNull();
     }
 }

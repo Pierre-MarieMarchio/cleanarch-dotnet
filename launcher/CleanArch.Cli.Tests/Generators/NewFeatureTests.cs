@@ -1312,6 +1312,7 @@ public sealed partial class NewFeatureTests
         [
             "src/Application/A.Application.Core/Common/Ports/IDeletedAccountDataPolicy.cs",
             "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs",
+            "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
             "src/Application/A.Application.Core/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData.cs",
             "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepJobsExtensions.cs",
             "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepOptions.cs",
@@ -1375,7 +1376,7 @@ public sealed partial class NewFeatureTests
             hostLines.All(text => hostEdit.Contains(text, StringComparison.Ordinal)),
             "The eleventh edit does not name both adapter methods, the double's registration and its declaration.");
         expect(first.Output.Contains(_removalRefusal, StringComparison.Ordinal), "The first owner feature did not say that remove-feature holds it back while another one uses the shared files.");
-        ExpectRemovable(bare, bareTree, "Widgets", 6, expect);
+        ExpectRemovable(bare, bareTree, "Widgets", 7, expect);
 
         var second = Invoke(bare, "Sprockets", "Sprocket", "--access", "owner", "--deletion", "anonymise");
 
@@ -1399,7 +1400,7 @@ public sealed partial class NewFeatureTests
         var externalTree = Snapshot(external);
         var mapped = Invoke(external, "Widgets", "Widget", "--access", "owner", "--deletion", "delete");
 
-        ExpectRemovable(external, externalTree, "Widgets", 6, expect);
+        ExpectRemovable(external, externalTree, "Widgets", 7, expect);
 
         expect(mapped.Code == 0, $"An owner feature into an externally authenticated bare tree was refused: {mapped.Error.Split('\n')[0]}");
         expect(
@@ -1431,7 +1432,7 @@ public sealed partial class NewFeatureTests
         expect(
             Occurrences(presented, "src/Presentation/A.Portal/Program.cs", "builder.Services.AddWidgets();") == 1,
             "The presentation host, which composes the features itself, was not given the feature's registration.");
-        ExpectRemovable(presented, presentedTree, "Widgets", 6, expect);
+        ExpectRemovable(presented, presentedTree, "Widgets", 7, expect);
 
         string desktop = System.IO.Path.Combine(presented, "src/Presentation/A.Desk");
 
@@ -1478,7 +1479,7 @@ public sealed partial class NewFeatureTests
             swept.Output.Contains("src/Presentation/A.Worker/Program.cs the same", StringComparison.Ordinal)
                 && !swept.Output.Contains("WorkerAuthComposition", StringComparison.Ordinal),
             "The worker, which composes the features its passes call, was not given the feature's registration, or was given a copy of the directory.");
-        ExpectRemovable(working, workingTree, "Widgets", 6, expect);
+        ExpectRemovable(working, workingTree, "Widgets", 7, expect);
 
         string publicApi = NewTree(scratch, reaction: false);
 
@@ -1702,7 +1703,7 @@ public sealed partial class NewFeatureTests
 
     private static readonly Regex[] _removableSharedPaths =
     [
-        new(@"^src/Application/[^/]+\.Application\.Core/Common/Ports/(IDeletedAccountDataPolicy|IUserAccountDirectory)\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
+        new(@"^src/Application/[^/]+\.Application\.Core/Common/Ports/(IDeletedAccountDataPolicy|IUserAccountDirectory|UserContact)\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Application/[^/]+\.Application\.Core/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/DeletedAccountSweep(JobsExtensions|Options)\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
@@ -2003,7 +2004,7 @@ public sealed partial class NewFeatureTests
         ("aggregate, owner, delete", "4d1597798da0137ba2bbefd342ed7fac46a6929bd8d960f7d2a5cf3d42ab57b2"),
         ("aggregate, owner, anonymise", "b71e1709919690d25630c7695ab7d8ecdaaa0b9b3c047bca71d4dcfc8e24bb07"),
         ("aggregate, shared", "0dfe8424637aae6b97d7f2e86ec40c14aea6cc57016237dc487a72262562b6b6"),
-        ("record, owner, delete, the project's first owner feature", "9ee8bedaa1607cbe55af51b89ce766af929916d064412b6cec19f957bbebe04e"),
+        ("record, owner, delete, the project's first owner feature", "07fd3ff2baf2a98536b6fbe8288121116b0ae64a56f30c577e7dcbf5ed18b4ba"),
         ("record, owner, delete, on SQL Server", "ed162abe442ab23bc3cad2b36d0fe59936eb6ab46adf94be1c2b173dad10dd36"),
         ("record, owner, delete, on SQLite", "d21e32374e2b7969742d0fe310288cb63de39f19a3f053aef0fa44c23cc5ed53"),
         ("record, owner, delete, without the API", "ec880959a0c5bde3e4abdabb9bdefa62c11d2d334cea99735330591785cfbf1d"),

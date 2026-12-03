@@ -8,9 +8,6 @@ using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 //#endif
 using AppTemplate.Application.Core;
 using AppTemplate.Application.Core.Common.Ports;
-//#if (reminders)
-using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
-//#endif
 using AppTemplate.Domain.Core.Common.Primitives;
 //#if (localAuth)
 using AppTemplate.Infrastructure.Auth;
@@ -384,9 +381,6 @@ internal static class HostComposition
         //#if (localAuth)
         services.AddScoped<ICurrentSession, ArchitectureTestCurrentSession>();
         //#endif
-        //#if (reminders)
-        services.AddScoped<IReminderRecipientDirectory, ArchitectureTestReminderRecipientDirectory>();
-        //#endif
     }
 
     private static void AddBackgroundOnlyAdapters(IServiceCollection services)
@@ -398,9 +392,6 @@ internal static class HostComposition
         //#endif
         //#if (localAuth)
         services.AddScoped<ICurrentSession, ArchitectureTestBackgroundCurrentSession>();
-        //#endif
-        //#if (reminders)
-        services.AddScoped<IReminderRecipientDirectory, ArchitectureTestReminderRecipientDirectory>();
         //#endif
     }
 }
@@ -446,19 +437,14 @@ internal sealed class ArchitectureTestBackgroundCurrentUser : ICurrentUser
         "run unmodified from there.");
 }
 
-//#if (reminders)
-internal sealed class ArchitectureTestReminderRecipientDirectory : IReminderRecipientDirectory
-{
-    public Task<ReminderRecipient?> FindAsync(UserId ownerId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<ReminderRecipient?>(null);
-}
-//#endif
-
 //#if (anyFeature)
 internal sealed class ArchitectureTestUserAccountDirectory : IUserAccountDirectory
 {
     public Task<bool> ExistsAsync(UserId userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
+
+    public Task<UserContact?> FindContactAsync(UserId userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<UserContact?>(null);
 }
 //#endif
 

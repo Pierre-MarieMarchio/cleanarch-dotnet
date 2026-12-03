@@ -1,4 +1,5 @@
-﻿using AppTemplate.Infrastructure.Auth.Common.Contexts;
+﻿using AppTemplate.Application.Core.Common.Localization;
+using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -16,5 +17,7 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.HasIndex(user => user.NormalizedEmail)
             .HasDatabaseName("EmailIndex")
             .IsUnique();
+
+        builder.Property(user => user.Language).HasMaxLength(CurrentLanguage.TagMaxLength);
     }
 }

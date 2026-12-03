@@ -2,6 +2,7 @@
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -104,7 +105,7 @@ public sealed class AccountsServiceChangePasswordTests
             Substitute.For<IAuthenticationSchemeProvider>(),
             Substitute.For<IUserConfirmation<AppUser>>());
 
-        return new AccountsService(userManager, signInManager, _directory, new FakeTimeProvider());
+        return new AccountsService(userManager, signInManager, _directory, new FixedLanguage("en"), new FakeTimeProvider());
     }
 
     private sealed class ConfigurableHasher : IPasswordHasher<AppUser>

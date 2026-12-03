@@ -1,18 +1,12 @@
 ﻿using AppTemplate.Application.Auth;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
-//#if (reminders)
-using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
-//#endif
 using AppTemplate.Infrastructure.Auth;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Adapters.Providers;
 using AppTemplate.Presentation.Core.Common.Email;
 using AppTemplate.PresentationAppMcp.Common.Hosting;
 using AppTemplate.PresentationAppMcp.Common.Security;
-//#if (reminders)
-using AppTemplate.PresentationAppMcp.Features.Reminders.Composition;
-//#endif
 using Microsoft.AspNetCore.Authentication;
 
 namespace AppTemplate.PresentationAppMcp.Features.Auth.Composition;
@@ -33,9 +27,6 @@ internal static class AccessKeyComposition
 
         services.AddAccountsCore(configuration);
         services.AddBackgroundEmailSender();
-        //#if (reminders)
-        services.AddScoped<IReminderRecipientDirectory, AccountReminderRecipientDirectory>();
-        //#endif
 
         services.AddHealthChecks()
             .AddDbContextCheck<AuthDbContext>(name: "auth-database", tags: [HealthEndpoints.ReadyTag]);

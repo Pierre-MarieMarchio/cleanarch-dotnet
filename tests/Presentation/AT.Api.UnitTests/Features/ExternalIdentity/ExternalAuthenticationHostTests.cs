@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using AppTemplate.Api.Common.Localization;
 using AppTemplate.Api.Common.Security;
 using AppTemplate.Api.Features.ExternalIdentity.Composition;
 using AppTemplate.Api.UnitTests.Composition;
@@ -79,6 +80,7 @@ public sealed class ExternalAuthenticationHostTests : IAsyncLifetime
 
         var services = builder.Services;
         services.AddApiCallerIdentity();
+        services.AddRequestLanguage();
         //#if (notes)
         services.AddNotes();
         //#endif

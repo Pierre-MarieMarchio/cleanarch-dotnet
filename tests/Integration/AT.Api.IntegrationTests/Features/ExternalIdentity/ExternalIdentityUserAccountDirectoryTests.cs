@@ -12,26 +12,31 @@ namespace AppTemplate.Api.IntegrationTests.Features.ExternalIdentity;
 public sealed class ExternalIdentityUserAccountDirectoryTests(ApiFixture fixture) : IntegrationTestBase(fixture)
 {
     [Fact]
-    public async Task AnOwnerAProviderStillMaps_IsAnAccount()
+    public async Task AnOwnerAProviderStillMaps_IsAnAccount_ReachedThroughItsMappedProfile()
     {
         var owner = UserId.Create(Guid.CreateVersion7());
 
         await using var scope = Fixture.Factory.Services.CreateAsyncScope();
         (await scope.ServiceProvider.GetRequiredService<IExternalIdentityStore>()
-            .TryAddAsync(new("https://idp.example.com/realms/app", "subject-1", owner, null, null, Clock.GetUtcNow()), TestToken))
+            .TryAddAsync(
+                new("https://idp.example.com/realms/app", "subject-1", owner, "ada@example.com", "Ada", "fr", Clock.GetUtcNow()),
+                TestToken))
             .ShouldBeTrue();
+        var directory = scope.ServiceProvider.GetRequiredService<IUserAccountDirectory>();
 
-        (await scope.ServiceProvider.GetRequiredService<IUserAccountDirectory>().ExistsAsync(owner, TestToken)).ShouldBeTrue();
+        (await directory.ExistsAsync(owner, TestToken)).ShouldBeTrue();
+        (await directory.FindContactAsync(owner, TestToken)).ShouldBe(new UserContact("ada@example.com", "Ada", "fr"));
     }
 
     [Fact]
-    public async Task AnOwnerNoMappingNames_IsNotAnAccount()
+    public async Task AnOwnerNoMappingNames_IsNotAnAccount_AndHasNoContact()
     {
+        var stranger = UserId.Create(Guid.CreateVersion7());
         await using var scope = Fixture.Factory.Services.CreateAsyncScope();
+        var directory = scope.ServiceProvider.GetRequiredService<IUserAccountDirectory>();
 
-        (await scope.ServiceProvider.GetRequiredService<IUserAccountDirectory>()
-            .ExistsAsync(UserId.Create(Guid.CreateVersion7()), TestToken))
-            .ShouldBeFalse();
+        (await directory.ExistsAsync(stranger, TestToken)).ShouldBeFalse();
+        (await directory.FindContactAsync(stranger, TestToken)).ShouldBeNull();
     }
 }
 #endif*/

@@ -1,7 +1,6 @@
 ﻿using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderDiagnostics;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderNotifier;
-using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
 using AppTemplate.Application.Features.Reminders.UseCases.Commands.FireDueReminders;
 using AppTemplate.Application.Features.TodoLists.Ports.TodoItemQueries;
 using AppTemplate.Application.UnitTests.TestDoubles;
@@ -207,7 +206,7 @@ public sealed class FireDueRemindersDeliveryTests
             _store,
             _todoItems,
             _notifier,
-            Recipients(),
+            Accounts(),
             Substitute.For<IReminderDiagnostics>(),
             _store,
             TheClock.At(now),
@@ -217,13 +216,13 @@ public sealed class FireDueRemindersDeliveryTests
         await useCase.Handle(new FireDueRemindersCommand(), stopping ?? TestToken);
     }
 
-    private static IReminderRecipientDirectory Recipients()
+    private static IUserAccountDirectory Accounts()
     {
-        var recipients = Substitute.For<IReminderRecipientDirectory>();
-        recipients.FindAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>())
-            .Returns(new ReminderRecipient("someone", "someone@example.com"));
+        var accounts = Substitute.For<IUserAccountDirectory>();
+        accounts.FindContactAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>())
+            .Returns(new UserContact("someone@example.com", DisplayName: null, Language: null));
 
-        return recipients;
+        return accounts;
     }
 
     private sealed class ScriptedNotifier : IReminderNotifier

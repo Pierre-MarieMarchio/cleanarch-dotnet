@@ -764,6 +764,7 @@ public sealed class RemoveFeatureTests
     [
         "src/Application/A.Application.Core/Common/Ports/IDeletedAccountDataPolicy.cs",
         "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs",
+        "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
         "src/Application/A.Application.Core/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepJobsExtensions.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepOptions.cs",

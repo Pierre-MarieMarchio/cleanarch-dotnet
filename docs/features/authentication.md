@@ -354,9 +354,9 @@ afresh, under a new owner id with none of the old one's data.
 `ExternalIdentityProvisioningTests`, `ExternalPrincipalMapperTests` and `TokenRoleMappingTests`
 hold provisioning and both role sources. Several providers resolving to one person would need
 account linking, which this mapping does not do.
-The mapping keeps the email and name the provider last sent, for notifications; an address the
-provider marks unverified is not kept. A token that does not validate, or names no issuer or
-subject, is `401` `auth.required`.
+The mapping keeps the email and name the provider last sent, and the language of the latest
+request, for notifications; an address the provider marks unverified is not kept. A token that
+does not validate, or names no issuer or subject, is `401` `auth.required`.
 
 The client signs in with the provider, through a maintained OpenID Connect library running the
 Authorization Code flow with PKCE, and sends its access token as `Authorization: Bearer`.

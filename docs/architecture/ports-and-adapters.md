@@ -52,10 +52,10 @@ The cross-cutting ports, and what implements each:
 | `IIsolatedRegistrationRunner` | `IsolatedRegistrationRunner`, a scope per run from the host's `IChildScopeFactory` |
 | <!--#if (anyFeature)--> |
 | <!--#if (localAuth)--> |
-| `IUserAccountDirectory` | `AccountUserAccountDirectory`, in the accounts module, over the accounts it holds |
+| `IUserAccountDirectory` | `AccountUserAccountDirectory`, in the accounts module, over the accounts it holds: whether one exists, and its address and language |
 | <!--#endif--> |
 | <!--#if (externalAuth)--> |
-| `IUserAccountDirectory` | `ExternalIdentityUserAccountDirectory`, in the persistence module, over the external identity mapping |
+| `IUserAccountDirectory` | `ExternalIdentityUserAccountDirectory`, in the persistence module, over the external identity mapping: whether one exists, and the address, name and language it last saw |
 | <!--#endif--> |
 | `IDeletedAccountDataPolicy` | each feature that owns user data |
 <!--#endif-->

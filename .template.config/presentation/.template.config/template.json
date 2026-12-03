@@ -711,15 +711,13 @@
           "condition": "(!localAuth)",
           "exclude": [
             "**/Features/Auth/**",
-            "**/Components/Pages/SignIn.razor",
-            "**/AccountReminderRecipientDirectory*.cs"
+            "**/Components/Pages/SignIn.razor"
           ]
         },
         {
           "condition": "(!externalAuth)",
           "exclude": [
-            "**/Features/ExternalIdentity/**",
-            "**/ExternalIdentityReminderRecipientDirectory*.cs"
+            "**/Features/ExternalIdentity/**"
           ]
         },
         {
@@ -761,7 +759,6 @@
           "condition": "(!localAuth)",
           "exclude": [
             "**/Features/Auth/**",
-            "**/AccountReminderRecipientDirectory*.cs",
             "**/AccessKey*.cs",
             "**/TestKeys.cs"
           ]
@@ -770,7 +767,6 @@
           "condition": "(!externalAuth)",
           "exclude": [
             "**/Features/ExternalIdentity/**",
-            "**/ExternalIdentityReminderRecipientDirectory*.cs",
             "**/McpOptions*.cs",
             "**/TestTokens.cs"
           ]
@@ -810,15 +806,13 @@
         {
           "condition": "(!localAuth)",
           "exclude": [
-            "**/Features/Auth/**",
-            "**/AccountReminderRecipientDirectory.cs"
+            "**/Features/Auth/**"
           ]
         },
         {
           "condition": "(!externalAuth)",
           "exclude": [
-            "**/Features/ExternalIdentity/**",
-            "**/ExternalIdentityReminderRecipientDirectory.cs"
+            "**/Features/ExternalIdentity/**"
           ]
         },
         {

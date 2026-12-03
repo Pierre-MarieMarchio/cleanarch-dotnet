@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
+using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
@@ -21,6 +22,7 @@ internal sealed class SessionTokensService(
     IContextUnitOfWork<AuthDbContext> unitOfWork,
     AuthDbContext context,
     TimeProvider timeProvider,
+    ICurrentLanguage currentLanguage,
     IOptions<RefreshTokenOptions> options,
     ISecurityEventLog securityEventLog,
     ILogger<SessionTokensService> logger) : ISessionTokensService
@@ -40,9 +42,18 @@ internal sealed class SessionTokensService(
 
         Guid familyId = families.Start(userId, now, client.UserAgent);
         table.Add(userId, familyId, ComputeHash(value), now, expiresAt);
+        await RememberTheSigningInLanguageAsync(userId, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new IssuedRefreshToken(value, expiresAt, familyId);
+    }
+
+    private async Task RememberTheSigningInLanguageAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (await directory.FindByIdAsync(userId, cancellationToken) is { } user)
+        {
+            user.Language = currentLanguage.Tag;
+        }
     }
 
     public async Task<RefreshTokenRotation> RotateRefreshTokenAsync(

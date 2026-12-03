@@ -16,11 +16,11 @@ internal sealed class ExternalIdentityQueries(AppDbContext context) : IExternalI
         var mappings = await context.ExternalIdentities
             .AsNoTracking()
             .Where(identity => identity.UserId == userId.Value)
-            .Select(identity => new { identity.Email, identity.DisplayName, identity.LastSeenAt })
+            .Select(identity => new { identity.Email, identity.DisplayName, identity.Language, identity.LastSeenAt })
             .ToListAsync(cancellationToken);
 
         var newest = mappings.MaxBy(mapping => mapping.LastSeenAt);
 
-        return newest is null ? null : new ExternalIdentityProfile(newest.Email, newest.DisplayName);
+        return newest is null ? null : new ExternalIdentityProfile(newest.Email, newest.DisplayName, newest.Language);
     }
 }

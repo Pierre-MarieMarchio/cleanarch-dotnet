@@ -71,7 +71,8 @@ each pass takes at most 200 pending reminders whose due date and whose next atte
 oldest first. For each one:
 
 1. If the item no longer exists or is completed, the reminder is cancelled.
-2. If its owner has no account to notify, the reminder is cancelled and a warning is logged.
+2. If its owner has no account, or an account that holds no address, the reminder is cancelled and
+   a warning says which.
 3. Otherwise `IReminderNotifier` sends the mail. On success the reminder becomes `fired` and raises
    `ReminderFiredDomainEvent`.
 4. If sending fails, the reminder counts the failure and is not tried again before a delay that
@@ -89,8 +90,8 @@ A reminder changed by someone else while a pass fires it ends the pass, and the 
 afresh. `ReminderFiredDomainEvent` has no consumer, and `DomainEventTests` records it as deliberately
 unconsumed.
 
-The address comes from `IReminderRecipientDirectory`, which each host that runs the pass implements
-in its `Features/Reminders/Composition` folder:
+The address comes from `IUserAccountDirectory.FindContactAsync`, which the module that holds the
+accounts answers, whichever host runs the pass:
 <!--#if (localAuth)-->
 the recipient is the owner's local account, and its address is the account's email.
 <!--#endif-->
@@ -149,8 +150,8 @@ consumers and the pass, with its failure, retry and conflict cases, in
 `tests/Application/AT.Application.UnitTests/Features/Reminders`, and the mapping between aggregate and
 rows in `tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Features/Reminders`.
 The registration of the pass and its settings are tested in the test project of the host that runs the
-jobs, under `Features/Reminders/Jobs`, and the recipient directories in the test project of each host
-that has one, under `Features/Reminders/Composition`.
+jobs, under `Features/Reminders/Jobs`, and the contact each account directory answers in the test
+project of the module that holds the accounts.
 <!--#if (api)-->
 `tests/Integration/AT.Api.IntegrationTests/Reminders` runs the routes and a whole pass against a
 database: the lifecycle, another caller's reminder and the pass that fires what is due.
