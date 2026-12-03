@@ -305,7 +305,7 @@ public sealed class LocalStackParityTests
 
         try
         {
-            var resources = AppHostResources(ProjectRecordingTheWorkerAlone(root.FullName));
+            var resources = AppHostResources(ProjectRecording(root.FullName, ("Worker", "worker")));
             var migrate = Migration(resources, root.FullName, "migrate", "Persistence");
             var worker = resources.OfType<DotnetProjectResource>().Single(project => project.Name == "worker");
 
@@ -324,6 +324,73 @@ public sealed class LocalStackParityTests
             root.Delete(recursive: true);
         }
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APortalAndAnMcpServerTheProjectRecords_StartOnceMigrateCompleted_AndAfterTheApiWhereThereIsOne(bool withTheApi)
+    {
+        var root = Directory.CreateTempSubdirectory("local-stack-");
+
+        try
+        {
+            (string, string)[] hosts = withTheApi
+                ? [("Api", "api"), ("Portal", "blazor-server"), ("Mcp", "mcp")]
+                : [("Portal", "blazor-server"), ("Mcp", "mcp")];
+            var resources = AppHostResources(ProjectRecording(root.FullName, hosts));
+            var migrate = Migration(resources, root.FullName, "migrate", "Persistence");
+            var api = resources.OfType<DotnetProjectResource>().SingleOrDefault(project => project.Name == "api");
+
+            foreach (string name in (string[])["presentation-portal", "presentation-mcp"])
+            {
+                var waits = resources.OfType<DotnetProjectResource>().Single(project => project.Name == name).Annotations.OfType<WaitAnnotation>().ToList();
+
+                waits.ShouldContain(
+                    wait => wait.Resource == migrate && wait.WaitType == WaitType.WaitForCompletion,
+                    $"{name} starts once migrate completed, as under Compose.");
+                waits.Any(wait => wait.Resource == api).ShouldBe(
+                    withTheApi,
+                    $"{name} waits for the API where the project records one, as its Compose service depends on the api service.");
+            }
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+    //#if (localAuth)
+
+    [Fact]
+    public async Task APortalTheProjectRecords_GetsTheSessionTokenSettingsOfTheApi_AndAnMcpServerNone()
+    {
+        var root = Directory.CreateTempSubdirectory("local-stack-");
+
+        try
+        {
+            var hosts = AppHostResources(ProjectRecording(root.FullName, ("Api", "api"), ("Portal", "blazor-server"), ("Mcp", "mcp")))
+                .OfType<DotnetProjectResource>()
+                .ToList();
+            var sessionTokens = new Dictionary<string, List<KeyValuePair<string, object>>>(StringComparer.Ordinal);
+
+            foreach (var host in hosts)
+            {
+                sessionTokens[host.Name] = [.. (await EnvironmentValuesOf(host))
+                    .Where(variable => variable.Key.StartsWith("Jwt__", StringComparison.Ordinal))
+                    .OrderBy(variable => variable.Key, StringComparer.Ordinal)];
+            }
+
+            sessionTokens["api"].Select(variable => variable.Key).ShouldContain(SessionIssuingHosts.SigningKey);
+            sessionTokens["presentation-portal"].ShouldBe(
+                sessionTokens["api"],
+                "The portal issues sessions as the API does, with the same signing key, issuer, audience and lifetime, as under Compose.");
+            sessionTokens["presentation-mcp"].ShouldBeEmpty("The MCP server issues no session, so Compose gives it no Jwt setting.");
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+    //#endif
 
     [Fact]
     public void EveryAspirePackage_IsAtTheSameVersion()
@@ -433,11 +500,11 @@ public sealed class LocalStackParityTests
         return migration;
     }
 
-    private static string ProjectRecordingTheWorkerAlone(string root)
+    private static string ProjectRecording(string root, params (string Name, string Framework)[] hosts)
     {
         string[] projects =
         [
-            Path.Combine("src", "Presentation", "Worker", "AppTemplate.Worker.csproj"),
+            .. hosts.Select(host => Path.Combine("src", "Presentation", host.Name, $"AppTemplate.{host.Name}.csproj")),
             Path.Combine("src", "Infrastructure", "Infrastructure.Persistence", "AppTemplate.Infrastructure.Persistence.csproj"),
             Path.Combine("src", "Infrastructure", "Infrastructure.Auth", "AppTemplate.Infrastructure.Auth.csproj"),
         ];
@@ -448,13 +515,15 @@ public sealed class LocalStackParityTests
             File.WriteAllText(project, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
         }
 
+        string presentation = string.Join(", ", hosts.Select(host => $$"""{ "name": "{{host.Name}}", "framework": "{{host.Framework}}" }"""));
+
         File.WriteAllText(Path.Combine(root, "Dockerfile"), string.Empty);
         File.WriteAllText(
             Path.Combine(root, "cleanarch.json"),
-            """
+            $$"""
             {
               "name": "AppTemplate",
-              "presentation": [{ "name": "Worker", "framework": "worker" }]
+              "presentation": [{{presentation}}]
             }
             """);
 
