@@ -464,6 +464,9 @@ the command stops:
   <!--#else-->
     AT.Presentation.Core                  Common/{Jobs,Localization,Observability,Outbound,Security}
   <!--#endif-->
+  <!--#if (webHost)-->
+                                          Http/{Errors,Security}: what the hosts serving HTTP share
+  <!--#endif-->
                                           no Features/
   ```
 
