@@ -141,6 +141,8 @@
     <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.0" />
     <!--#endif-->
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
+    <!-- The Compose reader of the app host and of LocalStackParityTests; Aspire.Hosting depends on it, so it moves with the Aspire band. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 
   <!--#endif-->

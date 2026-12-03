@@ -2,6 +2,7 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using AppTemplate.AppHost;
+using AppTemplate.AppHost.Common.Hosting;
 using AppTemplate.Architecture.Tests.Fixtures;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
@@ -44,43 +45,8 @@ public sealed class LocalStackParityTests
         //#endif
     };
 
-    private static readonly Regex _image = new(
-        @"^    image:\s*(?<ref>\S+)\s*$",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
-
-    private static readonly Regex _setting = new(
-        @"^\s+(?<key>[A-Za-z][A-Za-z0-9]*(?:__[A-Za-z0-9]+)+):",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
-
-    private static readonly Regex _environment = new(
-        @"^    environment:\s*$",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
-
-    private static readonly Regex _serviceKey = new(
-        @"^    [^\s#]",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
-
-    private static readonly Regex _variable = new(
-        @"^      (?<name>[A-Za-z_][A-Za-z0-9_]*):",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
-
-    private static readonly Regex _buildPath = new(
-        @"^      (?<key>context|dockerfile):\s*(?<path>\S+)\s*$",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
-
-    private static readonly Regex _extendedService = new(
-        @"^      service:\s*(?<name>\S+)\s*$",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
-
     private static readonly Regex _publishedPort = new(
-        @"^\s+-\s+""127\.0\.0\.1:\$\{[A-Z0-9_]+:-(?<port>\d+)\}:\d+""\s*$",
+        @"^(?:\$\{[A-Z0-9_]+:-[^}]+\}|[0-9.]+):\$\{[A-Z0-9_]+:-(?<port>\d+)\}:\d+$",
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
@@ -121,15 +87,14 @@ public sealed class LocalStackParityTests
     [Fact]
     public void EveryWebAppTheAppHostStarts_ListensOnThePortItsComposeServicePublishes()
     {
-        var published = new Dictionary<string, int?>(StringComparer.Ordinal);
-
-        foreach ((string service, string line) in ComposeFiles.ServiceLines(ComposeFiles.ServiceFiles()))
-        {
-            if (_publishedPort.Match(line) is { Success: true } port)
-            {
-                published.TryAdd(service, int.Parse(port.Groups["port"].Value, CultureInfo.InvariantCulture));
-            }
-        }
+        var published = Compose().Services.Values.ToDictionary(
+            service => service.Name,
+            service => service.Ports
+                .Select(port => _publishedPort.Match(port))
+                .Where(port => port.Success)
+                .Select(port => (int?)int.Parse(port.Groups["port"].Value, CultureInfo.InvariantCulture))
+                .FirstOrDefault(),
+            StringComparer.Ordinal);
 
         AppHostResources()
             .OfType<ContainerResource>()
@@ -170,11 +135,9 @@ public sealed class LocalStackParityTests
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Select(File.ReadAllText));
 
-        var settings = ComposeFiles.WithTheDatabase()
-            .SelectMany(File.ReadAllLines)
-            .Select(line => _setting.Match(line))
-            .Where(match => match.Success)
-            .Select(match => match.Groups["key"].Value)
+        var settings = Compose().Services.Values
+            .SelectMany(service => service.Environment.Keys)
+            .Where(key => key.Contains("__", StringComparison.Ordinal))
             .ToHashSet(StringComparer.Ordinal);
 
         settings.ShouldNotBeEmpty("docker-compose.yml gives every host its Email section; a parse that finds no setting is broken.");
@@ -532,7 +495,7 @@ public sealed class LocalStackParityTests
 
     private static string WithTheComposeFiles(string root)
     {
-        foreach (string file in ComposeFiles.WithTheDatabase().Where(file => Path.GetDirectoryName(file) == ProjectReferenceGraph.RepositoryRoot))
+        foreach (string file in Directory.EnumerateFiles(ProjectReferenceGraph.RepositoryRoot, "docker-compose*.yml"))
         {
             File.Copy(file, Path.Combine(root, Path.GetFileName(file)));
         }
@@ -548,95 +511,22 @@ public sealed class LocalStackParityTests
         return image.SHA256 is null ? $"{registry}{image.Image}:{image.Tag}" : $"{registry}{image.Image}@sha256:{image.SHA256}";
     }
 
-    private static Dictionary<string, string?> ComposeServices()
-    {
-        var services = new Dictionary<string, string?>(StringComparer.Ordinal);
+    private static ComposeStack Compose() => ComposeStack.Read(ProjectReferenceGraph.RepositoryRoot);
 
-        foreach ((string service, string line) in ComposeFiles.ServiceLines(ComposeFiles.ServiceFiles()))
-        {
-            services.TryAdd(service, null);
+    private static Dictionary<string, string?> ComposeServices() =>
+        Compose().Services.Values.ToDictionary(service => service.Name, service => service.Image, StringComparer.Ordinal);
 
-            if (_image.Match(line) is { Success: true } image)
-            {
-                services[service] = image.Groups["ref"].Value;
-            }
-        }
+    private static Dictionary<string, string> ComposeBuilds() =>
+        Compose().Services.Values
+            .Where(service => service.Build.ContainsKey("context"))
+            .ToDictionary(
+                service => service.Name,
+                service => Build(Path.Combine(service.Folder, service.Build["context"]), service.Build.GetValueOrDefault("dockerfile", "Dockerfile")),
+                StringComparer.Ordinal);
 
-        string database = Path.Combine(ProjectReferenceGraph.RepositoryRoot, "docker-compose.database.yml");
-
-        if (services.TryGetValue("db", out string? extended) && extended is null && File.Exists(database))
-        {
-            services["db"] = File.ReadAllLines(database)
-                .Select(line => _image.Match(line))
-                .Where(match => match.Success)
-                .Select(match => match.Groups["ref"].Value)
-                .FirstOrDefault();
-        }
-
-        return services;
-    }
-
-    private static Dictionary<string, string> ComposeBuilds()
-    {
-        var builds = new Dictionary<string, string>(StringComparer.Ordinal);
-
-        foreach (string file in ComposeFiles.ServiceFiles())
-        {
-            var paths = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
-
-            foreach ((string service, string line) in ComposeFiles.ServiceLines([file]))
-            {
-                if (_buildPath.Match(line) is { Success: true } path)
-                {
-                    paths.TryAdd(service, new Dictionary<string, string>(StringComparer.Ordinal));
-                    paths[service][path.Groups["key"].Value] = path.Groups["path"].Value;
-                }
-            }
-
-            foreach ((string service, var build) in paths.Where(build => build.Value.ContainsKey("context")))
-            {
-                string context = Path.Combine(Path.GetDirectoryName(file)!, build["context"]);
-
-                builds[service] = Build(context, build.GetValueOrDefault("dockerfile", "Dockerfile"));
-            }
-        }
-
-        return builds;
-    }
-
-    private static Dictionary<string, HashSet<string>> ComposeEnvironments()
-    {
-        var environments = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        var extended = new Dictionary<string, string>(StringComparer.Ordinal);
-        string? inEnvironment = null;
-
-        foreach ((string service, string line) in ComposeFiles.ServiceLines(ComposeFiles.WithTheDatabase()))
-        {
-            environments.TryAdd(service, new HashSet<string>(StringComparer.Ordinal));
-
-            if (_environment.IsMatch(line))
-            {
-                inEnvironment = service;
-            }
-            else if (inEnvironment != service && _extendedService.Match(line) is { Success: true } parent)
-            {
-                extended[service] = parent.Groups["name"].Value;
-            }
-            else if (inEnvironment != service || _serviceKey.IsMatch(line) || ComposeFiles.StartsAService(line))
-            {
-                inEnvironment = null;
-            }
-            else if (_variable.Match(line) is { Success: true } variable)
-            {
-                environments[service].Add(variable.Groups["name"].Value);
-            }
-        }
-
-        foreach ((string service, string parent) in extended.Where(pair => environments.ContainsKey(pair.Value)))
-        {
-            environments[service].UnionWith(environments[parent]);
-        }
-
-        return environments;
-    }
+    private static Dictionary<string, HashSet<string>> ComposeEnvironments() =>
+        Compose().Services.Values.ToDictionary(
+            service => service.Name,
+            service => service.Environment.Keys.ToHashSet(StringComparer.Ordinal),
+            StringComparer.Ordinal);
 }

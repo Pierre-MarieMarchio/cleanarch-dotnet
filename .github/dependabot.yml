@@ -103,11 +103,12 @@ updates:
           - OpenTelemetry.*
       #if (aspire)
 
-      # The Aspire band.
+      # The Aspire band, with the YAML reader Aspire.Hosting depends on.
       aspire:
         applies-to: version-updates
         patterns:
           - Aspire.*
+          - YamlDotNet
       #endif
 
   # GitHub Actions, pinned by SHA with the tag in a trailing comment.

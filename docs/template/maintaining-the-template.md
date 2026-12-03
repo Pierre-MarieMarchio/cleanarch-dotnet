@@ -949,7 +949,9 @@ the NuGet packages it used before, and this project keeps no such silence. The a
 `Microsoft.NET.Sdk` and references `Aspire.Hosting.AppHost` and `Aspire.Hosting.Dotnet` as packages, and
 starts each host with `AddDotnetProject` on the path `cleanarch.json` gives, so it holds no project
 reference. Every `Aspire.*` package sits at one version in `Directory.Packages.props`, which the `aspire`
-group of Dependabot and Renovate raises in one pull request.
+group of Dependabot and Renovate raises in one pull request, with `YamlDotNet`: `Aspire.Hosting` depends
+on it, and the app host and `LocalStackParityTests` read the Compose files through it, anchors, merge
+keys, `extends` and `include` resolved as Compose resolves them.
 `aspireNeedsServerDatabase`
 refuses SQLite, whose file the app host's processes cannot share with Compose's volume.
 
