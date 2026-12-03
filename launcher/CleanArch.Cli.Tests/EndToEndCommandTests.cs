@@ -68,6 +68,18 @@ public sealed class EndToEndCommandTests : IDisposable
     }
 
     [Fact]
+    public void ExternalAuth_WithThePortal_GivesTheStackTheClientItSignsInAs()
+    {
+        using var project = new SampleProject(Project("external", files: false, presentation: "blazor-server"));
+        _withTheApi = false;
+
+        Run(project).ShouldBe(CleanArchCommand.Succeeded);
+
+        _calls.Where(CarriesTheStackEnvironment).Select(call => Named(call)).ShouldAllBe(
+            names => names.SequenceEqual(new[] { "EXTERNAL_AUTH_AUDIENCE", "EXTERNAL_AUTH_AUTHORITY", "EXTERNAL_AUTH_INTERACTIVE_CLIENT_ID" }));
+    }
+
+    [Fact]
     public void ExternalAuth_WithNoWebApp_GivesTheStackTheAuthorityAndAudienceOnly()
     {
         using var project = new SampleProject(Project("external", files: false));

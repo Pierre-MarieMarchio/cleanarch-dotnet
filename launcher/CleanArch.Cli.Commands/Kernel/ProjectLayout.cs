@@ -20,6 +20,9 @@ internal static class ProjectLayout
     public static bool RendersAWebAppOnTheServer(LocatedProject project) =>
         project.File.Web?.Apps.Any(app => app.Rendering == "ssr") == true;
 
+    public static bool SignsInOnTheServer(LocatedProject project) =>
+        RendersAWebAppOnTheServer(project) || project.File.Presentation?.Any(presentation => presentation.Framework == "blazor-server") == true;
+
     public static bool HasAWebAppOnWebAssembly(LocatedProject project) =>
         project.File.Web?.Apps.Any(app => app.Framework == "blazor-wasm") == true;
 
