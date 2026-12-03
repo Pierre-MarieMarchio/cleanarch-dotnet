@@ -1047,7 +1047,7 @@ jobs:
         working-directory: ${{ runner.temp }}/generated/src/Web
         run: pnpm --filter '*browser-smoke' smoke
 
-      # The worker runs its first maintenance pass as it starts; the API, which leaves the jobs to it, starts none. Each verdict greps logs captured whole: grep -q closing a pipe early fails the pipeline under pipefail, so a logged pass would read as none.
+      # The worker runs its first maintenance pass as it starts; the API, where the project holds one, leaves the jobs to it and starts none. Each verdict greps logs captured whole: grep -q closing a pipe early fails the pipeline under pipefail, so a logged pass would read as none.
       - name: Assert the worker runs the jobs and the API none (worker legs)
         if: matrix.worker == 'true'
         working-directory: ${{ runner.temp }}/generated
@@ -1062,6 +1062,10 @@ jobs:
             sleep 2
           done
           [ "$(docker compose ps --status running --quiet worker | wc -l)" -eq 1 ] || fail "The worker is not running."
+          if ! grep -qx api <<< "$(docker compose config --services)"; then
+            echo "The worker completed a pass on the database migrate prepared; the project holds no API."
+            exit 0
+          fi
           if grep -qE 'Maintenance job starting|The pass over .* is starting' <<< "$(docker compose logs --no-color api)"; then
             echo "::error title=Worker::The API started a job loop, which the worker runs."
             exit 1

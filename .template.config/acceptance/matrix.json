@@ -27,6 +27,13 @@
     "generator": "true"
   },
   {
+    "name": "worker alone, local auth",
+    "tags": ["presentation-worker"],
+    "options": "--presentation worker",
+    "auth_context": "true",
+    "worker": "true"
+  },
+  {
     "name": "worker, mcp and blazor wasm, external auth, all examples",
     "tags": ["code-host-gitlab", "presentation-mcp", "presentation-worker", "starter-blazor-wasm", "web"],
     "options": "--presentation api --presentation mcp --presentation worker --auth external --examples all --files true --web blazor-wasm --code-host gitlab",
