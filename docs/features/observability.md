@@ -11,17 +11,25 @@ How to see what the API is doing: its logs, its metrics and traces, and its heal
 ## Logs
 
 The API logs structured JSON to the console (`AddJsonConsole`, scopes included); the level of each
-category is `Logging:LogLevel:*`. Every request but the health probes writes one line:
+category is `Logging:LogLevel:*`. Every request but the health probes writes one entry, from
+ASP.NET Core's HTTP logging under the `Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware`
+category; its message reads:
 
 ```
-POST /api/v1/notes responded 201 in 12.4ms (traceIdentifier 0HN…:00000001, trace 4bf92f…).
+Request and Response:
+Method: POST
+PathBase:
+Path: /api/v1/notes
+StatusCode: 201
+Duration: 12
 ```
 
-The line is a fixed list of fields. It never reads headers, cookies, the query string or the
-body, so a credential cannot reach the log through it; logging you add yourself carries no such
-guarantee. A use case that fails writes one more line, under the `AppTemplate.UseCases` category at
-`Information`: its message's name, its error code and its duration, never the message itself. A refusal's problem document carries the same `traceId` as `traceIdentifier`, so a
-client's report joins the log line, and the line joins the trace.
+and its scopes carry `RequestId`, the request's trace identifier, and `TraceId`. The entry is a
+fixed list of fields. It never reads headers, cookies, the query string or the body, so a credential
+cannot reach the log through it; logging you add yourself carries no such guarantee. Only the API
+writes it. A use case that fails writes one more entry, under the `AppTemplate.UseCases` category at
+`Information`: its message's name, its error code and its duration, never the message itself. A refusal's problem document carries the same `traceId` as the entry's `RequestId`, so a
+client's report joins the log entry, and the entry joins the trace.
 
 With `OpenTelemetry:Enabled`, the same records also leave over OTLP, to the endpoint and with the
 protocol the metrics and traces use, and the console keeps writing. Each exported record carries its

@@ -2,10 +2,20 @@
 
 namespace AppTemplate.Api.IntegrationTests.Infrastructure;
 
-public sealed record LogRecord(string Category, LogLevel Level, string Message);
+public sealed record LogRecord(
+    string Category,
+    LogLevel Level,
+    string Message,
+    IReadOnlyDictionary<string, string?> Scope)
+{
+    public bool Carries(string value, StringComparison comparison = StringComparison.Ordinal) =>
+        Message.Contains(value, comparison) || Scope.Values.Any(scoped => scoped?.Contains(value, comparison) == true);
+}
 
 public sealed class CapturedLogs
 {
+    public const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
+
     private const int _maxRecords = 20_000;
 
     private readonly object _gate = new();
@@ -39,18 +49,23 @@ public sealed class CapturedLogs
     }
 }
 
-internal sealed class CapturingLoggerProvider(CapturedLogs captured) : ILoggerProvider
+internal sealed class CapturingLoggerProvider(CapturedLogs captured) : ILoggerProvider, ISupportExternalScope
 {
-    public ILogger CreateLogger(string categoryName) => new CapturingLogger(categoryName, captured);
+    private IExternalScopeProvider _scopes = new LoggerExternalScopeProvider();
+
+    public ILogger CreateLogger(string categoryName) => new CapturingLogger(categoryName, captured, this);
+
+    public void SetScopeProvider(IExternalScopeProvider scopeProvider) => _scopes = scopeProvider;
 
     public void Dispose()
     {
     }
 
-    private sealed class CapturingLogger(string category, CapturedLogs captured) : ILogger
+    private sealed class CapturingLogger(string category, CapturedLogs captured, CapturingLoggerProvider provider)
+        : ILogger
     {
         public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
+            where TState : notnull => provider._scopes.Push(state);
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
@@ -63,7 +78,27 @@ internal sealed class CapturingLoggerProvider(CapturedLogs captured) : ILoggerPr
         {
             ArgumentNullException.ThrowIfNull(formatter);
 
-            captured.Record(new LogRecord(category, logLevel, formatter(state, exception)));
+            captured.Record(new LogRecord(category, logLevel, formatter(state, exception), CurrentScope()));
+        }
+
+        private Dictionary<string, string?> CurrentScope()
+        {
+            var scope = new Dictionary<string, string?>(StringComparer.Ordinal);
+
+            provider._scopes.ForEachScope(
+                static (state, values) =>
+                {
+                    if (state is IEnumerable<KeyValuePair<string, object?>> pairs)
+                    {
+                        foreach (var pair in pairs)
+                        {
+                            values[pair.Key] = pair.Value?.ToString();
+                        }
+                    }
+                },
+                scope);
+
+            return scope;
         }
     }
 }

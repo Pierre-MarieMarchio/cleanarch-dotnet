@@ -42,6 +42,7 @@ public static class HttpPipelineModule
         services.AddApiConcurrency(configuration);
         services.AddApiIdempotency(configuration);
         services.AddApiRequestLimits(configuration);
+        services.AddApiRequestLog();
         services.AddApiLifecycle(configuration);
 
         return services;
@@ -106,7 +107,7 @@ public static class HttpPipelineModule
         app.UseTrustedForwardedHeaders();
         app.UseSecurityHeaders(apiReferencePolicy);
         app.UseApiCacheHeaders();
-        app.UseApiRequestLogging();
+        app.UseHttpLogging();
         app.UseApiRequestLimits();
 
         app.UseExceptionHandler();

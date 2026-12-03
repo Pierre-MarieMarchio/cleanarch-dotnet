@@ -33,22 +33,10 @@ public static class ObservabilityExtensions
             },
             meter =>
             {
-                meter.AddAspNetCoreInstrumentation()
-                    .AddMeter("Microsoft.AspNetCore.RateLimiting");
+                meter.AddAspNetCoreInstrumentation();
 
                 meter.AddDatabaseInstrumentation();
             });
-    }
-
-    internal static WebApplication UseApiRequestLogging(this WebApplication app)
-    {
-        ArgumentNullException.ThrowIfNull(app);
-
-        app.UseWhen(
-            static context => !IsHealthProbe(context.Request.Path),
-            branch => branch.UseMiddleware<RequestLoggingMiddleware>());
-
-        return app;
     }
 
     private static bool IsHealthProbe(PathString path) =>

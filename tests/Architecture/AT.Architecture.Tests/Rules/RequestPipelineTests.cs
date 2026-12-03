@@ -27,7 +27,7 @@ public sealed partial class RequestPipelineTests
     {
         var order = MiddlewareOrder();
 
-        int logging = IndexOf(order, "UseApiRequestLogging");
+        int logging = IndexOf(order, "UseHttpLogging");
         int limits = IndexOf(order, "UseApiRequestLimits");
 
         logging.ShouldBeLessThan(
@@ -37,7 +37,7 @@ public sealed partial class RequestPipelineTests
             + "the limit, request logging never runs for an oversized request, and the one status "
             + "the API can return without any record of it is the one a caller is most likely to "
             + "retry. Order in UseHttpPipeline is the whole of the fix, and the whole of the "
-            + "defect: move the UseApiRequestLogging call above UseApiRequestLimits there.");
+            + "defect: move the UseHttpLogging call above UseApiRequestLimits there.");
     }
 
     [Fact]
@@ -98,14 +98,14 @@ public sealed partial class RequestPipelineTests
             {
                 app.UseTrustedForwardedHeaders();
                 // app.UseCommentedOut();
-                app.UseApiRequestLogging(options);
+                app.UseHttpLogging(options);
                 var routes = app.MapControllers();
                 services.UseNotTheApp();
                     app.UseApiRequestLimits ();
             }
             """;
 
-        MiddlewareIn(pipeline).ShouldBe(["UseTrustedForwardedHeaders", "UseApiRequestLogging", "UseApiRequestLimits"]);
+        MiddlewareIn(pipeline).ShouldBe(["UseTrustedForwardedHeaders", "UseHttpLogging", "UseApiRequestLimits"]);
     }
 
     private static int IndexOf(List<string> order, string middleware)

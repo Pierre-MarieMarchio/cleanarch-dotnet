@@ -16,7 +16,7 @@ authorisation rule by existing.
 |---|---|
 | Forwarded headers | first, before anything reads the client address or the scheme |
 | Security headers, cache headers | written from `OnStarting`, so a response the exception handler, the rate limiter or a health endpoint writes carries them too |
-| Request logging | outside the exception handler, so its entry reports the status the caller received |
+| Request logging (`UseHttpLogging`) | outside the exception handler, so its entry reports the status the caller received |
 | Request size limit | before anything reads the body; its `413` is still logged |
 | Exception handler, status code pages | turn an exception or a bare status into a problem document |
 | CORS | answers preflights before any work is done |
@@ -119,7 +119,7 @@ this project ran still gets the three members. The `413`, `429` and `504` writte
 them too, whatever the request's `Accept` header says. The framework writes an RFC link as the
 `type` of what it answers; the project's own takes its place, and a `type` a writer chose is kept.
 The framework would put the W3C id of the active trace in `traceId`; every problem carries the
-request's trace identifier instead, the one the request log names beside the trace.
+request's trace identifier instead, the `RequestId` of the request log entry's scope, beside the trace's.
 A `500` carries a fixed sentence and the `traceId`, never an exception's text.
 <!--#if (localAuth)-->
 `ProblemResponse.WriteAsync` writes, through that funnel, each problem this project writes by hand:
@@ -137,9 +137,17 @@ documents. The codes are tabled in [the API reference](../reference/api.md#error
 
 ## Request logging
 
-Each request writes one structured entry: method, path, status, elapsed time and the trace
-identifiers. The entry never includes the `Authorization` header, cookies, the query string or the
-body, so a credential cannot reach a log by accident. Logs are JSON from `AddJsonConsole`, which escapes
+Each request but the health probes writes one entry, from ASP.NET Core's HTTP logging with
+`CombineLogs`: method, path, status and duration in milliseconds, under the category
+`Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware`, which `appsettings.json` raises to
+`Information` above the `Warning` of `Microsoft.AspNetCore`. `AddApiRequestLog` names those four
+fields one by one, since the framework's default adds the headers: the entry never includes a header,
+the `Authorization` header and the cookies among them, the query string or the body, so a credential
+cannot reach a log by accident. The trace identifiers come from the logging scope: `RequestId` is the
+request's trace identifier, `TraceId` and `SpanId` the trace's. The health endpoints turn the entry
+off with `WithHttpLogging(HttpLoggingFields.None)`. `RequestLogRedactionTests` holds the fields, the
+single entry, the trace identifier and the probes' silence. The API alone writes this entry; the
+other hosts have no request log. Logs are JSON from `AddJsonConsole`, which escapes
 the line breaks of a path or a header value, so a caller cannot forge a log line (`LogFormatTests` holds it);
 [Observability](../features/observability.md) covers their export.
 
