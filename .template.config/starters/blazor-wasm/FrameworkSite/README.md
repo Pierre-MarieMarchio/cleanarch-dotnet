@@ -465,6 +465,9 @@ It then creates the app as above; commit it. The edits, to make by hand where th
   <!--#else-->
     AT.Presentation.Core                  Common/{Jobs,Localization,Observability,Outbound,Security}
   <!--#endif-->
+  <!--#if (webHost)-->
+                                          Http/{Errors,Security}: what the hosts serving HTTP share
+  <!--#endif-->
                                           no Features/
   ```
 

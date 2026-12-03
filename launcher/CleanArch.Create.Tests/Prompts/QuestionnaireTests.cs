@@ -364,6 +364,7 @@ public sealed class QuestionnaireTests
                 ["examples"] = "none",
                 ["files"] = "false",
                 ["hasClient"] = "false",
+                ["hasHttp"] = "true",
                 ["codeHost"] = "github",
                 ["ci"] = "true",
                 ["agentFiles"] = "true",

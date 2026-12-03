@@ -97,6 +97,13 @@
       "isVisible": true
     },
     {
+      "id": "hasHttp",
+      "name": {
+        "text": "Project holds the Http folder of Presentation.Core"
+      },
+      "isVisible": true
+    },
+    {
       "id": "auth",
       "name": {
         "text": "Project authentication"
