@@ -1,9 +1,9 @@
 ﻿using System.Text;
+using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
-using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Redaction;

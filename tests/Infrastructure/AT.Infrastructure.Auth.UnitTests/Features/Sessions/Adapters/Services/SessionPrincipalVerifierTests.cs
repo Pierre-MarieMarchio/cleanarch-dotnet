@@ -1,5 +1,5 @@
 ﻿using System.Security.Claims;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging.Abstractions;

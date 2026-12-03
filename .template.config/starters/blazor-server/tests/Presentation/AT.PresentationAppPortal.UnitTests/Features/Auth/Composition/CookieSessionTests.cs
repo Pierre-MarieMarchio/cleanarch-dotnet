@@ -1,6 +1,6 @@
 ﻿using System.Security.Claims;
 using System.Text;
-using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Logout;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;

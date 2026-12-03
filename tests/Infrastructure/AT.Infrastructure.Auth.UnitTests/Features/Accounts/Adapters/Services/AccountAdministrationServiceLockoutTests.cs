@@ -1,7 +1,6 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;

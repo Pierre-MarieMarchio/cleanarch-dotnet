@@ -55,6 +55,11 @@ writes and nobody edits ([the .NET client](../architecture/layers-and-projects.m
 <!--#if (webHost)-->
 `Presentation.Core`'s root also holds `Http/`, what only the hosts serving HTTP take from it.
 <!--#endif-->
+<!--#if (localAuth)-->
+The authentication application is the one exception: its `Common/` holds the rules its features
+share, re-authentication and credential invalidation among them, and they see a feature through its
+`Ports` alone, as `FeatureIsolationTests` checks.
+<!--#endif-->
 
 Each layer's folder under `src/` holds its projects in a folder per project.
 <!--#if (aspire)-->
@@ -101,7 +106,7 @@ src/Application/
 <!--#endif-->
                                                       Services/Consumers}
 <!--#if (localAuth)-->
-  AT.Application.Auth                   no Common/
+  AT.Application.Auth                   Common/{Errors,Policies}
                                         Features/{Accounts,Sessions,TwoFactor,Passkeys,ExternalLogins,
                                                   SecurityEvents}/{UseCases,Ports,Model/{Errors,Policies}}
 <!--#endif-->
@@ -135,7 +140,7 @@ src/Infrastructure/
 <!--#endif-->
                                         Migrations/
 <!--#if (localAuth)-->
-  AT.Infrastructure.Auth                Common/{Contexts,Options}
+  AT.Infrastructure.Auth                Common/{Contexts,Identity,Options}
                                         Features/<F>/{Access/{Queries,Tables},
                                                       Adapters/{Directories,Providers,Services},
                                                       Configuration/{Options,Seeding},

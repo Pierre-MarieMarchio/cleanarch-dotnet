@@ -17,6 +17,10 @@ public static class TwoFactorErrors
         "auth.login.invalidTwoFactorChallenge",
         "The two-factor challenge is invalid or has expired.");
 
+    public static Error NoSuchAccount { get; } = Error.NotFound(
+        "auth.account.notFound",
+        "No such account.");
+
     public static Error CannotDisableOwnTwoFactor { get; } = Error.Forbidden(
         "auth.twoFactor.cannotTargetSelf",
         "An administrator cannot disable two-factor sign-in on their own account this way.");

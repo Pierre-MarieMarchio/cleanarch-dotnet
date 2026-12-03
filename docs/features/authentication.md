@@ -153,7 +153,8 @@ older than a code already accepted.
 ### Re-authentication
 
 A signed-in caller proves again who they are before an operation that would let a stolen session
-keep or take the account. `ReAuthenticationPolicy` decides, the same way for each of them: the
+keep or take the account. `ReAuthenticationPolicy` decides, the same way for each of them, from
+`Common/Policies/` of the authentication application, since the features it guards all call it: the
 current password, plus a two-factor or recovery code when the second factor is armed; for an account
 without a password, a sign-in under five minutes old, read from `auth_time`, which a refresh does
 not renew. A missing or wrong proof answers `400` naming `currentPassword` or `twoFactorCode`; a
@@ -183,8 +184,9 @@ adapter behind it checks none either. Arming the second factor
 and changing the password ask the policy for the current password alone, whatever the sign-in time,
 so a wrong one counts there too, and Identity reads it once more as it writes the new password. An
 account without a password never arms the factor, which the rule for such an account relies on.
-`ReAuthenticationPolicyTests` holds the rule, and `ReAuthenticationServiceTests` tells an account
-locked before the attempt from one the attempt locks; `RecentSignInTests` refreshes an old session
+`ReAuthenticationPolicyTests` holds the rule; `ReAuthenticationServiceTests` for the password, and
+`TwoFactorServiceReAuthenticationTests` for the code, which the policy checks through the two-factor
+port, tell an account locked before the attempt from one the attempt locks; `RecentSignInTests` refreshes an old session
 of an account without a password and is refused a passkey, its removal and the deletion, and
 `EmailChangeFlowTests` changes the address of such an account just signed in. `TwoFactorReplayTests`
 replays a spent code at sign-in and in re-authentication, `TwoFactorLockoutTests` locks an account

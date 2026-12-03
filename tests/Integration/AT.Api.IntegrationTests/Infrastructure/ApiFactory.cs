@@ -8,10 +8,10 @@ using AppTemplate.Api.Common.Jobs;
 using AppTemplate.Api.IntegrationTests.Auth;
 //#endif
 //#if (localAuth)
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Common.Options;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seeding;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
 using AppTemplate.Infrastructure.Auth.Features.Passkeys.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 //#endif

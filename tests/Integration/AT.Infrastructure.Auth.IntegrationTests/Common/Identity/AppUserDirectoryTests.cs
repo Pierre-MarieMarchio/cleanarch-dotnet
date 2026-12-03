@@ -1,5 +1,5 @@
 ﻿using AppTemplate.Infrastructure.Auth.Common.Contexts;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.IntegrationTests.Fixtures;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Infrastructure.Auth.IntegrationTests.Features.Accounts.Adapters.Directories;
+namespace AppTemplate.Infrastructure.Auth.IntegrationTests.Common.Identity;
 
 public sealed class AppUserDirectoryTests(GrantTableFixture fixture) : IClassFixture<GrantTableFixture>
 {

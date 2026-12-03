@@ -86,7 +86,7 @@ migration `dotnet ef` wrote, restores the model snapshot and fails, so nothing i
 needs a configuration the context applies first. The business context applies every
 `IEntityTypeConfiguration` of its assembly, found by a scan.
 <!--#if (localAuth)-->
-The identity context applies those its `OnModelCreating` names, each beside its set.
+The identity context applies those of its own assembly by the same scan.
 <!--#endif-->
 
 A column that cannot be null, added to a table that already holds rows, needs the value those rows

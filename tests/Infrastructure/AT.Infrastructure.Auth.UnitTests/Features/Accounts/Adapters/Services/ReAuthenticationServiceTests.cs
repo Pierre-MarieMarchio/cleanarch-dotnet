@@ -1,14 +1,11 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
-using AppTemplate.Infrastructure.Auth.Features.TwoFactor.Adapters.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -56,14 +53,11 @@ public sealed class ReAuthenticationServiceTests : IDisposable
     public void Dispose() => _userManager.Dispose();
 
     [Fact]
-    public async Task AnAccountLockedBeforeTheAttempt_IsAlreadyLockedOut_WhicheverProofItBrings()
+    public async Task AnAccountLockedBeforeTheAttempt_IsAlreadyLockedOut()
     {
         GivenALockedAccount();
-        var service = CreateService();
 
-        (await service.VerifyPasswordAsync(_userId, "a password", TestToken))
-            .ShouldBe(ReAuthenticationStatus.AlreadyLockedOut);
-        (await service.VerifyTwoFactorCodeAsync(_userId, "123456", TestToken))
+        (await CreateService().VerifyPasswordAsync(_userId, "a password", TestToken))
             .ShouldBe(ReAuthenticationStatus.AlreadyLockedOut);
     }
 
@@ -73,16 +67,6 @@ public sealed class ReAuthenticationServiceTests : IDisposable
         GivenAnUnlockedAccount(passwordHash: null, twoFactorEnabled: true);
 
         (await CreateService().VerifyPasswordAsync(_userId, "a password", TestToken))
-            .ShouldBe(ReAuthenticationStatus.Refused);
-        await LockoutStore.DidNotReceiveWithAnyArgs().IncrementAccessFailedCountAsync(default!, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task AnAccountWithoutTwoFactor_IsRefused_AndCountsNoFailure()
-    {
-        GivenAnUnlockedAccount(passwordHash: "a hash", twoFactorEnabled: false);
-
-        (await CreateService().VerifyTwoFactorCodeAsync(_userId, "123456", TestToken))
             .ShouldBe(ReAuthenticationStatus.Refused);
         await LockoutStore.DidNotReceiveWithAnyArgs().IncrementAccessFailedCountAsync(default!, Arg.Any<CancellationToken>());
     }
@@ -125,7 +109,6 @@ public sealed class ReAuthenticationServiceTests : IDisposable
         return new ReAuthenticationService(
             _userManager,
             signInManager,
-            _directory,
-            new SecondFactorVerifier(_userManager, _directory, new FakeTimeProvider()));
+            _directory);
     }
 }

@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using Microsoft.AspNetCore.Identity;
 
 namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;

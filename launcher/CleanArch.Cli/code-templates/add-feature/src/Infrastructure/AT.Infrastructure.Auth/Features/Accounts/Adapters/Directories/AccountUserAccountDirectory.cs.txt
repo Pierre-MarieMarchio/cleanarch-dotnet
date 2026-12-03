@@ -1,6 +1,7 @@
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;

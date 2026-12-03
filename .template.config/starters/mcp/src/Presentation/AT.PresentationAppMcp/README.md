@@ -67,45 +67,6 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 `cleanarch.json`. The edits, to make by hand where the command stops:
 
 <!--#if (localAuth)-->
-- in `src/Infrastructure/AT.Infrastructure.Auth/Common/Contexts/AuthDbContext.cs`, before the line:
-
-  ```csharp
-  using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Configurations;
-  ```
-
-  add:
-
-  ```csharp
-  using AppTemplate.Infrastructure.Auth.Features.AccessKeys.Rows.Configurations;
-  using AppTemplate.Infrastructure.Auth.Features.AccessKeys.Rows.Models;
-  ```
-
-- in `src/Infrastructure/AT.Infrastructure.Auth/Common/Contexts/AuthDbContext.cs`, after the lines:
-
-  ```csharp
-      internal DbSet<SpentPasskeyCeremonyRecord> SpentPasskeyCeremonies => Set<SpentPasskeyCeremonyRecord>();
-
-  ```
-
-  add:
-
-  ```csharp
-      internal DbSet<AccessKeyRecord> AccessKeys => Set<AccessKeyRecord>();
-
-  ```
-
-- in `src/Infrastructure/AT.Infrastructure.Auth/Common/Contexts/AuthDbContext.cs`, after the line:
-
-  ```csharp
-          builder.ApplyConfiguration(new SpentPasskeyCeremonyConfiguration());
-  ```
-
-  add:
-
-  ```csharp
-          builder.ApplyConfiguration(new AccessKeyConfiguration());
-  ```
-
 - in `src/Application/AT.Application.Auth/Features/SecurityEvents/Ports/SecurityEventLog/SecurityEventKind.cs`, after the line:
 
   ```csharp
@@ -188,10 +149,10 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
       <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
   ```
 
-- in `src/Application/AT.Application.Auth/ApplicationAuthModule.cs`, before the line:
+- in `src/Application/AT.Application.Auth/ApplicationAuthModule.cs`, after the line:
 
   ```csharp
-  using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+  using AppTemplate.Application.Auth.Common.Policies;
   ```
 
   add:

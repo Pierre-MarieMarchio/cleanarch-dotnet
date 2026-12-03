@@ -10,7 +10,7 @@ internal sealed class RefreshTokenTable(AuthDbContext context) : IRefreshTokenTa
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
 
-        context.RefreshTokens.Add(new RefreshToken
+        context.Set<RefreshToken>().Add(new RefreshToken
         {
             TokenHash = tokenHash,
             UserId = userId,
@@ -26,7 +26,7 @@ internal sealed class RefreshTokenTable(AuthDbContext context) : IRefreshTokenTa
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
 
-        return await context.RefreshTokens
+        return await context.Set<RefreshToken>()
             .AsNoTracking()
             .Where(token => token.TokenHash == tokenHash)
             .Select(token => new RefreshTokenGrant(
@@ -48,7 +48,7 @@ internal sealed class RefreshTokenTable(AuthDbContext context) : IRefreshTokenTa
         ArgumentException.ThrowIfNullOrWhiteSpace(presentedTokenHash);
         ArgumentException.ThrowIfNullOrWhiteSpace(replacementTokenHash);
 
-        int consumed = await context.RefreshTokens
+        int consumed = await context.Set<RefreshToken>()
             .Where(token => token.TokenHash == presentedTokenHash && token.RevokedAt == null)
             .ExecuteUpdateAsync(
                 setters => setters
@@ -61,7 +61,7 @@ internal sealed class RefreshTokenTable(AuthDbContext context) : IRefreshTokenTa
             return false;
         }
 
-        var grant = await context.RefreshTokens
+        var grant = await context.Set<RefreshToken>()
             .AsNoTracking()
             .Where(token => token.TokenHash == presentedTokenHash)
             .Select(token => new { token.UserId, token.FamilyId })
@@ -80,7 +80,7 @@ internal sealed class RefreshTokenTable(AuthDbContext context) : IRefreshTokenTa
     }
 
     public async Task<int> PurgeExpiredAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default) =>
-        await context.RefreshTokens
+        await context.Set<RefreshToken>()
             .Where(token => token.ExpiresAt <= cutoff)
             .ExecuteDeleteAsync(cancellationToken);
 }

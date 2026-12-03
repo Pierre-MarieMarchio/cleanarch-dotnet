@@ -3,9 +3,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.TwoFactor.Configuration.Options;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
@@ -101,6 +101,35 @@ internal sealed class TwoFactorService(
         return TwoFactorConfirmationOutcome.Confirmed([.. recoveryCodes]);
     }
 
+    public async Task<ReAuthenticationStatus> VerifyCodeAsync(
+        Guid userId,
+        string code,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNullOrWhiteSpace(code);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await directory.FindByIdAsync(userId, cancellationToken);
+
+        if (user is null || !await userManager.GetTwoFactorEnabledAsync(user))
+        {
+            return ReAuthenticationStatus.Refused;
+        }
+
+        if (await userManager.IsLockedOutAsync(user))
+        {
+            return ReAuthenticationStatus.AlreadyLockedOut;
+        }
+
+        return await secondFactor.VerifyAsync(user, code) switch
+        {
+            SecondFactorVerifier.Verdict.AuthenticatorCode or SecondFactorVerifier.Verdict.RecoveryCode =>
+                ReAuthenticationStatus.Verified,
+            SecondFactorVerifier.Verdict.LockedOut => ReAuthenticationStatus.LockedOut,
+            _ => ReAuthenticationStatus.Refused,
+        };
+    }
+
     public async Task<TwoFactorDisableStatus> DisableAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -112,12 +141,12 @@ internal sealed class TwoFactorService(
             return TwoFactorDisableStatus.NoSuchAccount;
         }
 
-        return await TurnOffAsync(userManager, user)
+        return await TurnOffAsync(user)
             ? TwoFactorDisableStatus.Disabled
             : TwoFactorDisableStatus.Rejected;
     }
 
-    internal static async Task<bool> TurnOffAsync(UserManager<AppUser> userManager, AppUser user)
+    private async Task<bool> TurnOffAsync(AppUser user)
     {
         var disabled = await userManager.SetTwoFactorEnabledAsync(user, false);
 

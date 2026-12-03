@@ -1,5 +1,5 @@
 ﻿using System.Text;
-using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;

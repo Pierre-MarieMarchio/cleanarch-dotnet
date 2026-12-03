@@ -2,6 +2,7 @@
 using AppTemplate.Application.Core.Common.Collections;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
+using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Access.Queries;
@@ -15,7 +16,7 @@ internal sealed class SecurityEventQueries(AuthDbContext context) : ISecurityEve
     {
         ArgumentNullException.ThrowIfNull(paging);
 
-        var owned = context.SecurityEvents.AsNoTracking().Where(securityEvent => securityEvent.UserId == userId);
+        var owned = context.Set<SecurityEventRecord>().AsNoTracking().Where(securityEvent => securityEvent.UserId == userId);
 
         int totalCount = await owned.CountAsync(cancellationToken);
         int page = paging.Page ?? 1;

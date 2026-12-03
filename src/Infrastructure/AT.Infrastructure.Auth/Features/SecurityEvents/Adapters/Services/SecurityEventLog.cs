@@ -36,7 +36,7 @@ internal sealed partial class SecurityEventLog(
 
         do
         {
-            deleted = await context.SecurityEvents
+            deleted = await context.Set<SecurityEventRecord>()
                 .Where(securityEvent => securityEvent.OccurredAt < cutoff)
                 .OrderBy(securityEvent => securityEvent.OccurredAt)
                 .Take(batchSize)
@@ -55,7 +55,7 @@ internal sealed partial class SecurityEventLog(
         {
             await using var own = new AuthDbContext(contextOptions);
 
-            own.SecurityEvents.Add(new SecurityEventRecord
+            own.Set<SecurityEventRecord>().Add(new SecurityEventRecord
             {
                 UserId = securityEvent.UserId,
                 Kind = securityEvent.Kind,

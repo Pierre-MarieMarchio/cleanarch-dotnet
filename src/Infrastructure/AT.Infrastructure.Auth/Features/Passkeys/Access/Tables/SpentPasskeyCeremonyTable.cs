@@ -21,7 +21,7 @@ internal sealed class SpentPasskeyCeremonyTable(AuthDbContext context, DbContext
     }
 
     public async Task<int> PurgeExpiredAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default) =>
-        await context.SpentPasskeyCeremonies
+        await context.Set<SpentPasskeyCeremonyRecord>()
             .Where(ceremony => ceremony.ExpiresAt <= cutoff)
             .ExecuteDeleteAsync(cancellationToken);
 }

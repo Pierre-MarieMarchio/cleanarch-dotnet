@@ -1,7 +1,5 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
-using AppTemplate.Infrastructure.Auth.Features.TwoFactor.Adapters.Services;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using Microsoft.AspNetCore.Identity;
 
 namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
@@ -122,24 +120,6 @@ internal sealed class AccountAdministrationService(
         await userManager.UpdateSecurityStampAsync(user);
 
         return AccountAdministrationOutcome.Applied;
-    }
-
-    public async Task<AccountAdministrationOutcome> DisableTwoFactorAsync(
-        Guid userId,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var user = await directory.FindByIdAsync(userId, cancellationToken);
-
-        if (user is null)
-        {
-            return AccountAdministrationOutcome.NoSuchAccount;
-        }
-
-        return await TwoFactorService.TurnOffAsync(userManager, user)
-            ? AccountAdministrationOutcome.Applied
-            : AccountAdministrationOutcome.Rejected;
     }
 
     public async Task<AccountAdministrationOutcome> DeleteAsync(Guid userId, CancellationToken cancellationToken = default)

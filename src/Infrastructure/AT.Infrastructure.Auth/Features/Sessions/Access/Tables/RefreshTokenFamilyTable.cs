@@ -18,7 +18,7 @@ internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshT
             UserAgent = Shorten(userAgent),
         };
 
-        context.RefreshTokenFamilies.Add(family);
+        context.Set<RefreshTokenFamilyRecord>().Add(family);
 
         return family.Id;
     }
@@ -27,7 +27,7 @@ internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshT
         Guid userId,
         Guid familyId,
         CancellationToken cancellationToken = default) =>
-        await context.RefreshTokenFamilies
+        await context.Set<RefreshTokenFamilyRecord>()
             .AsNoTracking()
             .Where(family => family.UserId == userId && family.Id == familyId)
             .Select(family => (DateTimeOffset?)family.CreatedAt)
@@ -39,7 +39,7 @@ internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshT
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        await context.RefreshTokenFamilies
+        await context.Set<RefreshTokenFamilyRecord>()
             .Where(family => family.Id == familyId && family.RevokedAt == null)
             .ExecuteUpdateAsync(
                 setters => setters
@@ -54,7 +54,7 @@ internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshT
         DateTimeOffset revokedAt,
         CancellationToken cancellationToken = default)
     {
-        bool exists = await context.RefreshTokenFamilies
+        bool exists = await context.Set<RefreshTokenFamilyRecord>()
             .AsNoTracking()
             .AnyAsync(family => family.UserId == userId && family.Id == familyId, cancellationToken);
 
@@ -63,13 +63,13 @@ internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshT
             return false;
         }
 
-        await context.RefreshTokenFamilies
+        await context.Set<RefreshTokenFamilyRecord>()
             .Where(family => family.Id == familyId && family.RevokedAt == null)
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(family => family.RevokedAt, revokedAt),
                 cancellationToken);
 
-        await context.RefreshTokens
+        await context.Set<RefreshToken>()
             .Where(token => token.FamilyId == familyId && token.RevokedAt == null)
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(token => token.RevokedAt, revokedAt),
@@ -84,7 +84,7 @@ internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshT
         DateTimeOffset revokedAt,
         CancellationToken cancellationToken = default)
     {
-        await context.RefreshTokenFamilies
+        await context.Set<RefreshTokenFamilyRecord>()
             .Where(family => family.UserId == userId
                 && family.RevokedAt == null
                 && (exceptFamilyId == null || family.Id != exceptFamilyId))
@@ -92,7 +92,7 @@ internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshT
                 setters => setters.SetProperty(family => family.RevokedAt, revokedAt),
                 cancellationToken);
 
-        await context.RefreshTokens
+        await context.Set<RefreshToken>()
             .Where(token => token.UserId == userId
                 && token.RevokedAt == null
                 && (exceptFamilyId == null || token.FamilyId != exceptFamilyId))
@@ -106,10 +106,10 @@ internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshT
         DateTimeOffset asOf,
         CancellationToken cancellationToken = default)
     {
-        var sessions = await context.RefreshTokenFamilies
+        var sessions = await context.Set<RefreshTokenFamilyRecord>()
             .AsNoTracking()
             .Where(family => family.UserId == userId && family.RevokedAt == null)
-            .Where(family => context.RefreshTokens.Any(token =>
+            .Where(family => context.Set<RefreshToken>().Any(token =>
                 token.FamilyId == family.Id
                 && token.RevokedAt == null
                 && token.ExpiresAt > asOf))
@@ -125,8 +125,8 @@ internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshT
     }
 
     public async Task<int> PurgeChildlessAsync(CancellationToken cancellationToken = default) =>
-        await context.RefreshTokenFamilies
-            .Where(family => !context.RefreshTokens.Any(token => token.FamilyId == family.Id))
+        await context.Set<RefreshTokenFamilyRecord>()
+            .Where(family => !context.Set<RefreshToken>().Any(token => token.FamilyId == family.Id))
             .ExecuteDeleteAsync(cancellationToken);
 
     private static string? Shorten(string? userAgent) =>

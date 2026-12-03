@@ -4,7 +4,7 @@ using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLo
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventQueries;
 using AppTemplate.Application.Core.Common.Collections;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Adapters.Providers;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Configuration.Options;
@@ -46,7 +46,7 @@ public sealed class SecurityEventLogPersistenceTests(GrantTableFixture fixture) 
 
         await log.RecordAsync(SecurityEvent.LoginSucceeded(userId));
 
-        (await context.SecurityEvents.CountAsync(securityEvent => securityEvent.UserId == userId, TestToken))
+        (await context.Set<SecurityEventRecord>().CountAsync(securityEvent => securityEvent.UserId == userId, TestToken))
             .ShouldBe(1, "the row commits immediately, on its own connection");
         context.ChangeTracker.Entries<AppUser>()
             .ShouldContain(entry => entry.State == EntityState.Added, "the caller's pending work is not flushed with it");
@@ -145,7 +145,7 @@ public sealed class SecurityEventLogPersistenceTests(GrantTableFixture fixture) 
         await using var scope = fixture.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
 
-        context.SecurityEvents.AddRange(events);
+        context.Set<SecurityEventRecord>().AddRange(events);
         await context.SaveChangesAsync(TestToken);
     }
 
@@ -154,7 +154,7 @@ public sealed class SecurityEventLogPersistenceTests(GrantTableFixture fixture) 
         await using var scope = fixture.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
 
-        return await context.SecurityEvents.AsNoTracking()
+        return await context.Set<SecurityEventRecord>().AsNoTracking()
             .SingleOrDefaultAsync(securityEvent => securityEvent.UserId == userId, TestToken);
     }
 
@@ -163,7 +163,7 @@ public sealed class SecurityEventLogPersistenceTests(GrantTableFixture fixture) 
         await using var scope = fixture.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
 
-        return await context.SecurityEvents.AsNoTracking()
+        return await context.Set<SecurityEventRecord>().AsNoTracking()
             .CountAsync(securityEvent => securityEvent.UserId == userId, TestToken);
     }
 

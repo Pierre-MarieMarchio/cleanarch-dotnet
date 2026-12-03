@@ -1,9 +1,8 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
-using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
+﻿using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Model.Errors;
+using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
@@ -13,7 +12,7 @@ namespace AppTemplate.Application.Auth.Features.TwoFactor.UseCases.Commands.Disa
 public sealed record DisableAccountTwoFactorCommand(Guid UserId) : ICommand<Result>;
 
 public sealed class DisableAccountTwoFactorCommandHandler(
-    IAccountAdministrationService administration,
+    ITwoFactorService twoFactor,
     ISessionTokensService sessionTokens,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser) : ICommandHandler<DisableAccountTwoFactorCommand, Result>
@@ -41,11 +40,11 @@ public sealed class DisableAccountTwoFactorCommandHandler(
             return guard;
         }
 
-        var outcome = await administration.DisableTwoFactorAsync(request.UserId, cancellationToken);
+        var disabled = await twoFactor.DisableAsync(request.UserId, cancellationToken);
 
-        if (outcome.Status is not AccountAdministrationStatus.Applied)
+        if (disabled is not TwoFactorDisableStatus.Disabled)
         {
-            return Result.Failure(ToError(outcome.Status));
+            return Result.Failure(ToError(disabled));
         }
 
         await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, request.UserId, cancellationToken);
@@ -54,9 +53,9 @@ public sealed class DisableAccountTwoFactorCommandHandler(
         return Result.Success();
     }
 
-    private static Error ToError(AccountAdministrationStatus status) => status switch
+    private static Error ToError(TwoFactorDisableStatus status) => status switch
     {
-        AccountAdministrationStatus.NoSuchAccount => AccountsErrors.NoSuchAccount,
+        TwoFactorDisableStatus.NoSuchAccount => TwoFactorErrors.NoSuchAccount,
         _ => TwoFactorErrors.TwoFactorAdministrativeDisableRejected,
     };
 }

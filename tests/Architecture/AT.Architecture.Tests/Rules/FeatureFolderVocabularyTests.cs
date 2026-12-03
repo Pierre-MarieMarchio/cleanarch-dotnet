@@ -62,8 +62,6 @@ public sealed class FeatureFolderVocabularyTests
         //#endif
         //#if (localAuth)
         ["ExternalAccountLinkDecision.cs"] = "the decision the external-account policy returns",
-        ["AppUser.cs"] = "ASP.NET Core Identity's own user row",
-        ["AppRole.cs"] = "ASP.NET Core Identity's own role row",
         ["RefreshToken.cs"] = "the row IRefreshTokenTable reads and writes",
         ["CachedSigningKeys.cs"] = "the cache SigningKeyDirectory reads and fills",
         //#endif

@@ -3,6 +3,7 @@
 using AppTemplate.Application.Core.Common.Ports;
 //#endif
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Common.Options;
 //#if (anyFeature)
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
@@ -10,7 +11,6 @@ using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Providers;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seeding;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
 using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Adapters.Directories;
 using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.Features.Passkeys.Adapters.Services;
@@ -53,6 +53,7 @@ public static class AuthModule
         services.AddSystemClock();
 
         services.TryAddScoped<IIdentitySeeder, IdentitySeeder>();
+        services.TryAddScoped<IAppUserDirectory, AppUserDirectory>();
 
         services.AddScoped<SecondFactorVerifier>();
         services.AddScoped<PasskeyCeremonyStateIssuer>();

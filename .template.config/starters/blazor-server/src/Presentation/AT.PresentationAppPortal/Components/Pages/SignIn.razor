@@ -1,5 +1,6 @@
 ﻿@page "/account/sign-in"
 @attribute [AllowAnonymous]
+@using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens
 @using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login
 @using AppTemplate.Application.Auth.Features.TwoFactor.UseCases.Commands.VerifyTwoFactor
 @using AppTemplate.PresentationAppPortal.Features.Auth.Composition

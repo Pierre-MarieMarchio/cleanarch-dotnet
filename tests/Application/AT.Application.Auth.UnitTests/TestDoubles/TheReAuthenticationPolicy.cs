@@ -1,8 +1,9 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+﻿using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
+using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using NSubstitute;
 
 namespace AppTemplate.Application.Auth.UnitTests.TestDoubles;
@@ -31,6 +32,7 @@ internal static class TheReAuthenticationPolicy
         return new ReAuthenticationPolicy(
             accounts,
             reAuthentication,
+            Substitute.For<ITwoFactorService>(),
             Substitute.For<ISecurityEventLog>(),
             Substitute.For<ICurrentSession>(),
             TheClock.Start());

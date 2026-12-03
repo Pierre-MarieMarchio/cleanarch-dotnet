@@ -38,7 +38,7 @@ internal sealed class AccessKeyTable(AuthDbContext context, IOptions<AccessKeysO
             ExpiresAt = expiresAt,
         };
 
-        context.AccessKeys.Add(accessKey);
+        context.Set<AccessKeyRecord>().Add(accessKey);
 
         return accessKey.Id;
     }
@@ -98,7 +98,7 @@ internal sealed class AccessKeyTable(AuthDbContext context, IOptions<AccessKeysO
         Guid userId,
         DateTimeOffset revokedAt,
         CancellationToken cancellationToken = default) =>
-        await context.AccessKeys
+        await context.Set<AccessKeyRecord>()
             .Where(accessKey => accessKey.UserId == userId && accessKey.RevokedAt == null)
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(accessKey => accessKey.RevokedAt, revokedAt),
@@ -108,7 +108,7 @@ internal sealed class AccessKeyTable(AuthDbContext context, IOptions<AccessKeysO
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(keyHash);
 
-        var row = await context.AccessKeys
+        var row = await context.Set<AccessKeyRecord>()
             .AsNoTracking()
             .Where(accessKey => accessKey.KeyHash == keyHash)
             .Select(accessKey => new
@@ -139,7 +139,7 @@ internal sealed class AccessKeyTable(AuthDbContext context, IOptions<AccessKeysO
         DateTimeOffset usedAt,
         DateTimeOffset unlessUsedAfter,
         CancellationToken cancellationToken = default) =>
-        await context.AccessKeys
+        await context.Set<AccessKeyRecord>()
             .Where(accessKey => accessKey.Id == accessKeyId
                 && (accessKey.LastUsedAt == null || accessKey.LastUsedAt <= unlessUsedAfter))
             .ExecuteUpdateAsync(
@@ -150,7 +150,7 @@ internal sealed class AccessKeyTable(AuthDbContext context, IOptions<AccessKeysO
     {
         var unboundedKeysCreatedAfter = asOf - MaximumLifetime;
 
-        return context.AccessKeys.Where(accessKey => accessKey.UserId == userId
+        return context.Set<AccessKeyRecord>().Where(accessKey => accessKey.UserId == userId
             && accessKey.RevokedAt == null
             && (accessKey.ExpiresAt > asOf
                 || (accessKey.ExpiresAt == null && accessKey.CreatedAt > unboundedKeysCreatedAfter)));
