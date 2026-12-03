@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Application.Core.Common.Ports;
+using AppTemplate.Application.Features.TodoLists.Ports.TodoItemQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.TodoLists.Model.Entities;
 using AppTemplate.Domain.Features.TodoLists.Repositories;
@@ -63,14 +64,37 @@ public sealed class TodoListOwnerQueryTests
             "the identity map answers with the owner's predicate too");
     }
 
+    [Fact]
+    public async Task AnItemsSummary_IsReadForItsOwnerOnly()
+    {
+        await using var host = await SqliteSavingHost.StartAsync(Token);
+        var list = TodoList.Create(_owner, "Groceries", DateTimeOffset.UtcNow);
+        var itemId = list.AddItem("Milk", null);
+        await AddAsync(host, list);
+
+        await using var scope = host.BackgroundScope();
+        var summaries = await scope.ServiceProvider.GetRequiredService<ITodoItemQueries>().GetSummariesAsync(
+            [new OwnedTodoItem(_owner, itemId), new OwnedTodoItem(_stranger, itemId)],
+            Token);
+
+        summaries.ShouldHaveSingleItem().Key.ShouldBe(
+            new OwnedTodoItem(_owner, itemId),
+            "a stranger's reminder on the owner's item must not carry its title into a mail");
+    }
+
     private static async Task<Guid> AListOfTheOwnerAsync(SqliteSavingHost host)
     {
-        await using var scope = host.RequestScope(_owner.Value);
         var list = TodoList.Create(_owner, "Groceries", DateTimeOffset.UtcNow);
+        await AddAsync(host, list);
+
+        return list.Id;
+    }
+
+    private static async Task AddAsync(SqliteSavingHost host, TodoList list)
+    {
+        await using var scope = host.RequestScope(_owner.Value);
 
         scope.ServiceProvider.GetRequiredService<ITodoListRepository>().Add(list);
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Token);
-
-        return list.Id;
     }
 }

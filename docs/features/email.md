@@ -117,7 +117,13 @@ two parts.
 | A request to the API | its `Accept-Language`: the well-formed tag with the highest `q` |
 | A request to the API naming none | `Localization:DefaultCulture` |
 | <!--#endif--> |
+| <!--#if (reminders)--> |
+| A reminder, from the reminder job | the language its owner's account keeps, that of its latest request |
+| Another mail from a background job, in any host | `Localization:DefaultCulture` |
+| <!--#endif--> |
+| <!--#if (!reminders)--> |
 | A background job, in any host | `Localization:DefaultCulture`, always |
+| <!--#endif--> |
 | A language with no template | its parent (`fr-CA` reaches `fr`), then English |
 
 <!--#if (sqlServer)-->
@@ -129,6 +135,10 @@ A mail asks `ICurrentLanguage` for its language, a BCP-47 tag rather than a `Cul
 project builds with invariant globalization, so the tag chooses the text and nothing else.
 <!--#endif-->
 Outside a request, every host answers with `Localization:DefaultCulture`.
+<!--#if (reminders)-->
+A reminder asks it only when its owner's account keeps no language, as
+[reminders](reminders.md#the-pass-that-sends-them) says.
+<!--#endif-->
 <!--#if (api)-->
 The API answers from the request's header while it serves one, as
 [the request pipeline](../architecture/request-pipeline.md#language-of-the-answer) says.
@@ -138,8 +148,9 @@ Adding a language is adding one template per mail, in the folders below; there i
 update. An embedded `*.fr.html` needs `WithCulture="false"` in its `.csproj`, already set for these
 folders, or MSBuild compiles it into a satellite assembly.
 <!--#if (localAuth || reminders)-->
-`EmailTemplateCoverageTests` refuses a language that one mail has and another lacks, and two
-languages of one mail sharing a subject. It finds the mails by walking `src` for
+`EmailTemplateCoverageTests` refuses a language that one mail has and another lacks, two
+languages of one mail sharing a subject, and markup a mail client would drop: a row or a cell no
+`<table>` holds, or a tag left open. It finds the mails by walking `src` for
 `*EmailTemplate.*.html`, so a new mail or a new folder of mails is checked with no list to update.
 <!--#endif-->
 

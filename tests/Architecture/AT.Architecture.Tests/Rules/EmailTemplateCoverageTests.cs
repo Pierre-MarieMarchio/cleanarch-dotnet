@@ -18,6 +18,24 @@ public sealed class EmailTemplateCoverageTests
         RegexOptions.None,
         TimeSpan.FromSeconds(5));
 
+    private static readonly Regex _tag = new(
+        @"<!--.*?-->|<(?<close>/)?(?<name>[A-Za-z][A-Za-z0-9]*)\b[^>]*?(?<self>/)?>",
+        RegexOptions.Singleline,
+        TimeSpan.FromSeconds(5));
+
+    private static readonly HashSet<string> _voidElements =
+        new(["area", "base", "br", "col", "hr", "img", "input", "link", "meta", "source", "wbr"], StringComparer.Ordinal);
+
+    private static readonly Dictionary<string, string[]> _allowedParents = new(StringComparer.Ordinal)
+    {
+        ["tr"] = ["table", "thead", "tbody", "tfoot"],
+        ["td"] = ["tr"],
+        ["th"] = ["tr"],
+        ["thead"] = ["table"],
+        ["tbody"] = ["table"],
+        ["tfoot"] = ["table"],
+    };
+
     private static readonly Regex _title = new(
         @"<title>(?<subject>.*?)</title>",
         RegexOptions.Singleline | RegexOptions.IgnoreCase,
@@ -55,6 +73,20 @@ public sealed class EmailTemplateCoverageTests
         offenders.ShouldBeEmpty(
             "A mail's subject is its template's <title>. Without one there is no subject to send. " +
             "Give each template named here a <title> holding the subject in its own language.");
+    }
+
+    [Fact]
+    public void EveryTemplate_HoldsItsRowsInATable_AndClosesWhatItOpens()
+    {
+        var offenders = Templates()
+            .SelectMany(file => MarkupProblems(File.ReadAllText(file.Path)).Select(problem => $"{file.Name}: {problem}"))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        offenders.ShouldBeEmpty(
+            "Mail clients lay a mail out with tables, and one drops a row or a cell no table holds, or "
+            + "a tag left open. Put each <tr> in a <table role=\"presentation\">, each <td> in a <tr>, "
+            + "and close each element in the order it was opened.");
     }
 
     [Fact]
@@ -207,6 +239,75 @@ public sealed class EmailTemplateCoverageTests
     {
         HasTitle(content).ShouldBe(has);
         Subject(content).ShouldBe(subject);
+    }
+
+    [Theory]
+    [InlineData("<html><body><table><tr><td>Hi<br></td></tr></table></body></html>", "")]
+    [InlineData("<div><tr><td>Hi</td></tr></div>", "<tr> sits in <div>, not in <table>, <thead>, <tbody> or <tfoot>")]
+    [InlineData("<table><td>Hi</td></table>", "<td> sits in <table>, not in <tr>")]
+    [InlineData("<table><tr><td>Hi</tr></table>", "</tr> closes <td>")]
+    [InlineData("<table><tr><td>Hi</td></tr>", "<table> is never closed")]
+    public void TheMarkupRule_IsSensitive_AndSeesAStrayRowAStrayCellAndATagLeftOpen(string html, string problem) =>
+        string.Join("; ", MarkupProblems(html)).ShouldBe(problem);
+
+    private static List<string> MarkupProblems(string html)
+    {
+        var open = new Stack<string>();
+
+        foreach (Match tag in _tag.Matches(html))
+        {
+            if (!tag.Groups["name"].Success)
+            {
+                continue;
+            }
+
+            string name = tag.Groups["name"].Value.ToLowerInvariant();
+            string? problem = tag.Groups["close"].Success ? Close(open, name) : Open(open, name, tag.Groups["self"].Success);
+
+            if (problem is not null)
+            {
+                return [problem];
+            }
+        }
+
+        return open.Count == 0 ? [] : [$"<{open.Peek()}> is never closed"];
+    }
+
+    private static string? Close(Stack<string> open, string name)
+    {
+        if (open.TryPeek(out string? innermost) && innermost == name)
+        {
+            open.Pop();
+
+            return null;
+        }
+
+        return $"</{name}> closes {(innermost is null ? "nothing" : $"<{innermost}>")}";
+    }
+
+    private static string? Open(Stack<string> open, string name, bool selfClosed)
+    {
+        if (_allowedParents.TryGetValue(name, out string[]? parents)
+            && !(open.TryPeek(out string? parent) && parents.Contains(parent, StringComparer.Ordinal)))
+        {
+            string where = open.TryPeek(out string? actual) ? $"<{actual}>" : "nothing";
+
+            return $"<{name}> sits in {where}, not in {Alternatives(parents)}";
+        }
+
+        if (!selfClosed && !_voidElements.Contains(name))
+        {
+            open.Push(name);
+        }
+
+        return null;
+    }
+
+    private static string Alternatives(string[] parents)
+    {
+        string[] tags = [.. parents.Select(parent => $"<{parent}>")];
+
+        return tags.Length == 1 ? tags[0] : $"{string.Join(", ", tags[..^1])} or {tags[^1]}";
     }
 
     private static bool HasTitle(string content)

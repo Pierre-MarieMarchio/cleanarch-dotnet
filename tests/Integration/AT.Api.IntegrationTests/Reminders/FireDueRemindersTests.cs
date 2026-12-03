@@ -28,6 +28,8 @@ public sealed class FireDueRemindersTests(ApiFixture fixture) : RemindersTestBas
         sent.ShouldNotBeNull();
         sent!.OwnerId.Value.ShouldBe(session.UserId);
         sent.TodoItemId.ShouldBe(itemId);
+        sent.TodoItemTitle.ShouldBe("Water the plants");
+        sent.RecipientLanguage.ShouldBe("en", "the owner signed in with no Accept-Language, so the account keeps Localization:DefaultCulture.");
         sent.DueAt.ShouldBe(dueAt);
 
         var fired = (await GetRemindersForItemAsync(client, listId, itemId)).Reminders.Single();

@@ -26,9 +26,9 @@ public sealed class FireDueRemindersDeliveryTests
 
     public FireDueRemindersDeliveryTests()
     {
-        _todoItems.GetCompletionStatesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(call => (IReadOnlyDictionary<Guid, bool>)call.Arg<IReadOnlyList<Guid>>()
-                .ToDictionary(id => id, _ => false));
+        _todoItems.GetSummariesAsync(Arg.Any<IReadOnlyCollection<OwnedTodoItem>>(), Arg.Any<CancellationToken>())
+            .Returns(call => (IReadOnlyDictionary<OwnedTodoItem, TodoItemSummary>)call.Arg<IReadOnlyCollection<OwnedTodoItem>>()
+                .ToDictionary(item => item, _ => new TodoItemSummary("An item", IsCompleted: false)));
 
         _lease.TryRunExclusivelyAsync(
                 Arg.Any<string>(),

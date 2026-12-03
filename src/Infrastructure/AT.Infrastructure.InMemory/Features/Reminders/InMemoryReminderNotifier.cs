@@ -13,7 +13,9 @@ internal sealed class InMemoryReminderNotifier(
 
         recorded.Record(new SentReminderNotification(
             notification.OwnerId,
+            notification.RecipientLanguage,
             notification.TodoItemId,
+            notification.TodoItemTitle,
             notification.DueAt,
             timeProvider.GetUtcNow()));
 

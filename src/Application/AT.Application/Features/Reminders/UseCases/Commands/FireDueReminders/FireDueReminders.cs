@@ -50,14 +50,14 @@ public sealed class FireDueRemindersCommandHandler(
             return 0;
         }
 
-        Guid[] todoItemIds = [.. due.Select(reminder => reminder.TodoItemId).Distinct()];
-        var completionStates = await todoItems.GetCompletionStatesAsync(todoItemIds, cancellationToken);
+        OwnedTodoItem[] targets = [.. due.Select(TargetOf).Distinct()];
+        var items = await todoItems.GetSummariesAsync(targets, cancellationToken);
 
         int notified = 0;
 
         foreach (var reminder in due)
         {
-            var outcome = await FireAsync(reminder, completionStates, now, cancellationToken);
+            var outcome = await FireAsync(reminder, items, now, cancellationToken);
 
             if (outcome == Outcome.Notified)
             {
@@ -74,13 +74,13 @@ public sealed class FireDueRemindersCommandHandler(
 
     private async Task<Outcome> FireAsync(
         Reminder reminder,
-        IReadOnlyDictionary<Guid, bool> completionStates,
+        IReadOnlyDictionary<OwnedTodoItem, TodoItemSummary> items,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        bool targetExists = completionStates.TryGetValue(reminder.TodoItemId, out bool isCompleted);
+        bool targetExists = items.TryGetValue(TargetOf(reminder), out var item);
 
-        if (!targetExists || isCompleted)
+        if (item is not { IsCompleted: false })
         {
             reminder.Cancel();
 
@@ -113,8 +113,9 @@ public sealed class FireDueRemindersCommandHandler(
                 new ReminderNotification(
                     reminder.OwnerId,
                     email,
-                    contact.DisplayName ?? email,
+                    contact.Language,
                     reminder.TodoItemId,
+                    item.Title,
                     reminder.DueAt),
                 cancellationToken);
         }
@@ -134,6 +135,8 @@ public sealed class FireDueRemindersCommandHandler(
 
         return await TryRecordTheAttemptEvenWhileStoppingAsync(reminder) ? Outcome.Notified : Outcome.Conflicted;
     }
+
+    private static OwnedTodoItem TargetOf(Reminder reminder) => new(reminder.OwnerId, reminder.TodoItemId);
 
     private void LogNobodyToNotify(Reminder reminder, UserContact? contact)
     {

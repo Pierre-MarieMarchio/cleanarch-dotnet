@@ -5,6 +5,7 @@ namespace AppTemplate.Application.Features.Reminders.Ports.ReminderNotifier;
 public sealed record ReminderNotification(
     UserId OwnerId,
     string RecipientEmail,
-    string RecipientName,
+    string? RecipientLanguage,
     Guid TodoItemId,
+    string TodoItemTitle,
     DateTimeOffset DueAt);

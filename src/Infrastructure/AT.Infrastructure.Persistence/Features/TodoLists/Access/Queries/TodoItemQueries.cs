@@ -51,4 +51,32 @@ internal sealed class TodoItemQueries(AppDbContext context) : ITodoItemQueries
 
         return rows.ToDictionary(row => row.Id, row => row.IsCompleted);
     }
+
+    public async Task<IReadOnlyDictionary<OwnedTodoItem, TodoItemSummary>> GetSummariesAsync(
+        IReadOnlyCollection<OwnedTodoItem> todoItems,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(todoItems);
+
+        if (todoItems.Count == 0)
+        {
+            return new Dictionary<OwnedTodoItem, TodoItemSummary>();
+        }
+
+        Guid[] ownerIds = [.. todoItems.Select(item => item.OwnerId.Value).Distinct()];
+        Guid[] todoItemIds = [.. todoItems.Select(item => item.TodoItemId).Distinct()];
+
+        var rows = await context.TodoLists
+            .AsNoTracking()
+            .Where(list => ownerIds.Contains(list.OwnerId))
+            .SelectMany(
+                list => list.Items,
+                (list, item) => new { list.OwnerId, item.Id, item.Title, IsCompleted = item.CompletedAt != null })
+            .Where(row => todoItemIds.Contains(row.Id))
+            .ToListAsync(cancellationToken);
+
+        return rows.ToDictionary(
+            row => new OwnedTodoItem(UserId.Create(row.OwnerId), row.Id),
+            row => new TodoItemSummary(row.Title, row.IsCompleted));
+    }
 }
