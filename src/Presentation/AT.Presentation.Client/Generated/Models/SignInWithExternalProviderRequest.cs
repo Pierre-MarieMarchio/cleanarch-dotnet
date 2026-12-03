@@ -23,6 +23,14 @@ namespace AppTemplate.Presentation.Client.Generated.Models
 #else
         public string IdToken { get; set; }
 #endif
+        /// <summary>The value whose SHA-256, in lowercase hex, the client gave the provider as `nonce`; null only for a provider whose `RequireNonce` is false.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Nonce { get; set; }
+#nullable restore
+#else
+        public string Nonce { get; set; }
+#endif
         /// <summary>The provider&apos;s name as the operator wrote it in configuration.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -57,6 +65,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "idToken", n => { IdToken = n.GetStringValue(); } },
+                { "nonce", n => { Nonce = n.GetStringValue(); } },
                 { "provider", n => { Provider = n.GetStringValue(); } },
             };
         }
@@ -68,6 +77,7 @@ namespace AppTemplate.Presentation.Client.Generated.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("idToken", IdToken);
+            writer.WriteStringValue("nonce", Nonce);
             writer.WriteStringValue("provider", Provider);
             writer.WriteAdditionalData(AdditionalData);
         }

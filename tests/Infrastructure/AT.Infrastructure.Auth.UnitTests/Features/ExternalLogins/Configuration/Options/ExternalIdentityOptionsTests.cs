@@ -26,6 +26,7 @@ public sealed class ExternalIdentityOptionsTests
             ["ExternalIdentity:Providers:1:Audiences:0"] = "com.example.app",
             ["ExternalIdentity:Providers:1:MetadataAddress"] =
                 "https://appleid.apple.com/.well-known/openid-configuration",
+            ["ExternalIdentity:Providers:1:RequireNonce"] = "false",
         });
 
         options.KeySetLifetime.ShouldBe(TimeSpan.FromMinutes(15));
@@ -37,11 +38,13 @@ public sealed class ExternalIdentityOptionsTests
         google.Audiences.Count.ShouldBe(2);
         google.JwksUri.ShouldBe("https://www.googleapis.com/oauth2/v3/certs");
         google.MetadataAddress.ShouldBeEmpty();
+        google.RequireNonce.ShouldBeTrue("a provider requires a nonce unless its entry says otherwise.");
 
         var apple = options.Providers[1];
         apple.Name.ShouldBe("apple");
         apple.MetadataAddress.ShouldBe("https://appleid.apple.com/.well-known/openid-configuration");
         apple.JwksUri.ShouldBeEmpty();
+        apple.RequireNonce.ShouldBeFalse();
     }
 
     [Fact]

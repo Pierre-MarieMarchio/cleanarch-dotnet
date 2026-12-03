@@ -8594,6 +8594,8 @@ export interface components {
         SignInWithExternalProviderRequest: {
             /** @description The OpenID Connect `id_token` the provider issued to the client. */
             idToken: string;
+            /** @description The value whose SHA-256, in lowercase hex, the client gave the provider as `nonce`; null only for a provider whose `RequireNonce` is false. */
+            nonce: null | string;
             /** @description The provider's name as the operator wrote it in configuration. */
             provider: string;
         };

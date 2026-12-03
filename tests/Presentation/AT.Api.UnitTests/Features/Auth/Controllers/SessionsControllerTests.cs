@@ -29,7 +29,7 @@ public sealed class SessionsControllerTests
     private readonly ISender _sender = Substitute.For<ISender>();
 
     [Fact]
-    public async Task LoginWithExternalProvider_HandsTheProviderAndTheTokenToTheUseCase()
+    public async Task LoginWithExternalProvider_HandsTheProviderTheTokenAndTheNonceToTheUseCase()
     {
         SignInWithExternalProviderCommand? captured = null;
 
@@ -41,11 +41,12 @@ public sealed class SessionsControllerTests
 
         await SignInAsync(
             AController(),
-            new SignInWithExternalProviderRequest("the-operators-name-for-a-provider", "the.id.token"));
+            new SignInWithExternalProviderRequest("the-operators-name-for-a-provider", "the.id.token", "the-nonce"));
 
         captured.ShouldNotBeNull();
         captured.Provider.ShouldBe("the-operators-name-for-a-provider");
         captured.IdToken.ShouldBe("the.id.token");
+        captured.Nonce.ShouldBe("the-nonce");
     }
 
     [Fact]
@@ -138,9 +139,9 @@ public sealed class SessionsControllerTests
             .Send(Arg.Any<SignInWithExternalProviderCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<SignInWithExternalProviderOutcome>(ExternalLoginsErrors.ExternalSignInRefused));
 
-        string configured = await RefusalBodyAsync(new SignInWithExternalProviderRequest("google", "a.forged.token"));
-        string unknown = await RefusalBodyAsync(new SignInWithExternalProviderRequest("no-such-provider", "a.forged.token"));
-        string unverified = await RefusalBodyAsync(new SignInWithExternalProviderRequest("google", "another.token"));
+        string configured = await RefusalBodyAsync(new SignInWithExternalProviderRequest("google", "a.forged.token", "a-nonce"));
+        string unknown = await RefusalBodyAsync(new SignInWithExternalProviderRequest("no-such-provider", "a.forged.token", "a-nonce"));
+        string unverified = await RefusalBodyAsync(new SignInWithExternalProviderRequest("google", "another.token", "a-nonce"));
 
         unknown.ShouldBe(
             configured,
@@ -150,7 +151,7 @@ public sealed class SessionsControllerTests
         unverified.ShouldBe(configured);
     }
 
-    private static SignInWithExternalProviderRequest ARequest() => new("a-provider", "an.id.token");
+    private static SignInWithExternalProviderRequest ARequest() => new("a-provider", "an.id.token", "a-nonce");
 
     private static Task<ActionResult<ExternalLoginResponse>> SignInAsync(
         SessionsController controller,

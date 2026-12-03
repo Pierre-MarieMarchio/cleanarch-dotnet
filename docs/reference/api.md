@@ -42,7 +42,7 @@ five minutes old instead.
 | POST | `/resend-confirmation-email` † | 204 | Anonymous. Same answer whether or not the address exists. |
 | POST | `/login` † | 200 | Anonymous. `status` is `authenticated` (with `tokens`) or `twoFactorRequired` (with `challengeToken`). |
 | POST | `/login/two-factor` † | 200 | Anonymous. The challenge and a code or recovery code; answers as `login`. |
-| POST | `/login/external` † | 200 | Anonymous. `provider` and `idToken`; answers as `login`, plus `accountCreated`. |
+| POST | `/login/external` † | 200 | Anonymous. `provider`, `idToken` and the `nonce` whose SHA-256 the token carries, optional for a provider whose `RequireNonce` is `false`; answers as `login`, plus `accountCreated`. |
 | POST | `/passkeys/sign-in/options` † | 200 | Anonymous. Options for `navigator.credentials.get()` and the sealed `authenticationState`. |
 | POST | `/passkeys/sign-in` † | 200 | Anonymous. The assertion and the state; always `authenticated`. |
 | POST | `/refresh` † | 200 | Anonymous. Consumes the refresh token, returns a new pair. |

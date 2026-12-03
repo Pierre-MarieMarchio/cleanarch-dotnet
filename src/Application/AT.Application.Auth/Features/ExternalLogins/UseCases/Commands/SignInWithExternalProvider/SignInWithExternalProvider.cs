@@ -15,13 +15,14 @@ using Mediator;
 
 namespace AppTemplate.Application.Auth.Features.ExternalLogins.UseCases.Commands.SignInWithExternalProvider;
 
-public sealed record SignInWithExternalProviderCommand(string Provider, string IdToken) : ICommand<Result<SignInWithExternalProviderOutcome>>
+public sealed record SignInWithExternalProviderCommand(string Provider, string IdToken, string? Nonce) : ICommand<Result<SignInWithExternalProviderOutcome>>
 {
     private bool PrintMembers(StringBuilder builder) =>
         RedactedMembers.Print(
             builder,
             (nameof(Provider), Provider),
-            (nameof(IdToken), RedactedMembers.Mark));
+            (nameof(IdToken), RedactedMembers.Mark),
+            (nameof(Nonce), RedactedMembers.Mark));
 }
 
 public sealed class SignInWithExternalProviderCommandHandler(
@@ -40,7 +41,11 @@ public sealed class SignInWithExternalProviderCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var identity = await verifier.VerifyAsync(request.Provider, request.IdToken, cancellationToken);
+        var identity = await verifier.VerifyAsync(
+            request.Provider,
+            request.IdToken,
+            request.Nonce,
+            cancellationToken);
 
         if (identity is null)
         {

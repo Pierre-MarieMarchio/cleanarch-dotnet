@@ -167,7 +167,7 @@ internal static class PasskeyTestSupport
 
         using var response = await client.PostAsJsonAsync(
             $"{_authRoute}/login/external",
-            new SignInWithExternalProviderRequest(provider, idToken),
+            new SignInWithExternalProviderRequest(provider, idToken, Nonce: $"nonce-{subject}"),
             cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(cancellationToken));

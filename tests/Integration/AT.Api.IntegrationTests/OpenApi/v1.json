@@ -11440,7 +11440,8 @@
       "SignInWithExternalProviderRequest": {
         "required": [
           "provider",
-          "idToken"
+          "idToken",
+          "nonce"
         ],
         "type": "object",
         "properties": {
@@ -11451,6 +11452,13 @@
           "idToken": {
             "type": "string",
             "description": "The OpenID Connect `id_token` the provider issued to the client."
+          },
+          "nonce": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value whose SHA-256, in lowercase hex, the client gave the provider as `nonce`; null only for a provider whose `RequireNonce` is false."
           }
         },
         "description": "What the client sends after running the provider's authorisation-code-with-PKCE flow itself."

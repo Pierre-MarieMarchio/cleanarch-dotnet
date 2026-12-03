@@ -4,6 +4,8 @@ using AppTemplate.Infrastructure.Auth.Features.AccessKeys.Rows.Models;
 //#endif
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Configurations;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Rows.Configurations;
+using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Rows.Models;
 using AppTemplate.Infrastructure.Auth.Features.Passkeys.Rows.Configurations;
 using AppTemplate.Infrastructure.Auth.Features.Passkeys.Rows.Models;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Rows.Configurations;
@@ -37,6 +39,8 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
 
     internal DbSet<RefreshTokenFamilyRecord> RefreshTokenFamilies => Set<RefreshTokenFamilyRecord>();
 
+    internal DbSet<SpentExternalTokenRecord> SpentExternalTokens => Set<SpentExternalTokenRecord>();
+
     internal DbSet<SpentPasskeyCeremonyRecord> SpentPasskeyCeremonies => Set<SpentPasskeyCeremonyRecord>();
 
     //#if (accessKeys)
@@ -64,6 +68,7 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
         builder.ApplyConfiguration(new RefreshTokenFamilyConfiguration());
         builder.ApplyConfiguration(new SecurityEventConfiguration());
         builder.ApplyConfiguration(new UserPasskeyConfiguration());
+        builder.ApplyConfiguration(new SpentExternalTokenConfiguration());
         builder.ApplyConfiguration(new SpentPasskeyCeremonyConfiguration());
         //#if (accessKeys)
         builder.ApplyConfiguration(new AccessKeyConfiguration());

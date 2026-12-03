@@ -64,7 +64,7 @@ public sealed class InMemoryExternalIdentityVerifierTests : IDisposable
         await Should.ThrowAsync<OperationCanceledException>(
             () => scope.ServiceProvider
                 .GetRequiredService<IExternalIdentityVerifier>()
-                .VerifyAsync(_provider, _idToken, cancelled.Token));
+                .VerifyAsync(_provider, _idToken, "a-nonce", cancelled.Token));
     }
 
     private async Task<VerifiedExternalIdentity?> Verify(string provider, string idToken)
@@ -73,6 +73,6 @@ public sealed class InMemoryExternalIdentityVerifierTests : IDisposable
 
         return await scope.ServiceProvider
             .GetRequiredService<IExternalIdentityVerifier>()
-            .VerifyAsync(provider, idToken, TestToken);
+            .VerifyAsync(provider, idToken, "a-nonce", TestToken);
     }
 }
