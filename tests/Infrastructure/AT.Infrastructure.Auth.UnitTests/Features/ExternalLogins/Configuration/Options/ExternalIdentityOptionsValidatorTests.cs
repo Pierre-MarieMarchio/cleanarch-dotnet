@@ -72,6 +72,15 @@ public sealed class ExternalIdentityOptionsValidatorTests
     }
 
     [Fact]
+    public void Validate_RejectsAProviderThatNamesNoVerificationClaim()
+    {
+        var provider = Google();
+        provider.EmailVerifiedClaim = " ";
+
+        FailureOf(With(provider)).ShouldContain("EmailVerifiedClaim");
+    }
+
+    [Fact]
     public void Validate_RejectsAProviderWithNoKeySetAddress()
     {
         var provider = Google();

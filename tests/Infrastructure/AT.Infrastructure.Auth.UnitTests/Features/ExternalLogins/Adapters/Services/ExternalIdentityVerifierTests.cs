@@ -28,6 +28,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     private const string _rotatedKeyId = "rotated";
     private const string _ecKeyId = "ec";
     private const string _nonce = "a-value-the-client-drew-for-this-sign-in";
+    private const string _entraVerificationClaim = "xms_edov";
 
     private readonly RSA _currentKey = RSA.Create(2048);
     private readonly RSA _rotatedKey = RSA.Create(2048);
@@ -179,6 +180,45 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
 
         identity.ShouldNotBeNull();
         identity.EmailVerified.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData("false")]
+    [InlineData("yes")]
+    [InlineData(1)]
+    public async Task VerifyAsync_ReadsAnythingButTrueOrTheStringTrueAsUnverified(object emailVerified)
+    {
+        GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
+
+        var identity = await Verify(Token(emailVerified: emailVerified));
+
+        identity.ShouldNotBeNull();
+        identity.EmailVerified.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task VerifyAsync_ReadsTheVerificationClaimTheProviderIsConfiguredFor()
+    {
+        GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
+
+        var identity = await Verify(
+            Token(withEmailVerified: false, extraClaims: new() { [_entraVerificationClaim] = true }),
+            emailVerifiedClaim: _entraVerificationClaim);
+
+        identity.ShouldNotBeNull();
+        identity.EmailVerified.ShouldBeTrue("Entra ID proves the address with xms_edov, never with email_verified.");
+    }
+
+    [Fact]
+    public async Task VerifyAsync_IgnoresEmailVerifiedForAProviderConfiguredForAnotherClaim()
+    {
+        GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
+
+        var identity = await Verify(Token(), emailVerifiedClaim: _entraVerificationClaim);
+
+        identity.ShouldNotBeNull();
+        identity.EmailVerified.ShouldBeFalse("only the claim the provider is configured for proves the address.");
     }
 
     [Fact]
@@ -399,15 +439,17 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
         string idToken,
         string presentedProvider = _providerName,
         string? nonce = _nonce,
+        string emailVerifiedClaim = "email_verified",
         bool requireNonce = true) =>
-        CreateVerifier(requireNonce).VerifyAsync(presentedProvider, idToken, nonce, TestToken);
+        CreateVerifier(emailVerifiedClaim, requireNonce).VerifyAsync(presentedProvider, idToken, nonce, TestToken);
 
-    private ExternalIdentityVerifier CreateVerifier(bool requireNonce = true)
+    private ExternalIdentityVerifier CreateVerifier(string emailVerifiedClaim = "email_verified", bool requireNonce = true)
     {
         var provider = new ExternalIdentityProviderOptions
         {
             Name = _providerName,
             JwksUri = "https://www.googleapis.com/oauth2/v3/certs",
+            EmailVerifiedClaim = emailVerifiedClaim,
             RequireNonce = requireNonce,
         };
 
@@ -440,9 +482,10 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
         DateTime? notBefore = null,
         DateTime? expires = null,
         string? nonceClaim = "",
+        Dictionary<string, object>? extraClaims = null,
         SigningCredentials? credentials = null)
     {
-        var claims = new Dictionary<string, object>(StringComparer.Ordinal);
+        var claims = new Dictionary<string, object>(extraClaims ?? [], StringComparer.Ordinal);
 
         if (nonceClaim is not null)
         {

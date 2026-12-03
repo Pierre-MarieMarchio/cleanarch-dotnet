@@ -264,6 +264,15 @@ with no secret. An identity is linked on (provider, subject); an existing accoun
 automatically only when both the provider and the account have proved the address. An armed second
 factor still applies.
 
+The provider proves the address with the claim its entry names in `EmailVerifiedClaim`,
+`email_verified` by default, read as the JSON boolean `true` or the string `"true"`. Any other value,
+or no claim, leaves the address unproved, and an identity whose address is unproved neither creates
+an account nor links to one. Google sends `email_verified` as a boolean and Apple as a boolean or the
+string `"true"`, so both work with the default. Entra ID never sends `email_verified`: its app
+registration adds `email` and `xms_edov` to the ID token as optional claims, and the provider's entry
+sets `EmailVerifiedClaim` to `xms_edov`. `ExternalIdentityVerifierTests` holds both readings and the
+configured claim.
+
 Each sign-in carries a nonce. The client draws a random value, gives the provider its SHA-256 in
 lowercase hex as the `nonce` parameter, and posts the value itself as `nonce` beside the `id_token`.
 The API refuses a token whose `nonce` claim is not that hash, so a token issued for another sign-in
