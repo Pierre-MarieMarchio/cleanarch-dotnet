@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 namespace AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Tracking;
 
 internal sealed class TodoListTracker(ITodoListMapper mapper)
-    : AggregateTracker<TodoList, TodoListRecord>(record => record.Version), ITodoListTracker
+    : AggregateTracker<TodoList, TodoListRecord>(
+        record => record.Version,
+        (todoList, record) => mapper.WriteTo(todoList, record))
 {
     public override void FlushTo(DbContext context)
     {
@@ -15,24 +17,14 @@ internal sealed class TodoListTracker(ITodoListMapper mapper)
 
         var rootsNeedingATouch = new HashSet<Guid>();
 
-        foreach (var tracked in TrackedAggregates)
+        foreach (var (tracked, entry) in LiveEntriesOn(context))
         {
-            var entry = context.Entry(tracked.Record);
-
-            if (tracked.IsRemoved || entry.State is EntityState.Deleted or EntityState.Detached)
-            {
-                continue;
-            }
-
             if (mapper.WriteTo(tracked.Aggregate, tracked.Record))
             {
                 rootsNeedingATouch.Add(tracked.Aggregate.Id);
             }
 
-            if (entry.State != EntityState.Added)
-            {
-                entry.Property(record => record.Version).OriginalValue = tracked.Aggregate.Version;
-            }
+            KeepTheVersionRead(entry, tracked.Aggregate);
         }
 
         context.ChangeTracker.DetectChanges();

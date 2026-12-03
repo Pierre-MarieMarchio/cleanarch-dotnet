@@ -2,10 +2,10 @@
 using AppTemplate.Domain.Features.Reminders.Model.Entities;
 using AppTemplate.Domain.Features.Reminders.Model.ValueObjects;
 using AppTemplate.Domain.Features.Reminders.Repositories;
+using AppTemplate.Infrastructure.Core.Common.Saving.Tracking;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Mapping;
 using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Models;
-using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Tracking;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Repositories;
@@ -13,18 +13,19 @@ namespace AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Repos
 internal sealed class ReminderRepository(
     AppDbContext context,
     IReminderMapper mapper,
-    IReminderTracker tracker) : IReminderRepository
+    IAggregateTracker<Reminder, ReminderRecord> tracker)
+    : AggregateRepository<Reminder, ReminderRecord>(tracker, mapper.ToAggregate, record => record.Id), IReminderRepository
 {
     public async Task<Reminder?> GetAsync(UserId ownerId, Guid id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
-        if (tracker.IsRemoved(id))
+        if (Tracker.IsRemoved(id))
         {
             return null;
         }
 
-        if (tracker.Find(id) is { } alreadyLoaded)
+        if (Tracker.Find(id) is { } alreadyLoaded)
         {
             return alreadyLoaded.OwnerId == ownerId ? alreadyLoaded : null;
         }
@@ -107,33 +108,17 @@ internal sealed class ReminderRepository(
 
         context.Reminders.Add(record);
 
-        tracker.Track(reminder, record);
+        Tracker.Track(reminder, record);
     }
 
     public void Remove(Reminder reminder)
     {
         ArgumentNullException.ThrowIfNull(reminder);
 
-        var record = tracker.FindRecord(reminder.Id)
+        var record = Tracker.FindRecord(reminder.Id)
             ?? new ReminderRecord { Id = reminder.Id, Version = reminder.Version };
 
         context.Reminders.Remove(record);
-        tracker.MarkRemoved(reminder, record);
-    }
-
-    private List<Reminder> LoadOrTrackAll(List<ReminderRecord> records) =>
-        [.. records.Where(record => !tracker.IsRemoved(record.Id)).Select(LoadOrTrack)];
-
-    private Reminder LoadOrTrack(ReminderRecord record)
-    {
-        if (tracker.Find(record.Id) is { } alreadyLoaded)
-        {
-            return alreadyLoaded;
-        }
-
-        var aggregate = mapper.ToAggregate(record);
-        tracker.Track(aggregate, record);
-
-        return aggregate;
+        Tracker.MarkRemoved(reminder, record);
     }
 }

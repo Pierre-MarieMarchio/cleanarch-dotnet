@@ -2,10 +2,10 @@
 using AppTemplate.Domain.Features.Files.Model.Entities;
 using AppTemplate.Domain.Features.Files.Model.ValueObjects;
 using AppTemplate.Domain.Features.Files.Repositories;
+using AppTemplate.Infrastructure.Core.Common.Saving.Tracking;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Mapping;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Models;
-using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Tracking;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.Files.Access.Repositories;
@@ -13,18 +13,19 @@ namespace AppTemplate.Infrastructure.Persistence.Features.Files.Access.Repositor
 internal sealed class StoredFileRepository(
     AppDbContext context,
     IStoredFileMapper mapper,
-    IStoredFileTracker tracker) : IStoredFileRepository
+    IAggregateTracker<StoredFile, StoredFileRecord> tracker)
+    : AggregateRepository<StoredFile, StoredFileRecord>(tracker, mapper.ToAggregate, record => record.Id), IStoredFileRepository
 {
     public async Task<StoredFile?> GetAsync(UserId ownerId, Guid id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
-        if (tracker.IsRemoved(id))
+        if (Tracker.IsRemoved(id))
         {
             return null;
         }
 
-        if (tracker.Find(id) is { } alreadyLoaded)
+        if (Tracker.Find(id) is { } alreadyLoaded)
         {
             return alreadyLoaded.OwnerId == ownerId ? alreadyLoaded : null;
         }
@@ -45,7 +46,7 @@ internal sealed class StoredFileRepository(
         ArgumentNullException.ThrowIfNull(readerId);
         ArgumentNullException.ThrowIfNull(categoriesOpenToEverySignedInUser);
 
-        if (tracker.IsRemoved(id))
+        if (Tracker.IsRemoved(id))
         {
             return null;
         }
@@ -122,7 +123,7 @@ internal sealed class StoredFileRepository(
 
         context.StoredFiles.Add(record);
 
-        tracker.Track(storedFile, record);
+        Tracker.Track(storedFile, record);
     }
 
     public async Task<IReadOnlyList<StoredFile>> GetForOwnerAsync(
@@ -143,26 +144,10 @@ internal sealed class StoredFileRepository(
     {
         ArgumentNullException.ThrowIfNull(storedFile);
 
-        var record = tracker.FindRecord(storedFile.Id)
+        var record = Tracker.FindRecord(storedFile.Id)
             ?? new StoredFileRecord { Id = storedFile.Id, Version = storedFile.Version };
 
         context.StoredFiles.Remove(record);
-        tracker.MarkRemoved(storedFile, record);
-    }
-
-    private List<StoredFile> LoadOrTrackAll(List<StoredFileRecord> records) =>
-        [.. records.Where(record => !tracker.IsRemoved(record.Id)).Select(LoadOrTrack)];
-
-    private StoredFile LoadOrTrack(StoredFileRecord record)
-    {
-        if (tracker.Find(record.Id) is { } alreadyLoaded)
-        {
-            return alreadyLoaded;
-        }
-
-        var aggregate = mapper.ToAggregate(record);
-        tracker.Track(aggregate, record);
-
-        return aggregate;
+        Tracker.MarkRemoved(storedFile, record);
     }
 }

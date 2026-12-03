@@ -1,16 +1,23 @@
-﻿using AppTemplate.Domain.Core.Common.Abstractions;
+﻿using System.Linq.Expressions;
+using AppTemplate.Domain.Core.Common.Abstractions;
 using AppTemplate.Domain.Core.Common.Events;
 using AppTemplate.Domain.Core.Common.Primitives;
-using AppTemplate.Infrastructure.Core.Common.Saving.DomainEvents;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace AppTemplate.Infrastructure.Core.Common.Saving.Tracking;
 
-public abstract class AggregateTracker<TAggregate, TRecord>(Func<TRecord, uint> version)
-    : IAggregateFlusher, IDomainEventSource
+public abstract class AggregateTracker<TAggregate, TRecord>(
+    Expression<Func<TRecord, uint>> version,
+    Action<TAggregate, TRecord> writeTo)
+    : IAggregateTracker<TAggregate, TRecord>
     where TAggregate : AggregateRoot<Guid>, IVersioned, IAuditable
     where TRecord : class, IAuditable
 {
+    private readonly Expression<Func<TRecord, uint>> _version = version;
+
+    private readonly Func<TRecord, uint> _readVersion = version.Compile();
+
     private readonly Dictionary<Guid, TrackedAggregate> _tracked = [];
 
     private readonly List<IDomainEvent> _restored = [];
@@ -55,7 +62,16 @@ public abstract class AggregateTracker<TAggregate, TRecord>(Func<TRecord, uint> 
                 || _tracked.Values.Any(tracked => context.Entry(tracked.Record).State != EntityState.Detached));
     }
 
-    public abstract void FlushTo(DbContext context);
+    public virtual void FlushTo(DbContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        foreach (var (tracked, entry) in LiveEntriesOn(context))
+        {
+            writeTo(tracked.Aggregate, tracked.Record);
+            KeepTheVersionRead(entry, tracked.Aggregate);
+        }
+    }
 
     public void RefreshFromStore()
     {
@@ -63,7 +79,7 @@ public abstract class AggregateTracker<TAggregate, TRecord>(Func<TRecord, uint> 
         {
             var record = tracked.Record;
 
-            ((IVersioned)tracked.Aggregate).SetVersion(version(record));
+            ((IVersioned)tracked.Aggregate).SetVersion(_readVersion(record));
 
             ((IAuditable)tracked.Aggregate).SetCreated(record.CreatedAt, record.CreatedBy);
 
@@ -114,6 +130,27 @@ public abstract class AggregateTracker<TAggregate, TRecord>(Func<TRecord, uint> 
 
     protected IReadOnlyCollection<AggregateTracker<TAggregate, TRecord>.TrackedAggregate> TrackedAggregates =>
         _tracked.Values;
+
+    protected IEnumerable<(TrackedAggregate Tracked, EntityEntry<TRecord> Entry)> LiveEntriesOn(DbContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        return _tracked.Values
+            .Where(tracked => !tracked.IsRemoved)
+            .Select(tracked => (Tracked: tracked, Entry: context.Entry(tracked.Record)))
+            .Where(live => live.Entry.State is not (EntityState.Deleted or EntityState.Detached));
+    }
+
+    protected void KeepTheVersionRead(EntityEntry<TRecord> entry, TAggregate aggregate)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(aggregate);
+
+        if (entry.State != EntityState.Added)
+        {
+            entry.Property(_version).OriginalValue = aggregate.Version;
+        }
+    }
 
     protected sealed class TrackedAggregate(TAggregate aggregate, TRecord record)
     {

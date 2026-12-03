@@ -125,7 +125,7 @@ and it is what lets two modules share a mechanism without either owning it.
 
 What stays public is what a caller cannot delegate: the ports, the options classes bound from
 configuration, the registration classes, and the base types a module derives from, such as
-`AggregateTracker`.
+`AggregateTracker` and `AggregateRepository`.
 
 ## The in-memory module
 
