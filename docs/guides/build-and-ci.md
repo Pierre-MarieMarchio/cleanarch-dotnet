@@ -182,10 +182,10 @@ CR, and `format` removes both.
 |---|---|---|
 | <!--#endif--> |
 | <!--#if (githubCi && api)--> |
-| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the `verify` gates; the vulnerability listing; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, the end-to-end suite against it and the browser smoke with a web app; the load smoke |
+| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the documentation index check `verify` runs first; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, the end-to-end suite against it and the browser smoke with a web app; the load smoke |
 | <!--#endif--> |
 | <!--#if (githubCi && !api)--> |
-| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the `verify` gates; the vulnerability listing; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, each host that serves HTTP answering `/health` |
+| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the documentation index check `verify` runs first; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, each host that serves HTTP answering `/health` |
 | <!--#endif--> |
 | <!--#if (githubCi && serverDatabase)--> |
 | `.github/workflows/release.yml` | a `v*.*.*` tag | the gate again, the migration bundles, and one image per service Compose builds, each host's and each web app's, pushed to GHCR |
@@ -240,23 +240,20 @@ below.
 | Job | Does |
 |---|---|
 | <!--#if (sonarPipeline)--> |
-| `build-test` | restore, the .NET client against the OpenAPI reference when the project holds it, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the test results and the coverage kept for 7 days, and the coverage shown on the merge request's diff |
+| `build-test` | restore, the .NET client against the OpenAPI reference when the project holds it, formatting, the documentation indexes, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the test results and the coverage kept for 7 days, and the coverage shown on the merge request's diff |
 | <!--#endif--> |
 | <!--#if (!sonar)--> |
-| `build-test` | restore, the .NET client against the OpenAPI reference when the project holds it, formatting, build, every test project in the solution, tests with coverage and the floor; the test results and the coverage kept for 7 days, and the coverage shown on the merge request's diff |
+| `build-test` | restore, the .NET client against the OpenAPI reference when the project holds it, formatting, the documentation indexes, build, every test project in the solution, tests with coverage and the floor; the test results and the coverage kept for 7 days, and the coverage shown on the merge request's diff |
 | <!--#endif--> |
-| `hygiene` | the documentation index check `verify` runs first |
-| `vulnerable-packages` | the vulnerability listing |
 | <!--#if (api)--> |
 | `load` | the load smoke against the stack started from `.env.example`; it never fails the pipeline |
 | <!--#endif--> |
 | <!--#if (api)--> |
-| `end-to-end` | once `compose` passes, every image Compose builds, each host's unprivileged and exposing 8080 only, then the end-to-end suite against the stack, then the browser smoke with a web app |
+| `end-to-end` | the Compose manifest against `.env.example`, every image Compose builds, each host's unprivileged and exposing 8080 only, then the end-to-end suite against the stack, then the browser smoke with a web app |
 | <!--#endif--> |
 | <!--#if (!api)--> |
-| `end-to-end` | once `compose` passes, every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, each host that serves HTTP answering `/health` |
+| `end-to-end` | the Compose manifest against `.env.example`, every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, each host that serves HTTP answering `/health` |
 | <!--#endif--> |
-| `compose` | the Compose manifest against `.env.example` |
 | <!--#if (anyWeb)--> |
 | `web` | in `src/Web`: frozen install, audit, lint, test, build, and a failure when the API client differs from the API's document |
 | `web-image` | one image per app under `src/Web/apps`, unprivileged and exposing 8080 only |
@@ -566,7 +563,9 @@ When the build stops on an `NU1901`, `NU1902`, `NU1903` or `NU1904`:
 
 Never lower the level, switch the audit to `direct`, or put the code in a `<NoWarn>`:
 `NuGetAuditPolicyTests` fails on each. `dotnet list package --vulnerable --include-transitive` exits
-zero whatever it finds, so `verify` and CI read what it prints.
+zero whatever it finds, so `verify` reads what it prints. CI runs no listing: its restore starts from
+an empty cache and reads the advisories again, so the build already fails on one, where a restore on
+a developer's machine that changes nothing does not read them.
 <!--#if (anyWeb)-->
 
 <!--#if (githubCi)-->

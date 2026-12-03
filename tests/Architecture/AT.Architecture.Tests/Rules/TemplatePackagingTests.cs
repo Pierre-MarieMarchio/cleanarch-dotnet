@@ -726,7 +726,7 @@ public sealed class TemplatePackagingTests
                 + "and end-to-end is the job that builds every image Compose builds and checks each host's, so it sits under no condition.");
     }
 
-    private static readonly string[] _gateJobs = ["build-test", "hygiene", "vulnerable-packages"];
+    private const string _gateJob = "build-test";
 
     private static readonly Regex _yamlMarker = new(@"^\s*#(?<keyword>if|else|endif)\b\s*(?<condition>.*)$", RegexOptions.None, TimeSpan.FromSeconds(5));
 
@@ -753,15 +753,12 @@ public sealed class TemplatePackagingTests
             File.ReadAllLines(Path.Combine(root, ".template.config", "variants", "code-host-gitlab", ".gitlab-ci.yml")),
             line => _topLevelKey.Match(line) is { Success: true } key ? key.Groups["name"].Value : null);
 
-        foreach (string job in _gateJobs)
-        {
-            github.TryGetValue(job, out var expected).ShouldBeTrue($"ci.yml has no {job} job, which this rule pairs with the GitLab pipeline's.");
-            expected!.Count.ShouldBeGreaterThan(1, $"Far fewer dotnet commands were read from ci.yml's {job} job than it runs.");
-            gitlab.TryGetValue(job, out var actual).ShouldBeTrue($"The GitLab pipeline has no {job} job, which pairs with ci.yml's.");
-            expected
-                .Where(command => !actual!.Any(candidate => RunsTheSameCommand(candidate, command)))
-                .ShouldBeEmpty($"The GitLab pipeline's {job} job does not run these commands of ci.yml's: a step added to one host's gate is added to the other's.");
-        }
+        github.TryGetValue(_gateJob, out var expected).ShouldBeTrue($"ci.yml has no {_gateJob} job, which this rule pairs with the GitLab pipeline's.");
+        expected!.Count.ShouldBeGreaterThan(1, $"Far fewer dotnet commands were read from ci.yml's {_gateJob} job than it runs.");
+        gitlab.TryGetValue(_gateJob, out var actual).ShouldBeTrue($"The GitLab pipeline has no {_gateJob} job, which pairs with ci.yml's.");
+        expected
+            .Where(command => !actual!.Any(candidate => RunsTheSameCommand(candidate, command)))
+            .ShouldBeEmpty($"The GitLab pipeline's {_gateJob} job does not run these commands of ci.yml's: a step added to one host's gate is added to the other's.");
     }
 
     private static bool RunsTheSameCommand(string candidate, string command) =>
@@ -846,7 +843,6 @@ public sealed class TemplatePackagingTests
     [
         ("ci.yml", "load", "load"),
         ("ci.yml", "end-to-end", "end-to-end"),
-        ("ci.yml", "compose", "compose"),
         ("web.yml", "web", "web"),
         ("web.yml", "web-apps", "web-image"),
         ("web.yml", "web-image", "web-image"),
@@ -1003,8 +999,7 @@ public sealed class TemplatePackagingTests
         var problems = new List<string>();
         var released = new List<string>();
 
-        foreach (var gitlabJobs in _pairedJobs.GroupBy(pair => pair.Workflow, pair => pair.GitLabJob)
-            .Append(_gateJobs.GroupBy(_ => "ci.yml").Single()))
+        foreach (var gitlabJobs in _pairedJobs.Append((Workflow: "ci.yml", Job: _gateJob, GitLabJob: _gateJob)).GroupBy(pair => pair.Workflow, pair => pair.GitLabJob))
         {
             string workflow = gitlabJobs.Key;
             string[] workflowLines = File.ReadAllLines(Path.Combine(root, ".github", "workflows", workflow));

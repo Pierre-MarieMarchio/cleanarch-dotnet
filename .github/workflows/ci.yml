@@ -123,6 +123,10 @@ jobs:
       - name: Verify the formatting the build does not
         run: dotnet cleanarch format --check
 
+      # The first gate verify runs.
+      - name: The documentation indexes list their folders' pages
+        run: dotnet cleanarch docs-index --check
+
       #if (sonarWorkflow)
       # The quality gate is a required check through this job: a red gate, or a SonarCloud that cannot be reached, fails it. The mail templates are excluded from duplication only; the report pattern matches the extension, as dotnet cleanarch coverage does.
       - name: Begin Sonar analysis
@@ -258,10 +262,6 @@ jobs:
       - name: No comment outside the allowlist
         run: dotnet run tools/CheckComments.cs .
 
-      # dotnet cleanarch from its sources, since this repository's tool manifest pins none.
-      - name: The documentation indexes list their folders' pages
-        run: dotnet run --project launcher/CleanArch.Cli -- docs-index --check
-
   # Template repository only: dnx CleanArch.Create and the dotnet cleanarch tool, tested against this checkout's templates, generation included.
   launcher:
     name: Launcher
@@ -297,65 +297,7 @@ jobs:
           dotnet dnx CleanArch.Create --add-source "${{ runner.temp }}/launcher" --version 0.0.0-ci --yes -- \
             new -n Acme.Shop -o "${{ runner.temp }}/dnx-project" --yes --template-source . --hive "${{ runner.temp }}/dnx-hive" < /dev/null
           test -f "${{ runner.temp }}/dnx-project/cleanarch.json"
-  #else
-  # The gates the tree carries, each after its own self-test, as verify runs them first.
-  hygiene:
-    name: Hygiene
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up .NET SDK (from global.json)
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-
-      - name: Restore the local tools
-        run: dotnet tool restore
-
-      #if (templateMaintenance)
-      # Template repository only: GitHub reads this job unconditioned, and the tool manifest pins no dotnet cleanarch, so the tool is packed from its sources and put on the PATH.
-      - name: Put dotnet cleanarch on the PATH from its sources
-        run: |
-          dotnet pack launcher/CleanArch.Cli/CleanArch.Cli.csproj --configuration Release -p:Version=0.0.0-checkout --output "${{ runner.temp }}/cleanarch-package"
-          dotnet tool install CleanArch.Cli --version 0.0.0-checkout --add-source "${{ runner.temp }}/cleanarch-package" --tool-path "${{ runner.temp }}/cleanarch"
-          echo "${{ runner.temp }}/cleanarch" >> "$GITHUB_PATH"
-      #endif
-
-      - name: The documentation indexes list their folders' pages
-        run: dotnet cleanarch docs-index --check
   #endif
-
-  vulnerable-packages:
-    name: Vulnerable packages
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up .NET SDK (from global.json)
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-
-      - name: Restore
-        run: dotnet restore "$SOLUTION"
-
-      # The listing exits 0 on a finding, so its report is read; answer with a pin in Directory.Packages.props, never by relaxing NuGetAuditLevel.
-      - name: Audit direct and transitive dependencies
-        run: |
-          set -o pipefail
-          dotnet list package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
-          if grep -qi "has the following vulnerable packages" vulnerable.txt; then
-            echo "::error title=Vulnerable packages::A referenced package has a known advisory. Bump the pin in Directory.Packages.props."
-            exit 1
-          fi
-          echo "No known vulnerable packages."
 
   #if (api)
   # Non-blocking: a hosted runner's timings say nothing about this code, and the thresholds describe a broken system.
@@ -441,7 +383,6 @@ jobs:
   # Blocking: every image Compose builds, each host's checked, then the stack as shipped, started from .env.example; the task prints the stack's logs on a failure.
   end-to-end:
     name: End-to-end
-    needs: compose
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -514,18 +455,3 @@ jobs:
         run: |
           dotnet tool restore
           dotnet cleanarch end-to-end
-
-  compose:
-    name: Compose manifest
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Validate docker-compose.yml against .env.example
-        run: |
-          cp .env.example .env
-          docker compose config --quiet
-          echo "docker compose config parsed successfully."

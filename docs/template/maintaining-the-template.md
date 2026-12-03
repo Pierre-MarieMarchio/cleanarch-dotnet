@@ -421,11 +421,11 @@ adds a label only where the project has it: GitLab creates none, as GitHub does 
 
 The overlay's `.template.config/variants/code-host-gitlab/.gitlab-ci.yml` is GitLab's pipeline: a
 modifier of the overlay's source leaves it out unless `gitlabCi`, and `template.json` excludes
-`GitLabPipelinePinningTests` under `(!gitlabCi)`. It holds the gate of `ci.yml`: the `build-test`,
-`hygiene` and `vulnerable-packages` jobs, on the .NET SDK image the Dockerfiles build with, the
+`GitLabPipelinePinningTests` under `(!gitlabCi)`. It holds the gate of `ci.yml`: the `build-test`
+job, on the .NET SDK image the Dockerfiles build with, the
 Sonar steps under `sonarPipeline`, and GitLab's SAST and Secret Detection templates in place of
 CodeQL, the only includes allowed to float. It holds the other jobs of `ci.yml` too: `load` under
-`api`, and `end-to-end`, which needs `compose`, and `compose` in every shape. Every job that
+`api`, and `end-to-end` in every shape. Every job that
 runs containers extends the hidden `.docker`: the `docker:<version>-dind` service over TLS, with
 `TESTCONTAINERS_HOST_OVERRIDE`, `STACK_PUBLISH_ADDRESS` set to `0.0.0.0` and `STACK_HOST` set to
 `docker`. The Compose files publish every port on `${STACK_PUBLISH_ADDRESS:-127.0.0.1}` and the
@@ -510,10 +510,10 @@ project runs Renovate through the Mend-hosted app on GitLab.com or the `renovate
 a project of its own, so its pipeline holds no Renovate job.
 
 `AGitLabProject_RunsEveryCommandOfTheGitHubGate`, in `TemplatePackagingTests`, reads the `dotnet`
-commands of the three gate jobs of `ci.yml`, past its `templateMaintenance` blocks, and fails until
+commands of the gate job of `ci.yml`, past its `templateMaintenance` blocks, and fails until
 the GitLab job of the same name runs each one, so the two gates cannot drift.
-`AGitLabProject_RunsEveryCommandOfTheGitHubStackWebAndReleaseJobs` does the same for `load`,
-`end-to-end` and `compose` of `ci.yml`, every job of `web.yml` and every job of `release.yml`: each command of a `run:` step whose
+`AGitLabProject_RunsEveryCommandOfTheGitHubStackWebAndReleaseJobs` does the same for `load` and
+`end-to-end` of `ci.yml`, every job of `web.yml` and every job of `release.yml`: each command of a `run:` step whose
 program it pairs, its literal assignments, such as k6's version and checksum, `continue-on-error` and
 `needs`, a matrix's entries, and, for an action, what it stands for: the SDK image for `setup-dotnet`,
 the Node.js of `.node-version` for `setup-node`, corepack for `pnpm/action-setup`, the cached folder

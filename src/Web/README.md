@@ -772,10 +772,10 @@ its `pnpm-lock.yaml`.
 
 <!--#endif-->
 <!--#if (gitlabCi)-->
-- in `docs/guides/build-and-ci.md`, after the line:
+- in `docs/guides/build-and-ci.md`, before the line:
 
   ```markdown
-  | `compose` | the Compose manifest against `.env.example` |
+  | GitLab's SAST and Secret Detection jobs | the scanners of GitLab's own templates; their reports are the jobs' artifacts |
   ```
 
   add:
@@ -890,7 +890,7 @@ its `pnpm-lock.yaml`.
 - in `docs/guides/build-and-ci.md`, after the line:
 
   ```markdown
-  zero whatever it finds, so `verify` and CI read what it prints.
+  a developer's machine that changes nothing does not read them.
   ```
 
   add:

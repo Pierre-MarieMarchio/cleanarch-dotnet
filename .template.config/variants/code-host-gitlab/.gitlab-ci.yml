@@ -156,6 +156,8 @@ build-test:
       fi
     # Using order, the BOM, line endings, IDE0003 and IDE0049, which the build's code-style analysis does not check; before the build, to fail fast.
     - dotnet cleanarch format --check
+    # The first gate verify runs.
+    - dotnet cleanarch docs-index --check
     #if (sonarPipeline)
     # The scanner shells out to a JRE; 21 is the oldest Java the service supports, from the distribution's packages as tools/sonar-scanner.Dockerfile installs it.
     - |
@@ -237,33 +239,6 @@ build-test:
         coverage_format: cobertura
         path: TestResults/**/*.cobertura.xml
 
-hygiene:
-  extends:
-    - .gate
-    - .dotnet
-  stage: test
-  timeout: 10 minutes
-  script:
-    - dotnet tool restore
-    - dotnet cleanarch docs-index --check
-
-vulnerable-packages:
-  extends:
-    - .gate
-    - .dotnet
-  stage: test
-  timeout: 15 minutes
-  script:
-    - dotnet restore "$SOLUTION"
-    # The listing exits 0 on a finding, so its report is read; answer with a pin in Directory.Packages.props, never by relaxing NuGetAuditLevel.
-    - |
-      set -o pipefail
-      dotnet list package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
-      if grep -qi "has the following vulnerable packages" vulnerable.txt; then
-        echo "A referenced package has a known advisory. Bump the pin in Directory.Packages.props."
-        exit 1
-      fi
-      echo "No known vulnerable packages."
 #if (api)
 
 # Non-blocking: a shared runner's timings say nothing about this code, and the thresholds describe a broken system.
@@ -334,8 +309,6 @@ end-to-end:
     - .docker
     - .docker-client
   stage: test
-  needs:
-    - compose
   timeout: 30 minutes
   #if (files)
   # The object store's signed URLs name the host the suite reaches it on.
@@ -345,14 +318,3 @@ end-to-end:
   script:
     - dotnet tool restore
     - dotnet cleanarch end-to-end
-
-compose:
-  extends: .gate
-  image: docker:29.9.3-cli@sha256:2357639ad1ea7d0194134bf3292622fd4e562483966ed674e5d7c945b5f3b28d
-  stage: test
-  timeout: 10 minutes
-  script:
-    - |
-      cp .env.example .env
-      docker compose config --quiet
-      echo "docker compose config parsed successfully."
