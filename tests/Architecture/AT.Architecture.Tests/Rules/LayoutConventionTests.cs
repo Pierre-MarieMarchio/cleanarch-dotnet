@@ -14,7 +14,6 @@ public sealed class LayoutConventionTests
                 //#if (files)
                 "Configuration/Options",
                 //#endif
-                "Helpers",
                 "Model/Dtos", "Model/Errors", "Model/Mapping", "Model/Policies",
                 "Ports", "Services/Consumers", "UseCases",
             ],

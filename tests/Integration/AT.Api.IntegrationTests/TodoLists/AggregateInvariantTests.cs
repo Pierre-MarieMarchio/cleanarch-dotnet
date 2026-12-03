@@ -51,22 +51,20 @@ public sealed class AggregateInvariantTests(ApiFixture fixture) : IntegrationTes
     }
 
     [Fact]
-    public async Task CompletingAnAlreadyCompletedItem_Is409WithTheInvariantCode()
+    public async Task RenamingAnItemOntoAnotherItemsTitle_Is409WithTheInvariantCode()
     {
         var (client, _, _) = await SignInAsync();
         var listId = await CreateTodoListAsync(client, "Chores");
-        var itemId = await AddTodoItemAsync(client, listId, "Do the thing");
+        await AddTodoItemAsync(client, listId, "Do the thing");
+        var itemId = await AddTodoItemAsync(client, listId, "Do the other thing");
 
-        using var first = await CompleteAsync(client, listId, itemId);
-        first.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var response = await UpdateAsync(client, listId, itemId, "do the thing");
 
-        using var second = await CompleteAsync(client, listId, itemId);
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
-        second.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-
-        var problem = await ApiJson.ReadProblemAsync(second, TestToken);
+        var problem = await ApiJson.ReadProblemAsync(response, TestToken);
         problem.Code.ShouldBe("domain.invariantViolated");
-        problem.Detail.ShouldBe("Item 'Do the thing' is already completed.");
+        problem.Detail.ShouldBe("This list already contains an item titled 'do the thing'.");
     }
 
     [Fact]
@@ -89,9 +87,11 @@ public sealed class AggregateInvariantTests(ApiFixture fixture) : IntegrationTes
             await AssertCleanRefusalAsync(duplicateTitle);
         }
 
-        using (var alreadyCompleted = await CompleteAsync(client, listId, itemId))
+        var otherItemId = await AddTodoItemAsync(client, listId, "Do the other thing");
+
+        using (var renamedOntoADuplicate = await UpdateAsync(client, listId, otherItemId, "Do the thing"))
         {
-            await AssertCleanRefusalAsync(alreadyCompleted);
+            await AssertCleanRefusalAsync(renamedOntoADuplicate);
         }
 
         using (var overlongName = await client.PostAsJsonAsync(
@@ -154,6 +154,12 @@ public sealed class AggregateInvariantTests(ApiFixture fixture) : IntegrationTes
         problem.Body.ShouldNotContain("Exception");
         problem.Body.ShouldNotContain("StackTrace");
     }
+
+    private static Task<HttpResponseMessage> UpdateAsync(HttpClient client, Guid listId, Guid itemId, string title) =>
+        client.PutAsJsonAsync(
+            $"{TodoListsRoute}/{listId}/items/{itemId}",
+            new UpdateTodoItemRequest(title, null),
+            TestToken);
 
     private static Task<HttpResponseMessage> CompleteAsync(HttpClient client, Guid listId, Guid itemId) =>
         client.PostAsync(

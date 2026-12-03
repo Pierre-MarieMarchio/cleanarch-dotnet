@@ -55,6 +55,8 @@ public sealed class TodoList : AuditableAggregateRoot<Guid>, IOwnedAggregate
         return list;
     }
 
+    public TodoItem? FindItem(Guid itemId) => _items.Find(item => item.Id == itemId);
+
     public void Rename(string name) => Name = TodoListName.Create(name);
 
     public Guid AddItem(string title, string? description)
@@ -78,8 +80,11 @@ public sealed class TodoList : AuditableAggregateRoot<Guid>, IOwnedAggregate
     public void CompleteItem(Guid itemId, DateTimeOffset completedAt)
     {
         var item = RequireItem(itemId);
-        item.Complete(completedAt);
-        RaiseDomainEvent(new TodoItemCompletedDomainEvent(Id, item.Id, OwnerId, item.Title.Value, completedAt));
+
+        if (item.Complete(completedAt))
+        {
+            RaiseDomainEvent(new TodoItemCompletedDomainEvent(Id, item.Id, OwnerId, item.Title.Value, completedAt));
+        }
     }
 
     public void ReopenItem(Guid itemId, DateTimeOffset reopenedAt)
@@ -152,6 +157,5 @@ public sealed class TodoList : AuditableAggregateRoot<Guid>, IOwnedAggregate
     }
 
     private TodoItem RequireItem(Guid itemId) =>
-        _items.Find(i => i.Id == itemId)
-        ?? throw new DomainException($"This list contains no item with id '{itemId}'.");
+        FindItem(itemId) ?? throw new DomainException($"This list contains no item with id '{itemId}'.");
 }

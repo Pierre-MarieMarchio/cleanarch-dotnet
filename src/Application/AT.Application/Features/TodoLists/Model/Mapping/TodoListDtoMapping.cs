@@ -24,7 +24,8 @@ internal static class TodoListDtoMapping
     {
         ArgumentNullException.ThrowIfNull(todoList);
 
-        var item = todoList.Items.First(candidate => candidate.Id == itemId);
+        var item = todoList.FindItem(itemId)
+            ?? throw new InvalidOperationException($"List '{todoList.Id}' holds no item '{itemId}'.");
 
         return new Versioned<TodoItemDto>(ToDto(item), todoList.Version);
     }

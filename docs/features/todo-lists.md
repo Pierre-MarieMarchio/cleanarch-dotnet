@@ -26,7 +26,10 @@ the domain:
 - an item title is unique within its list, ignoring case, and a list holds at most 500 items;
 - an item description is optional, trimmed, and at most 2000 characters;
 - an item carries at most 20 tags;
-- completing an item that is already completed is refused.
+- completing an item that is already completed changes nothing: it keeps its first completion
+  instant, raises no event, and the list keeps its version. A retry that sends `If-Match` with the
+  version it held before a lost response still answers `412`, since the completion it retries moved
+  the version: it reads the list's `ETag` again and retries with it.
 
 These rules guard writes. Loading a list checks structure only: ids are set, each item belongs to the
 list and appears once. A list stored under a looser rule still loads: one above today's item cap
@@ -78,7 +81,7 @@ client meets first:
 | `GET /api/v1/todo-lists` | `200`, a page of summaries, filtered by `search`, `createdAfter` and `createdBefore`, sorted by `name`, `createdAt` or `lastModifiedAt`, newest first by default; pages of 20, at most 100 |
 | `GET /api/v1/todo-lists/{todoListId}` | `200` with the list, its items and tags, and its `ETag`; `304` to a matching `If-None-Match`; `404` |
 | `POST /api/v1/todo-lists/{todoListId}/items` | `201`; `409` for a duplicate title or a full list; `Idempotency-Key` accepted |
-| `POST /api/v1/todo-lists/{todoListId}/items/{todoItemId}/complete` | `200` with the list; `409` when already completed |
+| `POST /api/v1/todo-lists/{todoListId}/items/{todoItemId}/complete` | `200` with the item, unchanged when it was already completed; `409` `concurrency.conflict` when another write lands first |
 | `GET /api/v1/todo-lists/tags` | `200`, the tags the caller used, through a one-minute cache |
 
 A list and its first item are created like this, then completed with the `ETag` the list last returned:

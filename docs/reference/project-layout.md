@@ -91,11 +91,10 @@ src/Application/
                                         Features/<F>/{UseCases/{Commands,Queries}/<Operation>,
                                                       Ports/<Port>,
                                                       Model/{Dtos,Errors,Mapping,Policies},
-                                                      Services/Consumers,
 <!--#if (files)-->
                                                       Configuration/Options,
 <!--#endif-->
-                                                      Helpers}
+                                                      Services/Consumers}
 <!--#if (localAuth)-->
   AT.Application.Auth                   no Common/
                                         Features/{Accounts,Sessions,TwoFactor,Passkeys,ExternalLogins,
@@ -308,7 +307,6 @@ Model/Mapping/                      TodoListDtoMapping, from aggregate to DTO
 Model/Policies/                     TodoListCollectionPolicy, the sortable whitelist
 Services/                           ITodoListService, the gate every command loads through
 Services/Consumers/AccountDeleted/  one folder per event the feature answers
-Helpers/                            TodoListItemExtensions
 ```
 <!--#endif-->
 <!--#if (!todoLists)-->
@@ -386,7 +384,8 @@ ambiguous (CS0118).
 A word names one notion. `Manager`, `Utils`, `Processor`, a bare `Handler` and `Composer` name
 "code" rather than a thing and are not used. `Helpers` holds static classes of pure functions, only
 when no more precise nature fits; a `Common/` has none, and a shared helper lives with its subject,
-as `ResultExtensions` lives in `Common/Results/`.
+as `ResultExtensions` lives in `Common/Results/`. No layer's vocabulary holds the word until a layer
+files its first helper, which then adds `Helpers` to that layer's list in `LayoutConventionTests`.
 
 ## Adding a project
 

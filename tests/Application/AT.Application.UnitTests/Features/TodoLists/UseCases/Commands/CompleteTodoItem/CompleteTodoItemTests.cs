@@ -115,7 +115,7 @@ public sealed class CompleteTodoItemTests
     }
 
     [Fact]
-    public async Task AnAlreadyCompletedItem_BecomesAConflict()
+    public async Task AnAlreadyCompletedItem_SucceedsWithItsOriginalCompletionTime()
     {
         var list = ATodoList.OwnedByWithItem(_callerId, out var itemId);
         var firstCompletion = TheClock.DefaultInstant.AddDays(-1);
@@ -125,25 +125,9 @@ public sealed class CompleteTodoItemTests
 
         var result = await UseCase().Handle(new CompleteTodoItemCommand(list.Id, itemId), TestToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error!.Type.ShouldBe(ErrorType.Conflict);
-        result.Error.Code.ShouldBe("domain.invariantViolated");
-    }
-
-    [Fact]
-    public async Task AnAlreadyCompletedItem_KeepsItsOriginalCompletionTimeAndDoesNotCommit()
-    {
-        var list = ATodoList.OwnedByWithItem(_callerId, out var itemId);
-        var firstCompletion = TheClock.DefaultInstant.AddDays(-1);
-        list.CompleteItem(itemId, firstCompletion);
-        list.ClearDomainEvents();
-        _repository.GetAsync(_callerId, list.Id, Arg.Any<CancellationToken>()).Returns(list);
-
-        await UseCase().Handle(new CompleteTodoItemCommand(list.Id, itemId), TestToken);
-
-        list.Items.ShouldHaveSingleItem().CompletedAt.ShouldBe(firstCompletion);
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Value.CompletedAt.ShouldBe(firstCompletion);
         list.DomainEvents.ShouldBeEmpty();
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

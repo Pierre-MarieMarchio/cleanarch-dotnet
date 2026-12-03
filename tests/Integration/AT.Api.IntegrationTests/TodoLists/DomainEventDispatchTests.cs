@@ -1,4 +1,7 @@
 ﻿using System.Net;
+using System.Net.Http.Json;
+using AppTemplate.Api.Features.TodoLists.Contracts.Requests;
+using AppTemplate.Api.Features.TodoLists.Contracts.Responses;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
 using AppTemplate.Domain.Features.TodoLists.Model.Events;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,15 +87,42 @@ public sealed class DomainEventDispatchTests(ApiFixture fixture) : IntegrationTe
         var listId = await CreateTodoListAsync(client, "Chores");
         var itemId = await AddTodoItemAsync(client, listId, "Do the thing");
 
-        using var completed = await CompleteAsync(client, listId, itemId);
-        completed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        string stale = await ReadETagAsync(client, listId);
+        using var renamed = await client.PutAsJsonAsync(
+            $"{TodoListsRoute}/{listId}",
+            new RenameTodoListRequest("Renamed by somebody else"),
+            TestToken);
+        renamed.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         Fixture.DomainEvents.Clear();
 
-        using var again = await CompleteAsync(client, listId, itemId);
-        again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        using var refused = await CompleteAsync(client, listId, itemId, stale);
+        refused.StatusCode.ShouldBe(HttpStatusCode.PreconditionFailed);
 
         Fixture.DomainEvents.Of<TodoItemCompletedDomainEvent>().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task CompletingACompletedItem_PublishesNothingAndKeepsTheVersion()
+    {
+        var (client, _, _) = await SignInAsync();
+        var listId = await CreateTodoListAsync(client, "Chores");
+        var itemId = await AddTodoItemAsync(client, listId, "Do the thing");
+
+        var firstCompletion = Clock.GetUtcNow();
+        using var completed = await CompleteAsync(client, listId, itemId);
+        completed.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        string tagAfterTheCompletion = await ReadETagAsync(client, listId);
+        Clock.Advance(TimeSpan.FromMinutes(4));
+        Fixture.DomainEvents.Clear();
+
+        using var again = await CompleteAsync(client, listId, itemId);
+        again.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await ApiJson.ReadAsync<TodoItemResponse>(again, TestToken)).CompletedAt.ShouldBe(firstCompletion);
+        Fixture.DomainEvents.Of<TodoItemCompletedDomainEvent>().ShouldBeEmpty();
+        (await ReadETagAsync(client, listId)).ShouldBe(tagAfterTheCompletion);
     }
 
     [Fact]
@@ -125,9 +155,19 @@ public sealed class DomainEventDispatchTests(ApiFixture fixture) : IntegrationTe
         Fixture.DomainEvents.Of<TodoItemCompletedDomainEvent>().ShouldBeEmpty();
     }
 
-    private static Task<HttpResponseMessage> CompleteAsync(HttpClient client, Guid listId, Guid itemId) =>
-        client.PostAsync(
-            new Uri($"{TodoListsRoute}/{listId}/items/{itemId}/complete", UriKind.Relative),
-            content: null,
-            TestToken);
+    private static Task<HttpResponseMessage> CompleteAsync(
+        HttpClient client,
+        Guid listId,
+        Guid itemId,
+        string? ifMatch = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"{TodoListsRoute}/{listId}/items/{itemId}/complete");
+
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
+        return client.SendAsync(request, TestToken);
+    }
 }
