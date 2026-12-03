@@ -4,7 +4,7 @@ namespace AppTemplate.Application.Features.TodoLists.Ports.TodoItemQueries;
 
 public interface ITodoItemQueries
 {
-    Task<bool> ExistsForOwnerAsync(
+    Task<TodoItemState> GetStateForOwnerAsync(
         Guid todoListId,
         Guid todoItemId,
         UserId ownerId,
