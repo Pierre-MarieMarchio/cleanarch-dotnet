@@ -101,12 +101,13 @@
       ],
     },
     //#if (aspire)
-    // The Aspire band.
+    // The Aspire band, with the YAML reader Aspire.Hosting depends on.
     {
       "groupName": "aspire",
       "matchManagers": ["nuget"],
       "matchPackageNames": [
         "Aspire.*",
+        "YamlDotNet",
       ],
     },
     //#endif

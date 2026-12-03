@@ -19,8 +19,6 @@ internal static class ComposeFiles
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
-    internal static bool StartsAService(string line) => _service.IsMatch(line);
-
     internal static List<string> ServiceFiles()
     {
         string root = ProjectReferenceGraph.RepositoryRoot;
@@ -36,9 +34,6 @@ internal static class ComposeFiles
                 .Where(File.Exists),
         ];
     }
-
-    internal static IEnumerable<string> WithTheDatabase() =>
-        ServiceFiles().Append(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "docker-compose.database.yml")).Where(File.Exists);
 
     internal static IEnumerable<(string Service, string Line)> ServiceLines(IEnumerable<string> files)
     {
