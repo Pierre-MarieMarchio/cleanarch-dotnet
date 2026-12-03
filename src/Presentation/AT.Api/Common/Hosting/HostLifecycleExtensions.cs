@@ -1,4 +1,4 @@
-﻿using AppTemplate.Api.Common.Errors;
+﻿using AppTemplate.Presentation.Core.Http.Errors;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.Extensions.Options;
 

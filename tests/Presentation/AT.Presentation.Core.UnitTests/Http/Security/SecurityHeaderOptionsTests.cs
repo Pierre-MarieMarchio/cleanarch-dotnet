@@ -1,11 +1,11 @@
-﻿using AppTemplate.Presentation.Core.Common.Security;
+﻿using AppTemplate.Presentation.Core.Http.Security;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Presentation.Core.UnitTests.Common.Security;
+namespace AppTemplate.Presentation.Core.UnitTests.Http.Security;
 
 public sealed class SecurityHeaderOptionsTests
 {

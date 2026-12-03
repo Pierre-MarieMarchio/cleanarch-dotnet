@@ -1,7 +1,7 @@
 ﻿using System.Net;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
 //#if (signedInRoute)
-using AppTemplate.Presentation.Core.Common.Security;
+using AppTemplate.Presentation.Core.Http.Security;
 //#endif
 using Shouldly;
 using Xunit;

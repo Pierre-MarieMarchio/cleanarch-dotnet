@@ -1,6 +1,6 @@
-﻿namespace AppTemplate.Api.Common.Errors;
+﻿namespace AppTemplate.Presentation.Core.Http.Errors;
 
-internal static class ProblemTypes
+public static class ProblemTypes
 {
     public const string DefaultBaseUri = "https://apptemplate.example/problems";
 

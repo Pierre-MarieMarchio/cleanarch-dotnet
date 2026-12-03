@@ -1,8 +1,8 @@
-﻿using AppTemplate.Api.Common.Security;
+﻿using AppTemplate.Presentation.Core.Http.Security;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Api.UnitTests.Common.Security;
+namespace AppTemplate.Presentation.Core.UnitTests.Http.Security;
 
 public sealed class RateLimitingOptionsValidatorTests
 {
@@ -39,18 +39,19 @@ public sealed class RateLimitingOptionsValidatorTests
     [InlineData(0)]
     public void Validate_Fails_WhenAPermitLimitIsBelowOne(int permits)
     {
-        /*#if (localAuth)*/
-        var options = new RateLimitingOptions { AuthenticationPermitLimit = permits, GlobalPermitLimit = permits };
+        /*#if (api && localAuth)*/
+        var options = new RateLimitingOptions { AuthenticationPermitLimit = permits, GlobalPermitLimit = permits, ReadinessPermitLimit = permits };
         /*#else
-        var options = new RateLimitingOptions { GlobalPermitLimit = permits };
+        var options = new RateLimitingOptions { GlobalPermitLimit = permits, ReadinessPermitLimit = permits };
         #endif*/
 
         var result = _validator.Validate(name: null, options);
 
         result.Failed.ShouldBeTrue();
-        //#if (localAuth)
+        //#if (api && localAuth)
         result.FailureMessage.ShouldContain("RateLimiting:AuthenticationPermitLimit");
         //#endif
         result.FailureMessage.ShouldContain("RateLimiting:GlobalPermitLimit");
+        result.FailureMessage.ShouldContain("RateLimiting:ReadinessPermitLimit");
     }
 }

@@ -8,6 +8,7 @@ using AppTemplate.Api.Common.Localization;
 using AppTemplate.Api.Common.Observability;
 using AppTemplate.Api.Common.OpenApi;
 using AppTemplate.Api.Common.Security;
+using AppTemplate.Presentation.Core.Http.Errors;
 using AppTemplate.Presentation.Core.Http.Security;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc.Controllers;
@@ -30,12 +31,12 @@ public static class HttpPipelineModule
         services.AddApiCallerIdentity();
 
         services.AddApiModelStateProblemDetails();
-        services.AddApiProblemDetails();
+        services.AddProblemDocuments();
 
         services.AddRequestLanguage();
 
         services.AddTrustedForwardedHeaders(configuration);
-        services.AddApiSecurityHeaders(configuration);
+        services.AddSecurityHeaderOptions(configuration);
         services.AddApiCors(configuration);
         services.AddApiRateLimiting(configuration);
         services.AddApiConcurrency(configuration);
@@ -102,7 +103,7 @@ public static class HttpPipelineModule
         ArgumentNullException.ThrowIfNull(app);
 
         app.UseTrustedForwardedHeaders();
-        app.UseApiSecurityHeaders(apiReferencePolicy);
+        app.UseSecurityHeaders(apiReferencePolicy);
         app.UseApiCacheHeaders();
         app.UseApiRequestLogging();
         app.UseApiRequestLimits();

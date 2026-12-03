@@ -1,4 +1,4 @@
-﻿namespace AppTemplate.Presentation.Core.Common.Security;
+﻿namespace AppTemplate.Presentation.Core.Http.Security;
 
 public static class SecurityHeaderValues
 {

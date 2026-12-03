@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Options;
 
-namespace AppTemplate.Presentation.Core.Common.Security;
+namespace AppTemplate.Presentation.Core.Http.Security;
 
 public sealed class SecurityHeaderOptions
 {

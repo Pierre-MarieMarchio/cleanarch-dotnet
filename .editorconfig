@@ -126,7 +126,9 @@ dotnet_diagnostic.S3267.severity = none
 [src/Presentation/AT.Api/Common/Hosting/DevelopmentDatabaseExtensions.cs]
 dotnet_diagnostic.S2139.severity = none
 
-[src/Presentation/AT.Api/Common/Errors/ProblemTypes.cs]
+#endif
+#if (webHost)
+[src/Presentation/AT.Presentation.Core/Http/Errors/ProblemTypes.cs]
 dotnet_diagnostic.S1075.severity = none
 
 #endif

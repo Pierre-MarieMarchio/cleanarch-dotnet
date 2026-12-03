@@ -1,13 +1,13 @@
 ﻿using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using AppTemplate.Api.Common.Errors;
 using AppTemplate.Api.Features.Auth.Contracts.Requests;
 using AppTemplate.Api.Features.Auth.Contracts.Responses;
 using AppTemplate.Api.Features.Auth.Controllers;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Model.Errors;
 using AppTemplate.Application.Auth.Features.ExternalLogins.UseCases.Commands.SignInWithExternalProvider;
 using AppTemplate.Application.Core.Common.Results;
+using AppTemplate.Presentation.Core.Http.Errors;
 using Mediator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

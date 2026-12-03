@@ -1,5 +1,5 @@
 ﻿using AppTemplate.Api.Common.Concurrency;
-using AppTemplate.Api.Common.Errors;
+using AppTemplate.Presentation.Core.Http.Errors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;

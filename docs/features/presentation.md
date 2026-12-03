@@ -196,11 +196,10 @@ Nobody signs in: this project authenticates nobody, and `ICurrentUser` names no 
 
 Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
 `Referrer-Policy: no-referrer` and a `Content-Security-Policy`, and no `X-Powered-By`: the headers every
-HTTP host of the project sends. Their values, and the `SecurityHeaders` options with the validator that refuses a blank policy or
-one without `frame-ancestors`, are `Presentation.Core`'s (`SecurityHeaderValues`,
-`AddSecurityHeaderOptions`), which each host registers. The middleware that writes them stays in each
-host, because `Presentation.Core` holds no reference to ASP.NET Core
-(`ThePortableProjects_DoNotReachTheAspNetFramework`).
+HTTP host of the project sends. Their values, the `SecurityHeaders` options with the validator that refuses a blank policy or
+one without `frame-ancestors`, and the middleware that writes them are `Presentation.Core`'s, in its
+`Http/Security` (`AddSecurityHeaderOptions`, `UseSecurityHeaders`), which each host calls with its
+own default policy.
 
 The portal's default policy is its own, since a Blazor page needs what the API's `default-src 'none'`
 refuses. `frame-ancestors 'none'` and `X-Frame-Options: DENY` both forbid framing.
@@ -537,6 +536,29 @@ a scope written that way. A token without either authenticates and
 reaches no tool.
 <!--#endif-->
 
+### The guards of an HTTP host
+
+The server keeps the guards every host serving HTTP takes from `Presentation.Core`'s `Http/`. A
+fallback policy refuses an anonymous caller on any endpoint that declares no authorization of its
+own, so an endpoint added later starts closed; `/health` and `/health/ready` opt out. A refusal over
+HTTP is a problem document with its `code`, `traceId` and `type`, and an exception outside a tool,
+in authentication for one, answers `500` `server.unexpected` without its text. The limit per client
+address, `RateLimiting:GlobalPermitLimit`, runs before authentication, since each request costs a
+credential lookup, and answers `429` `rateLimit.exceeded`. `/health` is never limited, and
+`/health/ready`, which reaches the database, has a bucket of its own per address,
+`RateLimiting:ReadinessPermitLimit`: behind a NAT the probes share the callers' address, and the
+callers' traffic must never answer them `429`. Every response carries the security headers of the
+other hosts.
+
+A tool never answers a problem document over HTTP: the protocol answers a tool's failure inside a
+`200`, as a result marked `isError`, and a client reads it there. An exception a tool lets escape
+answers that way as the tools' own problem: the code the API answers for the same exception
+(`concurrency.conflict`, `uniqueness.conflict`, `domain.invariantViolated`, `server.unexpected` for
+any other), a fixed `detail` and the request's `traceId`, never the exception's text, and the server
+logs it once. A request the protocol itself refuses, such as a call to an unknown tool, stays a
+protocol error. An argument the server cannot bind fails inside the call, so it answers
+`server.unexpected` too.
+
 ### MCP settings
 
 The server reads the same sections as the other hosts for what it composes, from the same environment in
@@ -552,7 +574,8 @@ the lifetime bound `AccessKeys:MaximumLifetimeInDays` it shares with the API. It
 so it reads no `Jwt` section, and Compose and the app host give it no signing key.
 <!--#endif-->
 Behind a proxy it reads `ReverseProxy` and applies the forwarded headers before any other middleware
-([Behind a proxy](../guides/deployment.md#behind-a-proxy)).
+([Behind a proxy](../guides/deployment.md#behind-a-proxy)). It reads `RateLimiting`, `ProblemTypes`
+and `SecurityHeaders` as the API does.
 In Compose the server answers on `127.0.0.1`, on the port `PRESENTATION_MCP_HOST_PORT` sets in
 `.env`, at `/mcp`; `/health` and `/health/ready` answer anyone.
 
@@ -575,8 +598,13 @@ Those two guarantees, the refusal of a credential that only reads and the caller
 tool (`TestSupport/ProbeTools.cs`) the test host registers, so they hold in a project generated
 without examples; with notes, a record of another caller also answers as an absent one.
 `ToolAnswerTests` holds the answers and their problems, each tool's own tests the use case it calls
-and what it passes. `ForwardedHeadersTests` holds that a listed proxy's `X-Forwarded-Proto` and
-`X-Forwarded-For` become the request's scheme and address, and that anyone else's are ignored.
+and what it passes. `ToolExceptionsTests` holds, on probe tools that throw
+(`TestSupport/FailingTools.cs`), that an exception answers the tools' problem with its code and
+without its text, and that a protocol error stays one. `HttpGuardsTests` holds the fallback policy,
+the anonymous probes, the problem document of a challenge and of an exception, the limit and its
+`429` with the liveness probe outside it, and the security headers. `ForwardedHeadersTests` holds
+that a listed proxy's `X-Forwarded-Proto` and `X-Forwarded-For` become the request's scheme and
+address, and that anyone else's are ignored.
 <!--#if (externalAuth)-->
 `McpOptionsValidatorTests` holds the server's address and its two scopes.
 <!--#endif-->

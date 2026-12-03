@@ -1,8 +1,8 @@
-﻿using System.Globalization;
-using System.Threading.RateLimiting;
-using AppTemplate.Api.Common.Errors;
+﻿using AppTemplate.Presentation.Core.Http.Security;
+//#if (localAuth)
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+//#endif
 
 namespace AppTemplate.Api.Common.Security;
 
@@ -17,64 +17,15 @@ public static class RateLimitingExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        services.AddOptions<RateLimitingOptions>()
-            .Bind(configuration.GetSection(RateLimitingOptions.SectionName))
-            .ValidateOnStart();
-
-        services.AddSingleton<IValidateOptions<RateLimitingOptions>, RateLimitingOptionsValidator>();
-
-        services.AddRateLimiter(options =>
-        {
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.OnRejected = WriteRejectionAsync;
-        });
+        services.AddPerAddressRateLimiting(configuration);
+        //#if (localAuth)
 
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitingOptions>>(
-            static (options, limits) =>
-            {
-                var configured = limits.Value;
-
-                //#if (localAuth)
-                options.AddPolicy(
-                    Authentication,
-                    FixedWindowPerAddress(configured.AuthenticationPermitLimit, configured.Window));
-                //#endif
-                options.GlobalLimiter = PartitionedRateLimiter.Create(
-                    FixedWindowPerAddress(configured.GlobalPermitLimit, configured.Window));
-            });
+            static (options, limits) => options.AddPolicy(
+                Authentication,
+                RateLimitingRegistration.FixedWindowPerAddress(limits.Value.AuthenticationPermitLimit, limits.Value.Window)));
+        //#endif
 
         return services;
-    }
-
-    internal static Func<HttpContext, RateLimitPartition<string>> FixedWindowPerAddress(int permitLimit, TimeSpan window)
-    {
-        var options = new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = permitLimit,
-            Window = window,
-
-            QueueLimit = 0,
-        };
-
-        return httpContext => RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: RateLimiterPartitionKeys.ForAddress(httpContext),
-            factory: _ => options);
-    }
-
-    private static async ValueTask WriteRejectionAsync(OnRejectedContext context, CancellationToken cancellationToken)
-    {
-        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-        {
-            context.HttpContext.Response.Headers.RetryAfter =
-                ((int)retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-        }
-
-        await ProblemResponse.WriteAsync(
-            context.HttpContext,
-            StatusCodes.Status429TooManyRequests,
-            "rateLimit.exceeded",
-            "Too many requests",
-            "Rate limit exceeded. Retry later.",
-            cancellationToken);
     }
 }

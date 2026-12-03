@@ -696,6 +696,9 @@ the command stops:
   | Subject | Type |
   |---|---|
   | The forwarded headers, believed only from the proxies `ReverseProxy` names, applied first | `ReverseProxyOptions`, `AddTrustedForwardedHeaders`, `UseTrustedForwardedHeaders` |
+  | Problem documents: one writer, one funnel that gives each its `code`, `traceId` and `type`, the exception handler and what each exception answers | `AddProblemDocuments`, `ProblemResponse`, `ExceptionProblems` |
+  | The global limit per client address and its `429`, which a host's own policies join | `RateLimitingOptions`, `AddPerAddressRateLimiting` |
+  | The security headers every response carries, from a default policy each host chooses | `SecurityHeaderOptions`, `AddSecurityHeaderOptions`, `UseSecurityHeaders` |
 
   `Http/` is why the project declares a `FrameworkReference` to `Microsoft.AspNetCore.App`: the folder
   and the reference come with the first host that serves HTTP, and a project without one has neither.
@@ -718,7 +721,7 @@ the command stops:
   with:
 
   ```markdown
-  | `Presentation.Core` is host-agnostic but for its `Http/` folder, what the hosts serving HTTP share and the one place it names ASP.NET Core; no database driver | A CLI, desktop or second host composes the same use cases, and the HTTP hosts share one forwarded-headers mechanism; `PortabilityTests` hold it | [Layers and projects](layers-and-projects.md#presentationcore-host-agnostic) | — |
+  | `Presentation.Core` is host-agnostic but for its `Http/` folder, what the hosts serving HTTP share and the one place it names ASP.NET Core; no database driver | A CLI, desktop or second host composes the same use cases, and the HTTP hosts share one problem format, rate limit, set of security headers and reading of forwarded headers; `PortabilityTests` hold it | [Layers and projects](layers-and-projects.md#presentationcore-host-agnostic) | — |
   ```
 
 - in `docs/reference/project-layout.md`, before the lines:
@@ -753,5 +756,31 @@ the command stops:
   add:
 
   ```text
-                                          Http/Security: what the hosts serving HTTP share
+                                          Http/{Errors,Security}: what the hosts serving HTTP share
+  ```
+
+- in `.editorconfig`, before the line:
+
+  ```ini
+  [**/Migrations/*.cs]
+  ```
+
+  add:
+
+  ```ini
+  [src/Presentation/AT.Presentation.Core/Http/Errors/ProblemTypes.cs]
+  dotnet_diagnostic.S1075.severity = none
+
+  ```
+
+- in `docs/guides/build-and-ci.md`, before the line:
+
+  ```markdown
+  | `generated_code`, `IDE0005` | `.editorconfig` `**/Migrations/*.cs` | `dotnet ef` writes the migrations, and one a database has applied is never rewritten. |
+  ```
+
+  add:
+
+  ```markdown
+  | `S1075` | `.editorconfig` `src/Presentation/AT.Presentation.Core/Http/Errors/ProblemTypes.cs` | The default problem-type base, on the reserved `.example` domain; `ProblemTypeOptions.BaseUri` replaces it. |
   ```

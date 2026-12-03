@@ -1,13 +1,15 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-namespace AppTemplate.Api.Common.Errors;
+namespace AppTemplate.Presentation.Core.Http.Errors;
 
-internal static class ProblemDetailsNormaliser
+public static class ProblemDetailsNormaliser
 {
-    internal const string FallbackCode = "request.failed";
+    public const string FallbackCode = "request.failed";
 
-    internal static void Normalise(ProblemDetails problem, HttpContext context)
+    public static void Normalise(ProblemDetails problem, HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(problem);
         ArgumentNullException.ThrowIfNull(context);
@@ -31,7 +33,7 @@ internal static class ProblemDetailsNormaliser
         }
     }
 
-    internal static string CodeFor(int status) => status switch
+    public static string CodeFor(int status) => status switch
     {
         StatusCodes.Status400BadRequest => "request.malformed",
         StatusCodes.Status401Unauthorized => "auth.required",

@@ -1,8 +1,8 @@
-﻿using AppTemplate.Api.Common.Errors;
+﻿using AppTemplate.Presentation.Core.Http.Errors;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Api.UnitTests.Common.Errors;
+namespace AppTemplate.Presentation.Core.UnitTests.Http.Errors;
 
 public sealed class ProblemTypesTests
 {

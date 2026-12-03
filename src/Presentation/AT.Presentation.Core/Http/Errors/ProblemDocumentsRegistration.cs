@@ -1,11 +1,13 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-namespace AppTemplate.Api.Common.Errors;
+namespace AppTemplate.Presentation.Core.Http.Errors;
 
-internal static class ProblemDetailsExtensions
+public static class ProblemDocumentsRegistration
 {
-    public static IServiceCollection AddApiProblemDetails(this IServiceCollection services)
+    public static IServiceCollection AddProblemDocuments(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -33,9 +35,9 @@ internal static class ProblemDetailsExtensions
     private static void ForgetTheFrameworksDefaultType(ProblemDetails problem, HttpContext context)
     {
         int status = problem.Status ?? context.Response.StatusCode;
-        var defaults = context.RequestServices.GetRequiredService<IOptions<ApiBehaviorOptions>>().Value.ClientErrorMapping;
 
-        if (defaults.TryGetValue(status, out var error) && string.Equals(problem.Type, error.Link, StringComparison.Ordinal))
+        if (problem.Type is not null
+            && string.Equals(problem.Type, TypedResults.Problem(statusCode: status).ProblemDetails.Type, StringComparison.Ordinal))
         {
             problem.Type = null;
         }

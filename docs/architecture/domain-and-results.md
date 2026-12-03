@@ -122,7 +122,7 @@ signature; thrown, it would surface as an unhandled fault and leak a message to 
 
 An `Error` carries a stable dotted `Code`, a message and an `ErrorType`. Each feature declares its
 codes in one `…Errors` class, so a situation never acquires two codes, and a code no feature owns
-lives in `CommonErrors`. `ErrorMapping` is the one place a type becomes an HTTP status, so a situation
+lives in `CommonErrors`. `ErrorStatuses` is the one place a type becomes an HTTP status, so a situation
 answers the same status on every endpoint; the codes themselves are tabled in
 [the API reference](../reference/api.md#error-codes).
 

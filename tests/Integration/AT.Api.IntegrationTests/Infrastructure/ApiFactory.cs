@@ -4,7 +4,6 @@ using System.Globalization;
 //#if (!jobsWorker)
 using AppTemplate.Api.Common.Jobs;
 //#endif
-using AppTemplate.Api.Common.Security;
 //#if (localAuth)
 using AppTemplate.Api.IntegrationTests.Auth;
 //#endif
@@ -19,6 +18,7 @@ using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Email.Common.Options;
 using AppTemplate.Infrastructure.InMemory;
+using AppTemplate.Presentation.Core.Http.Security;
 //#if (!publicApi)
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 //#endif

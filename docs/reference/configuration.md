@@ -462,6 +462,10 @@ a proxy sets it ([Behind a proxy](../guides/deployment.md#behind-a-proxy)).
 
 ### `SecurityHeaders`
 
+<!--#if (presentationMcp)-->
+The MCP server reads this section too, and sends the policy on every response.
+
+<!--#endif-->
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | <!--#if (!presentationBlazorServer)--> |
@@ -490,16 +494,25 @@ a proxy sets it ([Behind a proxy](../guides/deployment.md#behind-a-proxy)).
 
 ### `RateLimiting`
 
+<!--#if (presentationMcp)-->
+The MCP server reads this section too, for its global limit, applied before it authenticates a request.
+
+<!--#endif-->
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `Window` | timespan | `00:01:00` | 1 second–1 day. |
-| <!--#if (localAuth)--> |
+| <!--#if (api && localAuth)--> |
 | `AuthenticationPermitLimit` | int | `10` | Per window and client address, on the sign-in routes. Per instance. |
 | <!--#endif--> |
-| `GlobalPermitLimit` | int | `300` | Per window and client address, on every request. Per instance. |
+| `GlobalPermitLimit` | int | `300` | Per window and client address, on every request but `/health` and `/health/ready`. Per instance. |
+| `ReadinessPermitLimit` | int | `60` | Per window and client address, on `/health/ready`, in a bucket of its own that `GlobalPermitLimit` never counts. Per instance. |
 
 ### `ProblemTypes`
 
+<!--#if (presentationMcp)-->
+The MCP server reads this section too, for the problems it answers over HTTP.
+
+<!--#endif-->
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `BaseUri` | string | `https://apptemplate.example/problems` | Absolute. Prefixes the `type` of every problem document; set it to a domain you own. |

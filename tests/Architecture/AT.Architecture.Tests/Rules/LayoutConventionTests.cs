@@ -242,7 +242,7 @@ public sealed class LayoutConventionTests
 
     private static readonly Dictionary<string, string[]> _httpVocabulary = new(StringComparer.Ordinal)
     {
-        ["src/Presentation/AT.Presentation.Core"] = ["Security"],
+        ["src/Presentation/AT.Presentation.Core"] = ["Errors", "Security"],
     };
 
     [Fact]

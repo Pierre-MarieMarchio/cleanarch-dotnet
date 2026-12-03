@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Options;
 
-namespace AppTemplate.Api.Common.Errors;
+namespace AppTemplate.Presentation.Core.Http.Errors;
 
 public sealed class ProblemTypeOptions
 {

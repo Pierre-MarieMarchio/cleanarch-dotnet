@@ -129,9 +129,11 @@ the `401` and `403` of the bearer scheme, the `413`, the `429`, the `504` and th
 `ProblemResponse.WriteAsync` writes, through that funnel, each problem this project writes by hand:
 the `413`, the `429`, the `504` and the `500`.
 <!--#endif-->
-It lives in the API because writing a response needs ASP.NET Core, which
-`AppTemplate.Presentation.Core` may not reach. The codes are tabled in
-[the API reference](../reference/api.md#error-codes).
+The writer, the funnel, the exception handler and the table of what each exception answers live in
+`Presentation.Core`'s `Http/Errors`, which every host serving HTTP registers with
+`AddProblemDocuments()`: the framework's default `type` is recognised from the link
+`TypedResults.Problem` writes, the one MVC writes too, so a host without MVC answers the same
+documents. The codes are tabled in [the API reference](../reference/api.md#error-codes).
 
 ## Request logging
 
