@@ -58,8 +58,8 @@ internal static class AccessKeyComposition
                 configureOptions: null);
 
         services.AddAuthorizationBuilder()
-            .AddPolicy(ToolPolicies.Read, policy => policy.RequireClaim(ToolPolicies.ScopeClaim, AccessKeyPolicy.ReadScope))
-            .AddPolicy(ToolPolicies.Write, policy => policy.RequireClaim(ToolPolicies.ScopeClaim, AccessKeyPolicy.WriteScope));
+            .AddPolicy(ToolPolicies.Read, policy => policy.RequireScope(AccessKeyPolicy.ReadScope))
+            .AddPolicy(ToolPolicies.Write, policy => policy.RequireScope(AccessKeyPolicy.WriteScope));
 
         return services;
     }

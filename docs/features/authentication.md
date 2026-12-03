@@ -353,6 +353,18 @@ The MCP server authenticates its callers itself and acts for the owner its
 credential names: [presentation projects](presentation.md#calling-it) describes the credential a
 client sends and which tools it reaches
 ([ADR 0005](../decisions/0005-an-mcp-server-acts-for-the-caller-its-credential-names.md)).
+<!--#if (externalAuth)-->
+
+Any token your provider issues for the server's audience authenticates, but only its scopes reach a
+tool, `Mcp:ReadScope` for the tools that read and `Mcp:WriteScope` for those that write. Most
+providers write the granted scopes in the `scope` claim and Entra ID in `scp`, each as a list
+separated by spaces: the server reads both, so a token holding the two scopes reaches every tool.
+Entra ID publishes a scope under its application ID URI, `api://<app>/<name>`, but writes only
+`<name>` in `scp`: set the scope as Entra ID publishes it, and the server matches `scp` against its
+last segment.
+Your provider defines the two scopes on the resource it registers for the server, and grants them
+to the clients that may use them.
+<!--#endif-->
 
 <!--#endif-->
 ## Roles and policies

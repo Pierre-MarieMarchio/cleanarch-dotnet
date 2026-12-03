@@ -528,6 +528,13 @@ to this project's owner as every host maps it
 ([an external identity provider](authentication.md#an-external-identity-provider)). The provider registers
 the server as a resource with that audience, and each client as a public client with a loopback
 redirect, unless it registers clients dynamically.
+The token's scopes choose the tools: `Mcp:ReadScope`, `read` by default, reaches the tools that only
+read, and `Mcp:WriteScope`, `write`, those that create or change. The server reads them from the
+token's `scope` claim, or from `scp`, where Entra ID writes them, each a list separated by spaces,
+and its metadata lists both under `scopes_supported` as they are set. Entra ID publishes a scope as
+`api://<app>/<name>` and writes `<name>` in `scp`, so `scp` is matched against the last segment of
+a scope written that way. A token without either authenticates and
+reaches no tool.
 <!--#endif-->
 
 ### MCP settings
@@ -535,8 +542,9 @@ redirect, unless it registers clients dynamically.
 The server reads the same sections as the other hosts for what it composes, from the same environment in
 Compose.
 <!--#if (externalAuth)-->
-It reads the provider from `Authentication:External` and its own address from `Mcp:Resource`,
-which is required. The [configuration reference](../reference/configuration.md#mcp) has the row.
+It reads the provider from `Authentication:External`, its own address from `Mcp:Resource`, which
+is required, and the scopes of its tools from `Mcp:ReadScope` and `Mcp:WriteScope`. The
+[configuration reference](../reference/configuration.md#mcp) has the rows.
 <!--#endif-->
 <!--#if (localAuth)-->
 It needs no section of its own: an access key is checked against the accounts' own database, under
@@ -555,20 +563,22 @@ resolves every use case it composes and every tool type, holds the tools to thei
 proves the host runs no background service of its own. `McpAuthorizationTests` connects the
 protocol's own client to the host in memory: a call without a credential is refused,
 <!--#if (externalAuth)-->
-and so is a token issued for the API; the resource metadata names the provider;
+and so is a token issued for the API; a token that only reads sees and calls no tool that writes,
+one without a scope calls none, and the scopes in Entra ID's `scp` count as those in `scope`; the
+resource metadata names the provider and the scopes;
 <!--#endif-->
 <!--#if (localAuth)-->
 and so is an unknown or revoked key; a key that only reads sees and calls no tool that writes;
 <!--#endif-->
 every tool says whether it only reads, and two callers are never one to the tools.
-Those two guarantees, the refusal of a read-only key and the caller's identity, are proved on a probe
+Those two guarantees, the refusal of a credential that only reads and the caller's identity, are proved on a probe
 tool (`TestSupport/ProbeTools.cs`) the test host registers, so they hold in a project generated
 without examples; with notes, a record of another caller also answers as an absent one.
 `ToolAnswerTests` holds the answers and their problems, each tool's own tests the use case it calls
 and what it passes. `ForwardedHeadersTests` holds that a listed proxy's `X-Forwarded-Proto` and
 `X-Forwarded-For` become the request's scheme and address, and that anyone else's are ignored.
 <!--#if (externalAuth)-->
-`McpOptionsValidatorTests` holds the server's address.
+`McpOptionsValidatorTests` holds the server's address and its two scopes.
 <!--#endif-->
 `NoHost_ReferencesAnotherHost` keeps the server from reaching the jobs and migrations of another host.
 <!--#if (localAuth)-->

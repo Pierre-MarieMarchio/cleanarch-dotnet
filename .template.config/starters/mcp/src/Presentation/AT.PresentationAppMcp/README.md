@@ -918,6 +918,30 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 
   ```
 
+<!--#if (externalAuth)-->
+- in `docs/features/authentication.md`, after the lines:
+
+  ```markdown
+  client sends and which tools it reaches
+  ([ADR 0005](../decisions/0005-an-mcp-server-acts-for-the-caller-its-credential-names.md)).
+  ```
+
+  add:
+
+  ```markdown
+
+  Any token your provider issues for the server's audience authenticates, but only its scopes reach a
+  tool, `Mcp:ReadScope` for the tools that read and `Mcp:WriteScope` for those that write. Most
+  providers write the granted scopes in the `scope` claim and Entra ID in `scp`, each as a list
+  separated by spaces: the server reads both, so a token holding the two scopes reaches every tool.
+  Entra ID publishes a scope under its application ID URI, `api://<app>/<name>`, but writes only
+  `<name>` in `scp`: set the scope as Entra ID publishes it, and the server matches `scp` against its
+  last segment.
+  Your provider defines the two scopes on the resource it registers for the server, and grants them
+  to the clients that may use them.
+  ```
+
+<!--#endif-->
 - in `docs/getting-started/first-run.md`, after the line:
 
   ```markdown
@@ -1009,6 +1033,8 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   | Key | Type | Default | Notes |
   |---|---|---|---|
   | `Resource` | string | `""` | **Required.** The absolute address MCP clients connect to, ending in `/mcp`: the audience of the tokens the provider issues for the server, and the resource its metadata names. |
+  | `ReadScope` | string | `read` | The scope a token needs for the tools that only read, found in its `scope` claim or in Entra ID's `scp`; one scope, other than `WriteScope`. For Entra ID, `api://<app>/<name>`, whose last segment `scp` carries. The server's metadata publishes it as set. |
+  | `WriteScope` | string | `write` | The scope a token needs for the tools that create or change, written as `ReadScope` is. The server's metadata publishes it as set. |
 
   ```
 

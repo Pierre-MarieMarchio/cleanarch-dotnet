@@ -3,14 +3,15 @@ using System.Net.Http.Json;
 //#if (notes)
 using AppTemplate.Application.Features.Notes.Services;
 //#endif
+//#if (externalAuth)
+using AppTemplate.PresentationAppMcp.Common.Hosting;
+//#endif
 using AppTemplate.PresentationAppMcp.UnitTests.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
 //#if (notes)
 using Microsoft.Extensions.DependencyInjection.Extensions;
 //#endif
-//#if (localAuth)
 using ModelContextProtocol;
-//#endif
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Shouldly;
@@ -100,6 +101,70 @@ public sealed class McpAuthorizationTests
         metadata.ShouldNotBeNull();
         metadata["resource"].ToString().ShouldBe(McpHost.Resource);
         metadata["authorization_servers"].ToString()!.ShouldContain(TestTokens.Issuer);
+        metadata["scopes_supported"].ToString().ShouldBe("[\"read\",\"write\"]");
+    }
+
+    [Fact]
+    public async Task ATokenThatOnlyReads_IsRefusedAnyToolThatWrites()
+    {
+        await using var host = new McpHost(ProbeTools.Offer);
+        await using var reader = await host.ConnectAsync(TestTokens.For("alice", scopes: "read"), Cancellation);
+        await using var writer = await host.ConnectAsync(TestTokens.For("alice"), Cancellation);
+
+        var listed = await reader.ListToolsAsync(cancellationToken: Cancellation);
+        await Should.ThrowAsync<McpProtocolException>(() => reader.CallToolAsync(ProbeTools.Writes, cancellationToken: Cancellation).AsTask());
+        var written = await writer.CallToolAsync(ProbeTools.Writes, cancellationToken: Cancellation);
+
+        listed.Select(tool => tool.Name).ShouldNotContain(ProbeTools.Writes);
+        written.IsError.ShouldNotBe(true, "The refusal is the token's scope: a token that writes calls the same tool.");
+    }
+
+    [Fact]
+    public async Task ATokenWithoutAScope_CallsNoTool()
+    {
+        await using var host = new McpHost(ProbeTools.Offer);
+        await using var client = await host.ConnectAsync(TestTokens.For("alice", scopes: "profile"), Cancellation);
+
+        var listed = await client.ListToolsAsync(cancellationToken: Cancellation);
+
+        listed.ShouldBeEmpty("Any token the provider issues for this audience authenticates; only a scope reaches a tool.");
+        await Should.ThrowAsync<McpProtocolException>(() => client.CallToolAsync(ProbeTools.Reads, cancellationToken: Cancellation).AsTask());
+    }
+
+    [Fact]
+    public async Task AnEntraToken_GrantsEachScopeItsScpClaimNames()
+    {
+        await using var host = new McpHost(ProbeTools.Offer);
+        await using var client = await host.ConnectAsync(TestTokens.For("alice", scopes: "read write", scopeClaim: "scp"), Cancellation);
+
+        var read = await client.CallToolAsync(ProbeTools.Reads, cancellationToken: Cancellation);
+        var written = await client.CallToolAsync(ProbeTools.Writes, cancellationToken: Cancellation);
+
+        read.IsError.ShouldNotBe(true);
+        written.IsError.ShouldNotBe(true, "Entra ID writes the granted scopes in scp, separated by spaces, as other providers do in scope.");
+    }
+
+    [Fact]
+    public async Task AnEntraToken_GrantsAScopeConfiguredAsItsApplicationIdUri_ByTheNameItsScpClaimCarries()
+    {
+        await using var host = new McpHost(services =>
+        {
+            ProbeTools.Offer(services);
+            services.Configure<McpOptions>(options =>
+            {
+                options.ReadScope = "api://tools/Tools.Read";
+                options.WriteScope = "api://tools/Tools.Write";
+            });
+        });
+        await using var entra = await host.ConnectAsync(TestTokens.For("alice", scopes: "Tools.Read", scopeClaim: "scp"), Cancellation);
+        await using var other = await host.ConnectAsync(TestTokens.For("alice", scopes: "Tools.Read Tools.Write"), Cancellation);
+
+        var read = await entra.CallToolAsync(ProbeTools.Reads, cancellationToken: Cancellation);
+        await Should.ThrowAsync<McpProtocolException>(() => entra.CallToolAsync(ProbeTools.Writes, cancellationToken: Cancellation).AsTask());
+        var listedByOther = await other.ListToolsAsync(cancellationToken: Cancellation);
+
+        read.IsError.ShouldNotBe(true, "Entra ID publishes api://<app>/Tools.Read but writes only Tools.Read in scp.");
+        listedByOther.ShouldBeEmpty("Only scp drops the application ID URI: a provider that writes scope carries the scope as configured.");
     }
 
     [Fact]

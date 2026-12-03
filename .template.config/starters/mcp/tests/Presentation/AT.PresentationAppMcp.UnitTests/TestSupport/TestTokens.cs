@@ -26,12 +26,18 @@ internal static class TestTokens
 
     internal static Guid OwnerOf(string subject) => _owners.GetOrAdd(subject, _ => Guid.CreateVersion7());
 
-    internal static string For(string subject, string audience = McpHost.Resource) =>
+    internal const string ReadAndWrite = "read write";
+
+    internal static string For(
+        string subject,
+        string audience = McpHost.Resource,
+        string scopes = ReadAndWrite,
+        string scopeClaim = "scope") =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Issuer,
             Audience = audience,
-            Subject = new ClaimsIdentity([new Claim("sub", subject)]),
+            Subject = new ClaimsIdentity([new Claim("sub", subject), new Claim(scopeClaim, scopes)]),
             Expires = DateTime.UtcNow.AddMinutes(5),
             SigningCredentials = new SigningCredentials(_providerKey, SecurityAlgorithms.RsaSha256),
         });
