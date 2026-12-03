@@ -186,7 +186,7 @@ public sealed class ConfirmTwoFactorSetupTests
         new(new ConfirmTwoFactorSetupCommandHandler(
             _twoFactor,
             TheReAuthenticationPolicy.OverAPasswordAccount(_callerId),
-            _sessionTokens,
+            TheCredentialInvalidationPolicy.Over(_sessionTokens, _securityEventLog),
             _securityEventLog,
             currentUser,
             currentSession).Handle, new ConfirmTwoFactorSetupCommandValidator());

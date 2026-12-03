@@ -126,7 +126,7 @@ public sealed class DisableTwoFactorTests
         new(new DisableTwoFactorCommandHandler(
             _twoFactor,
             TheReAuthenticationPolicy.OverAPasswordAccount(_callerId),
-            _sessionTokens,
+            TheCredentialInvalidationPolicy.Over(_sessionTokens, _securityEventLog),
             _securityEventLog,
             currentUser,
             currentSession).Handle, new DisableTwoFactorCommandValidator());

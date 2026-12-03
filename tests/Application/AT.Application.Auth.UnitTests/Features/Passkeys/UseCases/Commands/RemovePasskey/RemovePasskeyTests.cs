@@ -136,7 +136,7 @@ public sealed class RemovePasskeyTests
         new(new RemovePasskeyCommandHandler(
             _passkeys,
             TheReAuthenticationPolicy.OverAPasswordAccount(_callerId),
-            _sessionTokens,
+            TheCredentialInvalidationPolicy.Over(_sessionTokens, _securityEventLog),
             _securityEventLog,
             caller,
             currentSession).Handle, new RemovePasskeyCommandValidator());

@@ -171,8 +171,7 @@ public sealed class ChangePasswordTests
         new(new ChangePasswordCommandHandler(
             _accounts,
             TheReAuthenticationPolicy.OverAPasswordAccount(_callerId, _accounts),
-            _sessionTokens,
-            _securityEventLog,
+            TheCredentialInvalidationPolicy.Over(_sessionTokens, _securityEventLog),
             currentUser,
             currentSession).Handle, new ChangePasswordCommandValidator());
 

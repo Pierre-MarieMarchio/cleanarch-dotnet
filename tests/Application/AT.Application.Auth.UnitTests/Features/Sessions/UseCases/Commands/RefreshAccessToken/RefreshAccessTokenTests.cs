@@ -71,6 +71,21 @@ public sealed class RefreshAccessTokenTests
     }
 
     [Fact]
+    public async Task AReplayedToken_EndsEverySessionOfItsAccountAndIsRecorded()
+    {
+        var userId = Guid.CreateVersion7();
+        _sessionTokens.RotateRefreshTokenAsync("consumed", Arg.Any<SessionClient>(), Arg.Any<CancellationToken>())
+            .Returns(RefreshTokenRotation.Replayed(userId));
+
+        var result = await _useCase.Handle(new RefreshAccessTokenCommand("consumed"), TestToken);
+
+        result.Error!.Code.ShouldBe("auth.refreshToken.invalid");
+        await _sessionTokens.Received(1).RevokeAllRefreshTokensAsync(userId, cancellationToken: Arg.Any<CancellationToken>());
+        await _securityEventLog.Received(1).RecordAsync(SecurityEvent.RefreshTokenReplayDetected(userId));
+        _accounts.ReceivedCalls().ShouldBeEmpty("a replay ends the account's sessions whatever the account's state.");
+    }
+
+    [Fact]
     public async Task ARotatedGrantForAnAccountThatMayNoLongerSignIn_IsRefusedAndTakesTheFamilyWithIt()
     {
         var userId = GivenTheGrantRotates();

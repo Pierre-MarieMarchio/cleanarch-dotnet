@@ -3,9 +3,7 @@ using AppTemplate.Application.Auth.Common.Errors;
 using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
@@ -25,8 +23,7 @@ public sealed record ChangePasswordCommand(string CurrentPassword, string NewPas
 public sealed class ChangePasswordCommandHandler(
     IAccountsService accounts,
     ReAuthenticationPolicy reAuthentication,
-    ISessionTokensService sessionTokens,
-    ISecurityEventLog securityEventLog,
+    CredentialInvalidationPolicy credentialInvalidation,
     ICurrentUser currentUser,
     ICurrentSession currentSession) : ICommandHandler<ChangePasswordCommand, Result>
 {
@@ -73,9 +70,7 @@ public sealed class ChangePasswordCommandHandler(
                     change.RejectionMessage ?? "The submitted password does not meet the required policy."));
         }
 
-        await CredentialInvalidationPolicy.InvalidateOtherSessionsAsync(
-            sessionTokens,
-            securityEventLog,
+        await credentialInvalidation.InvalidateOtherSessionsAsync(
             userId,
             currentSession.SessionId,
             cancellationToken);

@@ -222,24 +222,6 @@ public sealed class PasskeyServiceTests
     }
 
     [Fact]
-    public async Task RemoveAsync_ACredentialTheAccountHolds_RotatesTheSecurityStampAfterRemovingIt()
-    {
-        GivenTheAccountExists();
-        Store.FindPasskeyAsync(Arg.Any<AppUser>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
-            .Returns(APasskey("YubiKey 5", _now));
-        Store.RemovePasskeyAsync(Arg.Any<AppUser>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
-            .Returns(Task.CompletedTask);
-
-        await CreateService().RemoveAsync(_userId, [1, 2, 3], TestToken);
-
-        Received.InOrder(() =>
-        {
-            Store.RemovePasskeyAsync(Arg.Any<AppUser>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
-            StampStore.SetSecurityStampAsync(Arg.Any<AppUser>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        });
-    }
-
-    [Fact]
     public async Task BeginSignInAsync_HandsBackWhatTheHandlerBuilt()
     {
         _handler.MakeRequestOptionsAsync(Arg.Any<AppUser?>(), Arg.Any<HttpContext>())

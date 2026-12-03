@@ -1,5 +1,4 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
@@ -11,7 +10,6 @@ using AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Core.Common.Saving;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -72,7 +70,5 @@ public sealed class SessionTokensServiceTests
             new AuthDbContext(new DbContextOptionsBuilder<AuthDbContext>().UseDatabase(DatabaseFaults.UnreachableConnectionString).Options),
             _clock,
             new FixedLanguage("en"),
-            Options.Create(new RefreshTokenOptions()),
-            Substitute.For<ISecurityEventLog>(),
-            NullLogger<SessionTokensService>.Instance);
+            Options.Create(new RefreshTokenOptions()));
 }

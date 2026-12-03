@@ -206,7 +206,7 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 - in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/ResetPassword/ResetPassword.cs`, after the line:
 
   ```csharp
-      ISessionTokensService sessionTokens,
+      IEmailTokensService emailTokens,
   ```
 
   add:
@@ -215,10 +215,10 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
       IAccessKeysService accessKeys,
   ```
 
-- in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/ResetPassword/ResetPassword.cs`, after the line:
+- in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/ResetPassword/ResetPassword.cs`, before the line:
 
   ```csharp
-          await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, userId, cancellationToken);
+          await credentialInvalidation.InvalidateAsync(userId, cancellationToken);
   ```
 
   add:
@@ -242,7 +242,7 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 - in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/LockAccount/LockAccount.cs`, after the line:
 
   ```csharp
-      ISessionTokensService sessionTokens,
+      CredentialInvalidationPolicy credentialInvalidation,
   ```
 
   add:
@@ -251,10 +251,10 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
       IAccessKeysService accessKeys,
   ```
 
-- in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/LockAccount/LockAccount.cs`, after the line:
+- in `src/Application/AT.Application.Auth/Features/Accounts/UseCases/Commands/LockAccount/LockAccount.cs`, before the line:
 
   ```csharp
-          await CredentialInvalidationPolicy.InvalidateAsync(sessionTokens, securityEventLog, request.UserId, cancellationToken);
+          await credentialInvalidation.InvalidateAsync(request.UserId, cancellationToken);
   ```
 
   add:
@@ -314,13 +314,49 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 - in `tests/Application/AT.Application.Auth.UnitTests/Features/Accounts/UseCases/Commands/ResetPassword/ResetPasswordTests.cs`, after the line:
 
   ```csharp
-                  _sessionTokens,
+      private readonly ISecurityStampService _securityStamps = Substitute.For<ISecurityStampService>();
   ```
 
   add:
 
   ```csharp
-                  Substitute.For<IAccessKeysService>(),
+      private readonly IAccessKeysService _accessKeys = Substitute.For<IAccessKeysService>();
+  ```
+
+- in `tests/Application/AT.Application.Auth.UnitTests/Features/Accounts/UseCases/Commands/ResetPassword/ResetPasswordTests.cs`, after the line:
+
+  ```csharp
+                  _emailTokens,
+  ```
+
+  add:
+
+  ```csharp
+                  _accessKeys,
+  ```
+
+- in `tests/Application/AT.Application.Auth.UnitTests/Features/Accounts/UseCases/Commands/ResetPassword/ResetPasswordTests.cs`, before the line:
+
+  ```csharp
+      private static ResetPasswordCommand ARequest() => new("someone@example.com", "a-token", "correct horse battery");
+  ```
+
+  add:
+
+  ```csharp
+      [Fact]
+      public async Task AStampThatCannotTurn_StillLeavesTheAccessKeysRevoked()
+      {
+          var userId = Guid.CreateVersion7();
+          GivenTheOutcomeIs(PasswordResetOutcome.Succeeded(userId));
+          _securityStamps.RotateAsync(userId, Arg.Any<CancellationToken>())
+              .Returns(Task.FromException<bool>(new InvalidOperationException("lost the race twice")));
+
+          await Should.ThrowAsync<InvalidOperationException>(() => _useCase.Handle(ARequest(), TestToken).AsTask());
+
+          await _accessKeys.Received(1).RevokeAllAsync(userId, Arg.Any<CancellationToken>());
+      }
+
   ```
 
 - in `tests/Application/AT.Application.Auth.UnitTests/Features/Accounts/UseCases/Commands/LockAccount/LockAccountTests.cs`, before the line:
@@ -338,13 +374,49 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 - in `tests/Application/AT.Application.Auth.UnitTests/Features/Accounts/UseCases/Commands/LockAccount/LockAccountTests.cs`, after the line:
 
   ```csharp
-                  _sessionTokens,
+      private readonly ISecurityStampService _securityStamps = Substitute.For<ISecurityStampService>();
   ```
 
   add:
 
   ```csharp
-                  Substitute.For<IAccessKeysService>(),
+      private readonly IAccessKeysService _accessKeys = Substitute.For<IAccessKeysService>();
+  ```
+
+- in `tests/Application/AT.Application.Auth.UnitTests/Features/Accounts/UseCases/Commands/LockAccount/LockAccountTests.cs`, after the line:
+
+  ```csharp
+                  TheCredentialInvalidationPolicy.Over(_sessionTokens, _securityEventLog, _securityStamps),
+  ```
+
+  add:
+
+  ```csharp
+                  _accessKeys,
+  ```
+
+- in `tests/Application/AT.Application.Auth.UnitTests/Features/Accounts/UseCases/Commands/LockAccount/LockAccountTests.cs`, before the line:
+
+  ```csharp
+      private void GivenTheOutcomeIs(AccountAdministrationOutcome outcome) =>
+  ```
+
+  add:
+
+  ```csharp
+      [Fact]
+      public async Task AStampThatCannotTurn_StillLeavesTheAccessKeysRevoked()
+      {
+          GivenTheOutcomeIs(AccountAdministrationOutcome.Applied);
+          _securityStamps.RotateAsync(_targetId, Arg.Any<CancellationToken>())
+              .Returns(Task.FromException<bool>(new InvalidOperationException("lost the race twice")));
+
+          await Should.ThrowAsync<InvalidOperationException>(
+              () => UseCase().Handle(new LockAccountCommand(_targetId), TestToken).AsTask());
+
+          await _accessKeys.Received(1).RevokeAllAsync(_targetId, Arg.Any<CancellationToken>());
+      }
+
   ```
 
 - in `docs/reference/api.md`, after the line:

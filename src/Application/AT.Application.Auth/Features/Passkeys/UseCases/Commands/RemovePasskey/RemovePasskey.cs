@@ -4,7 +4,6 @@ using AppTemplate.Application.Auth.Features.Passkeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
@@ -28,7 +27,7 @@ public sealed record RemovePasskeyCommand(
 public sealed class RemovePasskeyCommandHandler(
     IPasskeyService passkeys,
     ReAuthenticationPolicy reAuthentication,
-    ISessionTokensService sessionTokens,
+    CredentialInvalidationPolicy credentialInvalidation,
     ISecurityEventLog securityEventLog,
     ICurrentUser currentUser,
     ICurrentSession currentSession) : ICommandHandler<RemovePasskeyCommand, Result>
@@ -64,9 +63,7 @@ public sealed class RemovePasskeyCommandHandler(
 
         await securityEventLog.RecordAsync(SecurityEvent.PasskeyRemoved(userId));
 
-        await CredentialInvalidationPolicy.InvalidateOtherSessionsAsync(
-            sessionTokens,
-            securityEventLog,
+        await credentialInvalidation.InvalidateOtherSessionsAsync(
             userId,
             currentSession.SessionId,
             cancellationToken);

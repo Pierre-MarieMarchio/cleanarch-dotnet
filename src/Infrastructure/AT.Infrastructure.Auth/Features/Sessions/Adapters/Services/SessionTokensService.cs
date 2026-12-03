@@ -2,7 +2,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
@@ -11,7 +10,6 @@ using AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using AppTemplate.Infrastructure.Core.Common.Saving;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
@@ -25,9 +23,7 @@ internal sealed class SessionTokensService(
     AuthDbContext context,
     TimeProvider timeProvider,
     ICurrentLanguage currentLanguage,
-    IOptions<RefreshTokenOptions> options,
-    ISecurityEventLog securityEventLog,
-    ILogger<SessionTokensService> logger) : ISessionTokensService
+    IOptions<RefreshTokenOptions> options) : ISessionTokensService
 {
     private const int _tokenSizeInBytes = 32;
 
@@ -107,7 +103,7 @@ internal sealed class SessionTokensService(
 
         if (grant.RevokedAt is not null)
         {
-            return await RespondToReplayAsync(grant.UserId, cancellationToken);
+            return RefreshTokenRotation.Replayed(grant.UserId);
         }
 
         if (!grant.IsActiveAt(timeProvider.GetUtcNow()))
@@ -123,14 +119,9 @@ internal sealed class SessionTokensService(
             async ct => await table.FindAsync(replacementHash, ct) is not null,
             cancellationToken);
 
-        if (!rotated)
-        {
-            return await RespondToReplayAsync(grant.UserId, cancellationToken);
-        }
-
-        return RefreshTokenRotation.Rotated(
-            grant.UserId,
-            new IssuedRefreshToken(replacementValue, replacementExpiresAt, grant.FamilyId));
+        return rotated
+            ? RefreshTokenRotation.Rotated(grant.UserId, new IssuedRefreshToken(replacementValue, replacementExpiresAt, grant.FamilyId))
+            : RefreshTokenRotation.Replayed(grant.UserId);
     }
 
     public async Task<Guid?> RevokeRefreshTokenAsync(string presentedToken, CancellationToken cancellationToken = default)
@@ -191,19 +182,6 @@ internal sealed class SessionTokensService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return true;
-    }
-
-    private async Task<RefreshTokenRotation> RespondToReplayAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        logger.LogWarning(
-            "A consumed refresh token was presented for user {UserId}. Revoking every session of the user.",
-            userId);
-
-        await securityEventLog.RecordAsync(SecurityEvent.RefreshTokenReplayDetected(userId));
-
-        await RevokeAllRefreshTokensAsync(userId, cancellationToken: cancellationToken);
-
-        return RefreshTokenRotation.Rejected;
     }
 
     private (string Value, DateTimeOffset ExpiresAt) CreateSecret(DateTimeOffset now) =>

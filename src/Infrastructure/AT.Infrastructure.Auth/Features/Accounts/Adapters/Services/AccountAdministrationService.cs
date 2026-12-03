@@ -34,8 +34,6 @@ internal sealed class AccountAdministrationService(
             return AccountAdministrationOutcome.Rejected;
         }
 
-        await userManager.UpdateSecurityStampAsync(user);
-
         return AccountAdministrationOutcome.Applied;
     }
 
@@ -90,8 +88,6 @@ internal sealed class AccountAdministrationService(
             return AccountAdministrationOutcome.RejectedBecause(Describe(result));
         }
 
-        await userManager.UpdateSecurityStampAsync(user);
-
         return AccountAdministrationOutcome.Applied;
     }
 
@@ -116,8 +112,6 @@ internal sealed class AccountAdministrationService(
         {
             return AccountAdministrationOutcome.RejectedBecause(Describe(result));
         }
-
-        await userManager.UpdateSecurityStampAsync(user);
 
         return AccountAdministrationOutcome.Applied;
     }

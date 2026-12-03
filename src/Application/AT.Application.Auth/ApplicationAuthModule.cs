@@ -24,6 +24,7 @@ public static class ApplicationAuthModule
             includeInternalTypes: true);
 
         services.AddScoped<ReAuthenticationPolicy>();
+        services.AddScoped<CredentialInvalidationPolicy>();
         //#if (accessKeys)
 
         services.AddOptions<AccessKeysOptions>()

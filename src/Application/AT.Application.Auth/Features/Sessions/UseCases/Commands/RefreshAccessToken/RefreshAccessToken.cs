@@ -37,6 +37,11 @@ public sealed class RefreshAccessTokenCommandHandler(
             currentSession.Client,
             cancellationToken);
 
+        if (rotation is { IsReplay: true, UserId: { } replayedBy })
+        {
+            return await EndEverySessionAsync(replayedBy, SecurityEvent.RefreshTokenReplayDetected(replayedBy), cancellationToken);
+        }
+
         if (rotation is not { Succeeded: true, UserId: { } userId, Token: { } refreshToken })
         {
             return Result.Failure<RefreshAccessTokenOutcome>(SessionsErrors.InvalidRefreshToken);
@@ -44,10 +49,7 @@ public sealed class RefreshAccessTokenCommandHandler(
 
         if (!await accounts.CanSignInAsync(userId, cancellationToken))
         {
-            await sessionTokens.RevokeAllRefreshTokensAsync(userId, cancellationToken: cancellationToken);
-            await securityEventLog.RecordAsync(SecurityEvent.RefreshTokenRevoked(userId));
-
-            return Result.Failure<RefreshAccessTokenOutcome>(SessionsErrors.InvalidRefreshToken);
+            return await EndEverySessionAsync(userId, SecurityEvent.RefreshTokenRevoked(userId), cancellationToken);
         }
 
         var accessToken = await accessTokens.IssueAsync(userId, refreshToken.SessionId, cancellationToken);
@@ -57,5 +59,16 @@ public sealed class RefreshAccessTokenCommandHandler(
             accessToken.ExpiresAt,
             refreshToken.Value,
             refreshToken.ExpiresAt));
+    }
+
+    private async Task<Result<RefreshAccessTokenOutcome>> EndEverySessionAsync(
+        Guid userId,
+        SecurityEvent reason,
+        CancellationToken cancellationToken)
+    {
+        await sessionTokens.RevokeAllRefreshTokensAsync(userId, cancellationToken: cancellationToken);
+        await securityEventLog.RecordAsync(reason);
+
+        return Result.Failure<RefreshAccessTokenOutcome>(SessionsErrors.InvalidRefreshToken);
     }
 }
