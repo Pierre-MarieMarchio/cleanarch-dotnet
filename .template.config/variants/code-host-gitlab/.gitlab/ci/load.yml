@@ -1,0 +1,68 @@
+# Weekly and on demand, never on a change: a shared runner's timings say nothing about this code, and the thresholds describe a broken system. A pipeline schedule runs it, created under Build > Pipeline schedules, weekly, and its Run button runs it on demand.
+load:
+  extends:
+    - .docker
+    - .docker-client
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  stage: test
+  timeout: 15 minutes
+  script:
+    # The stack's logs follow a failure, and the stack and its volumes go whatever the run answered.
+    - |
+      stop_stack() {
+        status=$?
+        if [ "$status" -ne 0 ]; then
+          docker compose logs --tail 200
+        fi
+        docker compose down -v
+        exit "$status"
+      }
+      trap stop_stack EXIT
+    - |
+      #if (externalAuth)
+      # The provider the stack trusts, from CI/CD variables; without them a placeholder lets the API start, and no token passes.
+      export EXTERNAL_AUTH_AUTHORITY="${EXTERNAL_AUTH_AUTHORITY:-https://identity-provider.invalid/}"
+      export EXTERNAL_AUTH_AUDIENCE="${EXTERNAL_AUTH_AUDIENCE:-load-smoke}"
+      #endif
+      cp .env.example .env
+      services="api"
+      #if (serverDatabase)
+      services="$services db"
+      #endif
+      #if (sendsEmail)
+      services="$services mailpit"
+      #endif
+      #if (files)
+      services="$services objectstore"
+      #endif
+      docker compose up -d --build $services
+    # The API starts once the migrations have run, and listens a moment later: a started stack is not yet an answering API.
+    - |
+      for attempt in $(seq 1 60); do
+        if curl -fsS http://$STACK_HOST:8080/health > /dev/null 2>&1; then
+          echo "API answered on attempt $attempt."
+          break
+        fi
+        if [ "$attempt" -eq 60 ]; then
+          echo "The API never became live."
+          docker compose logs --tail 50 api
+          exit 1
+        fi
+        sleep 2
+      done
+    # The release archive checked against its published SHA-256: bump version and checksum together.
+    - |
+      version=v2.2.0
+      sha256=b5a8003c86f35f5cd5ceef1490312c48e587696c94d998cefc6d7b3b4cb1597d
+      archive="k6-${version}-linux-amd64"
+      curl -sSfL --retry 3 --retry-delay 2 \
+        -o /tmp/k6.tar.gz \
+        "https://github.com/grafana/k6/releases/download/${version}/${archive}.tar.gz"
+      echo "${sha256}  /tmp/k6.tar.gz" | sha256sum --check --strict -
+      tar -xzf /tmp/k6.tar.gz -C /tmp
+      install -m 0755 "/tmp/${archive}/k6" /usr/local/bin/k6
+      k6 version
+    - k6 run -e BASE_URL=http://$STACK_HOST:8080 tests/Load/smoke.js

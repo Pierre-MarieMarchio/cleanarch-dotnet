@@ -790,7 +790,7 @@ its `pnpm-lock.yaml`.
 - in `docs/guides/build-and-ci.md`, before the line:
 
   ```markdown
-  The load smoke never fails the pipeline: its thresholds describe a broken system, and a `429` counts
+  Every image is pinned to a digest, and the .NET jobs run the SDK image every Dockerfile builds with.
   ```
 
   add:

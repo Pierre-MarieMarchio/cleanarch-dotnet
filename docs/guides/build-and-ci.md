@@ -182,7 +182,8 @@ CR, and `format` removes both.
 |---|---|---|
 | <!--#endif--> |
 | <!--#if (githubCi && api)--> |
-| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the documentation index check `verify` runs first; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, the end-to-end suite against it and the browser smoke with a web app; the load smoke |
+| `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the documentation index check `verify` runs first; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, the end-to-end suite against it and the browser smoke with a web app |
+| `.github/workflows/load.yml` | weekly, and a manual run | the load smoke against the stack started from `.env.example` |
 | <!--#endif--> |
 | <!--#if (githubCi && !api)--> |
 | `.github/workflows/ci.yml` | push and pull request to `main` or `develop`, and a manual run | restore, formatting, build, every test project in the solution, tests with coverage and the floor, and the Sonar analysis around them when it is set up; the documentation index check `verify` runs first; the Compose manifest; every image Compose builds, each host's unprivileged and exposing 8080 only, then the stack, each host that serves HTTP answering `/health` |
@@ -208,8 +209,10 @@ the migrations are.
 
 <!--#endif-->
 <!--#if (githubCi && api)-->
-The load smoke never gates: its thresholds describe a broken system, and a `429` counts as a pass,
-because a hosted runner's timings say nothing about this code. Run it against your own stack with
+The load smoke runs weekly and on demand, never on a change: a hosted runner's timings say nothing
+about this code, and its thresholds describe a broken system, so a red run is a broken stack and
+fails. A `429` counts as an answer: every virtual user sends from the runner's one address, past the
+rate limiter's permits for it. Run it against your own stack with
 `k6 run -e BASE_URL=http://localhost:8080 tests/Load/smoke.js`.
 
 <!--#endif-->
@@ -232,6 +235,10 @@ runs, as a `container:`, a service, a `docker://` step or the BuildKit driver, w
 
 `.gitlab-ci.yml` runs on a merge request to `main`, `develop` or the default branch, on a push to one
 of them, and on a manual run. A newer pipeline cancels the older one, except on those three branches.
+<!--#if (api)-->
+A pipeline schedule runs the [load smoke](#the-load-smoke) and GitLab's SAST and Secret Detection
+jobs, whose rules come from GitLab's templates, and none of the other jobs below.
+<!--#endif-->
 <!--#if (serverDatabase)-->
 A `v*.*.*` tag, or a manual run on a tag, runs the [release](#release) instead, and none of the jobs
 below.
@@ -246,7 +253,7 @@ below.
 | `build-test` | restore, the .NET client against the OpenAPI reference when the project holds it, formatting, the documentation indexes, build, every test project in the solution, tests with coverage and the floor; the test results and the coverage kept for 7 days, and the coverage shown on the merge request's diff |
 | <!--#endif--> |
 | <!--#if (api)--> |
-| `load` | the load smoke against the stack started from `.env.example`; it never fails the pipeline |
+| `load` | in a scheduled pipeline only, the load smoke against the stack started from `.env.example` |
 | <!--#endif--> |
 | <!--#if (api)--> |
 | `end-to-end` | the Compose manifest against `.env.example`, every image Compose builds, each host's unprivileged and exposing 8080 only, then the end-to-end suite against the stack, then the browser smoke with a web app |
@@ -287,12 +294,6 @@ they are reached on.
 pipeline cannot fan a job out over the folders it finds, so `web-image` builds the apps one after
 the other on a Docker-in-Docker service, and judges each even when another fails.
 <!--#endif-->
-<!--#if (api)-->
-
-The load smoke never fails the pipeline: its thresholds describe a broken system, and a `429` counts
-as a pass, because a shared runner's timings say nothing about this code. Run it against your own
-stack with `k6 run -e BASE_URL=http://localhost:8080 tests/Load/smoke.js`.
-<!--#endif-->
 
 Every image is pinned to a digest, and the .NET jobs run the SDK image every Dockerfile builds with.
 <!--#if (api)-->
@@ -313,6 +314,19 @@ the instance's version, and nothing pins them on every instance. `GitLabPipeline
 an image a script runs among them, on an include that is neither a local file nor one of those two
 templates, on a local include of a missing file that no `rules: exists` guards, on a pipeline file
 nothing includes, and on an SDK image other than the Dockerfiles'.
+<!--#if (api)-->
+
+### The load smoke
+
+`.gitlab/ci/load.yml` holds `load`, which only a scheduled pipeline runs, with GitLab's SAST and
+Secret Detection jobs beside it. GitLab keeps a schedule in the project's settings, not in a file:
+create one under **Build > Pipeline schedules**, on the default branch, weekly, such as
+`41 5 * * 1`; its **Run** button runs it on demand. A shared runner's
+timings say nothing about this code, and the thresholds describe a broken system, so a red run is a
+broken stack and fails the pipeline. A `429` counts as an answer: every virtual user sends from the
+runner's one address, past the rate limiter's permits for it. Run it against your own stack with
+`k6 run -e BASE_URL=http://localhost:8080 tests/Load/smoke.js`.
+<!--#endif-->
 <!--#endif-->
 <!--#if (sonar)-->
 

@@ -11,6 +11,10 @@ include:
   # The release a tag runs, in a file of its own beside the gate.
   - local: .gitlab/ci/release.yml
   #endif
+  #if (api)
+  # The load smoke a pipeline schedule runs, in a file of its own beside the gate.
+  - local: .gitlab/ci/load.yml
+  #endif
 
 # The included scanners' jobs run in test too.
 stages:
@@ -32,6 +36,12 @@ workflow:
     #if (serverDatabase)
     - if: $CI_COMMIT_TAG =~ /^v[^\/]*\.[^\/]*\.[^\/]*$/
     #endif
+    #if (api)
+    # A pipeline schedule, which runs the load smoke and GitLab's scanners, and which a new commit does not cancel.
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      auto_cancel:
+        on_new_commit: none
+    #endif
     - if: $CI_PIPELINE_SOURCE == "web"
 
 variables:
@@ -48,10 +58,12 @@ variables:
 default:
   interruptible: true
 
-# A tag's pipeline runs no gate job: the gate judges a change, and a tag carries none.
+# A tag's pipeline and a scheduled one run no gate job: the gate judges a change, and neither carries one.
 .gate:
   rules:
     - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
     - when: on_success
 
@@ -119,6 +131,8 @@ build-test:
   # The analysis rides on this job's build and tests. It is off while the SONAR_ORGANIZATION and SONAR_PROJECT_KEY CI/CD variables are unset, for a fork's merge request, which gets no CI/CD variable, for Renovate's, whose dependency bumps hold no code to judge, and for a push to a branch other than the default one, which SonarCloud's free plan does not analyse; full history then, for its blame and new-code baseline.
   rules:
     - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
     - if: $SONAR_ORGANIZATION && $SONAR_PROJECT_KEY && $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME !~ /^renovate\//
       variables:
@@ -238,69 +252,6 @@ build-test:
       coverage_report:
         coverage_format: cobertura
         path: TestResults/**/*.cobertura.xml
-
-#if (api)
-
-# Non-blocking: a shared runner's timings say nothing about this code, and the thresholds describe a broken system.
-load:
-  extends:
-    - .gate
-    - .docker
-    - .docker-client
-  stage: test
-  timeout: 15 minutes
-  allow_failure: true
-  script:
-    # The stack's logs follow a failure, and the stack and its volumes go whatever the run answered.
-    - |
-      stop_stack() {
-        status=$?
-        if [ "$status" -ne 0 ]; then
-          docker compose logs --tail 200
-        fi
-        docker compose down -v
-        exit "$status"
-      }
-      trap stop_stack EXIT
-    - |
-      cp .env.example .env
-      services="api db"
-      #if (sendsEmail)
-      services="$services mailpit"
-      #endif
-      #if (files)
-      services="$services objectstore"
-      #endif
-      docker compose up -d --build $services
-    # Migrations run at startup, so a running container is not yet an answering API.
-    - |
-      for attempt in $(seq 1 60); do
-        if curl -fsS http://$STACK_HOST:8080/health > /dev/null 2>&1; then
-          echo "API answered on attempt $attempt."
-          break
-        fi
-        if [ "$attempt" -eq 60 ]; then
-          echo "The API never became live; skipping the run."
-          docker compose logs --tail 50 api
-          exit 1
-        fi
-        sleep 2
-      done
-    # The release archive checked against its published SHA-256: bump version and checksum together.
-    - |
-      version=v2.2.0
-      sha256=b5a8003c86f35f5cd5ceef1490312c48e587696c94d998cefc6d7b3b4cb1597d
-      archive="k6-${version}-linux-amd64"
-      curl -sSfL --retry 3 --retry-delay 2 \
-        -o /tmp/k6.tar.gz \
-        "https://github.com/grafana/k6/releases/download/${version}/${archive}.tar.gz"
-      echo "${sha256}  /tmp/k6.tar.gz" | sha256sum --check --strict -
-      tar -xzf /tmp/k6.tar.gz -C /tmp
-      install -m 0755 "/tmp/${archive}/k6" /usr/local/bin/k6
-      k6 version
-    - k6 run -e BASE_URL=http://$STACK_HOST:8080 tests/Load/smoke.js
-
-#endif
 
 # Blocking: every image Compose builds, each host's checked, then the stack as shipped, started from .env.example; the task prints the stack's logs on a failure, and .gitlab/ci/web.yml adds the browser it drives when the project holds a web app.
 end-to-end:

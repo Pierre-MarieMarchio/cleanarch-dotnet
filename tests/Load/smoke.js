@@ -74,8 +74,12 @@ export default function (data) {
     return;
   }
 
+  // Every user sends from one address, past the global limiter's permits for it: a 429 is the limiter's answer, not a failed request.
   group('paged read', () => {
-    const response = http.get(`${baseUrl}/api/v1/todo-lists?pageSize=20`, authenticated);
+    const response = http.get(`${baseUrl}/api/v1/todo-lists?pageSize=20`, {
+      ...authenticated,
+      responseCallback: http.expectedStatuses({ min: 200, max: 399 }, 429),
+    });
 
     check(response, {
       'listing is 200 or 429': (r) => r.status === 200 || r.status === 429,
