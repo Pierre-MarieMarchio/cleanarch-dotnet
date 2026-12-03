@@ -606,7 +606,7 @@ public sealed partial class NewFeatureTests
         ("record, owner, anonymise", "61182f38fbc954189c7ffa2e7896f60247ae5afa25a7f1d2782a1e193c6eca06"),
         ("record, shared", "f0034779bf3b6cab994e0ccbfd78cdf803f0ff16437a0878334ab1793a79eb92"),
         ("aggregate, owner, delete", "ed14e24984748eee989f78a4a5acadc40c82a6f74834f61dc21bdc0c8ff71b1d"),
-        ("aggregate, owner, anonymise", "80a3ff283324755543847a02b0fb25ec9e42b2daa9239a0c1ebca78339016aa1"),
+        ("aggregate, owner, anonymise", "5eb6d9910ebd2181e21a41705e3838bb7f291a2c6aa4931e01397933c210afb4"),
         ("aggregate, shared", "1040a584027890687bb4601f871eb1f33f875f25bd07545de707b592610cee62"),
         ("record, owner, delete, the project's first owner feature", "199a292483868f46515525b01156e53fb28586bb86c8bc2dc31e27c9c8b5d09c"),
         ("record, owner, delete, without the API", "0a0bca3abafc8bc2d2977dcb6727b891aaa0dd50adabf92e64bcad64489058d3"),
@@ -690,7 +690,7 @@ public sealed partial class NewFeatureTests
     [
         ("record, owner, delete", "906c59647d3f637732c96eaed5b245242c4b80bba8eec4281e0c14c6d76eaf6e"),
         ("record, shared, etag, get,list,update", "14c97060d730f8026ce7b064cc04a306bd8099e2fb3902496aa94b3678d68cc2"),
-        ("aggregate, owner, anonymise", "11ab8f7222fd855399450f5b398101c64b6db2f33eca996274e04d47e20cee82"),
+        ("aggregate, owner, anonymise", "8b8f83a9a2ed7d560d6cc3a5fed946e6618a34407fb187f4b4733c5c083c427e"),
         ("aggregate, shared, get,list,create", "18c4b555ca5ae4d6e3e1510bf71a5e8804004688f3281e84585862a9296404bc"),
         ("record, owner, anonymise", "29fc73040b7c428e055256a7e4583a89890c55083d305d92ce23fbb1e94b5810"),
         ("aggregate, owner, delete", "e461da138b2bae986ec8b5acfc9c78817c858b2d8870f6b9bc7de4bd598bb20e"),
