@@ -1,5 +1,4 @@
 ﻿using AppTemplate.Domain.Features.Files.Model.ValueObjects;
-using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -14,7 +13,7 @@ internal sealed class ContentSweepCheckpointRecordConfiguration : IEntityTypeCon
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("ContentSweepCheckpoints", AppDbContext.FilesSchema);
+        builder.ToTable("ContentSweepCheckpoints", StoredFileRecordConfiguration.Schema);
 
         builder.HasKey(checkpoint => checkpoint.Name);
 

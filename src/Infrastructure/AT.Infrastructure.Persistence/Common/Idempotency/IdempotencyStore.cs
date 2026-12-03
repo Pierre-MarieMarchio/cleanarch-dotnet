@@ -42,7 +42,7 @@ internal sealed class IdempotencyStore(
         DateTimeOffset claimedUntil,
         CancellationToken ct)
     {
-        EntityEntry<IdempotencyRecord> entry = context.IdempotencyKeys.Add(new IdempotencyRecord
+        EntityEntry<IdempotencyRecord> entry = context.Set<IdempotencyRecord>().Add(new IdempotencyRecord
         {
             UserId = key.UserId,
             Key = key.Key,
@@ -98,7 +98,7 @@ internal sealed class IdempotencyStore(
             return Decide(key, existing);
         }
 
-        int reclaimed = await context.IdempotencyKeys
+        int reclaimed = await context.Set<IdempotencyRecord>()
             .Where(record =>
                 record.UserId == key.UserId
                 && record.Key == key.Key
@@ -119,7 +119,7 @@ internal sealed class IdempotencyStore(
     }
 
     private static Task<IdempotencyRecord?> ReadAsync(AppDbContext context, IdempotencyKey key, CancellationToken ct) =>
-        context.IdempotencyKeys
+        context.Set<IdempotencyRecord>()
             .AsNoTracking()
             .SingleOrDefaultAsync(record => record.UserId == key.UserId && record.Key == key.Key, ct);
 
@@ -130,7 +130,7 @@ internal sealed class IdempotencyStore(
 
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
-        int updated = await context.IdempotencyKeys
+        int updated = await context.Set<IdempotencyRecord>()
             .Where(record => record.UserId == key.UserId && record.Key == key.Key)
             .ExecuteUpdateAsync(
                 setters => setters
@@ -154,7 +154,7 @@ internal sealed class IdempotencyStore(
 
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
-        await context.IdempotencyKeys
+        await context.Set<IdempotencyRecord>()
             .Where(record => record.UserId == key.UserId && record.Key == key.Key)
             .ExecuteDeleteAsync(ct);
     }
@@ -183,7 +183,7 @@ internal sealed class IdempotencyStore(
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
-        return await context.IdempotencyKeys
+        return await context.Set<IdempotencyRecord>()
             .Where(record => record.ExpiresAt <= asOf)
             .OrderBy(record => record.ExpiresAt)
             .Take(batchSize)

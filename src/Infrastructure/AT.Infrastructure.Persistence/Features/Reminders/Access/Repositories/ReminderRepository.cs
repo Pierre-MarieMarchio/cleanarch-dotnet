@@ -30,7 +30,7 @@ internal sealed class ReminderRepository(
             return alreadyLoaded.OwnerId == ownerId ? alreadyLoaded : null;
         }
 
-        var record = await context.Reminders.FirstOrDefaultAsync(
+        var record = await context.Set<ReminderRecord>().FirstOrDefaultAsync(
             reminder => reminder.Id == id && reminder.OwnerId == ownerId.Value,
             cancellationToken);
 
@@ -44,7 +44,7 @@ internal sealed class ReminderRepository(
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
-        var records = await context.Reminders
+        var records = await context.Set<ReminderRecord>()
             .Where(reminder => reminder.TodoItemId == todoItemId && reminder.OwnerId == ownerId.Value)
             .ToListAsync(cancellationToken);
 
@@ -64,7 +64,7 @@ internal sealed class ReminderRepository(
             return [];
         }
 
-        var records = await context.Reminders
+        var records = await context.Set<ReminderRecord>()
             .Where(reminder => todoItemIds.Contains(reminder.TodoItemId) && reminder.OwnerId == ownerId.Value)
             .ToListAsync(cancellationToken);
 
@@ -76,7 +76,7 @@ internal sealed class ReminderRepository(
         int batchSize,
         CancellationToken cancellationToken)
     {
-        var records = await context.Reminders
+        var records = await context.Set<ReminderRecord>()
             .Where(reminder => reminder.State == ReminderState.Pending
                 && reminder.DueAt <= asOf
                 && (reminder.NextAttemptAt == null || reminder.NextAttemptAt <= asOf))
@@ -93,7 +93,7 @@ internal sealed class ReminderRepository(
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
-        var records = await context.Reminders
+        var records = await context.Set<ReminderRecord>()
             .Where(reminder => reminder.OwnerId == ownerId.Value)
             .ToListAsync(cancellationToken);
 
@@ -106,7 +106,7 @@ internal sealed class ReminderRepository(
 
         var record = mapper.ToNewRecord(reminder);
 
-        context.Reminders.Add(record);
+        context.Set<ReminderRecord>().Add(record);
 
         Tracker.Track(reminder, record);
     }
@@ -118,7 +118,7 @@ internal sealed class ReminderRepository(
         var record = Tracker.FindRecord(reminder.Id)
             ?? new ReminderRecord { Id = reminder.Id, Version = reminder.Version };
 
-        context.Reminders.Remove(record);
+        context.Set<ReminderRecord>().Remove(record);
         Tracker.MarkRemoved(reminder, record);
     }
 }

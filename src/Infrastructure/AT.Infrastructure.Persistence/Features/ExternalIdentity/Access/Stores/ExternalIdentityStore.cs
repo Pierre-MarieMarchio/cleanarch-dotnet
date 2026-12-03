@@ -16,7 +16,7 @@ internal sealed class ExternalIdentityStore(IDbContextFactory<AppDbContext> cont
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
-        var record = await context.ExternalIdentities
+        var record = await context.Set<ExternalIdentityRecord>()
             .AsNoTracking()
             .SingleOrDefaultAsync(
                 identity => identity.Issuer == issuer && identity.Subject == subject,
@@ -40,7 +40,7 @@ internal sealed class ExternalIdentityStore(IDbContextFactory<AppDbContext> cont
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
-        context.ExternalIdentities.Add(new ExternalIdentityRecord
+        context.Set<ExternalIdentityRecord>().Add(new ExternalIdentityRecord
         {
             Id = Guid.CreateVersion7(),
             Issuer = link.Issuer,
@@ -76,7 +76,7 @@ internal sealed class ExternalIdentityStore(IDbContextFactory<AppDbContext> cont
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
-        await context.ExternalIdentities
+        await context.Set<ExternalIdentityRecord>()
             .Where(identity => identity.Issuer == link.Issuer && identity.Subject == link.Subject)
             .ExecuteUpdateAsync(
                 setters => setters
@@ -99,11 +99,11 @@ internal sealed class ExternalIdentityStore(IDbContextFactory<AppDbContext> cont
         {
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-            int removed = await context.ExternalIdentities
+            int removed = await context.Set<ExternalIdentityRecord>()
                 .Where(identity => identity.UserId == userId.Value)
                 .ExecuteDeleteAsync(cancellationToken);
 
-            await context.RoleAssignments
+            await context.Set<RoleAssignmentRecord>()
                 .Where(assignment => assignment.UserId == userId.Value)
                 .ExecuteDeleteAsync(cancellationToken);
 

@@ -3,6 +3,7 @@ using AppTemplate.Application.Features.TodoLists.Model.Policies;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Access.Queries;
+using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
@@ -32,7 +33,7 @@ public sealed class TodoListSortMapTests
         using var context = AProbeContext();
         var sort = SortOrder.Parse(field, _policy).Value;
 
-        string sql = TodoListSortMap.Table.ApplyOrder(context.TodoLists, sort).ToQueryString();
+        string sql = TodoListSortMap.Table.ApplyOrder(context.Set<TodoListRecord>(), sort).ToQueryString();
 
         sql.ShouldContain("ORDER BY");
         sql.TrimEnd().ShouldEndWith("\"Id\"");
@@ -45,7 +46,7 @@ public sealed class TodoListSortMapTests
         using var context = AProbeContext();
         var sort = SortOrder.Parse($"{field}:asc", _policy).Value;
 
-        string sql = TodoListSortMap.Table.ApplyOrder(context.TodoLists, sort).ToQueryString();
+        string sql = TodoListSortMap.Table.ApplyOrder(context.Set<TodoListRecord>(), sort).ToQueryString();
 
         sql.ShouldContain($"ORDER BY t.\"{ColumnOf(field)}\", t.\"Id\"");
         sql.ShouldNotContain("DESC");
@@ -58,7 +59,7 @@ public sealed class TodoListSortMapTests
         using var context = AProbeContext();
         var sort = SortOrder.Parse($"{field}:desc", _policy).Value;
 
-        string sql = TodoListSortMap.Table.ApplyOrder(context.TodoLists, sort).ToQueryString();
+        string sql = TodoListSortMap.Table.ApplyOrder(context.Set<TodoListRecord>(), sort).ToQueryString();
 
         sql.TrimEnd().ShouldEndWith($"ORDER BY t.\"{ColumnOf(field)}\" DESC, t.\"Id\" DESC");
     }
@@ -73,7 +74,7 @@ public sealed class TodoListSortMapTests
         var term = SortOrder.Parse("name:asc", _policy).Value.Terms[0];
         var cursor = ACursor(term, "Groceries");
 
-        string sql = TodoListSortMap.Table.ApplyKeyset(context.TodoLists, term, cursor).ToQueryString();
+        string sql = TodoListSortMap.Table.ApplyKeyset(context.Set<TodoListRecord>(), term, cursor).ToQueryString();
 
         sql.ShouldContain(
             "WHERE t.\"Name\" > @name OR (t.\"Name\" = @name AND t.\"Id\" > @id)");
@@ -86,7 +87,7 @@ public sealed class TodoListSortMapTests
         var term = SortOrder.Parse("createdAt:desc", _policy).Value.Terms[0];
         var cursor = ACursor(term, DateTimeOffset.UtcNow.ToString("O"));
 
-        string sql = TodoListSortMap.Table.ApplyKeyset(context.TodoLists, term, cursor).ToQueryString();
+        string sql = TodoListSortMap.Table.ApplyKeyset(context.Set<TodoListRecord>(), term, cursor).ToQueryString();
 
         sql.ShouldContain("WHERE t.\"CreatedAt\" < @createdAt OR (t.\"CreatedAt\" = @createdAt AND t.\"Id\" < @id)");
     }

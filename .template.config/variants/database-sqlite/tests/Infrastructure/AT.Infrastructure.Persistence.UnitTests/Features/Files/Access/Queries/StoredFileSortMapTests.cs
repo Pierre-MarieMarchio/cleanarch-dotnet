@@ -4,6 +4,7 @@ using AppTemplate.Application.Features.Files.Model.Policies;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Access.Queries;
+using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
@@ -33,7 +34,7 @@ public sealed class StoredFileSortMapTests
         using var context = AProbeContext();
         var sort = SortOrder.Parse(field, _policy).Value;
 
-        string sql = StoredFileSortMap.Table.ApplyOrder(context.StoredFiles, sort).ToQueryString();
+        string sql = StoredFileSortMap.Table.ApplyOrder(context.Set<StoredFileRecord>(), sort).ToQueryString();
 
         sql.ShouldContain("ORDER BY");
         sql.TrimEnd().ShouldEndWith("\"Id\"");
@@ -46,7 +47,7 @@ public sealed class StoredFileSortMapTests
         using var context = AProbeContext();
         var sort = SortOrder.Parse($"{field}:asc", _policy).Value;
 
-        string sql = StoredFileSortMap.Table.ApplyOrder(context.StoredFiles, sort).ToQueryString();
+        string sql = StoredFileSortMap.Table.ApplyOrder(context.Set<StoredFileRecord>(), sort).ToQueryString();
 
         sql.ShouldContain($"ORDER BY \"f\".\"{ColumnOf(field)}\", \"f\".\"Id\"");
         sql.ShouldNotContain("DESC");
@@ -59,7 +60,7 @@ public sealed class StoredFileSortMapTests
         using var context = AProbeContext();
         var sort = SortOrder.Parse($"{field}:desc", _policy).Value;
 
-        string sql = StoredFileSortMap.Table.ApplyOrder(context.StoredFiles, sort).ToQueryString();
+        string sql = StoredFileSortMap.Table.ApplyOrder(context.Set<StoredFileRecord>(), sort).ToQueryString();
 
         sql.TrimEnd().ShouldEndWith($"ORDER BY \"f\".\"{ColumnOf(field)}\" DESC, \"f\".\"Id\" DESC");
     }
@@ -70,7 +71,7 @@ public sealed class StoredFileSortMapTests
         using var context = AProbeContext();
         var sort = SortOrder.Parse(_policy.DefaultSort, _policy).Value;
 
-        string sql = StoredFileSortMap.Table.ApplyOrder(context.StoredFiles, sort).ToQueryString();
+        string sql = StoredFileSortMap.Table.ApplyOrder(context.Set<StoredFileRecord>(), sort).ToQueryString();
 
         sql.TrimEnd().ShouldEndWith("ORDER BY \"f\".\"RegisteredAt\" DESC, \"f\".\"Id\" DESC");
     }
@@ -85,7 +86,7 @@ public sealed class StoredFileSortMapTests
         var term = SortOrder.Parse("name:asc", _policy).Value.Terms[0];
         var cursor = ACursor(term, "quarterly-report.pdf");
 
-        string sql = StoredFileSortMap.Table.ApplyKeyset(context.StoredFiles, term, cursor).ToQueryString();
+        string sql = StoredFileSortMap.Table.ApplyKeyset(context.Set<StoredFileRecord>(), term, cursor).ToQueryString();
 
         sql.ShouldContain(
             "WHERE \"f\".\"Name\" > @name OR (\"f\".\"Name\" = @name AND \"f\".\"Id\" > @id)");
@@ -98,7 +99,7 @@ public sealed class StoredFileSortMapTests
         var term = SortOrder.Parse("registeredAt:desc", _policy).Value.Terms[0];
         var cursor = ACursor(term, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
 
-        string sql = StoredFileSortMap.Table.ApplyKeyset(context.StoredFiles, term, cursor).ToQueryString();
+        string sql = StoredFileSortMap.Table.ApplyKeyset(context.Set<StoredFileRecord>(), term, cursor).ToQueryString();
 
         sql.ShouldContain("WHERE \"f\".\"RegisteredAt\" < @registeredAt OR (\"f\".\"RegisteredAt\" = @registeredAt AND \"f\".\"Id\" < @id)");
     }

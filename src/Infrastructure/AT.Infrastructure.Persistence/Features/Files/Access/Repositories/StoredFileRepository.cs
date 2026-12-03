@@ -30,7 +30,7 @@ internal sealed class StoredFileRepository(
             return alreadyLoaded.OwnerId == ownerId ? alreadyLoaded : null;
         }
 
-        var record = await context.StoredFiles
+        var record = await context.Set<StoredFileRecord>()
             .Include(file => file.Tags)
             .FirstOrDefaultAsync(file => file.Id == id && file.OwnerId == ownerId.Value, cancellationToken);
 
@@ -53,7 +53,7 @@ internal sealed class StoredFileRepository(
 
         var openCategories = categoriesOpenToEverySignedInUser.Select(category => category.Value).ToList();
 
-        var record = await context.StoredFiles
+        var record = await context.Set<StoredFileRecord>()
             .Include(file => file.Tags)
             .FirstOrDefaultAsync(
                 file => file.Id == id
@@ -69,7 +69,7 @@ internal sealed class StoredFileRepository(
         int batchSize,
         CancellationToken cancellationToken)
     {
-        var records = await context.StoredFiles
+        var records = await context.Set<StoredFileRecord>()
             .Include(file => file.Tags)
             .Where(file => file.State == StoredFileState.Pending && file.RegisteredAt < registeredBefore)
             .OrderBy(file => file.RegisteredAt)
@@ -111,7 +111,7 @@ internal sealed class StoredFileRepository(
     }
 
     private IQueryable<StoredFileRecord> Deposited() =>
-        context.StoredFiles
+        context.Set<StoredFileRecord>()
             .Include(file => file.Tags)
             .Where(file => file.State == StoredFileState.Deposited);
 
@@ -121,7 +121,7 @@ internal sealed class StoredFileRepository(
 
         var record = mapper.ToNewRecord(storedFile);
 
-        context.StoredFiles.Add(record);
+        context.Set<StoredFileRecord>().Add(record);
 
         Tracker.Track(storedFile, record);
     }
@@ -132,7 +132,7 @@ internal sealed class StoredFileRepository(
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
-        var records = await context.StoredFiles
+        var records = await context.Set<StoredFileRecord>()
             .Include(file => file.Tags)
             .Where(file => file.OwnerId == ownerId.Value)
             .ToListAsync(cancellationToken);
@@ -147,7 +147,7 @@ internal sealed class StoredFileRepository(
         var record = Tracker.FindRecord(storedFile.Id)
             ?? new StoredFileRecord { Id = storedFile.Id, Version = storedFile.Version };
 
-        context.StoredFiles.Remove(record);
+        context.Set<StoredFileRecord>().Remove(record);
         Tracker.MarkRemoved(storedFile, record);
     }
 }

@@ -29,7 +29,7 @@ internal sealed class TodoListRepository(
             return alreadyLoaded.OwnerId == ownerId ? alreadyLoaded : null;
         }
 
-        var record = await context.TodoLists
+        var record = await context.Set<TodoListRecord>()
             .Include(list => list.Items)
             .ThenInclude(item => item.Tags)
 
@@ -45,7 +45,7 @@ internal sealed class TodoListRepository(
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
-        var records = await context.TodoLists
+        var records = await context.Set<TodoListRecord>()
             .Include(list => list.Items)
             .ThenInclude(item => item.Tags)
             .AsSplitQuery()
@@ -61,7 +61,7 @@ internal sealed class TodoListRepository(
 
         var record = mapper.ToNewRecord(todoList);
 
-        context.TodoLists.Add(record);
+        context.Set<TodoListRecord>().Add(record);
 
         Tracker.Track(todoList, record);
     }
@@ -73,7 +73,7 @@ internal sealed class TodoListRepository(
         var record = Tracker.FindRecord(todoList.Id)
             ?? new TodoListRecord { Id = todoList.Id, Version = todoList.Version };
 
-        context.TodoLists.Remove(record);
+        context.Set<TodoListRecord>().Remove(record);
         Tracker.MarkRemoved(todoList, record);
     }
 }

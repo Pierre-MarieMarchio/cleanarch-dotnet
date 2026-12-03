@@ -8,8 +8,8 @@ public sealed partial class NewFeatureTests
 {
     private static readonly (string Group, string Digest)[] _reportDigests =
     [
-        ("add feature, applied", "073f19fa38e8483283400578a8c5404a2d3f8c1280cafb827d14df824dc2cbb9"),
-        ("add feature, refused", "165ea3db9f5d100a6cb094532055d733133bd876753d4c9dca629a8511741bd4"),
+        ("add feature, applied", "c899cb55ebbf6a77de4c640fafee9ba9944b009cde2963ee92ec8796b609fcca"),
+        ("add feature, refused", "83eb8d8c96ae0b76b780dd816d54baf2a6f7bace7298c55449f0d5dcb587c7e9"),
         ("add field, refused", "fd30de14518a64ea57f30d9d4b57a28a2589a9419f82e73a2893581c7bcfe713"),
     ];
 
@@ -67,9 +67,9 @@ public sealed partial class NewFeatureTests
         foreach (var (group, options, reaction, api, database) in _digestGroups.Where(entry => entry.Group is "record, shared" or "record, owner, delete, the project's first owner feature" or "record, owner, delete, without the API"))
         {
             string root = DigestTree(scratch, reaction, api, database, integration: false);
-            string context = System.IO.Path.Combine(root, "src/Infrastructure/A.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs");
+            string module = System.IO.Path.Combine(root, "src/Application/A.Application/ApplicationModule.cs");
 
-            File.WriteAllLines(context, File.ReadAllLines(context).Where(line => line != "    public const string PlatformSchema = \"platform\";"));
+            File.WriteAllLines(module, File.ReadAllLines(module).Where(line => line != "    private static void AddFeature(this IServiceCollection services, string vertical)"));
 
             yield return (root, group, Invoke(root, ["Widgets", "Widget", .. options]));
         }

@@ -2,6 +2,7 @@
 using AppTemplate.Application.Features.ExternalIdentity.Ports.ExternalIdentityQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Adapters.Directories;
@@ -14,7 +15,7 @@ internal sealed class ExternalIdentityUserAccountDirectory(
     {
         ArgumentNullException.ThrowIfNull(userId);
 
-        return await context.ExternalIdentities
+        return await context.Set<ExternalIdentityRecord>()
             .AsNoTracking()
             .AnyAsync(identity => identity.UserId == userId.Value, cancellationToken);
     }
@@ -26,7 +27,7 @@ internal sealed class ExternalIdentityUserAccountDirectory(
         ArgumentNullException.ThrowIfNull(userIds);
 
         Guid[] candidates = [.. userIds.Select(userId => userId.Value)];
-        var mapped = await context.ExternalIdentities
+        var mapped = await context.Set<ExternalIdentityRecord>()
             .AsNoTracking()
             .Where(identity => candidates.Contains(identity.UserId))
             .Select(identity => identity.UserId)

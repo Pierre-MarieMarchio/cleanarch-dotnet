@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Application.Features.Notes.Model.Policies;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
-using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.Notes.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -9,11 +8,13 @@ namespace AppTemplate.Infrastructure.Persistence.Features.Notes.Rows.Configurati
 
 internal sealed class NoteRecordConfiguration : IEntityTypeConfiguration<NoteRecord>
 {
+    internal const string Schema = "notes";
+
     public void Configure(EntityTypeBuilder<NoteRecord> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("Notes", AppDbContext.NotesSchema);
+        builder.ToTable("Notes", Schema);
 
         builder.HasKey(note => note.Id);
 

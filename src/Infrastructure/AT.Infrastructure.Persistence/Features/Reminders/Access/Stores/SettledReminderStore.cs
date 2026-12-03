@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Features.Reminders.Ports.SettledReminderStore;
 using AppTemplate.Domain.Features.Reminders.Model.ValueObjects;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Stores;
@@ -37,7 +38,7 @@ internal sealed class SettledReminderStore(AppDbContext context) : ISettledRemin
         DateTimeOffset dueBefore,
         int limit,
         CancellationToken cancellationToken) =>
-        context.Reminders
+        context.Set<ReminderRecord>()
             .Where(reminder => reminder.State == state && reminder.DueAt < dueBefore)
             .OrderBy(reminder => reminder.DueAt)
             .Take(limit)

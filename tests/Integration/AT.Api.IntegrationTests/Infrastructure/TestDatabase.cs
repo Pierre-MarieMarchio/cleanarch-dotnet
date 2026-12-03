@@ -24,19 +24,19 @@ public sealed class TestDatabase(IServiceProvider rootServices)
             AuthDbContext.IdentitySchema,
             //#endif
             //#if (todoLists)
-            AppDbContext.TodoSchema,
+            "todo",
             //#endif
             //#if (reminders)
-            AppDbContext.RemindersSchema,
+            "reminders",
             //#endif
             //#if (files)
-            AppDbContext.FilesSchema,
+            "files",
             //#endif
             //#if (notes)
-            AppDbContext.NotesSchema,
+            "notes",
             //#endif
             //#if (externalAuth)
-            AppDbContext.ExternalIdentitySchema,
+            "external_identity",
             //#endif
             AppDbContext.PlatformSchema,
         ];

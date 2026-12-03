@@ -16,7 +16,7 @@ internal sealed class OrphanSweepCheckpoint(
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
-        return await context.ContentSweepCheckpoints
+        return await context.Set<ContentSweepCheckpointRecord>()
             .AsNoTracking()
             .Where(checkpoint => checkpoint.Name == WalkName)
             .Select(checkpoint => checkpoint.LastKey)
@@ -33,7 +33,7 @@ internal sealed class OrphanSweepCheckpoint(
             return;
         }
 
-        var entry = context.ContentSweepCheckpoints.Add(new ContentSweepCheckpointRecord
+        var entry = context.Set<ContentSweepCheckpointRecord>().Add(new ContentSweepCheckpointRecord
         {
             Name = WalkName,
             LastKey = lastKey,
@@ -57,7 +57,7 @@ internal sealed class OrphanSweepCheckpoint(
         string? lastKey,
         DateTimeOffset now,
         CancellationToken cancellationToken) =>
-        context.ContentSweepCheckpoints
+        context.Set<ContentSweepCheckpointRecord>()
             .Where(checkpoint => checkpoint.Name == WalkName)
             .ExecuteUpdateAsync(
                 setters => setters

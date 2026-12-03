@@ -260,6 +260,8 @@ internal static class FeatureCode
         return tokens;
     }
 
+    internal static string SchemaOf(FeatureSpec spec) => Snake(spec.Features);
+
     internal static string Described(FeatureSpec spec) =>
         $"access {spec.Access}, model {spec.Model}, operations {string.Join(',', spec.Operations)}, concurrency {spec.Concurrency}"
         + (IsOwner(spec) ? $", deletion {spec.Deletion}" : string.Empty);
@@ -274,7 +276,7 @@ internal static class FeatureCode
         tokens["A"] = spec.Type;
         tokens["L"] = lower;
         tokens["R"] = Kebab(spec.Features);
-        tokens["S"] = Snake(spec.Features);
+        tokens["S"] = SchemaOf(spec);
         tokens["a"] = IsVowel(lower[0]) ? "an" : "a";
         tokens["An"] = IsVowel(lower[0]) ? "An" : "A";
     }

@@ -98,7 +98,7 @@ internal static partial class MigrationsCommand
         File.WriteAllBytes(snapshotPath, snapshot);
         return shell.Fail(
             $"The model of {Path.GetFileName(target)} has not changed since its last migration; nothing is written. "
-            + "A new entity needs its schema constant, its set and its ApplyConfiguration call in the context (docs/guides/migrations.md).");
+            + "A new entity needs a configuration the context applies (docs/guides/migrations.md).");
     }
 
     internal static bool IsEmptyMigration(string source) => EmptyMigrationMethod().Count(source) == 2;

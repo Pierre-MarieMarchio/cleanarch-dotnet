@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Application.Features.Notes.Model.Policies;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Features.Notes.Rows.Configurations;
 using AppTemplate.Infrastructure.Persistence.Features.Notes.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -45,7 +46,7 @@ public sealed class NoteRecordConfigurationTests
     [Fact]
     public void TheTable_IsPrefixedWithTheNotesSchema()
     {
-        Entity().GetTableName().ShouldBe($"{AppDbContext.NotesSchema}_Notes");
+        Entity().GetTableName().ShouldBe($"{NoteRecordConfiguration.Schema}_Notes");
         Entity().GetSchema().ShouldBeNull();
     }
 

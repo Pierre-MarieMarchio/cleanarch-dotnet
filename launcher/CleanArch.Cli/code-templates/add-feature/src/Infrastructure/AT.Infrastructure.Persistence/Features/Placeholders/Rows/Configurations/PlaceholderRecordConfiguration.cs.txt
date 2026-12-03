@@ -4,7 +4,6 @@ using AppTemplate.Application.Features.Placeholders.Model.Policies; //?Placehold
 using AppTemplate.Domain.Features.Placeholders.Model.Entities; //?Placeholder
 #endif
 using AppTemplate.Infrastructure.Core.Common.Contexts; //?IsVersion
-using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -13,11 +12,13 @@ namespace AppTemplate.Infrastructure.Persistence.Features.Placeholders.Rows.Conf
 
 internal sealed class PlaceholderRecordConfiguration : IEntityTypeConfiguration<PlaceholderRecord>
 {
+    internal const string Schema = "%S%";
+
     public void Configure(EntityTypeBuilder<PlaceholderRecord> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("Placeholders", AppDbContext.PlaceholdersSchema);
+        builder.ToTable("Placeholders", Schema);
 
         builder.HasKey(record => record.Id);
 

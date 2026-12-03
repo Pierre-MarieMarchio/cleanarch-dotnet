@@ -297,8 +297,7 @@ internal static class FeatureRemoval
             name = $"Remove{features}{again++}";
         }
 
-        var constant = new Regex($@"\bconst\s+string\s+{features}Schema\s*=\s*""([^""]+)""", RegexOptions.None, _timeout);
-        string? schema = manifest.Edits.SelectMany(edit => edit.Lines).Select(line => constant.Match(line)).FirstOrDefault(match => match.Success)?.Groups[1].Value;
+        string? schema = SchemaOf(root, features, manifest);
         string migration = File.ReadAllText(added);
 
         if (schema is not null && !Regex.IsMatch(migration, $@"EnsureSchema\(\s*name:\s*""{Regex.Escape(schema)}""\s*\)", RegexOptions.None, _timeout))
@@ -307,6 +306,20 @@ internal static class FeatureRemoval
         }
 
         return new Migration(persistence, name, schema);
+    }
+
+    private static string? SchemaOf(string root, string features, Manifest manifest)
+    {
+        var editOfTheContext = Rx($@"\bconst\s+string\s+{features}Schema\s*=\s*""([^""]+)""");
+        var constantOfTheConfiguration = Rx(@"\bconst\s+string\s+Schema\s*=\s*""([^""]+)""");
+        string configuration = $"/{manifest.Type}RecordConfiguration.cs";
+
+        var matches = manifest.Edits.SelectMany(edit => edit.Lines).Select(line => editOfTheContext.Match(line))
+            .Concat(manifest.Files
+                .Where(file => file.Path.EndsWith(configuration, StringComparison.Ordinal) && File.Exists(Path.Combine(root, file.Path)))
+                .Select(file => constantOfTheConfiguration.Match(File.ReadAllText(Path.Combine(root, file.Path)))));
+
+        return matches.FirstOrDefault(match => match.Success)?.Groups[1].Value;
     }
 
     internal static void SharedDependents(string root, string features, HashSet<string> own, List<Dependent> dependents, List<Hit> uses, List<string> blockers, Func<string, string?[]?> read)

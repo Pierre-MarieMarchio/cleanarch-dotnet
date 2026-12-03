@@ -428,9 +428,9 @@ It takes the flags of add feature, those of every report, and these:
 
 Its tokens: `%Count%` and `%Files%`, the files written; `%Options%`, the options in words;
 `%Manifest%`, the feature's manifest; `%Skipped%`, the test projects not in the tree; `%Edits%`, the
-numbered edits; `%TestDatabase%`, the database fixture of the integration tests; `%Fields%`,
-`%Sortable%` and `%Kept%`, the fields as declared, those the list sorts by and those anonymising
-keeps; `%Steps%`, the commands a run takes; `%Page%`, `%PageTemplate%` and `%Unwritten%`, the
+numbered edits; `%TestDatabase%`, the database fixture of the integration tests; `%S%`, the
+feature's schema; `%Fields%`, `%Sortable%` and `%Kept%`, the fields as declared, those the list
+sorts by and those anonymising keeps; `%Steps%`, the commands a run takes; `%Page%`, `%PageTemplate%` and `%Unwritten%`, the
 feature's page, its template, and why it was not written; `%Routes%` and `%ErrorRow%`, the route
 section and the refusal's row of the API reference; `%InPlace%`, the edits found in place.
 

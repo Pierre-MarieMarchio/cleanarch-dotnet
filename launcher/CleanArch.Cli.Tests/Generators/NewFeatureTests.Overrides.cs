@@ -182,9 +182,9 @@ public sealed partial class NewFeatureTests
     private static void ARefusedReportListsNoOverrideCases(string scratch, Action<bool, string> expect)
     {
         string root = NewTree(scratch, reaction: false);
-        string context = System.IO.Path.Combine(root, "src/Infrastructure/A.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs");
+        string module = System.IO.Path.Combine(root, "src/Application/A.Application/ApplicationModule.cs");
 
-        File.WriteAllLines(context, File.ReadAllLines(context).Where(line => line != "    public const string PlatformSchema = \"platform\";"));
+        File.WriteAllLines(module, File.ReadAllLines(module).Where(line => line != "    private static void AddFeature(this IServiceCollection services, string vertical)"));
         Put(root, OverridePath(_controller), Marked(_controller));
 
         var result = Invoke(root, _overriddenFeature);

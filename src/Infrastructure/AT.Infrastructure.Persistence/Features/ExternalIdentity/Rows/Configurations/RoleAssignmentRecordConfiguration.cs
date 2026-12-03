@@ -1,5 +1,4 @@
 ﻿using AppTemplate.Application.Features.ExternalIdentity.Model.Policies;
-using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -12,7 +11,7 @@ internal sealed class RoleAssignmentRecordConfiguration : IEntityTypeConfigurati
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("RoleAssignments", AppDbContext.ExternalIdentitySchema);
+        builder.ToTable("RoleAssignments", ExternalIdentityRecordConfiguration.Schema);
 
         builder.HasKey(assignment => new { assignment.UserId, assignment.Role });
 

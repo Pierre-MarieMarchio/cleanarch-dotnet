@@ -1,5 +1,4 @@
 ﻿using AppTemplate.Domain.Common.Tagging;
-using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -12,7 +11,7 @@ internal sealed class TodoItemTagRecordConfiguration : IEntityTypeConfiguration<
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("TodoItemTags", AppDbContext.TodoSchema);
+        builder.ToTable("TodoItemTags", TodoListRecordConfiguration.Schema);
 
         builder.HasKey(tag => new { tag.TodoItemId, tag.Value });
 

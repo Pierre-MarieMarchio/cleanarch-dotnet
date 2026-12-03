@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Domain.Features.TodoLists.Model.Entities;
 using AppTemplate.Domain.Features.TodoLists.Model.ValueObjects;
-using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -13,7 +12,7 @@ internal sealed class TodoItemRecordConfiguration : IEntityTypeConfiguration<Tod
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("TodoItems", AppDbContext.TodoSchema);
+        builder.ToTable("TodoItems", TodoListRecordConfiguration.Schema);
 
         builder.HasKey(item => item.Id);
         builder.Property(item => item.Id).ValueGeneratedNever();

@@ -145,7 +145,6 @@ Delete a parent folder left empty; `LayoutConventionTests` names one you missed.
 |---|---|
 | `src/Application/AT.Application/ApplicationModule.cs` | the feature's `Add<Features>()` method and its constant |
 | `src/Infrastructure/AT.Infrastructure.Persistence/PersistenceModule.cs` | the `Add<Features>Feature` method and its call |
-| `src/Infrastructure/AT.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs` | the set, the schema constant, the `ApplyConfiguration` calls |
 | <!--#if (presentationBlazorServer)--> |
 | the portal's `<Host>Composition.cs` | the `Add<Features>()` line |
 | <!--#endif--> |

@@ -17,25 +17,25 @@ The feature composes through these edits, each placed beside a line it found and
 #elif dryrun
 A run without --dry-run makes these edits, each placed beside a line it finds, or none when a line is missing.
 #else
-None of these edits was made: the solution does not compile until edit 1 is made, nor the feature compose until all are.
+None of these edits was made: the feature does not compose until all are.
 #endif
 #if reaction
-Ten edits: five like every feature, and five more because this project was generated
+Nine edits: four like every feature, and five more because this project was generated
 with no feature that holds an account's id, so its account-deleted reaction ships with this one.
 remove feature refuses to remove this feature while another feature that holds one still uses these files.
 #else
-Five edits, each somewhere an absence should be visible:
+Four edits, each somewhere an absence should be visible:
 
 #endif
 
 %Edits%
 #if fieldTests
 
- +. %TestDatabase%: AppDbContext.PlaceholdersSchema, before AppDbContext.PlatformSchema,
+ +. %TestDatabase%: "%S%", before AppDbContext.PlatformSchema,
      so the database fixture truncates the table the feature's integration test writes to
 #elif api
 
-When integration tests exercise the feature, AppDbContext.PlaceholdersSchema also joins the schemas their database
+When integration tests exercise the feature, "%S%" also joins the schemas their database
 fixture truncates between tests (tests/Integration, TestDatabase).
 #endif
 
