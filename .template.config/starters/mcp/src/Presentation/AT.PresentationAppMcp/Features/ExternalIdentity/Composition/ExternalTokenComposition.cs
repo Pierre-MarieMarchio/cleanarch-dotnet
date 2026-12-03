@@ -14,6 +14,7 @@ using AppTemplate.PresentationAppMcp.Features.ExternalIdentity.Configuration.Opt
 using AppTemplate.PresentationAppMcp.Features.Reminders.Composition;
 //#endif
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.AspNetCore.Authentication;
 
@@ -54,9 +55,12 @@ internal static class ExternalTokenComposition
         services.AddSingleton<IConfigureOptions<McpAuthenticationOptions>, ConfigureMcpAuthenticationOptions>();
         services.AddScoped<ExternalPrincipalMapper>();
 
-        services.AddAuthorizationBuilder()
-            .AddPolicy(ToolPolicies.Read, policy => policy.RequireAuthenticatedUser())
-            .AddPolicy(ToolPolicies.Write, policy => policy.RequireAuthenticatedUser());
+        services.AddAuthorization();
+        services.AddOptions<AuthorizationOptions>().Configure<IOptions<McpOptions>>((options, mcp) =>
+        {
+            options.AddPolicy(ToolPolicies.Read, policy => policy.RequireScope(mcp.Value.ReadScope));
+            options.AddPolicy(ToolPolicies.Write, policy => policy.RequireScope(mcp.Value.WriteScope));
+        });
 
         return services;
     }

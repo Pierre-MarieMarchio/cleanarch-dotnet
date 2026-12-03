@@ -212,6 +212,8 @@ Read by the MCP server alone; the API never reads it.
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `Resource` | string | `""` | **Required.** The absolute address MCP clients connect to, ending in `/mcp`: the audience of the tokens the provider issues for the server, and the resource its metadata names. |
+| `ReadScope` | string | `read` | The scope a token needs for the tools that only read, found in its `scope` claim or in Entra ID's `scp`; one scope, other than `WriteScope`. For Entra ID, `api://<app>/<name>`, whose last segment `scp` carries. The server's metadata publishes it as set. |
+| `WriteScope` | string | `write` | The scope a token needs for the tools that create or change, written as `ReadScope` is. The server's metadata publishes it as set. |
 
 <!--#endif-->
 <!--#endif-->

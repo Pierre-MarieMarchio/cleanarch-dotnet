@@ -21,10 +21,13 @@ internal sealed class ConfigureMcpAuthenticationOptions(
             return;
         }
 
+        var mcp = mcpOptions.Value;
+
         options.ResourceMetadata = new()
         {
-            Resource = mcpOptions.Value.Resource,
+            Resource = mcp.Resource,
             AuthorizationServers = { externalOptions.Value.Authority },
+            ScopesSupported = { mcp.ReadScope, mcp.WriteScope },
         };
     }
 }
