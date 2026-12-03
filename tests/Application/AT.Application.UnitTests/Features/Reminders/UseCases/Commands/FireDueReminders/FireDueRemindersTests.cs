@@ -50,14 +50,14 @@ public sealed class FireDueRemindersTests
         var result = await UseCase().Handle(new FireDueRemindersCommand(), TestToken);
 
         result.Value.ShouldBe(0);
-        await _todoItems.DidNotReceive().GetCompletionStatesAsync(
-            Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        await _todoItems.DidNotReceive().GetSummariesAsync(
+            Arg.Any<IReadOnlyCollection<OwnedTodoItem>>(), Arg.Any<CancellationToken>());
         await _notifier.DidNotReceive().NotifyAsync(Arg.Any<ReminderNotification>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task APendingReminderOnAnIncompleteTarget_IsNotifiedAtItsOwnersAddressAndMarkedFired()
+    public async Task APendingReminderOnAnIncompleteTarget_IsNotified_WithItsItemsTitle_AtItsOwnersAddressInTheirLanguage()
     {
         var reminder = ADueReminder();
         GivenDueReminders(reminder);
@@ -69,7 +69,13 @@ public sealed class FireDueRemindersTests
         reminder.State.ShouldBe(ReminderState.Fired);
         reminder.NotifiedAt.ShouldBe(_now);
         await _notifier.Received(1).NotifyAsync(
-            new ReminderNotification(reminder.OwnerId, "someone@example.com", "Someone", reminder.TodoItemId, reminder.DueAt),
+            new ReminderNotification(
+                reminder.OwnerId,
+                "someone@example.com",
+                "fr",
+                reminder.TodoItemId,
+                TitleOf(reminder.TodoItemId),
+                reminder.DueAt),
             TestToken);
         await _unitOfWork.Received(1).SaveChangesAsync(CancellationToken.None);
     }
@@ -254,7 +260,7 @@ public sealed class FireDueRemindersTests
     }
 
     [Fact]
-    public async Task TheCompletionCheck_IsOneCallForTheWholeBatch()
+    public async Task TheItems_AreReadInOneCallForTheWholeBatch()
     {
         var a = ADueReminder();
         var b = ADueReminder();
@@ -263,8 +269,10 @@ public sealed class FireDueRemindersTests
 
         await UseCase().Handle(new FireDueRemindersCommand(), TestToken);
 
-        await _todoItems.Received(1).GetCompletionStatesAsync(
-            Arg.Is<IReadOnlyList<Guid>>(ids => ids!.Count == 2 && ids.Contains(a.TodoItemId) && ids.Contains(b.TodoItemId)),
+        await _todoItems.Received(1).GetSummariesAsync(
+            Arg.Is<IReadOnlyCollection<OwnedTodoItem>>(items => items!.Count == 2
+                && items.Contains(new OwnedTodoItem(a.OwnerId, a.TodoItemId))
+                && items.Contains(new OwnedTodoItem(b.OwnerId, b.TodoItemId))),
             TestToken);
     }
 
@@ -346,7 +354,9 @@ public sealed class FireDueRemindersTests
             .Returns(false);
 
     private static ReminderNotification Notification(Reminder reminder) =>
-        new(reminder.OwnerId, "someone@example.com", "Someone", reminder.TodoItemId, reminder.DueAt);
+        new(reminder.OwnerId, "someone@example.com", "fr", reminder.TodoItemId, TitleOf(reminder.TodoItemId), reminder.DueAt);
+
+    private static string TitleOf(Guid todoItemId) => $"Item {todoItemId:N}";
 
     private static Reminder ADueReminder() =>
         AReminder.Rehydrated(_ownerId, dueAt: _now.AddMinutes(-1));
@@ -357,8 +367,10 @@ public sealed class FireDueRemindersTests
 
     private void GivenCompletionStates(params (Guid TodoItemId, bool IsCompleted)[] states)
     {
-        var dictionary = states.ToDictionary(state => state.TodoItemId, state => state.IsCompleted);
-        _todoItems.GetCompletionStatesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns((IReadOnlyDictionary<Guid, bool>)dictionary);
+        var dictionary = states.ToDictionary(
+            state => new OwnedTodoItem(_ownerId, state.TodoItemId),
+            state => new TodoItemSummary(TitleOf(state.TodoItemId), state.IsCompleted));
+        _todoItems.GetSummariesAsync(Arg.Any<IReadOnlyCollection<OwnedTodoItem>>(), Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyDictionary<OwnedTodoItem, TodoItemSummary>)dictionary);
     }
 }

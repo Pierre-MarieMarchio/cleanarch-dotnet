@@ -21,10 +21,10 @@ internal sealed class EmailReminderNotifier(
         ArgumentNullException.ThrowIfNull(notification);
 
         var mail = _template.Render(
-            currentLanguage.Tag,
+            notification.RecipientLanguage ?? currentLanguage.Tag,
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                ["RecipientName"] = notification.RecipientName,
+                ["TodoItemTitle"] = notification.TodoItemTitle,
                 ["DueAt"] = notification.DueAt.ToString("u", CultureInfo.InvariantCulture),
             });
 

@@ -100,8 +100,15 @@ the recipient is the owner's mapped identity, and its address is the email the i
 gave; an owner whose provider gave none has nobody to notify.
 <!--#endif-->
 The mail itself is `EmailReminderNotifier`, in `src/Infrastructure/AT.Infrastructure.Email/Features/Reminders`,
-over the transport [email](email.md) describes. A job serves no request, so the mail is written in
-`Localization:DefaultCulture`, whichever host runs the job.
+over the transport [email](email.md) describes. It names the item in its subject and its body, with
+the time it was due, and greets its reader without a name: an address is no name, and a local
+account has none. The pass reads the item's title with its completion, in the one query
+`ITodoItemQueries.GetSummariesAsync` makes for the whole batch, each item asked for with the owner of
+its reminder: an item no longer in that owner's lists is missing, and its title never reaches another
+account's mail (`TodoListOwnerQueryTests`). A job serves no request, so the mail
+is written in the language the owner's account keeps, that of its latest request, and in
+`Localization:DefaultCulture` for an account that keeps none. `EmailReminderNotifierTests` holds
+what the mail says and its language.
 
 ## Use it
 
@@ -139,7 +146,7 @@ No HTTP route serves Reminders in this project: a host that holds the applicatio
 |---|---|
 | [`Jobs:Reminders`](../reference/configuration.md#jobsreminders) | the pass's interval, one minute by default, and its switch |
 | [`Email`](../reference/configuration.md#mail) | the transport of the mail and its settings |
-| [`Localization:DefaultCulture`](../reference/configuration.md#localization) | the language of the mail |
+| [`Localization:DefaultCulture`](../reference/configuration.md#localization) | the language of the mail to an account that keeps none |
 
 With `Jobs:Reminders:Enabled` off, or `Jobs:Enabled` off, no reminder is ever sent: they stay `pending`.
 

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Rappel</title>
+    <title>Rappel : {{TodoItemTitle}}</title>
     <style>
       * {
         font-family: Arial, sans-serif;
@@ -51,16 +51,16 @@
     </style>
   </head>
   <body>
-    <div class="email-container">
+    <table role="presentation" class="email-container">
       <tr>
         <td>
-          <h2>Bonjour, {{RecipientName}}</h2>
+          <h2>Bonjour,</h2>
           <p>
-            Une tâche pour laquelle vous avez demandé un rappel était due le
-            {{DueAt}}.
+            Vous avez demandé un rappel pour votre tâche
+            &laquo;&nbsp;{{TodoItemTitle}}&nbsp;&raquo; : elle était due le {{DueAt}}.
           </p>
         </td>
       </tr>
-    </div>
+    </table>
   </body>
 </html>

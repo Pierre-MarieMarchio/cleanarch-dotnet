@@ -13,4 +13,8 @@ public interface ITodoItemQueries
     Task<IReadOnlyDictionary<Guid, bool>> GetCompletionStatesAsync(
         IReadOnlyList<Guid> todoItemIds,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<OwnedTodoItem, TodoItemSummary>> GetSummariesAsync(
+        IReadOnlyCollection<OwnedTodoItem> todoItems,
+        CancellationToken cancellationToken = default);
 }

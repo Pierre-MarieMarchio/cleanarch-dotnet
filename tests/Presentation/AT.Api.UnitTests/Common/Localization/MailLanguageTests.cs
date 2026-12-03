@@ -18,7 +18,7 @@ public sealed class MailLanguageTests
     //#if (reminders)
 
     [Fact]
-    public async Task AReminderSentFromABackgroundScope_IsWrittenInEachHostsConfiguredLanguage()
+    public async Task AReminderToAnAccountWithNoLanguage_IsWrittenInEachHostsConfiguredLanguage()
     {
         await using var french = LanguageHost.Build("fr");
         await using var english = LanguageHost.Build("en");
@@ -26,8 +26,8 @@ public sealed class MailLanguageTests
         await SendAReminderAsync(french);
         await SendAReminderAsync(english);
 
-        french.Mails.Subjects.ShouldBe(["Rappel"]);
-        english.Mails.Subjects.ShouldBe(["Reminder"]);
+        french.Mails.Subjects.ShouldBe(["Rappel : Water the plants"]);
+        english.Mails.Subjects.ShouldBe(["Reminder: Water the plants"]);
     }
     //#endif
     //#if (localAuth)
@@ -61,8 +61,9 @@ public sealed class MailLanguageTests
             new ReminderNotification(
                 UserId.Create(Guid.NewGuid()),
                 "someone@example.test",
-                "Someone",
+                RecipientLanguage: null,
                 Guid.NewGuid(),
+                "Water the plants",
                 DateTimeOffset.UnixEpoch),
             TestToken);
     }
