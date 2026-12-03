@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using AppTemplate.Application.Core.Common.Validation;
+using AppTemplate.Presentation.Core.Http.Errors;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AppTemplate.Api.Common.Errors;

@@ -1,4 +1,6 @@
-﻿namespace AppTemplate.Api.Common.Security;
+﻿using Microsoft.AspNetCore.Http;
+
+namespace AppTemplate.Presentation.Core.Http.Security;
 
 internal static class RateLimiterPartitionKeys
 {

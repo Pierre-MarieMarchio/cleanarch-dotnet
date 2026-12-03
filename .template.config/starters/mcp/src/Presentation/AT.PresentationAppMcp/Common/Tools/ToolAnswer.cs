@@ -27,8 +27,11 @@ internal static class ToolAnswer
     {
         ArgumentNullException.ThrowIfNull(error);
 
-        return Answer(new ToolProblem(error.Code, error.Message, error.Details), isError: true);
+        return Answer(new ToolProblem(error.Code, error.Message, error.Details, TraceId: null), isError: true);
     }
+
+    internal static CallToolResult Failure(string code, string detail, string? traceId) =>
+        Answer(new ToolProblem(code, detail, Errors: null, traceId), isError: true);
 
     private static CallToolResult Answer<TAnswer>(TAnswer answer, bool isError)
     {
@@ -45,5 +48,6 @@ internal static class ToolAnswer
     private sealed record ToolProblem(
         string Code,
         string Detail,
-        IReadOnlyDictionary<string, IReadOnlyList<string>>? Errors);
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? Errors,
+        string? TraceId);
 }

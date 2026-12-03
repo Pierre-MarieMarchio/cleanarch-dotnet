@@ -98,7 +98,7 @@ any other.
 | `Presentation.Core` is host-agnostic: no ASP.NET Core framework reference, no database driver | A CLI, desktop or second API host composes the same use cases; `PortabilityTests` hold it | [Layers and projects](layers-and-projects.md#presentationcore-host-agnostic) | — |
 | <!--#endif--> |
 | <!--#if (webHost)--> |
-| `Presentation.Core` is host-agnostic but for its `Http/` folder, what the hosts serving HTTP share and the one place it names ASP.NET Core; no database driver | A CLI, desktop or second host composes the same use cases, and the HTTP hosts share one forwarded-headers mechanism; `PortabilityTests` hold it | [Layers and projects](layers-and-projects.md#presentationcore-host-agnostic) | — |
+| `Presentation.Core` is host-agnostic but for its `Http/` folder, what the hosts serving HTTP share and the one place it names ASP.NET Core; no database driver | A CLI, desktop or second host composes the same use cases, and the HTTP hosts share one problem format, rate limit, set of security headers and reading of forwarded headers; `PortabilityTests` hold it | [Layers and projects](layers-and-projects.md#presentationcore-host-agnostic) | — |
 | <!--#endif--> |
 | Foundations ship before a feature uses them: paging, idempotency, outbound HTTP, jobs and leases, cache | A feature codes its business, not its plumbing | [Shared mechanisms](shared-mechanisms.md) | — |
 | <!--#if (agentFiles)--> |

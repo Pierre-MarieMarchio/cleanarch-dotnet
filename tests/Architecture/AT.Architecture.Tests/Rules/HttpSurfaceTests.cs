@@ -32,6 +32,12 @@ public sealed class HttpSurfaceTests
     private const int _fluentlyAnonymousEndpoints = 7;
     #endif*/
 
+    /*#if (!presentationMcp)*/
+    private const int _mcpFluentlyAnonymousEndpoints = 0;
+    /*#else
+    private const int _mcpFluentlyAnonymousEndpoints = 2;
+    #endif*/
+
     private static readonly string[] _linkNeedles = ["\"Link\"", "HeaderNames.Link", "Headers.Link"];
 
     private static readonly string[] _scheduleNeedles =
@@ -81,11 +87,12 @@ public sealed class HttpSurfaceTests
             .Sum(file => FluentlyAnonymousIn(File.ReadAllText(file)));
 
         fluent.ShouldBe(
-            _fluentlyAnonymousEndpoints,
+            _fluentlyAnonymousEndpoints + _mcpFluentlyAnonymousEndpoints,
             "A minimal endpoint opting out fluently carries no attribute, so the scan above cannot " +
             "see it and only this count stands between one more and nobody noticing. If the new " +
-            "opt-out is deliberate, set _fluentlyAnonymousEndpoints in this file to the count the " +
-            "failure reports; if not, remove the '.AllowAnonymous()' call.");
+            "opt-out is deliberate, raise the count of the host that gained it in this file " +
+            "(_mcpFluentlyAnonymousEndpoints for the MCP server, _fluentlyAnonymousEndpoints for the " +
+            "others) by the difference the failure reports; if not, remove the '.AllowAnonymous()' call.");
     }
 
     [Theory]

@@ -1,12 +1,13 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
-namespace AppTemplate.Api.Common.Errors;
+namespace AppTemplate.Presentation.Core.Http.Errors;
 
-internal static class ProblemResponse
+public static class ProblemResponse
 {
-    internal const string ContentType = "application/problem+json";
+    public const string ContentType = "application/problem+json";
 
-    internal static Task WriteAsync(
+    public static Task WriteAsync(
         HttpContext context,
         int status,
         string code,

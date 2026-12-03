@@ -11,9 +11,11 @@ using AppTemplate.Infrastructure.Storage;
 using AppTemplate.Presentation.Core;
 using AppTemplate.Presentation.Core.Common.Observability;
 using AppTemplate.Presentation.Core.Common.Outbound;
+using AppTemplate.Presentation.Core.Http.Errors;
 using AppTemplate.Presentation.Core.Http.Security;
 using AppTemplate.PresentationAppMcp.Common.Hosting;
 using AppTemplate.PresentationAppMcp.Common.Security;
+using AppTemplate.PresentationAppMcp.Common.Tools;
 //#if (localAuth)
 using AppTemplate.PresentationAppMcp.Features.Auth.Composition;
 //#endif
@@ -32,6 +34,7 @@ using AppTemplate.PresentationAppMcp.Features.Reminders.Tools;
 //#if (todoLists)
 using AppTemplate.PresentationAppMcp.Features.TodoLists.Tools;
 //#endif
+using Microsoft.AspNetCore.Authorization;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
@@ -72,6 +75,9 @@ builder.Services.AddStorageModule(builder.Configuration);
 //#endif
 
 builder.Services.AddTrustedForwardedHeaders(builder.Configuration);
+builder.Services.AddSecurityHeaderOptions(builder.Configuration);
+builder.Services.AddProblemDocuments();
+builder.Services.AddPerAddressRateLimiting(builder.Configuration);
 
 builder.Services.AddCallerIdentity();
 //#if (localAuth)
@@ -80,6 +86,8 @@ builder.Services.AddAccessKeyAuthentication(builder.Configuration);
 //#if (externalAuth)
 builder.Services.AddExternalTokenAuthentication(builder.Configuration);
 //#endif
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 builder.Services.AddObservability(
     builder.Configuration,
@@ -93,6 +101,7 @@ builder.Services.AddHealthChecks()
 var server = builder.Services.AddMcpServer()
     .WithHttpTransport(options => options.Stateless = true)
     .AddAuthorizationFilters()
+    .AnswerToolExceptionsAsProblems()
     .WithToolsListedEvenWhenNone();
 //#if (todoLists)
 server.WithTools<TodoListTools>();
@@ -110,6 +119,13 @@ server.WithTools<NoteTools>();
 var app = builder.Build();
 
 app.UseTrustedForwardedHeaders();
+app.UseSecurityHeaders();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+app.UseRateLimiter();
+
 app.UseAuthentication();
 app.UseAuthorization();
 

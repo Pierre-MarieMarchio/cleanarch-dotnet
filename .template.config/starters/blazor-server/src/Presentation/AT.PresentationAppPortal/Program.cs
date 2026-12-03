@@ -65,7 +65,7 @@ builder.Services.AddStorageModule(builder.Configuration);
 //#endif
 
 builder.Services.AddTrustedForwardedHeaders(builder.Configuration);
-builder.Services.AddPortalSecurityHeaders(builder.Configuration);
+builder.Services.AddSecurityHeaderOptions(builder.Configuration, PortalContentSecurityPolicy.Default);
 
 builder.Services.AddCallerIdentity();
 /*#if (localAuth)*/
@@ -101,7 +101,7 @@ var app = builder.Build();
 
 app.UseTrustedForwardedHeaders();
 app.UseCallerOrigin();
-app.UsePortalSecurityHeaders();
+app.UseSecurityHeaders();
 
 if (!app.Environment.IsDevelopment())
 {

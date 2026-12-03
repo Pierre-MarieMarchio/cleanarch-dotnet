@@ -1,5 +1,5 @@
-﻿using AppTemplate.Api.Common.Errors;
-using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
+﻿using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
+using AppTemplate.Presentation.Core.Http.Errors;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 

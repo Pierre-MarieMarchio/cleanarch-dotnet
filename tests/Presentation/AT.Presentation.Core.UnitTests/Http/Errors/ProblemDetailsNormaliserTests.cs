@@ -1,18 +1,17 @@
-﻿using AppTemplate.Api.Common.Errors;
-using AppTemplate.Api.UnitTests.TestSupport;
+﻿using AppTemplate.Presentation.Core.Http.Errors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Api.UnitTests.Common.Errors;
+namespace AppTemplate.Presentation.Core.UnitTests.Http.Errors;
 
 public sealed class ProblemDetailsNormaliserTests
 {
     [Fact]
     public void Normalise_SetsTraceId_FromTheHttpContext()
     {
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
         var problem = new ProblemDetails { Status = StatusCodes.Status404NotFound };
 
         ProblemDetailsNormaliser.Normalise(problem, httpContext);
@@ -23,7 +22,7 @@ public sealed class ProblemDetailsNormaliserTests
     [Fact]
     public void Normalise_ReplacesATraceIdTheFrameworkWrote_WithTheOneTheRequestLogWrites()
     {
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
         var problem = new ProblemDetails { Status = StatusCodes.Status404NotFound };
         problem.Extensions["traceId"] = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
 
@@ -35,7 +34,7 @@ public sealed class ProblemDetailsNormaliserTests
     [Fact]
     public void Normalise_DerivesCodeFromStatus_WhenNoneIsPresent()
     {
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
         var problem = new ProblemDetails { Status = StatusCodes.Status404NotFound };
 
         ProblemDetailsNormaliser.Normalise(problem, httpContext);
@@ -46,7 +45,7 @@ public sealed class ProblemDetailsNormaliserTests
     [Fact]
     public void Normalise_NeverOverwritesAnAlreadyPresentCode()
     {
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
         var problem = new ProblemDetails { Status = StatusCodes.Status404NotFound };
         problem.Extensions["code"] = "todoList.notFound";
 
@@ -58,7 +57,7 @@ public sealed class ProblemDetailsNormaliserTests
     [Fact]
     public void Normalise_DerivesTypeFromTheCode_UsingTheConfiguredBaseUri()
     {
-        var httpContext = HttpContextFactory.Create(problemTypeBaseUri: "https://example.org/problems");
+        var httpContext = ProblemContext.Create(problemTypeBaseUri: "https://example.org/problems");
         var problem = new ProblemDetails { Status = StatusCodes.Status404NotFound };
         problem.Extensions["code"] = "todoList.notFound";
 
@@ -70,7 +69,7 @@ public sealed class ProblemDetailsNormaliserTests
     [Fact]
     public void Normalise_NeverOverwritesAnAlreadyPresentType()
     {
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
         var problem = new ProblemDetails { Status = StatusCodes.Status404NotFound, Type = "caller-supplied" };
 
         ProblemDetailsNormaliser.Normalise(problem, httpContext);

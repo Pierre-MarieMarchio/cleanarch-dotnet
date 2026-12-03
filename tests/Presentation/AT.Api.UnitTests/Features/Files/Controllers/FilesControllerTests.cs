@@ -1,7 +1,6 @@
 ﻿using System.Reflection;
 using AppTemplate.Api.Common.Caching;
 using AppTemplate.Api.Common.Concurrency;
-using AppTemplate.Api.Common.Errors;
 using AppTemplate.Api.Common.Hosting;
 using AppTemplate.Api.Common.Idempotency;
 using AppTemplate.Api.Features.Files.Contracts.Requests;
@@ -21,6 +20,7 @@ using AppTemplate.Application.Features.Files.UseCases.Queries.GetStoredFile;
 using AppTemplate.Application.Features.Files.UseCases.Queries.GetStoredFiles;
 using AppTemplate.Application.Features.Files.UseCases.Queries.IssueFileDownload;
 using AppTemplate.Domain.Features.Files.Model.ValueObjects;
+using AppTemplate.Presentation.Core.Http.Errors;
 using Mediator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

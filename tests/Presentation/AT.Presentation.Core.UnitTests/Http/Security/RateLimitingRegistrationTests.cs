@@ -1,8 +1,8 @@
 ﻿using System.Net;
 using System.Text.Json;
 using System.Threading.RateLimiting;
-using AppTemplate.Api.Common.Errors;
-using AppTemplate.Api.Common.Security;
+using AppTemplate.Presentation.Core.Http.Errors;
+using AppTemplate.Presentation.Core.Http.Security;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
@@ -11,9 +11,9 @@ using Microsoft.Extensions.Options;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Api.UnitTests.Common.Security;
+namespace AppTemplate.Presentation.Core.UnitTests.Http.Security;
 
-public sealed class RateLimitingExtensionsTests
+public sealed class RateLimitingRegistrationTests
 {
     private static readonly TimeSpan _anHour = TimeSpan.FromHours(1);
 
@@ -33,6 +33,26 @@ public sealed class RateLimitingExtensionsTests
         using var refused = globalLimiter.AttemptAcquire(caller);
 
         refused.IsAcquired.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TheGlobalLimiter_LeavesTheReadinessProbeToItsOwnPolicy()
+    {
+        using var provider = BuildProvider(("GlobalPermitLimit", "1"), ("Window", "01:00:00"));
+        using var globalLimiter = GlobalLimiterOf(provider);
+        var caller = CreateHttpContext("203.0.113.7");
+        var probe = CreateHttpContext("203.0.113.7");
+        probe.SetEndpoint(new Endpoint(
+            requestDelegate: null,
+            new EndpointMetadataCollection(new EnableRateLimitingAttribute(RateLimitingRegistration.ReadinessPolicy)),
+            "readiness"));
+
+        using var spent = globalLimiter.AttemptAcquire(caller);
+        using var refused = globalLimiter.AttemptAcquire(caller);
+        using var probed = globalLimiter.AttemptAcquire(probe);
+
+        refused.IsAcquired.ShouldBeFalse();
+        probed.IsAcquired.ShouldBeTrue("a probe behind the users' NAT shares their address, never their budget.");
     }
 
     [Fact]
@@ -60,17 +80,18 @@ public sealed class RateLimitingExtensionsTests
     {
         var defaults = new RateLimitingOptions();
 
-        //#if (localAuth)
+        //#if (api && localAuth)
         defaults.AuthenticationPermitLimit.ShouldBe(10);
         //#endif
         defaults.GlobalPermitLimit.ShouldBe(300);
+        defaults.ReadinessPermitLimit.ShouldBe(60);
         defaults.Window.ShouldBe(TimeSpan.FromMinutes(1));
     }
 
     [Fact]
     public void ExhaustingOneAddressesBudget_LeavesAnotherAddressUnaffected()
     {
-        using var limiter = PartitionedRateLimiter.Create(RateLimitingExtensions.FixedWindowPerAddress(2, _anHour));
+        using var limiter = PartitionedRateLimiter.Create(RateLimitingRegistration.FixedWindowPerAddress(2, _anHour));
         var exhausted = CreateHttpContext("203.0.113.7");
         var other = CreateHttpContext("203.0.113.8");
 
@@ -90,7 +111,7 @@ public sealed class RateLimitingExtensionsTests
     [Fact]
     public void ARefusal_CarriesRetryAfter()
     {
-        using var limiter = PartitionedRateLimiter.Create(RateLimitingExtensions.FixedWindowPerAddress(1, _anHour));
+        using var limiter = PartitionedRateLimiter.Create(RateLimitingRegistration.FixedWindowPerAddress(1, _anHour));
         var caller = CreateHttpContext("203.0.113.7");
 
         using var allowed = limiter.AttemptAcquire(caller);
@@ -106,7 +127,7 @@ public sealed class RateLimitingExtensionsTests
     [Fact]
     public async Task ACallerOverBudget_IsRefusedImmediatelyRatherThanQueued()
     {
-        using var limiter = PartitionedRateLimiter.Create(RateLimitingExtensions.FixedWindowPerAddress(1, _anHour));
+        using var limiter = PartitionedRateLimiter.Create(RateLimitingRegistration.FixedWindowPerAddress(1, _anHour));
         var caller = CreateHttpContext("203.0.113.7");
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -138,7 +159,7 @@ public sealed class RateLimitingExtensionsTests
             httpContext.Request.Headers.Accept = accept;
         }
 
-        using var limiter = PartitionedRateLimiter.Create(RateLimitingExtensions.FixedWindowPerAddress(1, _anHour));
+        using var limiter = PartitionedRateLimiter.Create(RateLimitingRegistration.FixedWindowPerAddress(1, _anHour));
         using var allowed = limiter.AttemptAcquire(httpContext);
         using var refused = limiter.AttemptAcquire(httpContext);
 
@@ -174,8 +195,8 @@ public sealed class RateLimitingExtensionsTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IConfiguration>(configuration);
-        services.AddApiProblemDetails();
-        services.AddApiRateLimiting(configuration);
+        services.AddProblemDocuments();
+        services.AddPerAddressRateLimiting(configuration);
 
         return services.BuildServiceProvider();
     }
@@ -187,7 +208,7 @@ public sealed class RateLimitingExtensionsTests
     {
         var globalLimiter = OptionsOf(provider).GlobalLimiter;
 
-        globalLimiter.ShouldNotBeNull("AddApiRateLimiting installs a global limiter.");
+        globalLimiter.ShouldNotBeNull("AddPerAddressRateLimiting installs a global limiter.");
 
         return globalLimiter;
     }

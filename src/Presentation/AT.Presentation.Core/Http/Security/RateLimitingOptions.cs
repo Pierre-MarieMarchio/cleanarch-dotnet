@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Options;
 
-namespace AppTemplate.Api.Common.Security;
+namespace AppTemplate.Presentation.Core.Http.Security;
 
 public sealed class RateLimitingOptions
 {
@@ -8,11 +8,13 @@ public sealed class RateLimitingOptions
 
     public TimeSpan Window { get; set; } = TimeSpan.FromMinutes(1);
 
-    //#if (localAuth)
+    //#if (api && localAuth)
     public int AuthenticationPermitLimit { get; set; } = 10;
     //#endif
 
     public int GlobalPermitLimit { get; set; } = 300;
+
+    public int ReadinessPermitLimit { get; set; } = 60;
 }
 
 internal sealed class RateLimitingOptionsValidator : IValidateOptions<RateLimitingOptions>
@@ -33,7 +35,7 @@ internal sealed class RateLimitingOptionsValidator : IValidateOptions<RateLimiti
                 $"must be between {_minWindow} and {_maxWindow}.");
         }
 
-        //#if (localAuth)
+        //#if (api && localAuth)
         if (options.AuthenticationPermitLimit < 1)
         {
             failures.Add(
@@ -46,6 +48,13 @@ internal sealed class RateLimitingOptionsValidator : IValidateOptions<RateLimiti
         {
             failures.Add(
                 $"'{RateLimitingOptions.SectionName}:{nameof(RateLimitingOptions.GlobalPermitLimit)}' " +
+                "must be at least 1.");
+        }
+
+        if (options.ReadinessPermitLimit < 1)
+        {
+            failures.Add(
+                $"'{RateLimitingOptions.SectionName}:{nameof(RateLimitingOptions.ReadinessPermitLimit)}' " +
                 "must be at least 1.");
         }
 

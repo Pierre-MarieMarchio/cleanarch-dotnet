@@ -1,9 +1,8 @@
 ﻿using System.Text.Json;
-using AppTemplate.Api.Common.Errors;
-using AppTemplate.Api.UnitTests.TestSupport;
 using AppTemplate.Application.Core.Common.Concurrency;
 using AppTemplate.Application.Core.Common.Validation;
 using AppTemplate.Domain.Core.Common.Exceptions;
+using AppTemplate.Presentation.Core.Http.Errors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.Timeouts;
@@ -11,7 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Api.UnitTests.Common.Errors;
+namespace AppTemplate.Presentation.Core.UnitTests.Http.Errors;
 
 public sealed class GlobalExceptionHandlerTests
 {
@@ -19,7 +18,7 @@ public sealed class GlobalExceptionHandlerTests
     public async Task TryHandleAsync_ClientCancellation_OverwritesTheFrameworksDefaultFiveHundred_WithFourNinetyNine()
     {
         var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
 
         bool handled = await handler.TryHandleAsync(httpContext, new OperationCanceledException(), TestContext.Current.CancellationToken);
@@ -32,7 +31,7 @@ public sealed class GlobalExceptionHandlerTests
     public async Task TryHandleAsync_ClientCancellation_WritesNoBody()
     {
         var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
         using var body = new MemoryStream();
         httpContext.Response.Body = body;
 
@@ -45,7 +44,7 @@ public sealed class GlobalExceptionHandlerTests
     public async Task TryHandleAsync_ClientCancellation_WhenResponseAlreadyStarted_DoesNotThrow()
     {
         var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
         httpContext.Features.Set<IHttpResponseFeature>(new StartedResponseFeature());
 
         bool handled = await handler.TryHandleAsync(httpContext, new OperationCanceledException(), TestContext.Current.CancellationToken);
@@ -57,7 +56,7 @@ public sealed class GlobalExceptionHandlerTests
     public async Task TryHandleAsync_AUniquenessConflict_Answers409WithItsCode()
     {
         var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
         using var body = new MemoryStream();
         httpContext.Response.Body = body;
 
@@ -78,7 +77,7 @@ public sealed class GlobalExceptionHandlerTests
     public async Task TryHandleAsync_OperationCanceledException_WithTimeoutFeature_Answers504NotFourNinetyNine()
     {
         var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
         httpContext.Features.Set<IHttpRequestTimeoutFeature>(new FakeRequestTimeoutFeature());
         using var body = new MemoryStream();
         httpContext.Response.Body = body;
@@ -97,7 +96,7 @@ public sealed class GlobalExceptionHandlerTests
     public async Task TryHandleAsync_OperationCanceledException_WithoutTimeoutFeature_StaysFourNinetyNine()
     {
         var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
 
         await handler.TryHandleAsync(httpContext, new OperationCanceledException(), TestContext.Current.CancellationToken);
 
@@ -108,7 +107,7 @@ public sealed class GlobalExceptionHandlerTests
     public async Task TryHandleAsync_DomainExceptionOutsideDomainGuard_Answers409WithTheCodeDomainGuardGives()
     {
         var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
-        var httpContext = HttpContextFactory.Create();
+        var httpContext = ProblemContext.Create();
         using var body = new MemoryStream();
         httpContext.Response.Body = body;
         string guardedCode = DomainGuard.Try(() => throw new DomainException("A rule.")).Error!.Code;
