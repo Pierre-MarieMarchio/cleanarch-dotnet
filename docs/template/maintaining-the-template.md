@@ -424,8 +424,9 @@ modifier of the overlay's source leaves it out unless `gitlabCi`, and `template.
 `GitLabPipelinePinningTests` under `(!gitlabCi)`. It holds the gate of `ci.yml`: the `build-test`
 job, on the .NET SDK image the Dockerfiles build with, the
 Sonar steps under `sonarPipeline`, and GitLab's SAST and Secret Detection templates in place of
-CodeQL, the only includes allowed to float. It holds the other jobs of `ci.yml` too: `load` under
-`api`, and `end-to-end` in every shape. Every job that
+CodeQL, the only includes allowed to float. It holds `end-to-end` of `ci.yml` too, in every shape,
+and under `api` its `.gitlab/ci/load.yml` holds `load` of `load.yml`, which a scheduled pipeline runs
+alone. Every job that
 runs containers extends the hidden `.docker`: the `docker:<version>-dind` service over TLS, with
 `TESTCONTAINERS_HOST_OVERRIDE`, `STACK_PUBLISH_ADDRESS` set to `0.0.0.0` and `STACK_HOST` set to
 `docker`. The Compose files publish every port on `${STACK_PUBLISH_ADDRESS:-127.0.0.1}` and the
@@ -512,8 +513,8 @@ a project of its own, so its pipeline holds no Renovate job.
 `AGitLabProject_RunsEveryCommandOfTheGitHubGate`, in `TemplatePackagingTests`, reads the `dotnet`
 commands of the gate job of `ci.yml`, past its `templateMaintenance` blocks, and fails until
 the GitLab job of the same name runs each one, so the two gates cannot drift.
-`AGitLabProject_RunsEveryCommandOfTheGitHubStackWebAndReleaseJobs` does the same for `load` and
-`end-to-end` of `ci.yml`, every job of `web.yml` and every job of `release.yml`: each command of a `run:` step whose
+`AGitLabProject_RunsEveryCommandOfTheGitHubStackWebAndReleaseJobs` does the same for
+`end-to-end` of `ci.yml`, `load` of `load.yml`, every job of `web.yml` and every job of `release.yml`: each command of a `run:` step whose
 program it pairs, its literal assignments, such as k6's version and checksum, `continue-on-error` and
 `needs`, a matrix's entries, and, for an action, what it stands for: the SDK image for `setup-dotnet`,
 the Node.js of `.node-version` for `setup-node`, corepack for `pnpm/action-setup`, the cached folder
@@ -527,7 +528,11 @@ for `upload-artifact`, and a checked cosign and its `sign` under a Sigstore ID t
 and fails until the root file's workflow rules let each one run, as a regular expression, and a run
 from Run pipeline for a workflow with `workflow_dispatch`, until every job paired with `release.yml`
 runs on a tag alone, and until every job paired with `ci.yml` or `web.yml` runs on none, its own
-`rules:` read before those it extends, as GitLab reads them. `GitLabPipelinePinningTests` holds the
+`rules:` read before those it extends, as GitLab reads them.
+`AGitLabProject_RunsOnASchedule_WhatTheGitHubWorkflowsRunOnOne` does the same for a workflow's
+`schedule:`: the root file's workflow rules let a scheduled pipeline run, the jobs paired with a
+scheduled workflow run in one, and every job paired with `ci.yml` or `web.yml` refuses it, so the
+weekly load smoke runs no gate. `GitLabPipelinePinningTests` holds the
 images, services and includes of a GitLab project's pipeline and of every file under its `.gitlab/ci`
 folder, an image a script runs with `docker run` or names in an `image=` or `generator=` option among
 them, its local includes to a file or an `exists:` guard, and its SDK image to the Dockerfiles',

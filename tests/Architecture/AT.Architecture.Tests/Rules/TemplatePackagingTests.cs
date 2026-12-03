@@ -726,6 +726,49 @@ public sealed class TemplatePackagingTests
                 + "and end-to-end is the job that builds every image Compose builds and checks each host's, so it sits under no condition.");
     }
 
+    [Theory]
+    [InlineData(".github/workflows/load.yml")]
+    [InlineData(".template.config/variants/code-host-gitlab/.gitlab/ci/load.yml")]
+    public void ThePipeline_StartsOnlyServicesCompose_Declares_InEveryFormItIsGeneratedIn(string path)
+    {
+        string root = ProjectReferenceGraph.RepositoryRoot;
+        string[] pipeline = TemplateMarkers.Lines(File.ReadAllText(Path.Combine(root, path)));
+        string[] compose = TemplateMarkers.Lines(File.ReadAllText(Path.Combine(root, "docker-compose.yml")));
+        var pipelineConditions = TemplateMarkers.Conditions(pipeline);
+        var composeConditions = TemplateMarkers.Conditions(compose);
+        string[] symbols = [.. pipelineConditions.Values.Concat(composeConditions.Values).SelectMany(condition => condition.Names).Distinct(StringComparer.Ordinal)];
+        var forms = TemplateForms.Load(root, symbols).FormsOf(path, symbols).ToList();
+
+        forms.ShouldNotBeEmpty($"No form generates {path}, so this rule reads the wrong tree.");
+        forms.SelectMany(form =>
+            {
+                var declared = ComposeServiceNames(TemplateMarkers.Kept(compose, composeConditions, form.Value));
+                return StartedServices(TemplateMarkers.Kept(pipeline, pipelineConditions, form.Value))
+                    .Where(service => !declared.Contains(service))
+                    .Select(service => (Service: service, form.Options));
+            })
+            .DistinctBy(missing => missing.Service, StringComparer.Ordinal)
+            .Select(missing => $"{missing.Service}, under {missing.Options} for one")
+            .ShouldBeEmpty($"{path} starts services docker-compose.yml does not declare in the same form, so docker compose up stops on them.");
+    }
+
+    private static readonly Regex _startedServices = new(@"^\s*services=""(?:\$services\s+)?(?<names>[^""$]*)""\s*$", RegexOptions.None, TimeSpan.FromSeconds(5));
+
+    private static readonly Regex _composeService = new(@"^  (?<name>[a-z0-9][a-z0-9_-]*):\s*$", RegexOptions.None, TimeSpan.FromSeconds(5));
+
+    private static IEnumerable<string> StartedServices(IEnumerable<string> lines) =>
+        lines.Select(line => _startedServices.Match(line))
+            .Where(match => match.Success)
+            .SelectMany(match => match.Groups["names"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    private static HashSet<string> ComposeServiceNames(IEnumerable<string> lines) =>
+        [.. lines.SkipWhile(line => line != "services:")
+            .Skip(1)
+            .TakeWhile(line => line.Length == 0 || char.IsWhiteSpace(line[0]) || line.StartsWith('#'))
+            .Select(line => _composeService.Match(line))
+            .Where(match => match.Success)
+            .Select(match => match.Groups["name"].Value)];
+
     private const string _gateJob = "build-test";
 
     private static readonly Regex _yamlMarker = new(@"^\s*#(?<keyword>if|else|endif)\b\s*(?<condition>.*)$", RegexOptions.None, TimeSpan.FromSeconds(5));
@@ -841,7 +884,7 @@ public sealed class TemplatePackagingTests
 
     private static readonly (string Workflow, string Job, string GitLabJob)[] _pairedJobs =
     [
-        ("ci.yml", "load", "load"),
+        ("load.yml", "load", "load"),
         ("ci.yml", "end-to-end", "end-to-end"),
         ("web.yml", "web", "web"),
         ("web.yml", "web-apps", "web-image"),
@@ -914,9 +957,7 @@ public sealed class TemplatePackagingTests
     public void AGitLabProject_RunsEveryCommandOfTheGitHubStackWebAndReleaseJobs()
     {
         string root = ProjectReferenceGraph.RepositoryRoot;
-        string overlay = Path.Combine(root, ".template.config", "variants", "code-host-gitlab");
-        string[] pipelineFiles = [Path.Combine(overlay, ".gitlab-ci.yml"), .. Directory.EnumerateFiles(Path.Combine(overlay, ".gitlab", "ci"), "*.yml").Order(StringComparer.Ordinal)];
-        var gitlab = GitLabJobs(pipelineFiles);
+        var gitlab = GitLabJobs(GitLabPipelineFiles(root));
         var missing = new List<string>();
 
         foreach (var (workflow, job, gitlabJob) in _pairedJobs)
@@ -992,14 +1033,12 @@ public sealed class TemplatePackagingTests
     public void AGitLabProject_RunsOnATag_WhatTheGitHubWorkflowsRunOnOne()
     {
         string root = ProjectReferenceGraph.RepositoryRoot;
-        string overlay = Path.Combine(root, ".template.config", "variants", "code-host-gitlab");
-        string[] pipelineFiles = [Path.Combine(overlay, ".gitlab-ci.yml"), .. Directory.EnumerateFiles(Path.Combine(overlay, ".gitlab", "ci"), "*.yml").Order(StringComparer.Ordinal)];
-        var gitlab = GitLabJobs(pipelineFiles);
-        var workflowRules = Kept(File.ReadAllLines(pipelineFiles[0]), out _).SkipWhile(line => line != "workflow:").Skip(1).TakeWhile(line => line.Length == 0 || char.IsWhiteSpace(line[0])).Select(line => line.Trim()).ToList();
+        var gitlab = GitLabJobs(GitLabPipelineFiles(root));
+        var workflowRules = GitLabWorkflowRules(root);
         var problems = new List<string>();
         var released = new List<string>();
 
-        foreach (var gitlabJobs in _pairedJobs.Append((Workflow: "ci.yml", Job: _gateJob, GitLabJob: _gateJob)).GroupBy(pair => pair.Workflow, pair => pair.GitLabJob))
+        foreach (var gitlabJobs in GitLabJobsByWorkflow())
         {
             string workflow = gitlabJobs.Key;
             string[] workflowLines = File.ReadAllLines(Path.Combine(root, ".github", "workflows", workflow));
@@ -1020,9 +1059,9 @@ public sealed class TemplatePackagingTests
 
             foreach (string job in gitlabJobs.Distinct(StringComparer.Ordinal))
             {
-                var rules = Rules(gitlab[job]) is { Count: > 0 } own ? own : Rules([.. ResolvedJob(gitlab, job, [])]);
+                var rules = JobRules(gitlab, job);
                 int tagRule = rules.IndexOf("- if: $CI_COMMIT_TAG");
-                bool skipsTags = tagRule >= 0 && tagRule + 1 < rules.Count && rules[tagRule + 1] == "when: never";
+                bool skipsTags = Refuses(rules, tagRule);
                 if (globs.Count > 0 && (tagRule < 0 || skipsTags))
                 {
                     problems.Add($"{job} does not run on a tag alone, as {workflow} does");
@@ -1041,6 +1080,67 @@ public sealed class TemplatePackagingTests
         released.ShouldNotBeEmpty("No GitLab job was read as release.yml's; the reader of tag triggers is broken.");
         problems.ShouldBeEmpty("A GitLab pipeline runs on a tag what the GitHub workflows run on one, and nothing else.");
     }
+
+    [Fact]
+    public void AGitLabProject_RunsOnASchedule_WhatTheGitHubWorkflowsRunOnOne()
+    {
+        const string scheduleRule = "- if: $CI_PIPELINE_SOURCE == \"schedule\"";
+        string root = ProjectReferenceGraph.RepositoryRoot;
+        var gitlab = GitLabJobs(GitLabPipelineFiles(root));
+        var workflowRules = GitLabWorkflowRules(root);
+        var problems = new List<string>();
+        var scheduled = new List<string>();
+
+        foreach (var gitlabJobs in GitLabJobsByWorkflow())
+        {
+            string workflow = gitlabJobs.Key;
+            string[] workflowLines = File.ReadAllLines(Path.Combine(root, ".github", "workflows", workflow));
+            bool onASchedule = workflowLines.Any(line => line.Trim() == "schedule:");
+            bool onAChange = workflowLines.Any(line => line.Trim() == "pull_request:");
+            if (onASchedule && !workflowRules.Contains(scheduleRule))
+            {
+                problems.Add($"the pipeline's workflow: rules lack `{scheduleRule}`, which stands for {workflow}'s schedule");
+            }
+
+            foreach (string job in gitlabJobs.Distinct(StringComparer.Ordinal))
+            {
+                var rules = JobRules(gitlab, job);
+                int rule = rules.IndexOf(scheduleRule);
+                if (onASchedule && (rule < 0 || Refuses(rules, rule)))
+                {
+                    problems.Add($"{job} does not run on a schedule, as {workflow} does");
+                }
+                else if (onAChange && !Refuses(rules, rule))
+                {
+                    problems.Add($"{job} does not refuse a scheduled pipeline, where {workflow} runs on none, so the weekly load smoke would run it too");
+                }
+                else if (onASchedule)
+                {
+                    scheduled.Add(job);
+                }
+            }
+        }
+
+        scheduled.ShouldNotBeEmpty("No GitLab job was read as a scheduled workflow's; the reader of schedule triggers is broken.");
+        problems.ShouldBeEmpty("A scheduled GitLab pipeline runs what the scheduled GitHub workflows run, and no job a change runs.");
+    }
+
+    private static string[] GitLabPipelineFiles(string root)
+    {
+        string overlay = Path.Combine(root, ".template.config", "variants", "code-host-gitlab");
+        return [Path.Combine(overlay, ".gitlab-ci.yml"), .. Directory.EnumerateFiles(Path.Combine(overlay, ".gitlab", "ci"), "*.yml").Order(StringComparer.Ordinal)];
+    }
+
+    private static List<string> GitLabWorkflowRules(string root) =>
+        [.. Kept(File.ReadAllLines(GitLabPipelineFiles(root)[0]), out _).SkipWhile(line => line != "workflow:").Skip(1).TakeWhile(line => line.Length == 0 || char.IsWhiteSpace(line[0])).Select(line => line.Trim())];
+
+    private static IEnumerable<IGrouping<string, string>> GitLabJobsByWorkflow() =>
+        _pairedJobs.Append((Workflow: "ci.yml", Job: _gateJob, GitLabJob: _gateJob)).GroupBy(pair => pair.Workflow, pair => pair.GitLabJob);
+
+    private static List<string> JobRules(Dictionary<string, List<string>> gitlab, string job) =>
+        Rules(gitlab[job]) is { Count: > 0 } own ? own : Rules([.. ResolvedJob(gitlab, job, [])]);
+
+    private static bool Refuses(List<string> rules, int rule) => rule >= 0 && rule + 1 < rules.Count && rules[rule + 1] == "when: never";
 
     private static List<string> Rules(List<string> resolved)
     {

@@ -321,7 +321,7 @@
       "displayName": "CI pipelines",
       "datatype": "bool",
       "defaultValue": "true",
-      "description": "Include the chosen code host's pipelines that build, test, scan and release the solution: on GitHub, the Actions workflows ci.yml, codeql.yml and release.yml, with web.yml and web-node-version.yml with a web app; on GitLab, .gitlab-ci.yml, with .gitlab/ci/release.yml with a server database and .gitlab/ci/web.yml with a web app. Without a code host there is none to write."
+      "description": "Include the chosen code host's pipelines that build, test, scan and release the solution: on GitHub, the Actions workflows ci.yml, codeql.yml and release.yml, with load.yml with the API, and web.yml and web-node-version.yml with a web app; on GitLab, .gitlab-ci.yml, with .gitlab/ci/load.yml with the API, .gitlab/ci/release.yml with a server database and .gitlab/ci/web.yml with a web app. Without a code host there is none to write."
     },
     "githubCi": {
       "type": "computed",
@@ -1851,6 +1851,7 @@
             "tests/Integration/AT.Api.IntegrationTests/**",
             "tests/EndToEnd/**",
             "tests/Load/**",
+            ".github/workflows/load.yml",
             "AppTemplate.Api.http",
             "docs/architecture/http-api.md",
             "docs/architecture/request-pipeline.md",
@@ -2133,6 +2134,7 @@
           "exclude": [
             ".github/workflows/ci.yml",
             ".github/workflows/codeql.yml",
+            ".github/workflows/load.yml",
             ".github/workflows/release.yml",
             ".github/workflows/web.yml",
             ".github/workflows/web-node-version.yml"
@@ -2274,6 +2276,12 @@
           "condition": "(!serverDatabase)",
           "exclude": [
             ".gitlab/ci/release.yml"
+          ]
+        },
+        {
+          "condition": "(!api)",
+          "exclude": [
+            ".gitlab/ci/load.yml"
           ]
         }
       ]

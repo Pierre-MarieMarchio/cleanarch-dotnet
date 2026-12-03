@@ -145,6 +145,7 @@ public sealed partial class JoinEndToEndTests : IDisposable
         ("vite-react", "vite-react", "public", "spa", []),
         ("angular-ssr-external", "angular", "admin", "ssr", ["--auth", "external", "--examples", "notes"]),
         ("vite-react-no-auth", "vite-react", "public", "spa", ["--auth", "none", "--examples", "none", "--files", "false"]),
+        ("vite-react-gitlab", "vite-react", "public", "spa", ["--code-host", "gitlab"]),
     ];
 
     private static string WithoutTheOptions(string overview)
