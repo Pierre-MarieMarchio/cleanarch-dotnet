@@ -419,7 +419,7 @@ It takes the flags of add feature, those of every report, and these:
 | Flag | Holds when |
 |---|---|
 | `api` | The project has the API, so the feature's routes and its refusal join the API reference. |
-| `reaction` | The project had no feature that owns user data, so the account-deleted reaction ships with this one, in five more edits. |
+| `reaction` | The project had no feature that owns user data, so the account-deleted reaction ships with this one, in six more edits. |
 | `fieldTests` | The integration test of the fields is written, and the database fixture truncates the feature's schema. |
 | `sorted` | A field sorts the list. |
 | `kept` | Under `anonymise`, a field is kept as it was: one that is not a string, a text or nullable. |

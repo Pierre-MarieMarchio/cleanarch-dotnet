@@ -19,6 +19,7 @@ namespace AppTemplate.Application.UnitTests.Features.Files.Services.Consumers.Ac
 public sealed class DeleteStoredFilesOnAccountDeletedConsumerTests
 {
     private static readonly UserId _ownerId = UserId.Create(Guid.CreateVersion7());
+    private static readonly UserId _cursor = UserId.Create(Guid.CreateVersion7());
 
     private readonly IStoredFileRepository _repository = Substitute.For<IStoredFileRepository>();
     private readonly IStoredFileQueries _queries = Substitute.For<IStoredFileQueries>();
@@ -34,12 +35,12 @@ public sealed class DeleteStoredFilesOnAccountDeletedConsumerTests
     {
         var pending = AStoredFile.PendingOwnedBy(_ownerId);
         var available = AStoredFile.AvailableOwnedBy(_ownerId);
-        GivenTheAccountIsGone();
         GivenTheOwnerHolds(pending, available);
 
         bool applied = await Consumer().ApplyAsync(_ownerId, TestToken);
 
         applied.ShouldBeTrue();
+        _accounts.ReceivedCalls().ShouldBeEmpty();
         _repository.Received(1).Remove(pending);
         _repository.Received(1).Remove(available);
         pending.DomainEvents.OfType<StoredFileDeletedDomainEvent>().ShouldHaveSingleItem().OwnerDeleted.ShouldBeTrue();
@@ -52,7 +53,6 @@ public sealed class DeleteStoredFilesOnAccountDeletedConsumerTests
     {
         var pending = AStoredFile.PendingOwnedBy(_ownerId);
         var available = AStoredFile.AvailableOwnedBy(_ownerId);
-        GivenTheAccountIsGone();
         GivenTheOwnerHolds(pending, available);
 
         await Consumer().ApplyAsync(_ownerId, TestToken);
@@ -71,7 +71,6 @@ public sealed class DeleteStoredFilesOnAccountDeletedConsumerTests
     [Fact]
     public async Task AStoreThatRefusesTheBatch_LeavesTheContentToTheOrphanSweep()
     {
-        GivenTheAccountIsGone();
         GivenTheOwnerHolds(AStoredFile.AvailableOwnedBy(_ownerId));
         _content.DeleteManyAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("the store is having a moment"));
@@ -85,9 +84,8 @@ public sealed class DeleteStoredFilesOnAccountDeletedConsumerTests
         GivenTheAccountIsBack();
         GivenTheOwnerHolds(AStoredFile.PendingOwnedBy(_ownerId));
 
-        bool applied = await Consumer().ApplyAsync(_ownerId, TestToken);
+        await Consumer().ConsumeAsync(new UserAccountDeleted(_ownerId, DateTimeOffset.UtcNow), TestToken);
 
-        applied.ShouldBeFalse();
         _repository.ReceivedCalls().ShouldBeEmpty();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -95,7 +93,6 @@ public sealed class DeleteStoredFilesOnAccountDeletedConsumerTests
     [Fact]
     public async Task AnOwnerWithNoFilesLeft_CommitsNothing()
     {
-        GivenTheAccountIsGone();
         GivenTheOwnerHolds();
 
         bool applied = await Consumer().ApplyAsync(_ownerId, TestToken);
@@ -107,10 +104,10 @@ public sealed class DeleteStoredFilesOnAccountDeletedConsumerTests
     [Fact]
     public async Task TheSweepsOwnerListing_IsTheQueriesPortsAnswer()
     {
-        _queries.ListDataOwnerIdsAsync(Arg.Any<CancellationToken>())
+        _queries.ListDataOwnerIdsAsync(_cursor, 50, Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<UserId>)[_ownerId]);
 
-        var owners = await Consumer().ListDataOwnerIdsAsync(TestToken);
+        var owners = await Consumer().ListDataOwnerIdsAsync(_cursor, 50, TestToken);
 
         owners.ShouldBe([_ownerId]);
     }

@@ -443,6 +443,11 @@ internal sealed class ArchitectureTestUserAccountDirectory : IUserAccountDirecto
     public Task<bool> ExistsAsync(UserId userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
 
+    public Task<IReadOnlyList<UserId>> FindMissingAsync(
+        IReadOnlyList<UserId> userIds,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<UserId>>([]);
+
     public Task<UserContact?> FindContactAsync(UserId userId, CancellationToken cancellationToken = default) =>
         Task.FromResult<UserContact?>(null);
 }

@@ -11,37 +11,50 @@ namespace AppTemplate.Application.Core.UnitTests.Features.OrphanedUserData.UseCa
 
 public sealed class SweepOrphanedUserDataTests
 {
+    private const int _pageSize = SweepOrphanedUserDataCommandHandler.OwnersPerPage;
+
     private static readonly UserId _firstOwner = UserId.Create(Guid.CreateVersion7());
     private static readonly UserId _secondOwner = UserId.Create(Guid.CreateVersion7());
     private static readonly UserId _thirdOwner = UserId.Create(Guid.CreateVersion7());
 
-    private readonly IDeletedAccountDataPolicy _policy = Substitute.For<IDeletedAccountDataPolicy>();
+    private readonly IUserDataErasurePolicy _policy = Substitute.For<IUserDataErasurePolicy>();
+    private readonly IUserDataErasurePolicy _nextPolicy = Substitute.For<IUserDataErasurePolicy>();
+    private readonly IUserAccountDirectory _accounts = Substitute.For<IUserAccountDirectory>();
     private readonly StubLeaderLease _lease = new();
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task EveryOwnerThatStillHasData_IsApplied()
+    public async Task OwnersSpreadOverPages_AreCheckedOncePerPage_AndOnlyTheGoneAreApplied()
     {
-        GivenThePolicyLists(_firstOwner, _secondOwner);
-        GivenThePolicyApplies();
+        UserId[] owners = [.. Enumerable.Range(0, _pageSize + 2).Select(_ => UserId.Create(Guid.CreateVersion7()))];
+        UserId[] gone = [owners[0], owners[_pageSize - 1], owners[^1]];
+        GivenThePolicyLists(_policy, owners);
+        GivenTheGoneAre(gone);
+        GivenThePolicyApplies(_policy);
 
-        var result = await UseCase().Handle(new SweepOrphanedUserDataCommand(), TestToken);
+        var result = await UseCase(_policy).Handle(new SweepOrphanedUserDataCommand(), TestToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldBe(2);
-        await _policy.Received(1).ApplyAsync(_firstOwner, TestToken);
-        await _policy.Received(1).ApplyAsync(_secondOwner, TestToken);
+        result.Value.ShouldBe(gone.Length);
+        await _accounts.Received(2).FindMissingAsync(Arg.Any<IReadOnlyList<UserId>>(), Arg.Any<CancellationToken>());
+        await _policy.Received(1).ListDataOwnerIdsAsync(owners[_pageSize - 1], _pageSize, Arg.Any<CancellationToken>());
+        await _policy.Received(gone.Length).ApplyAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>());
+
+        foreach (var owner in gone)
+        {
+            await _policy.Received(1).ApplyAsync(owner, Arg.Any<CancellationToken>());
+        }
     }
 
     [Fact]
     public async Task AnOwnerWhosePolicyAppliedNothing_IsNotCounted()
     {
-        GivenThePolicyLists(_firstOwner, _secondOwner);
+        GivenThePolicyLists(_policy, _firstOwner, _secondOwner);
+        GivenTheGoneAre(_firstOwner, _secondOwner);
         _policy.ApplyAsync(_firstOwner, Arg.Any<CancellationToken>()).Returns(true);
         _policy.ApplyAsync(_secondOwner, Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await UseCase().Handle(new SweepOrphanedUserDataCommand(), TestToken);
+        var result = await UseCase(_policy).Handle(new SweepOrphanedUserDataCommand(), TestToken);
 
         result.Value.ShouldBe(1);
     }
@@ -49,12 +62,13 @@ public sealed class SweepOrphanedUserDataTests
     [Fact]
     public async Task AnOwnerWhoseApplicationThrows_IsSkippedAndTheSweepContinues()
     {
-        GivenThePolicyLists(_firstOwner, _secondOwner, _thirdOwner);
-        _policy.ApplyAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>()).Returns(true);
+        GivenThePolicyLists(_policy, _firstOwner, _secondOwner, _thirdOwner);
+        GivenTheGoneAre(_firstOwner, _secondOwner, _thirdOwner);
+        GivenThePolicyApplies(_policy);
         _policy.ApplyAsync(_secondOwner, Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("the poisoned owner"));
 
-        var result = await UseCase().Handle(new SweepOrphanedUserDataCommand(), TestToken);
+        var result = await UseCase(_policy).Handle(new SweepOrphanedUserDataCommand(), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(2);
@@ -62,38 +76,68 @@ public sealed class SweepOrphanedUserDataTests
     }
 
     [Fact]
-    public async Task AHostThatDoesNotHoldTheLease_AppliesNothingAndReportsZero()
+    public async Task ADirectoryThatFails_TakesNoOwnerForGone_AndTheNextPolicyIsSwept()
     {
-        _lease.HoldsTheLease = false;
-        GivenThePolicyLists(_firstOwner);
+        GivenThePolicyLists(_policy, _firstOwner);
+        GivenThePolicyLists(_nextPolicy, _secondOwner);
+        GivenTheGoneAre(_firstOwner, _secondOwner);
+        _accounts.FindMissingAsync(Arg.Is<IReadOnlyList<UserId>>(page => page.Contains(_firstOwner)), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("the directory is down"));
+        GivenThePolicyApplies(_nextPolicy);
 
-        var result = await UseCase().Handle(new SweepOrphanedUserDataCommand(), TestToken);
+        var result = await UseCase(_policy, _nextPolicy).Handle(new SweepOrphanedUserDataCommand(), TestToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldBe(0);
-        await _policy.DidNotReceive().ListDataOwnerIdsAsync(Arg.Any<CancellationToken>());
+        result.Value.ShouldBe(1);
+        await _policy.DidNotReceive().ApplyAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>());
+        await _nextPolicy.Received(1).ApplyAsync(_secondOwner, TestToken);
     }
 
     [Fact]
-    public async Task APolicyWithNoOwners_CallsApplyForNobody()
+    public async Task AHostThatDoesNotHoldTheLease_AppliesNothingAndReportsZero()
     {
-        GivenThePolicyLists();
+        _lease.HoldsTheLease = false;
+        GivenThePolicyLists(_policy, _firstOwner);
 
-        var result = await UseCase().Handle(new SweepOrphanedUserDataCommand(), TestToken);
+        var result = await UseCase(_policy).Handle(new SweepOrphanedUserDataCommand(), TestToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBe(0);
+        await _policy.DidNotReceive().ListDataOwnerIdsAsync(Arg.Any<UserId?>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task APolicyWithNoOwners_AsksTheDirectoryNothing()
+    {
+        GivenThePolicyLists(_policy);
+
+        var result = await UseCase(_policy).Handle(new SweepOrphanedUserDataCommand(), TestToken);
 
         result.Value.ShouldBe(0);
+        await _accounts.DidNotReceive().FindMissingAsync(Arg.Any<IReadOnlyList<UserId>>(), Arg.Any<CancellationToken>());
         await _policy.DidNotReceive().ApplyAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>());
     }
 
-    private void GivenThePolicyLists(params UserId[] owners) =>
-        _policy.ListDataOwnerIdsAsync(Arg.Any<CancellationToken>())
-            .Returns((IReadOnlyList<UserId>)[.. owners]);
+    private static void GivenThePolicyLists(IUserDataErasurePolicy policy, params UserId[] owners) =>
+        policy.ListDataOwnerIdsAsync(Arg.Any<UserId?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(call => PageAfter(owners, call.ArgAt<UserId?>(0), call.ArgAt<int>(1)));
 
-    private void GivenThePolicyApplies() =>
-        _policy.ApplyAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>()).Returns(true);
+    private static IReadOnlyList<UserId> PageAfter(UserId[] owners, UserId? after, int limit) =>
+        [.. owners.Skip(after is null ? 0 : Array.IndexOf(owners, after) + 1).Take(limit)];
 
-    private SweepOrphanedUserDataCommandHandler UseCase() =>
-        new([_policy], new RegisteredInOrder(_policy), _lease, NullLogger<SweepOrphanedUserDataCommandHandler>.Instance);
+    private void GivenTheGoneAre(params UserId[] gone) =>
+        _accounts.FindMissingAsync(Arg.Any<IReadOnlyList<UserId>>(), Arg.Any<CancellationToken>())
+            .Returns(call => (IReadOnlyList<UserId>)[.. call.Arg<IReadOnlyList<UserId>>().Where(gone.Contains)]);
+
+    private static void GivenThePolicyApplies(IUserDataErasurePolicy policy) =>
+        policy.ApplyAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>()).Returns(true);
+
+    private SweepOrphanedUserDataCommandHandler UseCase(params IUserDataErasurePolicy[] policies) =>
+        new(
+            policies,
+            _accounts,
+            new RegisteredInOrder(policies),
+            _lease,
+            NullLogger<SweepOrphanedUserDataCommandHandler>.Instance);
 
     private sealed class RegisteredInOrder(params object[] registrations) : IIsolatedRegistrationRunner
     {

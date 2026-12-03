@@ -102,17 +102,14 @@ internal sealed class StoredFileQueries(AppDbContext context) : IStoredFileQueri
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
-        CancellationToken cancellationToken = default)
-    {
-        var ids = await context.StoredFiles
+    public Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
+        UserId? after,
+        int limit,
+        CancellationToken cancellationToken = default) =>
+        context.StoredFiles
             .AsNoTracking()
             .Select(file => file.OwnerId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        return [.. ids.Select(UserId.Create)];
-    }
+            .ToOwnerIdPageAsync(after, limit, cancellationToken);
 
     private static IQueryable<StoredFileRecord> ApplyFilter(
         IQueryable<StoredFileRecord> source,

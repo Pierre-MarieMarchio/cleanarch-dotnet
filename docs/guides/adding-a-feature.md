@@ -133,8 +133,9 @@ writes an integration test that creates a resource with every field and sees an 
 through the API leaves no row naming it, and two sweep passes over the rows of an account deleted
 without its event anonymise them once, the second pass sweeping nothing.
 <!--#endif-->
-An owner feature that is the project's first makes five more, for the account-deletion sweep it brings
-with it. Each edit is placed beside a line the command finds, and every one is checked before anything
+An owner feature that is the project's first makes six more, for the account-deletion sweep it brings
+with it; the last adds `Queries` to the `Common/` words of Persistence, the folder of `OwnerIdPage`.
+Each edit is placed beside a line the command finds, and every one is checked before anything
 is written: when a line is missing because the file changed, it writes nothing, prints the edits to
 make by hand and names the one that failed. An edit already in place counts as made, never repeated.
 <!--#if ((presentationBlazorServer || presentationMcp) && api)-->

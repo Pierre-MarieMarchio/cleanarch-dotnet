@@ -1,5 +1,5 @@
 using AppTemplate.Application.Core.Common.Events; //?UserAccountDeleted
-using AppTemplate.Application.Core.Common.Ports; //?IDeletedAccountDataPolicy|IUserAccountDirectory|IUnitOfWork
+using AppTemplate.Application.Core.Common.Ports; //?IUserDataErasurePolicy|IUserAccountDirectory|IUnitOfWork
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Application.Features.Placeholders.Ports.PlaceholderQueries;
 #if record
@@ -20,23 +20,21 @@ internal sealed class DeletePlaceholderOnAccountDeletedConsumer(
 #endif
     IPlaceholderQueries queries,
     IUserAccountDirectory accounts,
-    IUnitOfWork unitOfWork) : IDomainEventConsumer<UserAccountDeleted>, IDeletedAccountDataPolicy
+    IUnitOfWork unitOfWork) : IDomainEventConsumer<UserAccountDeleted>, IUserDataErasurePolicy
 {
-    public Task ConsumeAsync(UserAccountDeleted domainEvent, CancellationToken cancellationToken = default)
+    public async Task ConsumeAsync(UserAccountDeleted domainEvent, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
 
-        return ApplyAsync(domainEvent.UserId, cancellationToken);
+        if (!await accounts.ExistsAsync(domainEvent.UserId, cancellationToken))
+        {
+            await ApplyAsync(domainEvent.UserId, cancellationToken);
+        }
     }
 
     public async Task<bool> ApplyAsync(UserId owner, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(owner);
-
-        if (await accounts.ExistsAsync(owner, cancellationToken))
-        {
-            return false;
-        }
 
 #if record
         int staged = await store.StageRemovalForOwnerAsync(owner, cancellationToken);
@@ -66,6 +64,8 @@ internal sealed class DeletePlaceholderOnAccountDeletedConsumer(
     }
 
     public Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
+        UserId? after,
+        int limit,
         CancellationToken cancellationToken = default) =>
-        queries.ListDataOwnerIdsAsync(cancellationToken);
+        queries.ListDataOwnerIdsAsync(after, limit, cancellationToken);
 }

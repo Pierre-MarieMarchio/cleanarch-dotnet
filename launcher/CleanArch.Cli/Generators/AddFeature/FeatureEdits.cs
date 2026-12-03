@@ -25,6 +25,11 @@ internal static class FeatureEdits
         "    public Task<bool> ExistsAsync(UserId userId, CancellationToken cancellationToken = default) =>",
         "        Task.FromResult(true);",
         string.Empty,
+        "    public Task<IReadOnlyList<UserId>> FindMissingAsync(",
+        "        IReadOnlyList<UserId> userIds,",
+        "        CancellationToken cancellationToken = default) =>",
+        "        Task.FromResult<IReadOnlyList<UserId>>([]);",
+        string.Empty,
         "    public Task<UserContact?> FindContactAsync(UserId userId, CancellationToken cancellationToken = default) =>",
         "        Task.FromResult<UserContact?>(null);",
         "}",
@@ -120,7 +125,7 @@ internal static class FeatureEdits
                     ? [
                         string.Empty,
                         $"        services.AddDomainEventConsumer<UserAccountDeleted, {consumer}>();",
-                        $"        services.AddScoped<IDeletedAccountDataPolicy, {consumer}>();",
+                        $"        services.AddScoped<IUserDataErasurePolicy, {consumer}>();",
                     ]
                     : Array.Empty<string>(),
                 string.Empty,
@@ -256,6 +261,20 @@ internal static class FeatureEdits
 
         DirectoryRegistration(editor, spec, adapter);
         PlaceDirectoryDouble(editor, composition);
+        CommonQueriesWord(editor, spec);
+    }
+
+    internal const string CommonQueriesAnchor = "\"Contexts\", \"Idempotency\", \"Leases\",";
+
+    internal static string LayoutConventions(FeatureSpec spec) =>
+        $"{ProjectOf(spec, "tests/Architecture", "Architecture.Tests")}/Rules/LayoutConventionTests.cs";
+
+    private static void CommonQueriesWord(TextEdits.Editor editor, FeatureSpec spec)
+    {
+        string vocabulary = LayoutConventions(spec);
+
+        editor.Step = $"edit 12 ({vocabulary})";
+        editor.Place(vocabulary, [CommonQueriesAnchor], before: false, ["                \"Queries\","], "\"Queries\",");
     }
 
     internal static (string Module, string Anchor, string Line, string[] Usings) DirectoryModule(FeatureSpec spec, string adapter)

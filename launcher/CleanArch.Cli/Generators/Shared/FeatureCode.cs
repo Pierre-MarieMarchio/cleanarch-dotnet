@@ -453,9 +453,10 @@ internal static class FeatureCode
             string jobsHost = JobsHost(root, spec.Prefix);
             var jobs = new Dictionary<string, string>(StringComparer.Ordinal) { ["J"] = ProjectInFolder(spec.Prefix, jobsHost) };
 
-            Add($"{_core}/Common/Ports/IDeletedAccountDataPolicy.cs");
+            Add($"{_core}/Common/Ports/IUserDataErasurePolicy.cs");
             Add($"{_core}/Common/Ports/IUserAccountDirectory.cs");
             Add($"{_core}/Common/Ports/UserContact.cs");
+            Add("src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/OwnerIdPage.cs");
             Add($"{_core}/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs");
             Add($"{_host}/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs", extra: jobs, host: jobsHost);
             Add($"{_host}/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs", extra: jobs, host: jobsHost);

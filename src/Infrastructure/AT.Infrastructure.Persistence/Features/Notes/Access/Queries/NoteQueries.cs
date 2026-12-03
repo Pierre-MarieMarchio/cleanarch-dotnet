@@ -6,6 +6,7 @@ using AppTemplate.Application.Features.Notes.Model.Dtos;
 using AppTemplate.Application.Features.Notes.Ports.NoteQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence.Common.Queries;
 using AppTemplate.Infrastructure.Persistence.Features.Notes.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -97,17 +98,14 @@ internal sealed class NoteQueries(AppDbContext context) : INoteQueries
         return PagedResult.Keyset(page, pageSize, nextCursor);
     }
 
-    public async Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
-        CancellationToken cancellationToken = default)
-    {
-        var ids = await context.Notes
+    public Task<IReadOnlyList<UserId>> ListDataOwnerIdsAsync(
+        UserId? after,
+        int limit,
+        CancellationToken cancellationToken = default) =>
+        context.Notes
             .AsNoTracking()
             .Select(note => note.OwnerId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        return [.. ids.Select(UserId.Create)];
-    }
+            .ToOwnerIdPageAsync(after, limit, cancellationToken);
 
     private static readonly Expression<Func<NoteRecord, NoteSummaryDto>> _toSummary =
         note => new NoteSummaryDto(note.Id, note.Title, note.CreatedAt, note.LastModifiedAt);

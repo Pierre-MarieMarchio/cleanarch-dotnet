@@ -478,6 +478,7 @@ public sealed class RemoveFeatureTests
         Put(root, "src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs", "        AddIdempotencyFeature(services, configuration);\n    private static void AddIdempotencyFeature(\n");
         Put(root, "src/Application/A.Application/ApplicationModule.cs", "    private static void AddFeature(this IServiceCollection services, string vertical)\n");
         Put(root, "tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs", _hostComposition);
+        Put(root, NewFeatureTests.LayoutConventionsPath, NewFeatureTests.BareLayoutConventions);
         Put(root, "docs/README.md", "# Documentation\n");
         Put(root, "docs/reference/api.md", "## Routes\n\n## Error codes\n\n### Resources\n\n| `code` | Status | When |\n|---|---|---|\n");
     }
@@ -503,7 +504,7 @@ public sealed class RemoveFeatureTests
 
         Projects(root);
         Put(root, "src/Presentation/A.Api/Program.cs", _program);
-        Put(root, "src/Application/A.Application.Core/Common/Ports/IDeletedAccountDataPolicy.cs", "// the reaction this tree already ships\n");
+        Put(root, "src/Application/A.Application.Core/Common/Ports/IUserDataErasurePolicy.cs", "// the reaction this tree already ships\n");
         ground?.Invoke(root);
         Commit(root);
 
@@ -731,7 +732,7 @@ public sealed class RemoveFeatureTests
         Put(root, "src/Presentation/A.Api/Program.cs", "builder.Services.AddPurgeExpiredIdempotencyKeys();\n");
         Put(root, "src/Application/A.Application.Core/Common/Ports/ICurrentUser.cs", "public interface ICurrentUser;\n");
         Put(root, "src/Application/A.Application.Core/ApplicationCoreModule.cs", "    public static IServiceCollection AddUseCasePipeline(this IServiceCollection services) => services;\n");
-        Put(root, "src/Application/A.Application.Core/Common/Events/UserAccountDeleted.cs", "/// rather than trusting delivery, see <c>IDeletedAccountDataPolicy</c>;\npublic sealed record UserAccountDeleted;\n");
+        Put(root, "src/Application/A.Application.Core/Common/Events/UserAccountDeleted.cs", "/// rather than trusting delivery, see <c>IUserDataErasurePolicy</c>;\npublic sealed record UserAccountDeleted;\n");
         Put(root, "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "services.AddMaintenanceJobs(configuration);\n");
         Put(root, _hostAdapterRule, File.ReadAllText(Path.Combine(Repository.Root, _hostAdapterRule.Replace("/A.", "/AT.", StringComparison.Ordinal))));
         Put(
@@ -762,9 +763,10 @@ public sealed class RemoveFeatureTests
 
     private static readonly string[] _sharedFiles =
     [
-        "src/Application/A.Application.Core/Common/Ports/IDeletedAccountDataPolicy.cs",
+        "src/Application/A.Application.Core/Common/Ports/IUserDataErasurePolicy.cs",
         "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs",
         "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
+        "src/Infrastructure/A.Infrastructure.Persistence/Common/Queries/OwnerIdPage.cs",
         "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",
@@ -780,6 +782,9 @@ public sealed class RemoveFeatureTests
 
         expect(Generate(alone, widgets) == 0, "The generator refused Widgets in a bare tree.");
         expect(_sharedFiles.All(file => File.Exists(Path.Combine(alone, file))), "The first owner feature did not bring the shared files.");
+        expect(
+            File.ReadAllText(Path.Combine(alone, NewFeatureTests.LayoutConventionsPath)).Contains("\"Queries\",", StringComparison.Ordinal),
+            "The first owner feature did not add the Common/ word of the folder OwnerIdPage.cs opens.");
         Commit(alone);
 
         var report = Invoke(alone, "Widgets");
@@ -840,7 +845,7 @@ public sealed class RemoveFeatureTests
         Put(
             journal,
             "src/Application/A.Application/Features/Journal/Services/Consumers/DeleteJournalOnAccountDeletedConsumer.cs",
-            "// Deletes a journal when its account is.\ninternal sealed class DeleteJournalOnAccountDeletedConsumer(IUserAccountDirectory accounts) : IDeletedAccountDataPolicy;\n");
+            "// Deletes a journal when its account is.\ninternal sealed class DeleteJournalOnAccountDeletedConsumer(IUserAccountDirectory accounts) : IUserDataErasurePolicy;\n");
         Commit(journal);
         Refused(expect, "(d) a hand-made owner feature", journal, "Widgets", "Journal (no manifest)");
 

@@ -19,6 +19,22 @@ internal sealed class ExternalIdentityUserAccountDirectory(
             .AnyAsync(identity => identity.UserId == userId.Value, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<UserId>> FindMissingAsync(
+        IReadOnlyList<UserId> userIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+
+        Guid[] candidates = [.. userIds.Select(userId => userId.Value)];
+        var mapped = await context.ExternalIdentities
+            .AsNoTracking()
+            .Where(identity => candidates.Contains(identity.UserId))
+            .Select(identity => identity.UserId)
+            .ToHashSetAsync(cancellationToken);
+
+        return [.. userIds.Where(userId => !mapped.Contains(userId.Value))];
+    }
+
     public async Task<UserContact?> FindContactAsync(UserId userId, CancellationToken cancellationToken = default)
     {
         var profile = await identities.FindProfileAsync(userId, cancellationToken);
