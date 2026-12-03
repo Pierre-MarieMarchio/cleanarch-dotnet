@@ -38,6 +38,7 @@ public sealed class ExternalAuthenticationHostTests : IAsyncLifetime
 {
     private const string _issuer = "https://idp.example.com/realms/app";
     private const string _audience = "app-api";
+    private const string _accessTokenType = "at+jwt";
 
     private readonly RSA _providerRsa = RSA.Create(2048);
     private readonly RSA _strangerRsa = RSA.Create(2048);
@@ -68,6 +69,7 @@ public sealed class ExternalAuthenticationHostTests : IAsyncLifetime
             ["ConnectionStrings:Default"] = DatabaseProvider.DesignTimeConnectionString,
             ["Authentication:External:Authority"] = _issuer,
             ["Authentication:External:Audience"] = _audience,
+            ["Authentication:External:TokenType"] = _accessTokenType,
             ["Authentication:External:Roles:Source"] = "Claim",
             ["Authentication:External:Roles:ClaimPath"] = "realm_access.roles",
             ["Authentication:External:Roles:AdministratorRole"] = "app-admin",
@@ -189,6 +191,16 @@ public sealed class ExternalAuthenticationHostTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ATokenOfAnotherTypeThanTheOneSet_IsUnauthorized()
+    {
+        using var response = await GetAsync("/me", Token("alice", type: "JWT"));
+
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Unauthorized,
+            "an id_token issued to a client whose id is this audience passes every other check.");
+    }
+
+    [Fact]
     public async Task AnExpiredToken_IsUnauthorized()
     {
         using var response = await GetAsync("/me", Token("alice", expires: DateTime.UtcNow.AddMinutes(-5)));
@@ -240,7 +252,8 @@ public sealed class ExternalAuthenticationHostTests : IAsyncLifetime
         SecurityKey? key = null,
         string issuer = _issuer,
         string audience = _audience,
-        DateTime? expires = null)
+        DateTime? expires = null,
+        string type = _accessTokenType)
     {
         var claims = new Dictionary<string, object>(StringComparer.Ordinal)
         {
@@ -262,6 +275,7 @@ public sealed class ExternalAuthenticationHostTests : IAsyncLifetime
             IssuedAt = notAfter.AddMinutes(-10),
             NotBefore = notAfter.AddMinutes(-10),
             Expires = notAfter,
+            TokenType = type,
             Claims = claims,
             SigningCredentials = new SigningCredentials(key ?? ProviderKey, SecurityAlgorithms.RsaSha256),
         });

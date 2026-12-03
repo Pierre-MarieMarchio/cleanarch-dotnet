@@ -47,6 +47,7 @@ internal sealed class ConfigureMcpJwtBearerOptions(
             ValidateIssuerSigningKey = true,
             RequireSignedTokens = true,
             RequireExpirationTime = true,
+            ValidTypes = string.IsNullOrWhiteSpace(settings.TokenType) ? null : [settings.TokenType],
 
             ClockSkew = TimeSpan.FromSeconds(30),
             NameClaimType = settings.NameClaim,

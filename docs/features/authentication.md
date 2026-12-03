@@ -324,6 +324,15 @@ The API validates the provider's access tokens with the framework's JWT bearer h
 against the authority's keys, issuer, audience, expiry, 30 seconds of skew. Nothing can be switched
 off.
 
+`Authentication:External:TokenType` adds the token's type. An `id_token` the provider issues to a
+client whose id is this API's audience passes every other check, so a client could present it as an
+access token. RFC 9068 stamps access tokens `typ: at+jwt`, and with `at+jwt` set the bearer refuses
+any other type. It stays unset by default because Entra ID and other providers stamp `typ: JWT` on
+their access tokens, which a fixed `at+jwt` would refuse; the audience is then the defence, and it
+holds as long as no client of the provider shares this API's identifier. Unset, the API therefore
+also accepts such an `id_token` as a bearer: set `at+jwt` as soon as the provider issues it.
+`ExternalAuthenticationHostTests` refuses a token of another type once the type is set.
+
 The provider's subject never becomes an owner id. The first request of each (issuer, subject)
 creates a mapping to an internal `UserId`, exactly once even under concurrency, and every business
 row carries that id.

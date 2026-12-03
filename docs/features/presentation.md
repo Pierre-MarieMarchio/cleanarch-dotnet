@@ -519,7 +519,8 @@ the identity module, so it holds no key that signs a session
 <!--#endif-->
 <!--#if (externalAuth)-->
 A client authenticates with a token your provider issued for this server, whose audience is
-`Mcp:Resource`, the address clients connect to; a token issued for the API is refused. A request
+`Mcp:Resource`, the address clients connect to; a token issued for the API is refused, and so is a
+token of another type than `Authentication:External:TokenType` once it is set. A request
 without one is a `401` whose `WWW-Authenticate` names the server's protected resource metadata,
 `/.well-known/oauth-protected-resource/mcp`, which names the provider: a client that follows the
 protocol's authorization signs its user in there and comes back with a token. The subject is mapped

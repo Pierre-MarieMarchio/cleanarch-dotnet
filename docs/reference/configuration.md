@@ -182,6 +182,7 @@ open with its password or holds no RSA private key stops the host at start and n
 | `Authority` | string | `""` | **Required.** The provider's issuer URL; its discovery document supplies the keys. |
 | `Audience` | string | `""` | **Required.** This API's identifier at the provider. |
 | `RequireHttpsMetadata` | bool | `true` | `false` for a provider on a developer's machine only. |
+| `TokenType` | string | — | The `typ` header an access token must carry; unset, any type passes. `at+jwt` for a provider that follows RFC 9068, so an `id_token` issued for this audience is refused; Entra ID and others stamp `JWT` on access tokens, which this value would refuse. |
 | `SubjectClaim` | string | `sub` | Mapped to an internal owner id, never used as one. |
 | `EmailClaim` | string | `email` | Kept for notifications, unless `email_verified` is present and not `true`. |
 | `NameClaim` | string | `name` | Kept for notifications. |
