@@ -37,11 +37,14 @@ internal sealed class ReminderRepository(
     }
 
     public async Task<IReadOnlyList<Reminder>> GetForTodoItemAsync(
+        UserId ownerId,
         Guid todoItemId,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(ownerId);
+
         var records = await context.Reminders
-            .Where(reminder => reminder.TodoItemId == todoItemId)
+            .Where(reminder => reminder.TodoItemId == todoItemId && reminder.OwnerId == ownerId.Value)
             .ToListAsync(cancellationToken);
 
         return LoadOrTrackAll(records);

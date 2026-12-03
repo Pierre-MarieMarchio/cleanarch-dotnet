@@ -58,11 +58,29 @@ public sealed class ReminderRepositoryTests(ApiFixture fixture) : RemindersTestB
             "a reminder given up after its last allowed attempt must never take a place in a pass again");
     }
 
-    private async Task<Guid> AStoredReminderAsync()
+    [Fact]
+    public async Task AnItemsReminders_AreReadForOneOwnerOnly()
+    {
+        var todoItemId = Guid.CreateVersion7();
+        var mine = await AStoredReminderAsync(_owner, todoItemId);
+        await AStoredReminderAsync(UserId.Create(Guid.CreateVersion7()), todoItemId);
+
+        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
+        var read = await scope.ServiceProvider.GetRequiredService<IReminderRepository>()
+            .GetForTodoItemAsync(_owner, todoItemId, TestToken);
+
+        read.Select(reminder => reminder.Id).ShouldBe(
+            [mine],
+            "another owner's reminder on the same item id belongs to another owner's data");
+    }
+
+    private Task<Guid> AStoredReminderAsync() => AStoredReminderAsync(_owner, Guid.CreateVersion7());
+
+    private async Task<Guid> AStoredReminderAsync(UserId owner, Guid todoItemId)
     {
         await using var scope = Fixture.Factory.Services.CreateAsyncScope();
         var now = Clock.GetUtcNow();
-        var reminder = Reminder.Schedule(_owner, Guid.CreateVersion7(), Guid.CreateVersion7(), now.AddHours(1), now);
+        var reminder = Reminder.Schedule(owner, Guid.CreateVersion7(), todoItemId, now.AddHours(1), now);
 
         scope.ServiceProvider.GetRequiredService<IReminderRepository>().Add(reminder);
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(TestToken);

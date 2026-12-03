@@ -35,6 +35,14 @@ public sealed class TodoItemCompletedDomainEventTests
     }
 
     [Fact]
+    public void TheEvent_NamesTheListsOwner()
+    {
+        var domainEvent = CompleteAnItem(out var list, out _);
+
+        domainEvent.OwnerId.ShouldBe(list.OwnerId);
+    }
+
+    [Fact]
     public void TheEvent_CarriesTheNormalisedItemTitle()
     {
         var domainEvent = CompleteAnItem(out _, out _, title: "  Buy milk  ");

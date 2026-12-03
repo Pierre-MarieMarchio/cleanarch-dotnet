@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Application.Features.TodoLists.Services.Consumers.TodoItemCompleted;
 using AppTemplate.Application.UnitTests.TestDoubles;
+using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.TodoLists.Model.Events;
 using Shouldly;
 using Xunit;
@@ -13,7 +14,11 @@ public sealed class LogTodoItemCompletedConsumerTests
     {
         var logger = new RecordingLogger<LogTodoItemCompletedConsumer>();
         var completed = new TodoItemCompletedDomainEvent(
-            Guid.CreateVersion7(), Guid.CreateVersion7(), "Call the notary", DateTimeOffset.UnixEpoch);
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            UserId.Create(Guid.CreateVersion7()),
+            "Call the notary",
+            DateTimeOffset.UnixEpoch);
 
         await new LogTodoItemCompletedConsumer(logger).ConsumeAsync(completed, TestContext.Current.CancellationToken);
 

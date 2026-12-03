@@ -30,7 +30,7 @@ public sealed class CancelRemindersOnTodoItemCompletedConsumerTests
         var todoItemId = Guid.CreateVersion7();
         var reminder = AReminder.OwnedBy(_ownerId, todoItemId: todoItemId);
         TheItemIs(todoItemId, completed: true);
-        _repository.GetForTodoItemAsync(todoItemId, Arg.Any<CancellationToken>())
+        _repository.GetForTodoItemAsync(_ownerId, todoItemId, Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Reminder>)[reminder]);
 
         await Consumer().ConsumeAsync(ACompletionOf(todoItemId), TestToken);
@@ -45,7 +45,7 @@ public sealed class CancelRemindersOnTodoItemCompletedConsumerTests
         var todoItemId = Guid.CreateVersion7();
         var fired = AReminder.Rehydrated(_ownerId, _now, ReminderState.Fired, notifiedAt: _now, todoItemId: todoItemId);
         TheItemIs(todoItemId, completed: true);
-        _repository.GetForTodoItemAsync(todoItemId, Arg.Any<CancellationToken>())
+        _repository.GetForTodoItemAsync(_ownerId, todoItemId, Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Reminder>)[fired]);
 
         await Consumer().ConsumeAsync(ACompletionOf(todoItemId), TestToken);
@@ -59,7 +59,7 @@ public sealed class CancelRemindersOnTodoItemCompletedConsumerTests
         var todoItemId = Guid.CreateVersion7();
         var cancelled = AReminder.Rehydrated(_ownerId, _now, ReminderState.Cancelled, todoItemId: todoItemId);
         TheItemIs(todoItemId, completed: true);
-        _repository.GetForTodoItemAsync(todoItemId, Arg.Any<CancellationToken>())
+        _repository.GetForTodoItemAsync(_ownerId, todoItemId, Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Reminder>)[cancelled]);
 
         await Consumer().ConsumeAsync(ACompletionOf(todoItemId), TestToken);
@@ -74,7 +74,7 @@ public sealed class CancelRemindersOnTodoItemCompletedConsumerTests
         var first = AReminder.OwnedBy(_ownerId, todoItemId: todoItemId);
         var second = AReminder.OwnedBy(_ownerId, todoItemId: todoItemId);
         TheItemIs(todoItemId, completed: true);
-        _repository.GetForTodoItemAsync(todoItemId, Arg.Any<CancellationToken>())
+        _repository.GetForTodoItemAsync(_ownerId, todoItemId, Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Reminder>)[first, second]);
 
         await Consumer().ConsumeAsync(ACompletionOf(todoItemId), TestToken);
@@ -89,7 +89,7 @@ public sealed class CancelRemindersOnTodoItemCompletedConsumerTests
         var todoItemId = Guid.CreateVersion7();
         var reminder = AReminder.OwnedBy(_ownerId, todoItemId: todoItemId);
         TheItemIs(todoItemId, completed: false);
-        _repository.GetForTodoItemAsync(todoItemId, Arg.Any<CancellationToken>())
+        _repository.GetForTodoItemAsync(_ownerId, todoItemId, Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Reminder>)[reminder]);
 
         await Consumer().ConsumeAsync(ACompletionOf(todoItemId), TestToken);
@@ -105,7 +105,7 @@ public sealed class CancelRemindersOnTodoItemCompletedConsumerTests
         var reminder = AReminder.OwnedBy(_ownerId, todoItemId: todoItemId);
         _todoItems.GetCompletionStatesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, bool>());
-        _repository.GetForTodoItemAsync(todoItemId, Arg.Any<CancellationToken>())
+        _repository.GetForTodoItemAsync(_ownerId, todoItemId, Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Reminder>)[reminder]);
 
         await Consumer().ConsumeAsync(ACompletionOf(todoItemId), TestToken);
@@ -123,5 +123,5 @@ public sealed class CancelRemindersOnTodoItemCompletedConsumerTests
     private CancelRemindersOnTodoItemCompletedConsumer Consumer() => new(_todoItems, _repository, _unitOfWork);
 
     private static TodoItemCompletedDomainEvent ACompletionOf(Guid todoItemId) =>
-        new(Guid.CreateVersion7(), todoItemId, "Buy milk", _now);
+        new(Guid.CreateVersion7(), todoItemId, _ownerId, "Buy milk", _now);
 }
