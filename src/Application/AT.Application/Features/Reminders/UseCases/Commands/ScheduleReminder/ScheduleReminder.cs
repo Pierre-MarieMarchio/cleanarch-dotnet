@@ -36,15 +36,20 @@ public sealed class ScheduleReminderCommandHandler(
             return userId.To<Versioned<ReminderDto>>();
         }
 
-        bool itemExists = await todoItems.ExistsForOwnerAsync(
+        var itemState = await todoItems.GetStateForOwnerAsync(
             command.TodoListId,
             command.TodoItemId,
             userId.Value,
             cancellationToken);
 
-        if (!itemExists)
+        if (itemState == TodoItemState.Missing)
         {
             return Result.Failure<Versioned<ReminderDto>>(ReminderErrors.TargetNotFound(command.TodoItemId));
+        }
+
+        if (itemState == TodoItemState.Completed)
+        {
+            return Result.Failure<Versioned<ReminderDto>>(ReminderErrors.TargetCompleted(command.TodoItemId));
         }
 
         int pending = await reminderQueries.CountPendingForTodoItemAsync(

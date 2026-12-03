@@ -165,6 +165,24 @@ public sealed class ReminderLifecycleTests(ApiFixture fixture) : RemindersTestBa
     }
 
     [Fact]
+    public async Task SchedulingOnACompletedItem_IsRefusedWithTargetCompleted()
+    {
+        var (client, _, _) = await SignInAsync();
+        var listId = await CreateTodoListAsync(client, "Chores");
+        var itemId = await AddTodoItemAsync(client, listId, "Water the plants");
+        await CompleteTodoItemWithoutRaisingAnEventAsync(itemId, Clock.GetUtcNow());
+
+        using var refused = await client.PostAsJsonAsync(
+            $"{TodoListsRoute}/{listId}/items/{itemId}/reminders",
+            new ScheduleReminderRequest(Clock.GetUtcNow().AddDays(1)),
+            TestToken);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ApiJson.ReadProblemAsync(refused, TestToken)).Code.ShouldBe("reminder.targetCompleted");
+        (await GetRemindersForItemAsync(client, listId, itemId)).Reminders.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Scheduling_NeedsNoIfMatchBecauseNothingExistsYetToNameAVersionOf()
     {
         var (client, _, _) = await SignInAsync();

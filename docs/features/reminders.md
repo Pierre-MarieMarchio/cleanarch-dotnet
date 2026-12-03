@@ -34,8 +34,10 @@ that item exists, belongs to the caller and is completed. `AddReminders()` there
 `AddTodoLists()` in the same host ([modules and boundaries](../architecture/modules-and-boundaries.md)).
 The rows live in the `reminders` schema, in the `Reminders` table.
 
-Scheduling an item that is missing or another caller's answers `404` `reminder.targetNotFound`, and a
-due date that is not in the future answers `409` `domain.invariantViolated`. The due date is stored in UTC.
+Scheduling an item that is missing or another caller's answers `404` `reminder.targetNotFound`, an
+item already completed answers `409` `reminder.targetCompleted`, and a due date that is not in the
+future answers `409` `domain.invariantViolated`. The use case reads whether the item exists for the
+caller and whether it is completed in one query through `ITodoItemQueries`. The due date is stored in UTC.
 An item holds at most ten pending reminders, `Reminder.MaxPendingPerItem`: past it, scheduling answers
 `409` `reminder.limitReached` until one fires, fails or is cancelled. The use case counts them through
 `IReminderQueries` before it schedules, and reads that count without a lock: schedules racing on the
@@ -102,7 +104,7 @@ The API serves Reminders for a signed-in caller, under the item for listing and 
 | Request | Answers |
 |---|---|
 | `GET /api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | `200`, the caller's reminders for the item, cancelled ones included; an unknown or foreign item answers an empty list, not `404`, since a reminder outlives its item |
-| `POST /api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | `201`; `404` `reminder.targetNotFound`; `409` for a due date in the past; `409` `reminder.limitReached` past ten pending reminders on the item; `Idempotency-Key` accepted |
+| `POST /api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | `201`; `404` `reminder.targetNotFound`; `409` `reminder.targetCompleted` for a completed item; `409` for a due date in the past; `409` `reminder.limitReached` past ten pending reminders on the item; `Idempotency-Key` accepted |
 | `PUT /api/v1/reminders/{reminderId}` | `200`; `404`; `409` when the reminder is no longer pending; `412`; `428` |
 | `DELETE /api/v1/reminders/{reminderId}` | `204`; `404`; `409` when the reminder has fired or failed; `412`; `428` |
 

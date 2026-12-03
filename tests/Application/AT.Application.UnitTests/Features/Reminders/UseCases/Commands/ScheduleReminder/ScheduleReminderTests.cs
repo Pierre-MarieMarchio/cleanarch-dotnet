@@ -47,7 +47,7 @@ public sealed class ScheduleReminderTests
             new ScheduleReminderCommand(Guid.CreateVersion7(), Guid.CreateVersion7(), _now.AddHours(1)),
             TestToken);
 
-        await _todoItems.DidNotReceive().ExistsForOwnerAsync(
+        await _todoItems.DidNotReceive().GetStateForOwnerAsync(
             Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<UserId>(), Arg.Any<CancellationToken>());
         _reminders.DidNotReceive().Add(Arg.Any<Reminder>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -78,8 +78,7 @@ public sealed class ScheduleReminderTests
     {
         var listId = Guid.CreateVersion7();
         var itemId = Guid.CreateVersion7();
-        _todoItems.ExistsForOwnerAsync(listId, itemId, _callerId, Arg.Any<CancellationToken>())
-            .Returns(false);
+        GivenTheItemIs(listId, itemId, TodoItemState.Missing);
 
         var result = await UseCase().Handle(
             new ScheduleReminderCommand(listId, itemId, _now.AddHours(1)), TestToken);
@@ -94,11 +93,30 @@ public sealed class ScheduleReminderTests
     {
         var listId = Guid.CreateVersion7();
         var itemId = Guid.CreateVersion7();
-        _todoItems.ExistsForOwnerAsync(listId, itemId, _callerId, Arg.Any<CancellationToken>())
-            .Returns(false);
+        GivenTheItemIs(listId, itemId, TodoItemState.Missing);
 
         await UseCase().Handle(new ScheduleReminderCommand(listId, itemId, _now.AddHours(1)), TestToken);
 
+        _reminders.DidNotReceive().Add(Arg.Any<Reminder>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ACompletedItem_IsRefusedWithTargetCompleted_BeforeItsRemindersAreCounted()
+    {
+        var listId = Guid.CreateVersion7();
+        var itemId = Guid.CreateVersion7();
+        GivenTheItemIs(listId, itemId, TodoItemState.Completed);
+        GivenPendingReminders(itemId, Reminder.MaxPendingPerItem);
+
+        var result = await UseCase().Handle(
+            new ScheduleReminderCommand(listId, itemId, _now.AddHours(1)), TestToken);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Error!.Type.ShouldBe(ErrorType.Conflict);
+        result.Error.Code.ShouldBe("reminder.targetCompleted");
+        await _reminderQueries.DidNotReceive().CountPendingForTodoItemAsync(
+            Arg.Any<UserId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         _reminders.DidNotReceive().Add(Arg.Any<Reminder>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -199,6 +217,9 @@ public sealed class ScheduleReminderTests
             .Returns(count);
 
     private void GivenTheListHasTheItem(Guid listId, Guid itemId) =>
-        _todoItems.ExistsForOwnerAsync(listId, itemId, _callerId, Arg.Any<CancellationToken>())
-            .Returns(true);
+        GivenTheItemIs(listId, itemId, TodoItemState.Open);
+
+    private void GivenTheItemIs(Guid listId, Guid itemId, TodoItemState state) =>
+        _todoItems.GetStateForOwnerAsync(listId, itemId, _callerId, Arg.Any<CancellationToken>())
+            .Returns(state);
 }

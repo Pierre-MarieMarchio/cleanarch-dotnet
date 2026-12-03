@@ -7,7 +7,7 @@ namespace AppTemplate.Infrastructure.Persistence.Features.TodoLists.Access.Queri
 
 internal sealed class TodoItemQueries(AppDbContext context) : ITodoItemQueries
 {
-    public Task<bool> ExistsForOwnerAsync(
+    public async Task<TodoItemState> GetStateForOwnerAsync(
         Guid todoListId,
         Guid todoItemId,
         UserId ownerId,
@@ -15,11 +15,20 @@ internal sealed class TodoItemQueries(AppDbContext context) : ITodoItemQueries
     {
         ArgumentNullException.ThrowIfNull(ownerId);
 
-        return context.TodoLists
+        var item = await context.TodoLists
             .AsNoTracking()
             .Where(list => list.Id == todoListId && list.OwnerId == ownerId.Value)
             .SelectMany(list => list.Items)
-            .AnyAsync(item => item.Id == todoItemId, cancellationToken);
+            .Where(item => item.Id == todoItemId)
+            .Select(item => new { IsCompleted = item.CompletedAt != null })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return item switch
+        {
+            null => TodoItemState.Missing,
+            { IsCompleted: true } => TodoItemState.Completed,
+            _ => TodoItemState.Open,
+        };
     }
 
     public async Task<IReadOnlyDictionary<Guid, bool>> GetCompletionStatesAsync(

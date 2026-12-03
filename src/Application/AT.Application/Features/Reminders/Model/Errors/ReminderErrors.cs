@@ -13,6 +13,10 @@ public static class ReminderErrors
         "reminder.targetNotFound",
         $"No to-do item with id '{todoItemId}' was found.");
 
+    public static Error TargetCompleted(Guid todoItemId) => Error.Conflict(
+        "reminder.targetCompleted",
+        $"The to-do item '{todoItemId}' is already completed.");
+
     public static Error LimitReached(Guid todoItemId) => Error.Conflict(
         "reminder.limitReached",
         $"The to-do item '{todoItemId}' already has {Reminder.MaxPendingPerItem} pending reminders.");
