@@ -8,10 +8,11 @@ namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
 
 internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshTokenFamilyTable
 {
-    public Guid Start(Guid userId, DateTimeOffset createdAt, string? userAgent)
+    public void Start(Guid familyId, Guid userId, DateTimeOffset createdAt, string? userAgent)
     {
         var family = new RefreshTokenFamilyRecord
         {
+            Id = familyId,
             UserId = userId,
             CreatedAt = createdAt,
             LastUsedAt = createdAt,
@@ -19,8 +20,6 @@ internal sealed class RefreshTokenFamilyTable(AuthDbContext context) : IRefreshT
         };
 
         context.Set<RefreshTokenFamilyRecord>().Add(family);
-
-        return family.Id;
     }
 
     public async Task<DateTimeOffset?> FindCreatedAtAsync(

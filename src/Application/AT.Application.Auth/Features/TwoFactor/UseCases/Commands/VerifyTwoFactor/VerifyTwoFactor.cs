@@ -1,7 +1,6 @@
 ﻿using System.Text;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Model.Errors;
@@ -25,7 +24,6 @@ public sealed class VerifyTwoFactorCommandHandler(
     ITwoFactorService twoFactor,
     IAccountsService accounts,
     ISessionTokensService sessionTokens,
-    IAccessTokenIssuer accessTokens,
     ISecurityEventLog securityEventLog,
     ICurrentSession currentSession) : ICommandHandler<VerifyTwoFactorCommand, Result<LoginOutcome>>
 {
@@ -56,22 +54,8 @@ public sealed class VerifyTwoFactorCommandHandler(
             await securityEventLog.RecordAsync(SecurityEvent.RecoveryCodeRedeemed(account.UserId));
         }
 
-        var refreshToken = await sessionTokens.IssueRefreshTokenAsync(
-            account.UserId,
-            currentSession.Client,
-            cancellationToken);
-        var accessToken = await accessTokens.IssueAsync(
-            account.UserId,
-            refreshToken.SessionId,
-            cancellationToken);
-
-        return Result.Success<LoginOutcome>(new LoginOutcome.Authenticated(
-            account.UserId,
-            account.Email,
-            accessToken.Value,
-            accessToken.ExpiresAt,
-            refreshToken.Value,
-            refreshToken.ExpiresAt));
+        return Result.Success<LoginOutcome>(
+            await sessionTokens.StartSessionAsync(account, currentSession.Client, cancellationToken));
     }
 
     private async Task RecordRefusalAsync(TwoFactorRedemptionOutcome redemption)

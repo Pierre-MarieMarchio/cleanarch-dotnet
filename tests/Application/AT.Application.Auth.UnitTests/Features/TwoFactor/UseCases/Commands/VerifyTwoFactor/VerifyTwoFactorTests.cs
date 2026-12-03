@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Auth.Features.TwoFactor.UseCases.Commands.VerifyTwoFactor;
@@ -22,7 +21,6 @@ public sealed class VerifyTwoFactorTests
     private readonly ITwoFactorService _twoFactor = Substitute.For<ITwoFactorService>();
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly ISessionTokensService _sessionTokens = Substitute.For<ISessionTokensService>();
-    private readonly IAccessTokenIssuer _accessTokens = Substitute.For<IAccessTokenIssuer>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
     private readonly ValidatedHandler<VerifyTwoFactorCommand, Result<LoginOutcome>> _useCase;
 
@@ -32,7 +30,6 @@ public sealed class VerifyTwoFactorTests
                 _twoFactor,
                 _accounts,
                 _sessionTokens,
-                _accessTokens,
                 _securityEventLog,
                 new StubCurrentSession(null, _client)).Handle,
             new VerifyTwoFactorCommandValidator());
@@ -106,7 +103,6 @@ public sealed class VerifyTwoFactorTests
         result.Error!.Code.ShouldBe("auth.login.invalidTwoFactorChallenge");
         await _securityEventLog.Received(1).RecordAsync(SecurityEvent.AccountLockedOut(account.UserId));
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
-        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -118,8 +114,6 @@ public sealed class VerifyTwoFactorTests
         await _useCase.Handle(ARequest(), TestToken);
 
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
-
-        _accessTokens.ReceivedCalls().ShouldBeEmpty();
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
@@ -134,7 +128,6 @@ public sealed class VerifyTwoFactorTests
         result.IsFailure.ShouldBeTrue();
         result.Error!.Code.ShouldBe("auth.login.invalidTwoFactorChallenge");
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
-        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -195,14 +188,8 @@ public sealed class VerifyTwoFactorTests
 
         _accounts.CanSignInAsync(account.UserId, Arg.Any<CancellationToken>()).Returns(true);
 
-        _accessTokens.IssueAsync(account.UserId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(new IssuedAccessToken("access-token", _accessTokenExpiry));
-
-        _sessionTokens.IssueRefreshTokenAsync(account.UserId, Arg.Any<SessionClient>(), Arg.Any<CancellationToken>())
-            .Returns(ARefreshToken());
+        _sessionTokens.StartEachSessionWith("access-token", _accessTokenExpiry, "refresh-token", _refreshTokenExpiry);
 
         return account;
     }
-
-    private static IssuedRefreshToken ARefreshToken() => new("refresh-token", _refreshTokenExpiry, Guid.CreateVersion7());
 }

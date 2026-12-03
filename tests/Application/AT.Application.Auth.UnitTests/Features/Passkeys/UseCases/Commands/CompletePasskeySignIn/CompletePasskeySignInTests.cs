@@ -2,7 +2,6 @@
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.Passkeys.UseCases.Commands.CompletePasskeySignIn;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
 using AppTemplate.Application.Core.Common.Results;
@@ -19,7 +18,6 @@ public sealed class CompletePasskeySignInTests
     private readonly IPasskeyService _passkeys = Substitute.For<IPasskeyService>();
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly ISessionTokensService _sessionTokens = Substitute.For<ISessionTokensService>();
-    private readonly IAccessTokenIssuer _accessTokens = Substitute.For<IAccessTokenIssuer>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
     private readonly StubCurrentSession _currentSession = StubCurrentSession.InSession(Guid.CreateVersion7());
 
@@ -46,7 +44,6 @@ public sealed class CompletePasskeySignInTests
         result.IsFailure.ShouldBeTrue();
         result.Error!.Code.ShouldBe("auth.passkeySignIn.invalid");
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
-        _accessTokens.ReceivedCalls().ShouldBeEmpty();
         await _securityEventLog.Received(1).RecordAsync(
             Arg.Is<SecurityEvent>(e => e.Kind == SecurityEventKind.PasskeySignInFailed && e.UserId == null));
     }
@@ -62,7 +59,6 @@ public sealed class CompletePasskeySignInTests
         result.IsFailure.ShouldBeTrue();
         result.Error!.Code.ShouldBe("auth.passkeySignIn.invalid");
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
-        _accessTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -76,7 +72,6 @@ public sealed class CompletePasskeySignInTests
         result.IsFailure.ShouldBeTrue();
         result.Error!.Code.ShouldBe("auth.passkeySignIn.invalid");
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
-        _accessTokens.ReceivedCalls().ShouldBeEmpty();
         await _securityEventLog.Received(1).RecordAsync(
             Arg.Is<SecurityEvent>(e => e.Kind == SecurityEventKind.PasskeySignInFailed && e.UserId == _userId));
     }
@@ -108,10 +103,10 @@ public sealed class CompletePasskeySignInTests
         authenticated.AccessToken.ShouldBe("the-access-token");
         authenticated.RefreshToken.ShouldBe("the-refresh-token");
 
-        await _sessionTokens.Received(1).IssueRefreshTokenAsync(
-            _userId, _currentSession.Client, Arg.Any<CancellationToken>());
-        await _accessTokens.Received(1).IssueAsync(
-            _userId, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _sessionTokens.Received(1).StartSessionAsync(
+            Arg.Is<AccountIdentity>(account => account.UserId == _userId),
+            _currentSession.Client,
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -129,13 +124,12 @@ public sealed class CompletePasskeySignInTests
 
     private static CompletePasskeySignInCommand ARequest() => new("the-credential", "the-state");
 
-    private void GivenTheTokensAreIssued()
-    {
-        _sessionTokens.IssueRefreshTokenAsync(_userId, Arg.Any<SessionClient>(), Arg.Any<CancellationToken>())
-            .Returns(new IssuedRefreshToken("the-refresh-token", DateTimeOffset.Parse("2026-10-11T12:00:00Z"), Guid.CreateVersion7()));
-        _accessTokens.IssueAsync(_userId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(new IssuedAccessToken("the-access-token", DateTimeOffset.Parse("2026-10-11T11:00:00Z")));
-    }
+    private void GivenTheTokensAreIssued() =>
+        _sessionTokens.StartEachSessionWith(
+            "the-access-token",
+            DateTimeOffset.Parse("2026-10-11T11:00:00Z"),
+            "the-refresh-token",
+            DateTimeOffset.Parse("2026-10-11T12:00:00Z"));
 
     private void GivenTheAssertionSucceeded(bool twoFactorEnabled = false) =>
         _passkeys.CompleteSignInAsync("the-credential", "the-state", Arg.Any<CancellationToken>())
@@ -146,7 +140,6 @@ public sealed class CompletePasskeySignInTests
         new(new CompletePasskeySignInCommandHandler(_passkeys,
             _accounts,
             _sessionTokens,
-            _accessTokens,
             _securityEventLog,
             _currentSession).Handle, new CompletePasskeySignInCommandValidator());
 }

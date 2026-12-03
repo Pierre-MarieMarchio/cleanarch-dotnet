@@ -1,6 +1,7 @@
 ﻿using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Localization;
@@ -18,6 +19,7 @@ namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 internal sealed class SessionTokensService(
     IRefreshTokenTable table,
     IRefreshTokenFamilyTable families,
+    IFirstAccessTokenIssuer accessTokens,
     IAppUserDirectory directory,
     IContextUnitOfWork<AuthDbContext> unitOfWork,
     AuthDbContext context,
@@ -32,20 +34,44 @@ internal sealed class SessionTokensService(
     internal static string ComputeHash(string token) =>
         Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
-    public async Task<IssuedRefreshToken> IssueRefreshTokenAsync(
-        Guid userId,
+    public async Task<LoginOutcome.Authenticated> StartSessionAsync(
+        AccountIdentity account,
         SessionClient client,
         CancellationToken cancellationToken = default)
     {
-        var now = timeProvider.GetUtcNow();
-        var (value, expiresAt) = CreateSecret(now);
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(client);
 
-        Guid familyId = families.Start(userId, now, client.UserAgent);
-        table.Add(userId, familyId, ComputeHash(value), now, expiresAt);
+        var signedInAt = timeProvider.GetUtcNow();
+        Guid sessionId = Guid.CreateVersion7();
+
+        var accessToken = await accessTokens.IssueFirstAsync(account.UserId, sessionId, signedInAt, cancellationToken);
+        var refreshToken = await IssueRefreshTokenAsync(account.UserId, sessionId, signedInAt, client, cancellationToken);
+
+        return new LoginOutcome.Authenticated(
+            account.UserId,
+            account.Email,
+            accessToken.Value,
+            accessToken.ExpiresAt,
+            refreshToken.Value,
+            refreshToken.ExpiresAt);
+    }
+
+    internal async Task<IssuedRefreshToken> IssueRefreshTokenAsync(
+        Guid userId,
+        Guid sessionId,
+        DateTimeOffset signedInAt,
+        SessionClient client,
+        CancellationToken cancellationToken = default)
+    {
+        var (value, expiresAt) = CreateSecret(signedInAt);
+
+        families.Start(sessionId, userId, signedInAt, client.UserAgent);
+        table.Add(userId, sessionId, ComputeHash(value), signedInAt, expiresAt);
         await RememberTheSigningInLanguageAsync(userId, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new IssuedRefreshToken(value, expiresAt, familyId);
+        return new IssuedRefreshToken(value, expiresAt, sessionId);
     }
 
     private async Task RememberTheSigningInLanguageAsync(Guid userId, CancellationToken cancellationToken)
@@ -89,13 +115,6 @@ internal sealed class SessionTokensService(
             return RefreshTokenRotation.Rejected;
         }
 
-        var user = await directory.FindByIdAsync(grant.UserId, cancellationToken);
-
-        if (user is null)
-        {
-            return RefreshTokenRotation.Rejected;
-        }
-
         var (replacementValue, replacementExpiresAt) = CreateSecret(timeProvider.GetUtcNow());
         string replacementHash = ComputeHash(replacementValue);
 
@@ -110,7 +129,7 @@ internal sealed class SessionTokensService(
         }
 
         return RefreshTokenRotation.Rotated(
-            user.Id,
+            grant.UserId,
             new IssuedRefreshToken(replacementValue, replacementExpiresAt, grant.FamilyId));
     }
 

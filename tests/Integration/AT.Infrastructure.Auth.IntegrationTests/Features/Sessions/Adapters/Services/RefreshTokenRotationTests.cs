@@ -31,8 +31,8 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
         var rendezvous = new Rendezvous(participants: 2);
 
         var rotations = await Task.WhenAll(
-            PresentAsync(user, issued.Value, rendezvous),
-            PresentAsync(user, issued.Value, rendezvous));
+            PresentAsync(issued.Value, rendezvous),
+            PresentAsync(issued.Value, rendezvous));
 
         rotations.Count(rotation => rotation.Succeeded).ShouldBe(
             1,
@@ -50,12 +50,12 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
         var user = await fixture.CreateUserAsync(TestToken);
         var first = await IssueAsync(user.Id);
 
-        var rotated = await PresentAsync(user, first.Value);
+        var rotated = await PresentAsync(first.Value);
         rotated.Succeeded.ShouldBeTrue();
 
         (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(1);
 
-        var replayed = await PresentAsync(user, first.Value);
+        var replayed = await PresentAsync(first.Value);
 
         replayed.Succeeded.ShouldBeFalse();
         (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(
@@ -70,7 +70,7 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
         var user = await fixture.CreateUserAsync(TestToken);
         await IssueAsync(user.Id);
 
-        var rotation = await PresentAsync(user, "a-token-nobody-ever-issued");
+        var rotation = await PresentAsync("a-token-nobody-ever-issued");
 
         rotation.Succeeded.ShouldBeFalse();
         (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(1);
@@ -82,10 +82,30 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
         var user = await fixture.CreateUserAsync(TestToken);
         var issued = await IssueAsync(user.Id);
 
-        var rotated = await PresentAsync(user, issued.Value);
+        var rotated = await PresentAsync(issued.Value);
 
         rotated.Succeeded.ShouldBeTrue();
         rotated.Token!.SessionId.ShouldBe(issued.SessionId);
+    }
+
+    [Fact]
+    public async Task ARotation_NeverReadsTheAccount()
+    {
+        var user = await fixture.CreateUserAsync(TestToken);
+        var issued = await IssueAsync(user.Id);
+        var directory = Substitute.For<IAppUserDirectory>();
+
+        await using var services = fixture.ComposeWith(adjust => adjust.AddScoped(_ => directory));
+        await using var request = services.CreateAsyncScope();
+
+        var rotated = await request.ServiceProvider
+            .GetRequiredService<ISessionTokensService>()
+            .RotateRefreshTokenAsync(issued.Value, SessionClient.Unknown, TestToken);
+
+        rotated.Succeeded.ShouldBeTrue();
+        directory.ReceivedCalls().ShouldBeEmpty(
+            "the use case already asks whether the account may sign in, and a deleted account takes " +
+            "its grants with it: a second read here would only load the account twice per refresh.");
     }
 
     [Fact]
@@ -97,11 +117,11 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
 
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            await CreateGrants(scope.ServiceProvider, Substitute.For<IAppUserDirectory>())
+            await CreateGrants(scope.ServiceProvider)
                 .RevokeRefreshTokenAsync(ended.Value, TestToken);
         }
 
-        var presented = await PresentAsync(user, ended.Value);
+        var presented = await PresentAsync(ended.Value);
 
         presented.Succeeded.ShouldBeFalse();
         (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(
@@ -120,7 +140,7 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
 
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            await CreateGrants(scope.ServiceProvider, Substitute.For<IAppUserDirectory>())
+            await CreateGrants(scope.ServiceProvider)
                 .RevokeAllRefreshTokensAsync(user.Id, spared.SessionId, TestToken);
         }
 
@@ -141,12 +161,12 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
 
         await using (var failing = fixture.ComposeWith(fault.Interceptors))
         {
-            await Should.ThrowAsync<Exception>(() => PresentThroughAsync(failing, user, issued.Value, log));
+            await Should.ThrowAsync<Exception>(() => PresentThroughAsync(failing, issued.Value, log));
         }
 
         fault.Fired.ShouldBeTrue();
 
-        var retried = await PresentThroughAsync(fixture.Services, user, issued.Value, log);
+        var retried = await PresentThroughAsync(fixture.Services, issued.Value, log);
 
         retried.Succeeded.ShouldBeTrue(
             "the failed attempt issued no successor, so it must not have consumed the grant either.");
@@ -169,7 +189,7 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
 
         await using (var failing = fixture.ComposeWith(fault.Interceptors))
         {
-            rotation = await PresentThroughAsync(failing, user, issued.Value, log);
+            rotation = await PresentThroughAsync(failing, issued.Value, log);
         }
 
         fault.Fired.ShouldBeTrue();
@@ -221,59 +241,47 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
     {
         await using var scope = fixture.Services.CreateAsyncScope();
 
-        return await CreateGrants(scope.ServiceProvider, Substitute.For<IAppUserDirectory>())
-            .IssueRefreshTokenAsync(userId, SessionClient.Unknown, TestToken);
+        return await CreateGrants(scope.ServiceProvider)
+            .IssueRefreshTokenAsync(
+                userId,
+                Guid.CreateVersion7(),
+                scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow(),
+                SessionClient.Unknown,
+                TestToken);
     }
 
     private async Task<RefreshTokenRotation> PresentAsync(
-        AppUser user,
         string presentedToken,
         Rendezvous? rendezvous = null)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
 
-        var directory = Substitute.For<IAppUserDirectory>();
+        var table = scope.ServiceProvider.GetRequiredService<IRefreshTokenTable>();
 
-        directory.FindByIdAsync(user.Id, Arg.Any<CancellationToken>())
-            .Returns(_ => ArriveThenReturnAsync(rendezvous, user));
-
-        return await CreateGrants(scope.ServiceProvider, directory)
+        return await CreateGrants(scope.ServiceProvider, table: new RendezvousBeforeTheRotation(table, rendezvous))
             .RotateRefreshTokenAsync(presentedToken, SessionClient.Unknown, TestToken);
     }
 
     private static async Task<RefreshTokenRotation> PresentThroughAsync(
         IServiceProvider services,
-        AppUser user,
         string presentedToken,
         ISecurityEventLog log)
     {
         await using var scope = services.CreateAsyncScope();
 
-        var directory = Substitute.For<IAppUserDirectory>();
-        directory.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-
-        return await CreateGrants(scope.ServiceProvider, directory, log)
+        return await CreateGrants(scope.ServiceProvider, log)
             .RotateRefreshTokenAsync(presentedToken, SessionClient.Unknown, TestToken);
-    }
-
-    private static async Task<AppUser?> ArriveThenReturnAsync(Rendezvous? rendezvous, AppUser user)
-    {
-        if (rendezvous is not null)
-        {
-            await rendezvous.ArriveAsync(TestToken);
-        }
-
-        return user;
     }
 
     private static SessionTokensService CreateGrants(
         IServiceProvider scoped,
-        IAppUserDirectory directory,
-        ISecurityEventLog? log = null) =>
+        ISecurityEventLog? log = null,
+        IRefreshTokenTable? table = null) =>
         new(
-            scoped.GetRequiredService<IRefreshTokenTable>(),
+            table ?? scoped.GetRequiredService<IRefreshTokenTable>(),
             scoped.GetRequiredService<IRefreshTokenFamilyTable>(),
-            directory,
+            Substitute.For<IFirstAccessTokenIssuer>(),
+            Substitute.For<IAppUserDirectory>(),
             scoped.GetRequiredService<IContextUnitOfWork<AuthDbContext>>(),
             scoped.GetRequiredService<AuthDbContext>(),
             scoped.GetRequiredService<TimeProvider>(),
@@ -281,4 +289,33 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
             new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()),
             log ?? Substitute.For<ISecurityEventLog>(),
             NullLogger<SessionTokensService>.Instance);
+
+    private sealed class RendezvousBeforeTheRotation(IRefreshTokenTable inner, Rendezvous? rendezvous) : IRefreshTokenTable
+    {
+        public void Add(Guid userId, Guid familyId, string tokenHash, DateTimeOffset createdAt, DateTimeOffset expiresAt) =>
+            inner.Add(userId, familyId, tokenHash, createdAt, expiresAt);
+
+        public async Task<RefreshTokenGrant?> FindAsync(string tokenHash, CancellationToken cancellationToken = default)
+        {
+            var grant = await inner.FindAsync(tokenHash, cancellationToken);
+
+            if (rendezvous is not null)
+            {
+                await rendezvous.ArriveAsync(cancellationToken);
+            }
+
+            return grant;
+        }
+
+        public Task<bool> TryRotateAsync(
+            string presentedTokenHash,
+            string replacementTokenHash,
+            DateTimeOffset now,
+            DateTimeOffset replacementExpiresAt,
+            CancellationToken cancellationToken = default) =>
+            inner.TryRotateAsync(presentedTokenHash, replacementTokenHash, now, replacementExpiresAt, cancellationToken);
+
+        public Task<int> PurgeExpiredAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default) =>
+            inner.PurgeExpiredAsync(cutoff, cancellationToken);
+    }
 }

@@ -300,8 +300,8 @@ holds that each port a host consumes resolves to one implementation in it.
 <!--#if (localAuth)-->
 The authentication module is the exception for the ports it chooses between two implementations of
 its own: it sets them with `Replace`, because the host's composition makes that choice, not the order
-of the calls. `AddSessionTokens` sets `IAccessTokenIssuer` over the issuer that refuses, which
-`AddAccountsCore` gives a host that starts no session.
+of the calls. `AddSessionTokens` sets `IAccessTokenIssuer` and `IFirstAccessTokenIssuer` over the
+issuer that refuses, which `AddAccountsCore` gives a host that starts no session.
 <!--#endif-->
 <!--#if (localAuth && anyFeature)-->
 `AddAccountsCore` sets `IUserAccountDirectory` the same way, over the directory of external

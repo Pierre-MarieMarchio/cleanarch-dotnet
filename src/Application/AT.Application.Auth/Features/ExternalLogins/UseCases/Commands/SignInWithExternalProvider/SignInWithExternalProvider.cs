@@ -5,7 +5,6 @@ using AppTemplate.Application.Auth.Features.ExternalLogins.Model.Policies;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalIdentity;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalLogins;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
@@ -30,7 +29,6 @@ public sealed class SignInWithExternalProviderCommandHandler(
     IExternalLoginsService externalLogins,
     IAccountsService accounts,
     ISessionTokensService sessionTokens,
-    IAccessTokenIssuer accessTokens,
     ITwoFactorService twoFactor,
     ISecurityEventLog securityEventLog,
     ICurrentSession currentSession) : ICommandHandler<SignInWithExternalProviderCommand, Result<SignInWithExternalProviderOutcome>>
@@ -160,23 +158,16 @@ public sealed class SignInWithExternalProviderCommandHandler(
 
         await securityEventLog.RecordAsync(SecurityEvent.LoginSucceeded(account.UserId));
 
-        var refreshToken = await sessionTokens.IssueRefreshTokenAsync(
-            account.UserId,
-            currentSession.Client,
-            cancellationToken);
-        var accessToken = await accessTokens.IssueAsync(
-            account.UserId,
-            refreshToken.SessionId,
-            cancellationToken);
+        var session = await sessionTokens.StartSessionAsync(account, currentSession.Client, cancellationToken);
 
         return Result.Success<SignInWithExternalProviderOutcome>(
             new SignInWithExternalProviderOutcome.Authenticated(
-                account.UserId,
-                account.Email,
-                accessToken.Value,
-                accessToken.ExpiresAt,
-                refreshToken.Value,
-                refreshToken.ExpiresAt,
+                session.UserId,
+                session.Email,
+                session.AccessToken,
+                session.AccessTokenExpiresAt,
+                session.RefreshToken,
+                session.RefreshTokenExpiresAt,
                 accountCreated));
     }
 }

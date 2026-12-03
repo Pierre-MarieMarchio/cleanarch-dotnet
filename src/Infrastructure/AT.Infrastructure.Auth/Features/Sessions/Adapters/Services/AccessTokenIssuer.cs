@@ -14,25 +14,44 @@ internal sealed class AccessTokenIssuer(
     IAppUserDirectory directory,
     IRefreshTokenFamilyTable families,
     IOptions<JwtOptions> options,
-    TimeProvider timeProvider) : IAccessTokenIssuer
+    TimeProvider timeProvider) : IAccessTokenIssuer, IFirstAccessTokenIssuer
 {
     private readonly JsonWebTokenHandler _handler = new();
 
     public async Task<IssuedAccessToken> IssueAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default)
     {
-        var user = await directory.FindByIdAsync(userId, cancellationToken)
-            ?? throw new InvalidOperationException($"No account with id '{userId}' exists.");
+        var user = await FindAccountAsync(userId, cancellationToken);
 
         var signedInAt = await families.FindCreatedAtAsync(userId, sessionId, cancellationToken)
             ?? throw new InvalidOperationException($"No session with id '{sessionId}' exists for account '{userId}'.");
 
+        return await SignAsync(user, sessionId, signedInAt, cancellationToken);
+    }
+
+    public async Task<IssuedAccessToken> IssueFirstAsync(
+        Guid userId,
+        Guid sessionId,
+        DateTimeOffset signedInAt,
+        CancellationToken cancellationToken = default) =>
+        await SignAsync(await FindAccountAsync(userId, cancellationToken), sessionId, signedInAt, cancellationToken);
+
+    private async Task<AppUser> FindAccountAsync(Guid userId, CancellationToken cancellationToken) =>
+        await directory.FindByIdAsync(userId, cancellationToken)
+            ?? throw new InvalidOperationException($"No account with id '{userId}' exists.");
+
+    private async Task<IssuedAccessToken> SignAsync(
+        AppUser user,
+        Guid sessionId,
+        DateTimeOffset signedInAt,
+        CancellationToken cancellationToken)
+    {
         var claims = await directory.GenerateClaimsAsync(user, cancellationToken);
 
         var settings = options.Value;
         var issuedAt = timeProvider.GetUtcNow();
         var expiresAt = issuedAt.AddMinutes(settings.AccessTokenLifetimeInMinutes);
 
-        var identity = new ClaimsIdentity(WithTheStampFingerprinted(claims, userId));
+        var identity = new ClaimsIdentity(WithTheStampFingerprinted(claims, user.Id));
         identity.AddClaim(new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")));
 
         identity.AddClaim(new Claim(JwtRegisteredClaimNames.Sid, sessionId.ToString()));

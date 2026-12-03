@@ -32,8 +32,13 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
         {
             await StageAnUnrelatedChangeAsync(request.ServiceProvider, user.Id);
 
-            await CreateGrants(request.ServiceProvider, user)
-                .IssueRefreshTokenAsync(user.Id, SessionClient.Unknown, TestToken);
+            await CreateGrants(request.ServiceProvider)
+                .IssueRefreshTokenAsync(
+                    user.Id,
+                    Guid.CreateVersion7(),
+                    request.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow(),
+                    SessionClient.Unknown,
+                    TestToken);
         }
 
         (await ReadPhoneNumberAsync(user.Id)).ShouldBe(
@@ -52,7 +57,12 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
             var directory = request.ServiceProvider.GetRequiredService<IAppUserDirectory>();
 
             await CreateGrants(request.ServiceProvider, directory, new FixedLanguage("fr-CA"))
-                .IssueRefreshTokenAsync(user.Id, SessionClient.Unknown, TestToken);
+                .IssueRefreshTokenAsync(
+                    user.Id,
+                    Guid.CreateVersion7(),
+                    request.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow(),
+                    SessionClient.Unknown,
+                    TestToken);
         }
 
         await using var read = fixture.Services.CreateAsyncScope();
@@ -75,7 +85,7 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
         {
             await StageAnUnrelatedChangeAsync(request.ServiceProvider, user.Id);
 
-            var rotation = await CreateGrants(request.ServiceProvider, user)
+            var rotation = await CreateGrants(request.ServiceProvider)
                 .RotateRefreshTokenAsync(issued.Value, SessionClient.Unknown, TestToken);
 
             rotation.Succeeded.ShouldBeTrue();
@@ -97,7 +107,7 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
         {
             await StageAnUnrelatedChangeAsync(request.ServiceProvider, user.Id);
 
-            await CreateGrants(request.ServiceProvider, user)
+            await CreateGrants(request.ServiceProvider)
                 .RevokeAllRefreshTokensAsync(user.Id, cancellationToken: TestToken);
         }
 
@@ -122,8 +132,13 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
     {
         await using var scope = fixture.Services.CreateAsyncScope();
 
-        return await CreateGrants(scope.ServiceProvider, user)
-            .IssueRefreshTokenAsync(user.Id, SessionClient.Unknown, TestToken);
+        return await CreateGrants(scope.ServiceProvider)
+            .IssueRefreshTokenAsync(
+                user.Id,
+                Guid.CreateVersion7(),
+                scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow(),
+                SessionClient.Unknown,
+                TestToken);
     }
 
     private async Task<string?> ReadPhoneNumberAsync(Guid userId)
@@ -137,13 +152,8 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
             .SingleAsync(TestToken);
     }
 
-    private static SessionTokensService CreateGrants(IServiceProvider request, AppUser user)
-    {
-        var directory = Substitute.For<IAppUserDirectory>();
-        directory.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-
-        return CreateGrants(request, directory, new FixedLanguage("en"));
-    }
+    private static SessionTokensService CreateGrants(IServiceProvider request) =>
+        CreateGrants(request, Substitute.For<IAppUserDirectory>(), new FixedLanguage("en"));
 
     private static SessionTokensService CreateGrants(
         IServiceProvider request,
@@ -152,6 +162,7 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
         new(
             request.GetRequiredService<IRefreshTokenTable>(),
             request.GetRequiredService<IRefreshTokenFamilyTable>(),
+            Substitute.For<IFirstAccessTokenIssuer>(),
             directory,
             request.GetRequiredService<IContextUnitOfWork<AuthDbContext>>(),
             request.GetRequiredService<AuthDbContext>(),

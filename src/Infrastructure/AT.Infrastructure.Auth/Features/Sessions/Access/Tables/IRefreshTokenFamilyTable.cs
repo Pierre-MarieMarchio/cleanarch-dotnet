@@ -4,7 +4,7 @@ namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
 
 public interface IRefreshTokenFamilyTable
 {
-    Guid Start(Guid userId, DateTimeOffset createdAt, string? userAgent);
+    void Start(Guid familyId, Guid userId, DateTimeOffset createdAt, string? userAgent);
 
     Task<DateTimeOffset?> FindCreatedAtAsync(Guid userId, Guid familyId, CancellationToken cancellationToken = default);
 
