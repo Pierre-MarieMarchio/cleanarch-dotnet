@@ -228,7 +228,7 @@ the other passes are idempotent. The edits, to make by hand where the command st
 
   ```csharp
 
-  builder.Services.AddDeletedAccountSweep();
+  builder.Services.AddOrphanedUserDataSweep();
   ```
 
 <!--#endif-->
@@ -268,7 +268,7 @@ the other passes are idempotent. The edits, to make by hand where the command st
         "PurgeExpiredSecurityEventsEnabled": true,
   <!--#endif-->
   <!--#if (anyFeature)-->
-        "SweepDeletedAccountsDataEnabled": true,
+        "SweepOrphanedUserDataEnabled": true,
   <!--#endif-->
         "PurgeExpiredIdempotencyKeysEnabled": true
       }

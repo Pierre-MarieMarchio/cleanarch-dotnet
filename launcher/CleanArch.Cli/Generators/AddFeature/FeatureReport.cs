@@ -202,7 +202,7 @@ internal static class FeatureReport
             string jobsHost = JobsHost(root, spec.Prefix);
 
             output.WriteLine();
-            output.WriteLine($"  7. {ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs: the AddDeletedAccountSweep()");
+            output.WriteLine($"  7. {ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs: the AddOrphanedUserDataSweep()");
             output.WriteLine("     method before AddUseCasePipeline, composing the use-case pipeline as AddPurgeExpiredIdempotencyKeys does:");
 
             foreach (string line in FeatureEdits.SweepMethod())
@@ -211,11 +211,11 @@ internal static class FeatureReport
             }
 
             output.WriteLine();
-            output.WriteLine($"  8. src/Presentation/{jobsHost}/Program.cs: builder.Services.AddDeletedAccountSweep(); beside");
+            output.WriteLine($"  8. src/Presentation/{jobsHost}/Program.cs: builder.Services.AddOrphanedUserDataSweep(); beside");
             output.WriteLine("     builder.Services.AddPurgeExpiredIdempotencyKeys();");
             output.WriteLine();
             output.WriteLine($"  9. src/Presentation/{jobsHost}/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs:");
-            output.WriteLine("     services.AddDeletedAccountSweepJobs(configuration); after services.AddMaintenanceJobs(configuration);");
+            output.WriteLine("     services.AddOrphanedUserDataSweepJobs(configuration); after services.AddMaintenanceJobs(configuration);");
             output.WriteLine();
             UserAccountDirectory(adapter);
             output.WriteLine();
@@ -233,7 +233,7 @@ internal static class FeatureReport
 
         private void DirectoryDouble()
         {
-            output.WriteLine($" 11. {ProjectOf(spec, "tests/Architecture", "Architecture.Tests")}/Composition/HostComposition.cs: services.AddDeletedAccountSweep();");
+            output.WriteLine($" 11. {ProjectOf(spec, "tests/Architecture", "Architecture.Tests")}/Composition/HostComposition.cs: services.AddOrphanedUserDataSweep();");
             output.WriteLine("     after services.AddPurgeExpiredIdempotencyKeys(); in each composition, and in AddHostSuppliedAdapters");
             output.WriteLine("     and AddBackgroundOnlyAdapters the double that stands in for the directory where no account module is composed:");
             output.WriteLine("       services.TryAddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();");

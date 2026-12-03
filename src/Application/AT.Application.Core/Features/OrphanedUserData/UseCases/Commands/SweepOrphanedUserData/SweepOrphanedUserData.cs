@@ -1,28 +1,28 @@
-using AppTemplate.Application.Core.Common.Ports;
+﻿using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Domain.Core.Common.Primitives;
 using Mediator;
 using Microsoft.Extensions.Logging;
 
-namespace AppTemplate.Application.Core.Features.DeletedAccounts.UseCases.Commands.SweepDeletedAccountData;
+namespace AppTemplate.Application.Core.Features.OrphanedUserData.UseCases.Commands.SweepOrphanedUserData;
 
-public sealed record SweepDeletedAccountDataCommand : ICommand<Result<int>>;
+public sealed record SweepOrphanedUserDataCommand : ICommand<Result<int>>;
 
-public sealed class SweepDeletedAccountDataCommandHandler(
+public sealed class SweepOrphanedUserDataCommandHandler(
     IEnumerable<IDeletedAccountDataPolicy> policies,
     IIsolatedRegistrationRunner isolation,
     ILeaderLease lease,
-    ILogger<SweepDeletedAccountDataCommandHandler> logger) : ICommandHandler<SweepDeletedAccountDataCommand, Result<int>>
+    ILogger<SweepOrphanedUserDataCommandHandler> logger) : ICommandHandler<SweepOrphanedUserDataCommand, Result<int>>
 {
-    private const string _leaseName = "%LowerP%.accounts.sweep-deleted-data";
+    private const string _leaseName = "apptemplate.user-data.sweep-orphaned";
 
-    public async ValueTask<Result<int>> Handle(SweepDeletedAccountDataCommand command, CancellationToken cancellationToken)
+    public async ValueTask<Result<int>> Handle(SweepOrphanedUserDataCommand command, CancellationToken cancellationToken)
     {
         int swept = 0;
 
         await lease.TryRunExclusivelyAsync(
             _leaseName,
-            async leaseToken => swept = await SweepAsync(leaseToken),
+            async cancellationToken => swept = await SweepAsync(cancellationToken),
             cancellationToken);
 
         return swept;

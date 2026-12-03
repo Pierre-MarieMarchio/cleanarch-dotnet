@@ -647,7 +647,7 @@ jobs:
             "Invoices Invoice --access owner --deletion anonymise --model aggregate --concurrency etag --fields=Title:string(120),Nickname:string(40)?,Notes:text?,Summary:text(500),Count:int>=0<=1000,Total:long?>-5,Budget:decimal(12,2)>=0,Ratio:decimal(5,4)?,Paid:bool,Due:DateOnly,StartsAt:DateTimeOffset,Reference:Guid?"
             "Receipts Receipt --access owner --deletion delete --model aggregate --concurrency etag --operations get,list,create"
           )
-          # Where the leg has Docker, a record that anonymises joins them: its integration test, like that of Invoices, proves that the deleted-account sweep converges.
+          # Where the leg has Docker, a record that anonymises joins them: its integration test, like that of Invoices, proves that the orphaned user data sweep converges.
           if [ "$INTEGRATION" = "true" ]; then
             cases+=("Journals Journal --access owner --deletion anonymise --fields=Title:string(120),Notes:text?,Count:int>=0")
           fi

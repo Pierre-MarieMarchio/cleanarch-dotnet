@@ -603,12 +603,12 @@ public sealed partial class NewFeatureTests
     private static readonly (string Group, string Digest)[] _withFieldsDigests =
     [
         ("record, owner, delete", "d84f8582bde026360bdc6d915430e48297ad398cdaa77c70fd0b5db5b9c685d5"),
-        ("record, owner, anonymise", "4650e6d505df1119a5e4508f5e97dd55df31b81ff2242aaac55e469c31ba833f"),
+        ("record, owner, anonymise", "e90ceaf71255309d0b5046c5a681ed2de73f2a7c838fa54db7fb581106b5b4ff"),
         ("record, shared", "f0034779bf3b6cab994e0ccbfd78cdf803f0ff16437a0878334ab1793a79eb92"),
         ("aggregate, owner, delete", "30c60e44424d7deb9af99301a5681d66f8aa0cdbc68a5b97192dab0fb054369f"),
-        ("aggregate, owner, anonymise", "802889c743106c718ddae6e757d9f25bc9f87929083628fdd87bf52c4a278570"),
+        ("aggregate, owner, anonymise", "e996c95b4cb3e08dae822250862a0d10851670960a081900e8477cdfcbaf4a36"),
         ("aggregate, shared", "1040a584027890687bb4601f871eb1f33f875f25bd07545de707b592610cee62"),
-        ("record, owner, delete, the project's first owner feature", "0011f99bb6753ed8029017022b018e42975bca4f9e322e5f2f62c8c16887be42"),
+        ("record, owner, delete, the project's first owner feature", "bfe39e39d70815a053db1827f9df59b494a46fa71057c99f468e9970bcbbae23"),
         ("record, owner, delete, without the API", "70f543e7afe1d854e651b17dfdcca57091d1d30618799630bf5d79f4a5048ca9"),
         ("record, owner, delete, on SQL Server", "d84f8582bde026360bdc6d915430e48297ad398cdaa77c70fd0b5db5b9c685d5"),
         ("record, owner, delete, on SQLite", "6d7e4041af3389f321c436fcd3cc5db76d00c63b9a5b7408161580ae26a8bc52"),
@@ -675,7 +675,7 @@ public sealed partial class NewFeatureTests
             expect(
                 anonymisationTests == (api && anonymises),
                 $"[{group}] the digest {(anonymisationTests ? "holds a" : "holds no")} WidgetAnonymisationTests.cs, the integration test of the "
-                + "deleted-account sweep, which --deletion anonymise writes and --deletion delete does not.");
+                + "orphaned user data sweep, which --deletion anonymise writes and --deletion delete does not.");
 
             yield return (group, Convert.ToHexStringLower(digest.GetHashAndReset()));
         }
@@ -690,9 +690,9 @@ public sealed partial class NewFeatureTests
     [
         ("record, owner, delete", "ef308ebd664eebef01c50b5d62331566af62f372cf77116dce2e2455cf6773c4"),
         ("record, shared, etag, get,list,update", "14c97060d730f8026ce7b064cc04a306bd8099e2fb3902496aa94b3678d68cc2"),
-        ("aggregate, owner, anonymise", "69185a5d33d2929ce3dd73640bf318f42e9a24a335c86a655de53de14522d8dc"),
+        ("aggregate, owner, anonymise", "97e0035b4bf3a9630128d26d4c60df73d8b350e9d93dbbe8b83a945d58cb5b9d"),
         ("aggregate, shared, get,list,create", "18c4b555ca5ae4d6e3e1510bf71a5e8804004688f3281e84585862a9296404bc"),
-        ("record, owner, anonymise", "d11a450c5171656b0c33220a0a50f7dfe6069c723f5e94af3113c6dc6a8a88cc"),
+        ("record, owner, anonymise", "6e2b4a0986ee9dc892c0346ec362cd0e23d74d3698ffafbcdf43aaca33e6f32f"),
         ("aggregate, owner, delete", "30f1268f10f615beedb88cff48630f18b49aff922606aea58843577155d97788"),
         ("record, owner, delete, without the API", "1b6948c1d082c0433c464597717b1d028f9301e25fc184d83f9c7db3336b0973"),
         ("record, shared, on SQLite", "f3731bfa1a268708a3fbd2f1f3fea18263bf9b10577de6951350c7e52ef0b029"),

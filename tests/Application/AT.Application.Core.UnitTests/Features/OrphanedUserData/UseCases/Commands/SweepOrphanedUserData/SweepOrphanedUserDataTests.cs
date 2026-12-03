@@ -1,5 +1,5 @@
 ﻿using AppTemplate.Application.Core.Common.Ports;
-using AppTemplate.Application.Core.Features.DeletedAccounts.UseCases.Commands.SweepDeletedAccountData;
+using AppTemplate.Application.Core.Features.OrphanedUserData.UseCases.Commands.SweepOrphanedUserData;
 using AppTemplate.Domain.Core.Common.Primitives;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -7,9 +7,9 @@ using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Application.Core.UnitTests.Features.DeletedAccounts.UseCases.Commands.SweepDeletedAccountData;
+namespace AppTemplate.Application.Core.UnitTests.Features.OrphanedUserData.UseCases.Commands.SweepOrphanedUserData;
 
-public sealed class SweepDeletedAccountDataTests
+public sealed class SweepOrphanedUserDataTests
 {
     private static readonly UserId _firstOwner = UserId.Create(Guid.CreateVersion7());
     private static readonly UserId _secondOwner = UserId.Create(Guid.CreateVersion7());
@@ -26,7 +26,7 @@ public sealed class SweepDeletedAccountDataTests
         GivenThePolicyLists(_firstOwner, _secondOwner);
         GivenThePolicyApplies();
 
-        var result = await UseCase().Handle(new SweepDeletedAccountDataCommand(), TestToken);
+        var result = await UseCase().Handle(new SweepOrphanedUserDataCommand(), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(2);
@@ -41,7 +41,7 @@ public sealed class SweepDeletedAccountDataTests
         _policy.ApplyAsync(_firstOwner, Arg.Any<CancellationToken>()).Returns(true);
         _policy.ApplyAsync(_secondOwner, Arg.Any<CancellationToken>()).Returns(false);
 
-        var result = await UseCase().Handle(new SweepDeletedAccountDataCommand(), TestToken);
+        var result = await UseCase().Handle(new SweepOrphanedUserDataCommand(), TestToken);
 
         result.Value.ShouldBe(1);
     }
@@ -54,7 +54,7 @@ public sealed class SweepDeletedAccountDataTests
         _policy.ApplyAsync(_secondOwner, Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("the poisoned owner"));
 
-        var result = await UseCase().Handle(new SweepDeletedAccountDataCommand(), TestToken);
+        var result = await UseCase().Handle(new SweepOrphanedUserDataCommand(), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(2);
@@ -67,7 +67,7 @@ public sealed class SweepDeletedAccountDataTests
         _lease.HoldsTheLease = false;
         GivenThePolicyLists(_firstOwner);
 
-        var result = await UseCase().Handle(new SweepDeletedAccountDataCommand(), TestToken);
+        var result = await UseCase().Handle(new SweepOrphanedUserDataCommand(), TestToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(0);
@@ -79,7 +79,7 @@ public sealed class SweepDeletedAccountDataTests
     {
         GivenThePolicyLists();
 
-        var result = await UseCase().Handle(new SweepDeletedAccountDataCommand(), TestToken);
+        var result = await UseCase().Handle(new SweepOrphanedUserDataCommand(), TestToken);
 
         result.Value.ShouldBe(0);
         await _policy.DidNotReceive().ApplyAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>());
@@ -92,8 +92,8 @@ public sealed class SweepDeletedAccountDataTests
     private void GivenThePolicyApplies() =>
         _policy.ApplyAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>()).Returns(true);
 
-    private SweepDeletedAccountDataCommandHandler UseCase() =>
-        new([_policy], new RegisteredInOrder(_policy), _lease, NullLogger<SweepDeletedAccountDataCommandHandler>.Instance);
+    private SweepOrphanedUserDataCommandHandler UseCase() =>
+        new([_policy], new RegisteredInOrder(_policy), _lease, NullLogger<SweepOrphanedUserDataCommandHandler>.Instance);
 
     private sealed class RegisteredInOrder(params object[] registrations) : IIsolatedRegistrationRunner
     {

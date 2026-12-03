@@ -132,7 +132,7 @@ which resolves the registration of a service at a given position in a scope of i
 caller as the pass has none, so an item that fails leaves nothing staged for the next.
 `IsolatedRegistrationRunnerTests` holds it.
 <!--#if (anyFeature)-->
-The deleted-account sweep applies each policy to each owner this way: a policy that fails for one
+The orphaned user data sweep applies each policy to each owner this way: a policy that fails for one
 owner touches neither the next owner nor the next policy. A pass converges: a deleting policy leaves
 no row of the owner, and an anonymising one hands the rows to `UserId.DeletedAccount`, which no
 feature lists among its owners, so the next pass sweeps nothing.
@@ -182,7 +182,7 @@ No pass of this project takes one yet: the maintenance purges are idempotent.
 | Lease | Taken by |
 |---|---|
 | <!--#if (anyFeature)--> |
-| `apptemplate.accounts.sweep-deleted-data` | the deleted-account sweep |
+| `apptemplate.user-data.sweep-orphaned` | the orphaned user data sweep |
 | <!--#endif--> |
 | <!--#if (reminders)--> |
 | `apptemplate.reminders.fire-due` | the reminder pass |

@@ -765,9 +765,9 @@ public sealed class RemoveFeatureTests
         "src/Application/A.Application.Core/Common/Ports/IDeletedAccountDataPolicy.cs",
         "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs",
         "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
-        "src/Application/A.Application.Core/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData.cs",
-        "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepJobsExtensions.cs",
-        "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/DeletedAccountSweepOptions.cs",
+        "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs",
+        "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
+        "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",
         "src/Infrastructure/A.Infrastructure.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory.cs",
     ];
 
@@ -846,8 +846,8 @@ public sealed class RemoveFeatureTests
 
         string[] registrations =
         [
-            "src/Application/A.Application.Core/ApplicationCoreModule.cs|public static IServiceCollection AddDeletedAccountSweep(this IServiceCollection services, int again)",
-            "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs|services.AddDeletedAccountSweepJobs(configuration, again: true);",
+            "src/Application/A.Application.Core/ApplicationCoreModule.cs|public static IServiceCollection AddOrphanedUserDataSweep(this IServiceCollection services, int again)",
+            "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs|services.AddOrphanedUserDataSweepJobs(configuration, again: true);",
             "tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs|internal sealed class SecondUserAccountDirectory : IUserAccountDirectory",
         ];
 
@@ -865,13 +865,13 @@ public sealed class RemoveFeatureTests
         var bareEdited = Snapshot(BareTree(scratch));
 
         File.AppendAllText(Path.Combine(edited, _sharedFiles[1]), "// edited\n");
-        Put(edited, "src/Application/A.Application.Core/Features/DeletedAccounts/UseCases/Commands/Extra.cs", "x\n");
+        Put(edited, "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/Extra.cs", "x\n");
         Commit(edited);
 
         var editedReport = Invoke(edited, "Widgets");
 
         expect(
-            editedReport.Output.Contains($"Edited: {_sharedFiles[1]}", StringComparison.Ordinal) && editedReport.Output.Contains("Added: src/Application/A.Application.Core/Features/DeletedAccounts/UseCases/Commands/Extra.cs", StringComparison.Ordinal),
+            editedReport.Output.Contains($"Edited: {_sharedFiles[1]}", StringComparison.Ordinal) && editedReport.Output.Contains("Added: src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/Extra.cs", StringComparison.Ordinal),
             $"(f) a shared file edited or added beside the sweep was not listed: {editedReport.Output}");
         expect(Invoke(edited, "Widgets", "--apply").Code == 0, "(f) an edited shared file held the only owner feature back.");
         expect(bareEdited.Keys.Where(key => !key.EndsWith("Tasks.cs", StringComparison.Ordinal)).All(key => Snapshot(edited).ContainsKey(key)) && !_sharedFiles.Any(file => File.Exists(Path.Combine(edited, file))), "(f) the shared files, edited or added to, were not removed with the only owner feature.");

@@ -17,7 +17,7 @@ public static class ApplicationCoreModule
     }
     //#if (anyFeature)
 
-    public static IServiceCollection AddDeletedAccountSweep(this IServiceCollection services)
+    public static IServiceCollection AddOrphanedUserDataSweep(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 

@@ -156,7 +156,7 @@ Once the deletion has committed, `UserAccountDeleted` is published.
 <!--#if (anyFeature)-->
 Each feature that owns user data decides the fate of its rows, delete or anonymise, and applies it
 twice: a consumer of the fact is the fast path, and a leased sweep in the maintenance job
-(`Jobs:Maintenance:SweepDeletedAccountsDataEnabled`) is the guarantee, since in-process
+(`Jobs:Maintenance:SweepOrphanedUserDataEnabled`) is the guarantee, since in-process
 publication is at most once. Both check that the account is really gone before writing, and both
 are idempotent. Every
 feature this project ships deletes.
@@ -169,7 +169,7 @@ feature consumes it without naming the module that deleted the account. The cons
 which owner ids still hold data and applies the same policy to each owner in a scope of its own, so
 a fact that never reached a consumer costs an interval, not the data's fate, and an owner whose
 policy fails holds up no other. A feature added later joins
-with one consumer and one sweep query. `SweepDeletedAccountDataTests` holds the sweep, and each
+with one consumer and one sweep query. `SweepOrphanedUserDataTests` holds the sweep, and each
 feature's consumer has its own test. A generated feature states its choice with
 `add feature --deletion delete|anonymise` ([Adding a feature](../guides/adding-a-feature.md)).
 <!--#endif-->

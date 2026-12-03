@@ -50,7 +50,7 @@ builder.Services.AddNotes();
 builder.Services.AddPurgeExpiredIdempotencyKeys();
 //#if (anyFeature)
 
-builder.Services.AddDeletedAccountSweep();
+builder.Services.AddOrphanedUserDataSweep();
 //#endif
 
 builder.Services.AddCacheStore();
