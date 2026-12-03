@@ -156,7 +156,7 @@ public sealed class TodoListTests
     {
         var list = ANewList();
         var itemId = list.AddItem("Buy milk", null);
-        list.RemoveItem(itemId);
+        list.RemoveItem(itemId, _now);
 
         list.AddItem("Buy milk", null);
 
@@ -202,7 +202,7 @@ public sealed class TodoListTests
             list.AddItem($"item-{index}", null);
         }
 
-        list.RemoveItem(list.Items.First().Id);
+        list.RemoveItem(list.Items.First().Id, _now);
         list.AddItem("room was made", null);
 
         list.Items.Count.ShouldBe(TodoList.MaxItems);
@@ -216,7 +216,7 @@ public sealed class TodoListTests
         var keptId = list.AddItem("Keep me", null);
         var removedId = list.AddItem("Remove me", null);
 
-        list.RemoveItem(removedId);
+        list.RemoveItem(removedId, _now);
 
         list.Items.ShouldHaveSingleItem().Id.ShouldBe(keptId);
     }
@@ -228,7 +228,7 @@ public sealed class TodoListTests
         list.AddItem("Buy milk", null);
         var unknownId = Guid.CreateVersion7();
 
-        var exception = Should.Throw<DomainException>(() => list.RemoveItem(unknownId));
+        var exception = Should.Throw<DomainException>(() => list.RemoveItem(unknownId, _now));
 
         exception.Message.ShouldContain(unknownId.ToString());
         list.Items.Count.ShouldBe(1);
@@ -241,7 +241,7 @@ public sealed class TodoListTests
         var other = ANewList("Other");
         var foreignItemId = other.AddItem("Not mine", null);
 
-        Should.Throw<DomainException>(() => list.RemoveItem(foreignItemId));
+        Should.Throw<DomainException>(() => list.RemoveItem(foreignItemId, _now));
     }
 
     [Fact]
@@ -667,9 +667,38 @@ public sealed class TodoListTests
         list.UpdateItem(itemId, "Buy bread", "Wholemeal");
         list.SetItemTags(itemId, ["weekly"]);
         list.ReopenItem(itemId, _now);
-        list.RemoveItem(itemId);
 
         list.DomainEvents.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void RemoveItem_RaisesARemovalEvent()
+    {
+        var list = ANewList();
+        var itemId = list.AddItem("Buy milk", null);
+        list.ClearDomainEvents();
+
+        list.RemoveItem(itemId, _now);
+
+        var removed = list.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<TodoItemRemovedDomainEvent>();
+        removed.ShouldBe(new TodoItemRemovedDomainEvent(list.Id, itemId, list.OwnerId, _now));
+    }
+
+    [Fact]
+    public void Delete_RaisesADeletionEventNamingEveryItem()
+    {
+        var list = ANewList();
+        var first = list.AddItem("Buy milk", null);
+        var second = list.AddItem("Buy bread", null);
+        list.ClearDomainEvents();
+
+        list.Delete(_now);
+
+        var deleted = list.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<TodoListDeletedDomainEvent>();
+        deleted.TodoListId.ShouldBe(list.Id);
+        deleted.OwnerId.ShouldBe(list.OwnerId);
+        deleted.TodoItemIds.ShouldBe([first, second], ignoreOrder: true);
+        deleted.OccurredOn.ShouldBe(_now);
     }
 
     [Fact]

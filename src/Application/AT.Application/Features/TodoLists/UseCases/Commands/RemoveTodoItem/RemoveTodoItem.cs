@@ -16,7 +16,8 @@ public sealed record RemoveTodoItemCommand(
 
 public sealed class RemoveTodoItemCommandHandler(
     ITodoListService lists,
-    IUnitOfWork unitOfWork) : ICommandHandler<RemoveTodoItemCommand, Result<Versioned<TodoListDetailDto>>>
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider) : ICommandHandler<RemoveTodoItemCommand, Result<Versioned<TodoListDetailDto>>>
 {
     public async ValueTask<Result<Versioned<TodoListDetailDto>>> Handle(
         RemoveTodoItemCommand command,
@@ -40,7 +41,7 @@ public sealed class RemoveTodoItemCommandHandler(
             return found.To<Versioned<TodoListDetailDto>>();
         }
 
-        todoList.RemoveItem(command.TodoItemId);
+        todoList.RemoveItem(command.TodoItemId, timeProvider.GetUtcNow());
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

@@ -102,8 +102,9 @@ layer's vocabulary there, and from the folder map of [the project layout](../ref
 <!--#endif-->
 <!--#if (todoLists)-->
 
-Reminders depends on TodoLists: it consumes `TodoItemCompletedDomainEvent` and reads
-`ITodoItemQueries`, so removing TodoLists removes Reminders too. Notes stands alone.
+Reminders depends on TodoLists: it consumes `TodoItemCompletedDomainEvent`,
+`TodoItemRemovedDomainEvent` and `TodoListDeletedDomainEvent` and reads `ITodoItemQueries`, so
+removing TodoLists removes Reminders too. Notes stands alone.
 <!--#endif-->
 <!--#if (todoLists || notes)-->
 

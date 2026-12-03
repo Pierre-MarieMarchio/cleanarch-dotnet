@@ -23,7 +23,7 @@ A reminder's `status` is one of four values, and a client must handle all four:
 |---|---|
 | `pending` | waiting for its due date or its next attempt; the only status that can be rescheduled |
 | `fired` | the mail was sent; terminal, and it can no longer be cancelled |
-| `cancelled` | the owner cancelled it, the item was completed or deleted, or the owner's account is gone |
+| `cancelled` | the owner cancelled it, the item was completed or removed, its list was deleted, or the owner's account is gone |
 | `failed` | every allowed attempt to send the mail failed; terminal, and it can no longer be cancelled |
 
 ## How it works
@@ -44,11 +44,18 @@ An item holds at most ten pending reminders, `Reminder.MaxPendingPerItem`: past 
 same item each pass it, so as many as run in parallel, less one, can land over the limit.
 Rescheduling clears the failed attempts the reminder had counted.
 
-Two consumers keep the state true without a call from the caller. When a to-do item is completed,
+Four consumers keep the state true without a call from the caller. When a to-do item is completed,
 `CancelRemindersOnTodoItemCompletedConsumer` reads the item again and, only if it is still
-completed, cancels the pending reminders the owner the event names holds on it: an item reopened
-before the consumer runs keeps them. When an account
-is deleted, `DeleteRemindersOnAccountDeletedConsumer` removes the owner's reminders.
+completed, cancels the pending reminders the event's owner holds on it: an item reopened before the
+consumer runs keeps them. When an item is removed,
+`CancelRemindersOnTodoItemRemovedConsumer` cancels the owner's pending reminders on it, and when a
+list is deleted, `CancelRemindersOnTodoListDeletedConsumer` does the same for every item the list
+held, read by the item ids the event carries. When an account is deleted,
+`DeleteRemindersOnAccountDeletedConsumer` removes the owner's reminders. A consumer that does not run
+leaves a reminder pending until it falls due: the pass then finds its item completed or gone and
+cancels it. Two short races remain, as no lock spans the two features: an item reopened just after
+the completion consumer read it still loses its pending reminders, and a reminder scheduled while
+its item is being completed stays pending until the pass finds the item completed and cancels it.
 
 An MCP server, when this project holds one, offers two tools in its `Features/Reminders/Tools` folder:
 `list_reminders`, which needs the `read` scope of the caller's credential, and `schedule_reminder`, which
@@ -137,7 +144,7 @@ With `Jobs:Reminders:Enabled` off, or `Jobs:Enabled` off, no reminder is ever se
 ## Tests
 
 The aggregate is tested in `tests/Domain/AT.Domain.UnitTests/Features/Reminders`, each use case, the
-two consumers and the pass, with its failure, retry and conflict cases, in
+consumers and the pass, with its failure, retry and conflict cases, in
 `tests/Application/AT.Application.UnitTests/Features/Reminders`, and the mapping between aggregate and
 rows in `tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Features/Reminders`.
 The registration of the pass and its settings are tested in the test project of the host that runs the

@@ -22,6 +22,8 @@ using AppTemplate.Application.Features.Notes.Services.Consumers;
 using AppTemplate.Application.Features.Reminders.Services;
 using AppTemplate.Application.Features.Reminders.Services.Consumers.AccountDeleted;
 using AppTemplate.Application.Features.Reminders.Services.Consumers.TodoItemCompleted;
+using AppTemplate.Application.Features.Reminders.Services.Consumers.TodoItemRemoved;
+using AppTemplate.Application.Features.Reminders.Services.Consumers.TodoListDeleted;
 //#endif
 //#if (todoLists)
 using AppTemplate.Application.Features.TodoLists.Services;
@@ -92,6 +94,8 @@ public static class ApplicationModule
 
         services.AddDomainEventConsumer<
             TodoItemCompletedDomainEvent, CancelRemindersOnTodoItemCompletedConsumer>();
+        services.AddDomainEventConsumer<TodoItemRemovedDomainEvent, CancelRemindersOnTodoItemRemovedConsumer>();
+        services.AddDomainEventConsumer<TodoListDeletedDomainEvent, CancelRemindersOnTodoListDeletedConsumer>();
 
         services.AddDomainEventConsumer<UserAccountDeleted, DeleteRemindersOnAccountDeletedConsumer>();
         services.AddScoped<IDeletedAccountDataPolicy, DeleteRemindersOnAccountDeletedConsumer>();
