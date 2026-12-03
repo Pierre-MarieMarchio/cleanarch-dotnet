@@ -143,6 +143,17 @@ public sealed class Reminder : AuditableAggregateRoot<Guid>, IOwnedAggregate
         NextAttemptAt = now + RetryBackoff.After(FailedAttempts);
     }
 
+    public bool CancelIfPending()
+    {
+        if (State != ReminderState.Pending)
+        {
+            return false;
+        }
+
+        State = ReminderState.Cancelled;
+        return true;
+    }
+
     public void Cancel()
     {
         if (State is ReminderState.Fired or ReminderState.Failed)

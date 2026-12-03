@@ -31,4 +31,35 @@ public sealed class UnitOfWorkExtensionsTests
         log.Entries.ShouldHaveSingleItem().Level.ShouldBe(LogLevel.Warning);
         log.Entries[0].Message.ShouldStartWith("Probe 42 was changed by somebody else");
     }
+
+    [Fact]
+    public async Task ApplyThenSaveIfChangedAsync_AppliesTheTransitionToEveryAggregate_ThenSavesOnce()
+    {
+        var applied = new List<int>();
+
+        bool changed = await _unitOfWork.ApplyThenSaveIfChangedAsync(
+            [1, 2, 3],
+            aggregate =>
+            {
+                applied.Add(aggregate);
+                return aggregate == 1;
+            },
+            TestContext.Current.CancellationToken);
+
+        changed.ShouldBeTrue();
+        applied.ShouldBe([1, 2, 3], "a change on the first aggregate must not spare the others the transition");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ApplyThenSaveIfChangedAsync_SavesNothing_WhenNoTransitionChangesAnything()
+    {
+        bool changed = await _unitOfWork.ApplyThenSaveIfChangedAsync(
+            [1, 2, 3],
+            _ => false,
+            TestContext.Current.CancellationToken);
+
+        changed.ShouldBeFalse();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }
