@@ -1,7 +1,7 @@
 ﻿using System.Net;
 using System.Security.Cryptography;
+using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Adapters.Directories;
 using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Configuration.Options;
-using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Directories;
 using AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -10,7 +10,7 @@ using Microsoft.IdentityModel.Tokens;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Infrastructure.Auth.UnitTests.Features.Sessions.Adapters.Directories;
+namespace AppTemplate.Infrastructure.Auth.UnitTests.Features.ExternalLogins.Adapters.Directories;
 
 public sealed class SigningKeyDirectoryTests : IDisposable
 {

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
-namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Directories;
+namespace AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Adapters.Directories;
 
 internal sealed class SigningKeyDirectory(
     HttpClient httpClient,
