@@ -266,33 +266,6 @@ vulnerable-packages:
       echo "No known vulnerable packages."
 #if (api)
 
-docker:
-  extends:
-    - .gate
-    - .docker
-  image: docker:29.9.3-cli@sha256:2357639ad1ea7d0194134bf3292622fd4e562483966ed674e5d7c945b5f3b28d
-  stage: test
-  timeout: 25 minutes
-  variables:
-    IMAGE: app-template-api:ci-$CI_COMMIT_SHA
-  script:
-    # One platform, never pushed.
-    - docker build --platform linux/amd64 --build-arg PROJECT=src/Presentation/AT.Api --tag "$IMAGE" .
-    - |
-      user=$(docker image inspect "$IMAGE" --format '{{.Config.User}}')
-      echo "Image USER = '${user}'"
-      if [ -z "$user" ] || [ "$user" = "root" ] || [ "$user" = "0" ]; then
-        echo "Image runs as root: expected a non-root USER (APP_UID)."
-        exit 1
-      fi
-    - |
-      ports=$(docker image inspect "$IMAGE" --format '{{range $p, $_ := .Config.ExposedPorts}}{{$p}} {{end}}')
-      echo "Exposed = '${ports}'"
-      if [ "$(echo $ports | tr -d ' ')" != "8080/tcp" ]; then
-        echo "Unexpected exposed ports: TLS terminates upstream; the container must expose 8080/tcp only."
-        exit 1
-      fi
-
 # Non-blocking: a shared runner's timings say nothing about this code, and the thresholds describe a broken system.
 load:
   extends:

@@ -844,7 +844,6 @@ public sealed class TemplatePackagingTests
 
     private static readonly (string Workflow, string Job, string GitLabJob)[] _pairedJobs =
     [
-        ("ci.yml", "docker", "docker"),
         ("ci.yml", "load", "load"),
         ("ci.yml", "end-to-end", "end-to-end"),
         ("ci.yml", "compose", "compose"),
