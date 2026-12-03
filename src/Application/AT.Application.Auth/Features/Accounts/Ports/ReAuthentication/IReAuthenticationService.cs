@@ -6,9 +6,4 @@ public interface IReAuthenticationService
         Guid userId,
         string password,
         CancellationToken cancellationToken = default);
-
-    Task<ReAuthenticationStatus> VerifyTwoFactorCodeAsync(
-        Guid userId,
-        string code,
-        CancellationToken cancellationToken = default);
 }

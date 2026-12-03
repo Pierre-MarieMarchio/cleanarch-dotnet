@@ -1,12 +1,11 @@
 ﻿using System.Globalization;
 using System.Security.Claims;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
-namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
+namespace AppTemplate.Infrastructure.Auth.Common.Identity;
 
 internal sealed class AppUserDirectory(
     UserManager<AppUser> userManager,

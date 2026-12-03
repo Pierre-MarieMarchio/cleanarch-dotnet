@@ -1,5 +1,5 @@
 ﻿using System.Text;
-using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Core.Common.Ports;

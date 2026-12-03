@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.TwoFactor.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.TwoFactor.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;

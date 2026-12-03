@@ -5,7 +5,7 @@ using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountQueries;
 using AppTemplate.Application.Auth.Features.ExternalLogins.UseCases.Commands.SignInWithExternalProvider;
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventQueries;
-using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.RefreshAccessToken;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Queries.GetCurrentUser;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Queries.ListSessions;

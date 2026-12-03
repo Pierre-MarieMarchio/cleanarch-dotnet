@@ -1,6 +1,7 @@
 ﻿using System.Text;
+using AppTemplate.Application.Auth.Common.Errors;
+using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
-using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
@@ -62,7 +63,7 @@ public sealed class ChangePasswordCommandHandler(
 
         if (change.Status is PasswordChangeStatus.IncorrectCurrentPassword)
         {
-            return Result.Failure(AccountsErrors.IncorrectCurrentPassword);
+            return Result.Failure(ReAuthenticationErrors.IncorrectCurrentPassword);
         }
 
         if (change.Status is PasswordChangeStatus.Rejected)

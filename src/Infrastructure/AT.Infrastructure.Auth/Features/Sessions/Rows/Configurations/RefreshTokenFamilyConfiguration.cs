@@ -26,7 +26,7 @@ internal sealed class RefreshTokenFamilyConfiguration : IEntityTypeConfiguration
         builder.HasIndex(family => new { family.Id, family.RevokedAt });
 
         builder.HasOne(family => family.User)
-            .WithMany(user => user.RefreshTokenFamilies)
+            .WithMany()
             .HasForeignKey(family => family.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }

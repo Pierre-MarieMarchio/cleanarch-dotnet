@@ -24,6 +24,7 @@ public sealed class ModuleDependencyTests
         ArchitectureAssemblies.ApplicationFeaturesNamespace,
         //#if (localAuth)
         ArchitectureAssemblies.ApplicationAuthNamespace,
+        $"{ArchitectureAssemblies.IdentityInfrastructureNamespace}.Features",
         //#endif
     ];
 

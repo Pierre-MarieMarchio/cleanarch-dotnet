@@ -1,7 +1,7 @@
 ﻿using System.Globalization;
 using System.Security.Claims;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using Microsoft.Extensions.Options;

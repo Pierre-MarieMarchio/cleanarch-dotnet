@@ -1,15 +1,16 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+﻿using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
+using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
 using AppTemplate.Application.Core.Common.Results;
 using NSubstitute;
 using Shouldly;
 using Xunit;
 
-namespace AppTemplate.Application.Auth.UnitTests.Features.Accounts.Model.Policies;
+namespace AppTemplate.Application.Auth.UnitTests.Common.Policies;
 
 public sealed class ReAuthenticationPolicyTests
 {
@@ -22,6 +23,7 @@ public sealed class ReAuthenticationPolicyTests
 
     private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
     private readonly IReAuthenticationService _reAuthentication = Substitute.For<IReAuthenticationService>();
+    private readonly ITwoFactorService _twoFactor = Substitute.For<ITwoFactorService>();
     private readonly ICurrentSession _currentSession = Substitute.For<ICurrentSession>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
 
@@ -39,6 +41,7 @@ public sealed class ReAuthenticationPolicyTests
 
         result.Error.ShouldBe(CommonErrors.NotAuthenticated);
         _reAuthentication.ReceivedCalls().ShouldBeEmpty();
+        _twoFactor.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Theory]
@@ -62,8 +65,8 @@ public sealed class ReAuthenticationPolicyTests
         var result = await Policy().VerifyAsync(_userId, _password, null, TestToken);
 
         result.IsSuccess.ShouldBeTrue();
-        await _reAuthentication.DidNotReceive()
-            .VerifyTwoFactorCodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _twoFactor.DidNotReceive()
+            .VerifyCodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -86,8 +89,8 @@ public sealed class ReAuthenticationPolicyTests
         var result = await Policy().VerifyAsync(_userId, "not it", _code, TestToken);
 
         result.Error!.Details!.Keys.ShouldBe(["currentPassword"]);
-        await _reAuthentication.DidNotReceive()
-            .VerifyTwoFactorCodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _twoFactor.DidNotReceive()
+            .VerifyCodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -104,7 +107,7 @@ public sealed class ReAuthenticationPolicyTests
     public async Task AnArmedAccount_LockedOutByItsCodes_IsRefusedWithAnErrorOfItsOwn_AndTheLockoutIsRecorded()
     {
         GivenTheProfile(hasPassword: true, twoFactorEnabled: true);
-        _reAuthentication.VerifyTwoFactorCodeAsync(_userId, _code, Arg.Any<CancellationToken>())
+        _twoFactor.VerifyCodeAsync(_userId, _code, Arg.Any<CancellationToken>())
             .Returns(ReAuthenticationStatus.LockedOut);
 
         var result = await Policy().VerifyAsync(_userId, _password, _code, TestToken);
@@ -124,8 +127,8 @@ public sealed class ReAuthenticationPolicyTests
 
         result.Error!.Code.ShouldBe("auth.account.lockedOut");
         await _securityEventLog.Received(1).RecordAsync(SecurityEvent.AccountLockedOut(_userId));
-        await _reAuthentication.DidNotReceive()
-            .VerifyTwoFactorCodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _twoFactor.DidNotReceive()
+            .VerifyCodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -151,6 +154,7 @@ public sealed class ReAuthenticationPolicyTests
 
         result.IsSuccess.ShouldBeTrue();
         _reAuthentication.ReceivedCalls().ShouldBeEmpty();
+        _twoFactor.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Theory]
@@ -166,6 +170,7 @@ public sealed class ReAuthenticationPolicyTests
 
         result.Error!.Code.ShouldBe("auth.account.reAuthenticationRequired");
         _reAuthentication.ReceivedCalls().ShouldBeEmpty();
+        _twoFactor.ReceivedCalls().ShouldBeEmpty();
     }
 
     private void GivenTheProfile(bool hasPassword, bool twoFactorEnabled)
@@ -182,10 +187,10 @@ public sealed class ReAuthenticationPolicyTests
 
         _reAuthentication.VerifyPasswordAsync(_userId, _password, Arg.Any<CancellationToken>())
             .Returns(ReAuthenticationStatus.Verified);
-        _reAuthentication.VerifyTwoFactorCodeAsync(_userId, _code, Arg.Any<CancellationToken>())
+        _twoFactor.VerifyCodeAsync(_userId, _code, Arg.Any<CancellationToken>())
             .Returns(ReAuthenticationStatus.Verified);
     }
 
     private ReAuthenticationPolicy Policy() =>
-        new(_accounts, _reAuthentication, _securityEventLog, _currentSession, TheClock.Start());
+        new(_accounts, _reAuthentication, _twoFactor, _securityEventLog, _currentSession, TheClock.Start());
 }

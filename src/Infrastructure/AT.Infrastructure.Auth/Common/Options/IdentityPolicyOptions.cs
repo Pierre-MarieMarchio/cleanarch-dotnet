@@ -1,4 +1,4 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+﻿using AppTemplate.Application.Auth.Common.Policies;
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Infrastructure.Auth.Common.Options;

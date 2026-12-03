@@ -37,7 +37,7 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
         builder.HasIndex(token => token.ExpiresAt);
 
         builder.HasOne(token => token.User)
-            .WithMany(user => user.RefreshTokens)
+            .WithMany()
             .HasForeignKey(token => token.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 

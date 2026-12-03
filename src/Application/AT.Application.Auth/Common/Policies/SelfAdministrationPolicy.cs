@@ -1,6 +1,6 @@
 ﻿using AppTemplate.Application.Core.Common.Results;
 
-namespace AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+namespace AppTemplate.Application.Auth.Common.Policies;
 
 public static class SelfAdministrationPolicy
 {

@@ -3,7 +3,7 @@ using System.Buffers.Text;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using Microsoft.AspNetCore.Identity;
 
 namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;

@@ -1,7 +1,7 @@
 ﻿using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 
-namespace AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+namespace AppTemplate.Application.Auth.Common.Policies;
 
 public static class CredentialInvalidationPolicy
 {

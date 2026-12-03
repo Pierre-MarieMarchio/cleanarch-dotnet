@@ -1,15 +1,17 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+﻿using AppTemplate.Application.Auth.Common.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
+using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Core.Common.Results;
 
-namespace AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
+namespace AppTemplate.Application.Auth.Common.Policies;
 
 public sealed class ReAuthenticationPolicy(
     IAccountsService accounts,
     IReAuthenticationService reAuthentication,
+    ITwoFactorService twoFactor,
     ISecurityEventLog securityEventLog,
     ICurrentSession currentSession,
     TimeProvider timeProvider)
@@ -33,7 +35,7 @@ public sealed class ReAuthenticationPolicy(
 
         if (!profile.HasPassword)
         {
-            return SignedInRecently() ? Result.Success() : Result.Failure(AccountsErrors.ReAuthenticationRequired);
+            return SignedInRecently() ? Result.Success() : Result.Failure(ReAuthenticationErrors.ReAuthenticationRequired);
         }
 
         var password = await VerifyPasswordAsync(userId, currentPassword, cancellationToken);
@@ -53,12 +55,12 @@ public sealed class ReAuthenticationPolicy(
     {
         if (string.IsNullOrWhiteSpace(password))
         {
-            return Result.Failure(AccountsErrors.MissingCurrentPassword);
+            return Result.Failure(ReAuthenticationErrors.MissingCurrentPassword);
         }
 
         var status = await reAuthentication.VerifyPasswordAsync(userId, password, cancellationToken);
 
-        return await ToResultAsync(userId, status, AccountsErrors.IncorrectCurrentPassword);
+        return await ToResultAsync(userId, status, ReAuthenticationErrors.IncorrectCurrentPassword);
     }
 
     private bool SignedInRecently() =>
@@ -69,19 +71,19 @@ public sealed class ReAuthenticationPolicy(
     {
         if (string.IsNullOrWhiteSpace(code))
         {
-            return Result.Failure(AccountsErrors.MissingTwoFactorCode);
+            return Result.Failure(ReAuthenticationErrors.MissingTwoFactorCode);
         }
 
-        var status = await reAuthentication.VerifyTwoFactorCodeAsync(userId, code, cancellationToken);
+        var status = await twoFactor.VerifyCodeAsync(userId, code, cancellationToken);
 
-        return await ToResultAsync(userId, status, AccountsErrors.InvalidTwoFactorConfirmationCode);
+        return await ToResultAsync(userId, status, ReAuthenticationErrors.InvalidTwoFactorConfirmationCode);
     }
 
     private async Task<Result> ToResultAsync(Guid userId, ReAuthenticationStatus status, Error refusal) => status switch
     {
         ReAuthenticationStatus.Verified => Result.Success(),
         ReAuthenticationStatus.LockedOut => await LockedOutAsync(userId),
-        ReAuthenticationStatus.AlreadyLockedOut => Result.Failure(AccountsErrors.AccountLockedOut),
+        ReAuthenticationStatus.AlreadyLockedOut => Result.Failure(ReAuthenticationErrors.AccountLockedOut),
         _ => Result.Failure(refusal),
     };
 
@@ -89,6 +91,6 @@ public sealed class ReAuthenticationPolicy(
     {
         await securityEventLog.RecordAsync(SecurityEvent.AccountLockedOut(userId));
 
-        return Result.Failure(AccountsErrors.AccountLockedOut);
+        return Result.Failure(ReAuthenticationErrors.AccountLockedOut);
     }
 }

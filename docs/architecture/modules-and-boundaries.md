@@ -83,7 +83,16 @@ mapping.
 The reason is extraction: each reference that reaches past a port is an edit the remaining feature
 would need before the other could leave. `FeatureIsolationTests` reads both the application and the
 persistence project, because a query can read another feature's rows without any signature showing
-it. `ModuleDependencyTests` keeps the `Common/` folders free of features, `PortConventionTests`
+it.
+<!--#if (localAuth)-->
+It reads the features inside authentication too, in `AppTemplate.Application.Auth` and
+`AppTemplate.Infrastructure.Auth`, where a feature reaches another through its `Ports` alone. What
+several of them share has no feature of its own: ASP.NET Core Identity's user and role rows and the
+directory over them sit in `Common/Identity/` of the infrastructure project, which knows no feature,
+and the rules they share, re-authentication and credential invalidation, sit in `Common/` of the
+application project, which sees a feature only through its `Ports`, as the same test checks.
+<!--#endif-->
+`ModuleDependencyTests` keeps the `Common/` folders free of features, `PortConventionTests`
 refuses a port nobody calls, and `ContainerCompositionTests` a port with no registration.
 [Reaching another feature](../guides/reaching-another-feature.md) gives the steps of each way in.
 

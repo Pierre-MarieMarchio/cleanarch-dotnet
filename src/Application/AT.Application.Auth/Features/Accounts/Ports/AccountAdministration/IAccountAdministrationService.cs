@@ -16,9 +16,5 @@ public interface IAccountAdministrationService
         string role,
         CancellationToken cancellationToken = default);
 
-    Task<AccountAdministrationOutcome> DisableTwoFactorAsync(
-        Guid userId,
-        CancellationToken cancellationToken = default);
-
     Task<AccountAdministrationOutcome> DeleteAsync(Guid userId, CancellationToken cancellationToken = default);
 }

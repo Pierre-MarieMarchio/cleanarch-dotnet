@@ -12,6 +12,17 @@ public sealed class FeatureIsolationTests
     private const string _applicationCoreFeatures = "AppTemplate.Application.Core.Features";
     private const string _persistenceFeatures = "AppTemplate.Infrastructure.Persistence.Features";
     private const string _domainFeatures = "AppTemplate.Domain.Features";
+    //#if (localAuth)
+    private const string _authApplicationFeatures = "AppTemplate.Application.Auth.Features";
+    private const string _authInfrastructureFeatures = "AppTemplate.Infrastructure.Auth.Features";
+    private const string _authApplicationCommon = "AppTemplate.Application.Auth.Common";
+    private const int _authFeaturesAtLeast = 2;
+    //#endif
+    /*#if (todoLists || (files && notes))*/
+    private const int _businessFeaturesAtLeast = 2;
+    /*#else
+    private const int _businessFeaturesAtLeast = 0;
+    #endif*/
 
     private const string _portsSegment = "Ports";
 
@@ -20,7 +31,12 @@ public sealed class FeatureIsolationTests
     [Fact]
     public void AFeatureOfTheApplicationProject_ReachesAnotherOnlyThroughItsPortsAndEvents()
     {
-        var offenders = Violations(ArchitectureAssemblies.Application, _applicationFeatures);
+        var offenders = Violations(
+            ArchitectureAssemblies.Application,
+            _applicationFeatures,
+            FeaturesIn(ArchitectureAssemblies.Application, _applicationFeatures),
+            ForeignInternals,
+            _businessFeaturesAtLeast);
 
         offenders.ShouldBeEmpty(Because("application"));
     }
@@ -28,10 +44,67 @@ public sealed class FeatureIsolationTests
     [Fact]
     public void AFeatureOfThePersistenceProject_ReachesAnotherOnlyThroughItsPortsAndEvents()
     {
-        var offenders = Violations(ArchitectureAssemblies.Persistence, _persistenceFeatures);
+        var offenders = Violations(
+            ArchitectureAssemblies.Persistence,
+            _persistenceFeatures,
+            FeaturesIn(ArchitectureAssemblies.Persistence, _persistenceFeatures),
+            ForeignInternals,
+            _businessFeaturesAtLeast);
 
         offenders.ShouldBeEmpty(Because("persistence"));
     }
+    //#if (localAuth)
+
+    [Fact]
+    public void AFeatureOfTheAuthApplicationProject_ReachesAnotherOnlyThroughItsPorts()
+    {
+        var offenders = Violations(
+            ArchitectureAssemblies.ApplicationAuth,
+            _authApplicationFeatures,
+            AuthFeatures(),
+            ForeignAuthInternals,
+            _authFeaturesAtLeast);
+
+        offenders.ShouldBeEmpty(Because("authentication application"));
+    }
+
+    [Fact]
+    public void AFeatureOfTheAuthInfrastructureProject_ReachesAnotherOnlyThroughItsPorts()
+    {
+        var offenders = Violations(
+            ArchitectureAssemblies.IdentityInfrastructure,
+            _authInfrastructureFeatures,
+            AuthFeatures(),
+            ForeignAuthInternals,
+            _authFeaturesAtLeast);
+
+        offenders.ShouldBeEmpty(Because("authentication infrastructure"));
+    }
+
+    [Fact]
+    public void TheAuthApplicationCommonFolder_ReachesAFeatureOnlyThroughItsPorts()
+    {
+        var subjects = Types.InAssembly(ArchitectureAssemblies.ApplicationAuth)
+            .That()
+            .ResideInNamespaceStartingWith($"{_authApplicationCommon}.");
+
+        RuleAssertions.RequireTypes(subjects, $"a type under '{_authApplicationCommon}'");
+
+        string[] forbidden = [.. AuthFeatures().SelectMany(ForeignAuthInternals)];
+
+        var offenders = subjects
+            .ShouldNot()
+            .HaveDependencyOnAny(forbidden)
+            .GetResult()
+            .FailingTypeNames ?? [];
+
+        offenders.ShouldBeEmpty(
+            "Common/ of the authentication application holds the rules the auth features share, and "
+            + "it sees a feature the way another feature does: through its Ports and nothing else. A "
+            + "Common type that names a feature's use cases, model or errors is a back door around the "
+            + "isolation of the features that call it.");
+    }
+    //#endif
 
     [Fact]
     public void EveryFeature_IsASubjectInBothProjects()
@@ -137,22 +210,23 @@ public sealed class FeatureIsolationTests
                 + "dependency matching is inert.");
     }
 
-    private static List<string> Violations(Assembly assembly, string featuresNamespace)
+    private static List<string> Violations(
+        Assembly assembly,
+        string featuresNamespace,
+        List<string> features,
+        Func<string, IEnumerable<string>> foreignInternals,
+        int featuresAtLeast)
     {
         RuleAssertions.RequireTypes(assembly);
 
-        var features = FeaturesIn(assembly, featuresNamespace);
-
-        //#if (todoLists || (files && notes))
         features.Count.ShouldBeGreaterThanOrEqualTo(
-            2,
-            $"Fewer than two features were found under '{featuresNamespace}', so the rule would "
-            + "pass over a population that is not the real one.");
+            featuresAtLeast,
+            $"Fewer than {featuresAtLeast} features were found under '{featuresNamespace}', so the rule "
+            + "would pass over a population that is not the real one.");
 
-        //#endif
         List<string> offenders = [];
 
-        foreach (string subject in features)
+        foreach (string subject in FeaturesIn(assembly, featuresNamespace))
         {
             var subjects = Types.InAssembly(assembly)
                 .That()
@@ -162,12 +236,12 @@ public sealed class FeatureIsolationTests
 
             string[] forbidden = [.. features
                 .Where(other => !string.Equals(other, subject, StringComparison.Ordinal))
-                .SelectMany(ForeignInternals)];
+                .SelectMany(foreignInternals)];
 
-            //#if (todoLists || (files && notes))
-            forbidden.ShouldNotBeEmpty($"No forbidden namespaces were computed for '{subject}'.");
+            forbidden.Length.ShouldBeGreaterThanOrEqualTo(
+                featuresAtLeast - 1,
+                $"Too few forbidden namespaces were computed for '{subject}', so its rule would check nothing.");
 
-            //#endif
             var result = subjects
                 .ShouldNot()
                 .HaveDependencyOnAny(forbidden)
@@ -189,6 +263,18 @@ public sealed class FeatureIsolationTests
             .Concat(NamespacesOf(ArchitectureAssemblies.Domain, $"{_domainFeatures}.{feature}")
                 .Where(ns => !IsSurface(ns, _eventsSegment)));
 
+    //#if (localAuth)
+    private static IEnumerable<string> ForeignAuthInternals(string feature) =>
+        NamespacesOf(ArchitectureAssemblies.IdentityInfrastructure, $"{_authInfrastructureFeatures}.{feature}")
+            .Concat(NamespacesOf(ArchitectureAssemblies.ApplicationAuth, $"{_authApplicationFeatures}.{feature}")
+                .Where(ns => !IsSurface(ns, _portsSegment)));
+
+    private static List<string> AuthFeatures() =>
+        [.. FeaturesIn(ArchitectureAssemblies.ApplicationAuth, _authApplicationFeatures)
+            .Union(FeaturesIn(ArchitectureAssemblies.IdentityInfrastructure, _authInfrastructureFeatures), StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)];
+
+    //#endif
     private static bool IsSurface(string ns, string segment) =>
         ns.Split('.').Contains(segment, StringComparer.Ordinal);
 

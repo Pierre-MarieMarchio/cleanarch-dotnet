@@ -21,7 +21,7 @@ internal sealed class SpentExternalTokenTable(AuthDbContext context, DbContextOp
     }
 
     public async Task<int> PurgeExpiredAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default) =>
-        await context.SpentExternalTokens
+        await context.Set<SpentExternalTokenRecord>()
             .Where(token => token.ExpiresAt <= cutoff)
             .ExecuteDeleteAsync(cancellationToken);
 }

@@ -1,6 +1,7 @@
 ﻿//#if (localAuth)
 using System.Net;
 using System.Text.RegularExpressions;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;

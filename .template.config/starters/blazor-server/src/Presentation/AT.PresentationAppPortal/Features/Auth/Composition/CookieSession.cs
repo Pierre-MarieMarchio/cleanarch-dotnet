@@ -1,5 +1,5 @@
 ﻿using System.Security.Claims;
-using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Logout;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 using Mediator;

@@ -171,7 +171,7 @@ public sealed class LayoutConventionTests
         #endif*/
 
         //#if (localAuth)
-        ["src/Application/AT.Application.Auth"] = null,
+        ["src/Application/AT.Application.Auth"] = ["Errors", "Policies"],
         //#endif
 
         ["src/Infrastructure/AT.Infrastructure.Core"] =
@@ -183,7 +183,7 @@ public sealed class LayoutConventionTests
             ["Email"],
         //#if (localAuth)
         ["src/Infrastructure/AT.Infrastructure.Auth"] =
-            ["Contexts", "Options"],
+            ["Contexts", "Identity", "Options"],
         //#endif
         ["src/Infrastructure/AT.Infrastructure.Persistence"] =
             [
@@ -268,8 +268,9 @@ public sealed class LayoutConventionTests
         }
 
         offenders.Order(StringComparer.Ordinal).ShouldBeEmpty(
-            "Common/ is the half of a project that knows no feature, and a word invented there is " +
-            "read by everyone. Adding one is an edit to this list and to docs/reference/project-layout.md's " +
+            "Common/ is the half of a project that knows no feature (in the authentication application, " +
+            "the rules its features share, which see a feature through its Ports alone), and a word " +
+            "invented there is read by everyone. Adding one is an edit to this list and to docs/reference/project-layout.md's " +
             "folder map, argued for in the pull request.");
     }
 

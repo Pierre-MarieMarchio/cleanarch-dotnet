@@ -1,5 +1,5 @@
-﻿using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Providers;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+﻿using AppTemplate.Infrastructure.Auth.Common.Identity;
+using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Providers;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;

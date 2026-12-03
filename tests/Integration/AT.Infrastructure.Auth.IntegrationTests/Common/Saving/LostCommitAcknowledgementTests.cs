@@ -1,7 +1,7 @@
 ﻿using System.Globalization;
 using AppTemplate.Application.Core.Common.Concurrency;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.IntegrationTests.Fixtures;
 using AppTemplate.Infrastructure.Core.Common.Saving;
 using Microsoft.AspNetCore.Identity;

@@ -2,7 +2,7 @@
 using System.Text.Json.Serialization;
 using AppTemplate.Application.Core.Common.Redaction;
 
-namespace AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
+namespace AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "status")]
 [JsonDerivedType(typeof(Authenticated), "authenticated")]

@@ -1,6 +1,6 @@
-﻿using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
+﻿using AppTemplate.Application.Auth.Common.Policies;
+using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
 using AppTemplate.Application.Auth.Features.AccessKeys.UseCases.Commands.CreateAccessKey;
-using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using Shouldly;
 using Xunit;
 

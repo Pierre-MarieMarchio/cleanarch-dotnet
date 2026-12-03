@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.Passkeys.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.Passkeys.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Passkeys.Configuration.Options;

@@ -1,7 +1,6 @@
 ﻿using System.Security.Claims;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
 
-namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
+namespace AppTemplate.Infrastructure.Auth.Common.Identity;
 
 internal interface IAppUserDirectory
 {

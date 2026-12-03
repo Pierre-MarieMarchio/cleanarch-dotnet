@@ -1,7 +1,7 @@
-﻿//#if (accessKeys)
+﻿using AppTemplate.Application.Auth.Common.Policies;
+//#if (accessKeys)
 using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
 //#endif
-using AppTemplate.Application.Auth.Features.Accounts.Model.Policies;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Login;
 using AppTemplate.Application.Core;
 using FluentValidation;

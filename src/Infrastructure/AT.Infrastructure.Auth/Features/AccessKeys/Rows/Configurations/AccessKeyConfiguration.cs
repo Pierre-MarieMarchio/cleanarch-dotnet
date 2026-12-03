@@ -1,7 +1,7 @@
 ﻿using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.AccessKeys.Rows.Models;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

@@ -1,4 +1,4 @@
-﻿using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+﻿using AppTemplate.Infrastructure.Auth.Common.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
