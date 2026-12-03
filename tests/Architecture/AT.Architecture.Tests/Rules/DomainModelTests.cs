@@ -122,6 +122,27 @@ public sealed class DomainModelTests
     }
 
     [Fact]
+    public void EveryPublicStaticMethodOfAnEntity_IsAFactoryOfIt()
+    {
+        StaticNonFactories(DomainEntities()).ShouldBeEmpty(
+            "A behaviour is an instance method of the aggregate it changes, so a public static method " +
+            "of an entity only builds that entity. One that takes several instances and changes them " +
+            "is orchestration: the use case or consumer that read them applies an instance method to " +
+            "each, through the unit of work's extensions in Application.Core. Turn each method named " +
+            "here into an instance method, or move the loop to its caller.");
+    }
+
+    private static List<string> StaticNonFactories(IEnumerable<Type> entities) =>
+    [
+        .. entities
+            .SelectMany(WithBases)
+            .Distinct()
+            .SelectMany(type => type.GetMethods(_declaredStatics))
+            .Where(method => !method.IsSpecialName && method.ReturnType != method.DeclaringType)
+            .Select(method => $"{method.DeclaringType?.Name}.{method.Name} returns {method.ReturnType.Name}"),
+    ];
+
+    [Fact]
     public void ValueObjectsAndDomainEvents_AreImmutable()
     {
         var records = ArchitectureAssemblies.Domain
@@ -193,6 +214,8 @@ public sealed class DomainModelTests
     private const BindingFlags _declaredState =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 
+    private const BindingFlags _declaredStatics = BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
     private static IEnumerable<Type> WithBases(Type entity)
     {
         for (var type = entity; type is not null && type != typeof(object); type = type.BaseType)
@@ -254,6 +277,11 @@ public sealed class DomainModelTests
             .ShouldBe([$"{nameof(MutableValue)}.{nameof(MutableValue.Amount)} is settable after construction"]);
     }
 
+    [Fact]
+    public void TheFactoryRule_IsSensitive_AndSeesAStaticMethodThatBuildsNothing() =>
+        StaticNonFactories([typeof(ParcelEntity)]).ShouldBe(
+            [$"{nameof(ParcelEntity)}.{nameof(ParcelEntity.DispatchAll)} returns Boolean"]);
+
     [Theory]
     [InlineData("AppTemplate.Domain.Features.Parcels.Model.Events", true)]
     [InlineData("AppTemplate.Domain.Features.Parcels.Model", false)]
@@ -277,6 +305,23 @@ public sealed class DomainModelTests
     }
 
     private sealed class DerivedState : OpenState;
+
+    private sealed class ParcelEntity(Guid id) : Entity<Guid>(id)
+    {
+        public bool IsDispatched { get; private set; }
+
+        public static ParcelEntity Register() => new(Guid.CreateVersion7());
+
+        public static bool DispatchAll(IEnumerable<ParcelEntity> parcels)
+        {
+            foreach (var parcel in parcels)
+            {
+                parcel.IsDispatched = true;
+            }
+
+            return true;
+        }
+    }
 
     private sealed record MutableValue
     {

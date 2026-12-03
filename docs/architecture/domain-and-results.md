@@ -27,6 +27,22 @@ Time is a parameter, not an ambient dependency: a factory or a behaviour takes `
 so the aggregate is reproducible in a test without freezing a clock. `DomainModelTests` holds the
 rest of the shape: roots are sealed, entities expose no settable state, value objects and events are
 immutable.
+
+A behaviour is an instance method of the aggregate it changes. A transition that a retry or a
+reaction can ask for again says whether it changed the state: on a state already reached it answers
+`false`, and its caller raises nothing and saves nothing. Acting on several aggregates is
+orchestration, done by the use case or the consumer that read them, through
+`ApplyThenSaveIfChangedAsync` in `src/Application/AT.Application.Core/Common/Ports/UnitOfWorkExtensions.cs`:
+it applies the transition to each aggregate and saves once when any changed. Neither a static method
+over a collection nor an extension method holds a rule, so a public static method of an entity only
+builds that entity; `DomainModelTests` holds that.
+<!--#if (reminders)-->
+
+`Reminder` has both kinds of transition. `Cancel` answers a caller's request and refuses a reminder
+that already fired or failed. `CancelIfPending` answers a reaction: it cancels a pending reminder and
+answers `true`, and leaves any other as it is and answers `false`, so the consumers that cancel the
+reminders of a completed or removed item commit only when one changed.
+<!--#endif-->
 <!--#if (todoLists || tagging)-->
 
 <!--#if (todoLists)-->
