@@ -741,13 +741,11 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
       ports:
         - "${STACK_PUBLISH_ADDRESS:-127.0.0.1}:${PRESENTATION_PRESENTATION_APP_MCP_HOST_PORT:-8091}:8080"
       depends_on:
+        migrate:
+          condition: service_completed_successfully
   <!--#if (api)-->
         api:
           condition: service_started
-  <!--#endif-->
-  <!--#if (!api)-->
-        migrate:
-          condition: service_completed_successfully
   <!--#endif-->
   <!--#if (!api && serverDatabase)-->
         db:
