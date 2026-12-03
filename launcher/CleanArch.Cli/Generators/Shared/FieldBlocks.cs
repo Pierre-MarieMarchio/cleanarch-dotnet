@@ -28,8 +28,7 @@ internal static class FieldBlocks
                 ["Stored"] = FieldCode.Stored,
                 ["RecordProperty"] = FieldCode.RecordProperty,
                 ["Configuration"] = FieldCode.Configuration,
-                ["CursorKey"] = FieldCode.CursorKey,
-                ["KeysetMethod"] = FieldCode.KeysetMethod,
+                ["SortColumn"] = FieldCode.SortColumn,
                 ["Sorting"] = field => FieldCode.IsKeyset(field) ? "Keyset" : "OffsetOnly",
             },
             new Dictionary<string, Func<Field, bool>>(StringComparer.Ordinal)

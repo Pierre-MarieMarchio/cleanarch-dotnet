@@ -157,13 +157,13 @@ internal static class FeatureEdits
         (string Line, string[] Types)[] adapters =
         [
             ($"services.TryAddSingleton<I{a}Mapper, {a}Mapper>();", [$"I{a}Mapper", $"{a}Mapper"]),
-            ($"AddScopedTracker<{a}Tracker, I{a}Tracker>(services);", [$"{a}Tracker", $"I{a}Tracker"]),
+            ($"AddScopedTracker<{a}Tracker, {a}, {a}Record>(services);", [$"{a}Tracker", a, $"{a}Record"]),
             ($"services.TryAddScoped<I{a}Repository, {a}Repository>();", [$"I{a}Repository", $"{a}Repository"]),
             ($"services.TryAddScoped<I{a}Store, {a}Store>();", [$"I{a}Store", $"{a}Store"]),
             ($"services.TryAddScoped<I{a}Queries, {a}Queries>();", [$"I{a}Queries", $"{a}Queries"]),
         ];
 
-        return [.. adapters.Where(adapter => adapter.Types.Any(type => Declares(plan, type)))];
+        return [.. adapters.Where(adapter => adapter.Types.All(type => Declares(plan, type)))];
     }
 
     private static void EditHosts(TextEdits.Editor editor, FeatureSpec spec, string[] hosts)
@@ -238,21 +238,7 @@ internal static class FeatureEdits
         editor.Place(jobs, ["services.AddMaintenanceJobs(configuration);"], before: false, ["        services.AddOrphanedUserDataSweepJobs(configuration);"], "services.AddOrphanedUserDataSweepJobs(");
 
         DirectoryRegistration(editor, spec, adapter);
-        CommonQueriesWord(editor, spec);
         AuthorErasureRegistration(editor, spec);
-    }
-
-    internal const string CommonQueriesAnchor = "\"Contexts\", \"Idempotency\", \"Leases\",";
-
-    internal static string LayoutConventions(FeatureSpec spec) =>
-        $"{ProjectOf(spec, "tests/Architecture", "Architecture.Tests")}/Rules/LayoutConventionTests.cs";
-
-    private static void CommonQueriesWord(TextEdits.Editor editor, FeatureSpec spec)
-    {
-        string vocabulary = LayoutConventions(spec);
-
-        editor.Step = $"edit 10 ({vocabulary})";
-        editor.Place(vocabulary, [CommonQueriesAnchor], before: false, ["                \"Queries\","], "\"Queries\",");
     }
 
     internal static string[] AuthorErasureMethod() =>
@@ -265,7 +251,7 @@ internal static class FeatureEdits
     {
         string module = $"{PersistenceProject(spec)}/PersistenceModule.cs";
 
-        editor.Step = $"edit 11 ({module})";
+        editor.Step = $"edit 10 ({module})";
         editor.Place(module, ["AddIdempotencyFeature(services, configuration);"], before: true, ["        AddOrphanedUserDataFeature(services);"], "AddOrphanedUserDataFeature(services);");
         editor.Place(
             module,

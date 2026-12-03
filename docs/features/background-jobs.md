@@ -138,12 +138,12 @@ The orphaned user data sweep walks each `IUserDataErasurePolicy` a page at a tim
 and `IUserAccountDirectory.FindMissingAsync` answers in one query which of them no longer have an
 account, so a pass costs two queries per page rather than one per owner. The database orders and
 compares the ids, since SQL Server orders a `uniqueidentifier` otherwise than `System.Guid` and SQLite
-compares text: a page sorted or merged in memory would skip owners. `OwnerIdPage` writes that query
-once for every feature. Only the owners found missing go through the policy, each one this way: a
-policy that fails for one owner touches neither the next owner nor the next policy. A policy whose
-listing fails, or whose page the directory cannot answer, is logged and retried at the next pass,
-with no owner taken for gone, and the next policy is swept all the same. `SweepOrphanedUserDataTests`
-holds both. `SharedAuthorErasurePolicy` lists, as its owners, the ids held in `CreatedBy` and
+compares text: a page sorted or merged in memory would skip owners. `Pages.ToOwnerIdPageAsync`, in
+Persistence's `Common/Queries`, writes that query once for every feature. Only the owners found
+missing go through the policy, each one this way: a policy that fails for one owner touches neither
+the next owner nor the next policy. A policy whose listing fails, or whose page the directory cannot
+answer, is logged and retried at the next pass, with no owner taken for gone, and the next policy is
+swept all the same. `SweepOrphanedUserDataTests` holds both. `SharedAuthorErasurePolicy` lists, as its owners, the ids held in `CreatedBy` and
 `LastModifiedBy` of every audited record without an `OwnerId`, in one query over all of them, and
 erases a deleted account from those columns, so a row no account owns keeps no author who is gone.
 A pass converges: a deleting policy leaves no row of the owner, an anonymising one hands the rows to
