@@ -28,6 +28,9 @@ internal sealed class ReminderRecordConfiguration : IEntityTypeConfiguration<Rem
         builder.HasIndex(reminder => new { reminder.State, reminder.DueAt })
             .HasDatabaseName("IX_Reminders_State_DueAt");
 
+        builder.HasIndex(reminder => new { reminder.OwnerId, reminder.DueAt })
+            .HasDatabaseName("IX_Reminders_OwnerId_DueAt");
+
         builder.HasIndex(reminder => reminder.TodoItemId)
             .HasDatabaseName("IX_Reminders_TodoItemId");
 

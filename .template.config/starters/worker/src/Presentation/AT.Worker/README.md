@@ -270,6 +270,9 @@ the other passes are idempotent. The edits, to make by hand where the command st
   <!--#if (anyFeature)-->
         "SweepOrphanedUserDataEnabled": true,
   <!--#endif-->
+  <!--#if (reminders)-->
+        "PurgeSettledRemindersEnabled": true,
+  <!--#endif-->
         "PurgeExpiredIdempotencyKeysEnabled": true
       }
     },

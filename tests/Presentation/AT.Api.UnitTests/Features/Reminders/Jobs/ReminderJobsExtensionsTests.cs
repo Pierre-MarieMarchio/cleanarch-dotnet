@@ -1,6 +1,8 @@
 ﻿using AppTemplate.Api.Common.Jobs;
+using AppTemplate.Api.Features.Maintenance.Jobs;
 using AppTemplate.Api.Features.Reminders.Jobs;
 using AppTemplate.Application.Features.Reminders.UseCases.Commands.FireDueReminders;
+using AppTemplate.Application.Features.Reminders.UseCases.Commands.PurgeSettledReminders;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -38,5 +40,29 @@ public sealed class ReminderJobsExtensionsTests
         schedule.Pass.Iterations.ShouldBeSameAs(ReminderInstruments.Iterations);
         schedule.Pass.Volume.ShouldBeSameAs(ReminderInstruments.Notified);
         schedule.Pass.ActivitySource.ShouldBeSameAs(ReminderInstruments.ActivitySource);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("false", false)]
+    public void ThePurgeOfSettledReminders_JoinsTheMaintenanceTimer_UnderItsOwnSwitch(string? configured, bool enabled)
+    {
+        Dictionary<string, string?> settings = configured is null
+            ? []
+            : new() { ["Jobs:Maintenance:PurgeSettledRemindersEnabled"] = configured };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(TimeProvider.System);
+        services.AddReminderJobs(configuration);
+        using var provider = services.BuildServiceProvider();
+
+        var purge = provider.GetServices<IMaintenanceTask>()
+            .OfType<MaintenanceTask<PurgeSettledRemindersCommand>>()
+            .Single();
+
+        purge.Enabled.ShouldBe(enabled);
+        purge.Pass.Iterations.ShouldBeSameAs(MaintenanceInstruments.Iterations);
     }
 }
