@@ -12,7 +12,7 @@ the mail cannot be sent. Reminders is the example of a flat aggregate that a tim
 ## What you get
 
 A signed-in caller schedules a reminder for one of their to-do items, lists an item's reminders,
-reschedules a pending one and cancels one. When the reminder falls due, this project mails the owner
+reads one, reschedules a pending one and cancels one. When the reminder falls due, this project mails the owner
 once. A reminder belongs to its creator: another caller's reminder answers `404` `reminder.notFound`
 exactly as a missing one does ([ADR 0004](../decisions/0004-ownership-is-in-the-query.md)). Once an
 account is deleted, its reminders are deleted too, as [deleting an account](accounts.md#deleting-an-account) says.
@@ -111,9 +111,10 @@ The API serves Reminders for a signed-in caller, under the item for listing and 
 | Request | Answers |
 |---|---|
 | `GET /api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | `200`, the caller's reminders for the item, cancelled ones included; an unknown or foreign item answers an empty list, not `404`, since a reminder outlives its item |
-| `POST /api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | `201`; `404` `reminder.targetNotFound`; `409` `reminder.targetCompleted` for a completed item; `409` for a due date in the past; `409` `reminder.limitReached` past ten pending reminders on the item; `Idempotency-Key` accepted |
+| `POST /api/v1/todo-lists/{todoListId}/items/{todoItemId}/reminders` | `201`, its `Location` naming the reminder; `404` `reminder.targetNotFound`; `409` `reminder.targetCompleted` for a completed item; `409` for a due date in the past; `409` `reminder.limitReached` past ten pending reminders on the item; `Idempotency-Key` accepted |
+| `GET /api/v1/reminders/{reminderId}` | `200` with the reminder and its `ETag`; `304` to a matching `If-None-Match`; `404` `reminder.notFound` |
 | `PUT /api/v1/reminders/{reminderId}` | `200`; `404`; `409` when the reminder is no longer pending; `412`; `428` |
-| `DELETE /api/v1/reminders/{reminderId}` | `204`; `404`; `409` when the reminder has fired or failed; `412`; `428` |
+| `DELETE /api/v1/reminders/{reminderId}` | `204`: it cancels, and the reminder stays, `cancelled`, readable by id and in the item's list; `404`; `409` when the reminder has fired or failed; `412`; `428` |
 
 ```bash
 API=http://localhost:8080    # http://localhost:5187 on the host

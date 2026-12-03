@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Features.Reminders.Model.Dtos;
+﻿using AppTemplate.Application.Core.Common.Concurrency;
+using AppTemplate.Application.Features.Reminders.Model.Dtos;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderQueries;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.Reminders.Model.ValueObjects;
@@ -9,6 +10,28 @@ namespace AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Queri
 
 internal sealed class ReminderQueries(AppDbContext context) : IReminderQueries
 {
+    public async Task<Versioned<ReminderDto>?> GetAsync(
+        UserId ownerId,
+        Guid reminderId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ownerId);
+
+        return await context.Reminders
+            .AsNoTracking()
+            .Where(reminder => reminder.Id == reminderId && reminder.OwnerId == ownerId.Value)
+            .Select(reminder => new Versioned<ReminderDto>(
+                new ReminderDto(
+                    reminder.Id,
+                    reminder.TodoListId,
+                    reminder.TodoItemId,
+                    reminder.DueAt,
+                    reminder.State,
+                    reminder.NotifiedAt),
+                reminder.Version))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<ReminderDto>> GetForTodoItemAsync(
         UserId ownerId,
         Guid todoListId,

@@ -55,9 +55,8 @@ public sealed class ReminderLifecycleTests(ApiFixture fixture) : RemindersTestBa
         scheduled.Headers.ETag.ShouldNotBeNull();
         scheduled.Headers.Location.ShouldNotBeNull();
 
-        scheduled.Headers.Location!.ToString().ShouldEndWith($"{TodoListsRoute}/{listId}/items/{itemId}/reminders");
-
         var created = await ApiJson.ReadAsync<ReminderResponse>(scheduled, TestToken);
+        scheduled.Headers.Location!.ToString().ShouldEndWith($"{RemindersRoute}/{created.Id}");
         created.TodoListId.ShouldBe(listId);
         created.TodoItemId.ShouldBe(itemId);
         created.DueAt.ShouldBe(dueAt);
@@ -67,9 +66,9 @@ public sealed class ReminderLifecycleTests(ApiFixture fixture) : RemindersTestBa
         string etagAfterScheduling = scheduled.Headers.ETag!.ToString();
 
         using var located = await client.GetAsync(scheduled.Headers.Location, TestToken);
-        located.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await ApiJson.ReadAsync<RemindersResponse>(located, TestToken)).Reminders
-            .ShouldHaveSingleItem().Id.ShouldBe(created.Id);
+        located.StatusCode.ShouldBe(HttpStatusCode.OK, "the Location of a schedule names the reminder it created");
+        located.Headers.ETag!.ToString().ShouldBe(etagAfterScheduling);
+        (await ApiJson.ReadAsync<ReminderResponse>(located, TestToken)).ShouldBe(created);
 
         (await GetRemindersForItemAsync(client, listId, itemId)).Reminders
             .ShouldHaveSingleItem().Id.ShouldBe(created.Id);
@@ -207,6 +206,29 @@ public sealed class ReminderLifecycleTests(ApiFixture fixture) : RemindersTestBa
         deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         (await GetRemindersForItemAsync(client, listId, keptItemId)).Reminders.Single().Status.ShouldBe("cancelled");
+    }
+
+    [Fact]
+    public async Task AReminder_AnswersNotModifiedToItsETag_AndStaysReadableOnceCancelled()
+    {
+        var (client, _, _) = await SignInAsync();
+        var listId = await CreateTodoListAsync(client, "Chores");
+        var itemId = await AddTodoItemAsync(client, listId, "Water the plants");
+        var reminder = await ScheduleReminderAsync(client, listId, itemId, Clock.GetUtcNow().AddDays(1));
+        var route = new Uri($"{RemindersRoute}/{reminder.Id}", UriKind.Relative);
+
+        using var read = await client.GetAsync(route, TestToken);
+        using var conditional = new HttpRequestMessage(HttpMethod.Get, route);
+        conditional.Headers.IfNoneMatch.Add(read.Headers.ETag!);
+        using var unchanged = await client.SendAsync(conditional, TestToken);
+        unchanged.StatusCode.ShouldBe(HttpStatusCode.NotModified);
+
+        using var cancelled = await CancelAsync(client, reminder.Id);
+        cancelled.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        using var afterCancel = await client.GetAsync(route, TestToken);
+        afterCancel.StatusCode.ShouldBe(HttpStatusCode.OK, "cancelling keeps the reminder");
+        (await ApiJson.ReadAsync<ReminderResponse>(afterCancel, TestToken)).Status.ShouldBe("cancelled");
     }
 
     [Fact]

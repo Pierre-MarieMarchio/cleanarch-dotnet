@@ -34,7 +34,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Reminders.Item
         {
         }
         /// <summary>
-        /// Cancels a reminder before it fires.
+        /// Cancels a reminder before it fires; the reminder stays, cancelled.
         /// </summary>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
@@ -72,6 +72,76 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Reminders.Item
                 { "500", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
             };
             await RequestAdapter.SendNoContentAsync(requestInfo, errorMapping, cancellationToken).ConfigureAwait(false);
+        }
+        /// <summary>
+        /// Gets one reminder.
+        /// </summary>
+        /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse"/></returns>
+        /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
+        /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails">When receiving a 400 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 401 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 404 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 413 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 415 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 429 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 500 status code</exception>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public async Task<global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse?> GetAsync(Action<RequestConfiguration<DefaultQueryParameters>>? requestConfiguration = default, CancellationToken cancellationToken = default)
+        {
+#nullable restore
+#else
+        public async Task<global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse> GetAsync(Action<RequestConfiguration<DefaultQueryParameters>> requestConfiguration = default, CancellationToken cancellationToken = default)
+        {
+#endif
+            var requestInfo = ToGetRequestInformation(requestConfiguration);
+            var errorMapping = new Dictionary<string, ParsableFactory<IParsable>>
+            {
+                { "400", global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails.CreateFromDiscriminatorValue },
+                { "401", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "404", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "413", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "415", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "429", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "500", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+            };
+            return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
+        }
+        /// <summary>
+        /// Gets one reminder.
+        /// </summary>
+        /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse"/></returns>
+        /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
+        /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails">When receiving a 400 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 401 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 404 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 413 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 415 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 429 status code</exception>
+        /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails">When receiving a 500 status code</exception>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public async Task<global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse?> HeadAsync(Action<RequestConfiguration<DefaultQueryParameters>>? requestConfiguration = default, CancellationToken cancellationToken = default)
+        {
+#nullable restore
+#else
+        public async Task<global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse> HeadAsync(Action<RequestConfiguration<DefaultQueryParameters>> requestConfiguration = default, CancellationToken cancellationToken = default)
+        {
+#endif
+            var requestInfo = ToHeadRequestInformation(requestConfiguration);
+            var errorMapping = new Dictionary<string, ParsableFactory<IParsable>>
+            {
+                { "400", global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails.CreateFromDiscriminatorValue },
+                { "401", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "404", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "413", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "415", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "429", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+                { "500", global::AppTemplate.Presentation.Client.Generated.Models.ProblemDetails.CreateFromDiscriminatorValue },
+            };
+            return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
         /// Reschedules a reminder to a new due date.
@@ -117,7 +187,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Reminders.Item
             return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.ReminderResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Cancels a reminder before it fires.
+        /// Cancels a reminder before it fires; the reminder stays, cancelled.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
@@ -133,6 +203,44 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Reminders.Item
             var requestInfo = new RequestInformation(Method.DELETE, UrlTemplate, PathParameters);
             requestInfo.Configure(requestConfiguration);
             requestInfo.Headers.TryAdd("Accept", "application/problem+json");
+            return requestInfo;
+        }
+        /// <summary>
+        /// Gets one reminder.
+        /// </summary>
+        /// <returns>A <see cref="RequestInformation"/></returns>
+        /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public RequestInformation ToGetRequestInformation(Action<RequestConfiguration<DefaultQueryParameters>>? requestConfiguration = default)
+        {
+#nullable restore
+#else
+        public RequestInformation ToGetRequestInformation(Action<RequestConfiguration<DefaultQueryParameters>> requestConfiguration = default)
+        {
+#endif
+            var requestInfo = new RequestInformation(Method.GET, UrlTemplate, PathParameters);
+            requestInfo.Configure(requestConfiguration);
+            requestInfo.Headers.TryAdd("Accept", "application/json, text/plain;q=0.9");
+            return requestInfo;
+        }
+        /// <summary>
+        /// Gets one reminder.
+        /// </summary>
+        /// <returns>A <see cref="RequestInformation"/></returns>
+        /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public RequestInformation ToHeadRequestInformation(Action<RequestConfiguration<DefaultQueryParameters>>? requestConfiguration = default)
+        {
+#nullable restore
+#else
+        public RequestInformation ToHeadRequestInformation(Action<RequestConfiguration<DefaultQueryParameters>> requestConfiguration = default)
+        {
+#endif
+            var requestInfo = new RequestInformation(Method.HEAD, UrlTemplate, PathParameters);
+            requestInfo.Configure(requestConfiguration);
+            requestInfo.Headers.TryAdd("Accept", "application/json, text/plain;q=0.9");
             return requestInfo;
         }
         /// <summary>
