@@ -24,10 +24,10 @@ internal sealed class EmailReminderNotifier(
             currentLanguage.Tag,
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                ["RecipientName"] = notification.Recipient.Name,
+                ["RecipientName"] = notification.RecipientName,
                 ["DueAt"] = notification.DueAt.ToString("u", CultureInfo.InvariantCulture),
             });
 
-        await emailSender.SendAsync(notification.Recipient.Email, mail, cancellationToken);
+        await emailSender.SendAsync(notification.RecipientEmail, mail, cancellationToken);
     }
 }

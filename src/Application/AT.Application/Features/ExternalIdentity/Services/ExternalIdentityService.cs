@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Application.Core.Common.Events;
+using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Application.Features.ExternalIdentity.Model.Dtos;
@@ -16,6 +17,7 @@ internal sealed class ExternalIdentityService(
     IExternalIdentityQueries queries,
     IRoleAssignmentQueries roleAssignments,
     IDomainEventPublisher domainEvents,
+    ICurrentLanguage currentLanguage,
     TimeProvider timeProvider) : IExternalIdentityService
 {
     internal static readonly TimeSpan LastSeenGranularity = TimeSpan.FromHours(1);
@@ -31,6 +33,7 @@ internal sealed class ExternalIdentityService(
         var now = timeProvider.GetUtcNow();
         string? email = KeptEmail(caller.Email);
         string? displayName = KeptDisplayName(caller.DisplayName);
+        string language = currentLanguage.Tag;
 
         var existing = await store.FindAsync(caller.Issuer, caller.Subject, cancellationToken);
 
@@ -42,6 +45,7 @@ internal sealed class ExternalIdentityService(
                 UserId.Create(Guid.CreateVersion7()),
                 email,
                 displayName,
+                language,
                 now);
 
             if (await store.TryAddAsync(created, cancellationToken))
@@ -55,12 +59,13 @@ internal sealed class ExternalIdentityService(
         }
 
         bool profileChanged = !string.Equals(existing.Email, email, StringComparison.Ordinal)
-            || !string.Equals(existing.DisplayName, displayName, StringComparison.Ordinal);
+            || !string.Equals(existing.DisplayName, displayName, StringComparison.Ordinal)
+            || !string.Equals(existing.Language, language, StringComparison.Ordinal);
 
         if (profileChanged || now - existing.LastSeenAt >= LastSeenGranularity)
         {
             await store.RefreshAsync(
-                existing with { Email = email, DisplayName = displayName, LastSeenAt = now },
+                existing with { Email = email, DisplayName = displayName, Language = language, LastSeenAt = now },
                 cancellationToken);
         }
 

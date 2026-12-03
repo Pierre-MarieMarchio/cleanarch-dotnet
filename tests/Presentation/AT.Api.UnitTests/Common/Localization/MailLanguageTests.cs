@@ -4,7 +4,6 @@ using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 //#endif
 //#if (reminders)
 using AppTemplate.Application.Features.Reminders.Ports.ReminderNotifier;
-using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
 using AppTemplate.Domain.Core.Common.Primitives;
 //#endif
 using Microsoft.Extensions.DependencyInjection;
@@ -61,7 +60,8 @@ public sealed class MailLanguageTests
         await job.ServiceProvider.GetRequiredService<IReminderNotifier>().NotifyAsync(
             new ReminderNotification(
                 UserId.Create(Guid.NewGuid()),
-                new ReminderRecipient("Someone", "someone@example.test"),
+                "someone@example.test",
+                "Someone",
                 Guid.NewGuid(),
                 DateTimeOffset.UnixEpoch),
             TestToken);

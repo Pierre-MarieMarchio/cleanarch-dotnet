@@ -44,6 +44,29 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
     }
 
     [Fact]
+    public async Task IssueRefreshToken_RemembersTheLanguageTheAccountSignedInWith()
+    {
+        var user = await fixture.CreateUserAsync(TestToken);
+
+        await using (var request = fixture.Services.CreateAsyncScope())
+        {
+            var directory = request.ServiceProvider.GetRequiredService<IAppUserDirectory>();
+
+            await CreateGrants(request.ServiceProvider, directory, new FixedLanguage("fr-CA"))
+                .IssueRefreshTokenAsync(user.Id, SessionClient.Unknown, TestToken);
+        }
+
+        await using var read = fixture.Services.CreateAsyncScope();
+        string? language = await read.ServiceProvider.GetRequiredService<AuthDbContext>().Users
+            .AsNoTracking()
+            .Where(candidate => candidate.Id == user.Id)
+            .Select(candidate => candidate.Language)
+            .SingleAsync(TestToken);
+
+        language.ShouldBe("fr-CA", "a sign-in records the language of its request, which background mails are written in.");
+    }
+
+    [Fact]
     public async Task RotateRefreshToken_CommitsWhateverElseTheRequestStaged()
     {
         var user = await fixture.CreateUserAsync(TestToken);
@@ -120,15 +143,22 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
         var directory = Substitute.For<IAppUserDirectory>();
         directory.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
 
-        return new(
+        return CreateGrants(request, directory, new FixedLanguage("en"));
+    }
+
+    private static SessionTokensService CreateGrants(
+        IServiceProvider request,
+        IAppUserDirectory directory,
+        FixedLanguage language) =>
+        new(
             request.GetRequiredService<IRefreshTokenTable>(),
             request.GetRequiredService<IRefreshTokenFamilyTable>(),
             directory,
             request.GetRequiredService<IContextUnitOfWork<AuthDbContext>>(),
             request.GetRequiredService<AuthDbContext>(),
             request.GetRequiredService<TimeProvider>(),
+            language,
             new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()),
             Substitute.For<ISecurityEventLog>(),
             NullLogger<SessionTokensService>.Instance);
-    }
 }

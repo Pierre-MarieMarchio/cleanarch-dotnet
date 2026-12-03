@@ -10,16 +10,10 @@ using AppTemplate.Api.Features.BackgroundJobs.Jobs;
 /*#if (externalAuth)
 using AppTemplate.Api.Features.ExternalIdentity.Composition;
 #endif*/
-//#if (reminders)
-using AppTemplate.Api.Features.Reminders.Composition;
-//#endif
 //#if (anyFeature)
 using AppTemplate.Application;
 //#endif
 using AppTemplate.Application.Core;
-//#if (reminders)
-using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
-//#endif
 using AppTemplate.Infrastructure.Core;
 using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Persistence;
@@ -67,15 +61,6 @@ builder.Services.AddFiles(builder.Configuration);
 //#endif
 //#if (notes)
 builder.Services.AddNotes();
-//#endif
-//#if (reminders)
-/*#if (localAuth)*/
-
-builder.Services.AddScoped<IReminderRecipientDirectory, AccountReminderRecipientDirectory>();
-/*#else
-
-builder.Services.AddScoped<IReminderRecipientDirectory, ExternalIdentityReminderRecipientDirectory>();
-#endif*/
 //#endif
 
 builder.Services.AddPurgeExpiredIdempotencyKeys();

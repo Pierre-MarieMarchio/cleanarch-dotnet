@@ -47,7 +47,7 @@ public sealed class ExternalIdentityStoreTests(ApiFixture fixture) : Integration
         owner.ShouldBe(winner);
     }
 
-    private ExternalIdentityLink ALink(UserId owner) => new(_issuer, _subject, owner, null, null, Clock.GetUtcNow());
+    private ExternalIdentityLink ALink(UserId owner) => new(_issuer, _subject, owner, null, null, null, Clock.GetUtcNow());
 
     private sealed class RivalInsertsFirst(IExternalIdentityStore inner, ExternalIdentityLink rival) : IExternalIdentityStore
     {

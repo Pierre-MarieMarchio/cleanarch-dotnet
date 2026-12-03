@@ -23,7 +23,7 @@ internal static class FeatureRemoval
 
     internal static readonly Regex[] _sharedPaths =
     [
-        Rx(@"^src/Application/[^/]+\.Application\.Core/Common/Ports/(IDeletedAccountDataPolicy|IUserAccountDirectory)\.cs$"),
+        Rx(@"^src/Application/[^/]+\.Application\.Core/Common/Ports/(IDeletedAccountDataPolicy|IUserAccountDirectory|UserContact)\.cs$"),
         Rx(@"^src/Application/[^/]+\.Application\.Core/Features/DeletedAccounts/UseCases/Commands/SweepDeletedAccountData/SweepDeletedAccountData\.cs$"),
         Rx(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/DeletedAccountSweep(JobsExtensions|Options)\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$"),
@@ -33,7 +33,7 @@ internal static class FeatureRemoval
     internal static readonly Regex _sharedFolder = Rx(@"^(src/Application/[^/]+\.Application\.Core/Features/DeletedAccounts)/");
 
     internal static readonly Regex _sharedUse = Rx(
-        @"\b(IDeletedAccountDataPolicy|IUserAccountDirectory|SweepDeletedAccountDataCommand(Handler)?|AddDeletedAccountSweep(Jobs)?|DeletedAccountSweepOptions|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory)\b|\.Features\.DeletedAccounts\b");
+        @"\b(IDeletedAccountDataPolicy|IUserAccountDirectory|UserContact|SweepDeletedAccountDataCommand(Handler)?|AddDeletedAccountSweep(Jobs)?|DeletedAccountSweepOptions|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory)\b|\.Features\.DeletedAccounts\b");
 
     internal static readonly Regex _consumer = Rx(
         @"^(src|tests)/[^/]+/[^/]+/Features/[A-Z][A-Za-z0-9]*/Services/Consumers/(?<base>[A-Z][A-Za-z0-9]*)/[A-Z][A-Za-z0-9]*On\k<base>Consumer(Tests)?\.cs$");

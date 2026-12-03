@@ -1,14 +1,8 @@
 ﻿using AppTemplate.Application;
-//#if (reminders)
-using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
-//#endif
 using AppTemplate.Infrastructure.Persistence;
 using AppTemplate.Presentation.Core;
 using AppTemplate.Presentation.Core.Common.Security;
 using AppTemplate.PresentationAppPortal.Features.ExternalIdentity.Configuration.Options;
-//#if (reminders)
-using AppTemplate.PresentationAppPortal.Features.Reminders.Composition;
-//#endif
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -33,9 +27,6 @@ internal static class ExternalSignInComposition
 
         services.AddExternalIdentity();
         services.AddExternalIdentityPersistence(configuration);
-        //#if (reminders)
-        services.AddScoped<IReminderRecipientDirectory, ExternalIdentityReminderRecipientDirectory>();
-        //#endif
 
         services.AddAuthenticationExternalOptions();
         services.AddOptions<AuthenticationExternalInteractiveOptions>()

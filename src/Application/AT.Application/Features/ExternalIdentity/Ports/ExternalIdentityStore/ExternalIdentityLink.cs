@@ -8,4 +8,5 @@ public sealed record ExternalIdentityLink(
     UserId UserId,
     string? Email,
     string? DisplayName,
+    string? Language,
     DateTimeOffset LastSeenAt);

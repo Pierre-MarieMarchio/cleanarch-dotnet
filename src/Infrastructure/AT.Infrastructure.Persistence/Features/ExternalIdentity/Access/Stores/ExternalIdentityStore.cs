@@ -30,6 +30,7 @@ internal sealed class ExternalIdentityStore(IDbContextFactory<AppDbContext> cont
                 UserId.Create(record.UserId),
                 record.Email,
                 record.DisplayName,
+                record.Language,
                 record.LastSeenAt);
     }
 
@@ -47,6 +48,7 @@ internal sealed class ExternalIdentityStore(IDbContextFactory<AppDbContext> cont
             UserId = link.UserId.Value,
             Email = link.Email,
             DisplayName = link.DisplayName,
+            Language = link.Language,
             CreatedAt = link.LastSeenAt,
             LastSeenAt = link.LastSeenAt,
         });
@@ -80,6 +82,7 @@ internal sealed class ExternalIdentityStore(IDbContextFactory<AppDbContext> cont
                 setters => setters
                     .SetProperty(identity => identity.Email, link.Email)
                     .SetProperty(identity => identity.DisplayName, link.DisplayName)
+                    .SetProperty(identity => identity.Language, link.Language)
                     .SetProperty(identity => identity.LastSeenAt, link.LastSeenAt),
                 cancellationToken);
     }

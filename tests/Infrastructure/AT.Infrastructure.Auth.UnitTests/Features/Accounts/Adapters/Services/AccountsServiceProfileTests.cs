@@ -1,6 +1,7 @@
 ﻿using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
+using AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -87,6 +88,7 @@ public sealed class AccountsServiceProfileTests
             userManager,
             signInManager,
             Substitute.For<IAppUserDirectory>(),
+            new FixedLanguage("en"),
             new FakeTimeProvider());
     }
 }

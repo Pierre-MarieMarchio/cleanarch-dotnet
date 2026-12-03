@@ -2718,14 +2718,12 @@ public sealed class TemplatePackagingTests
             }
         }
 
-        compared.ShouldBeGreaterThanOrEqualTo(7, "Far fewer copies of the API's adapters were found than the starters hold, so this rule is not reading them.");
+        compared.ShouldBeGreaterThanOrEqualTo(1, "Fewer copies of the API's adapters were found than the starters hold, so this rule is not reading them.");
     }
 
     private static readonly string[] _apiAdapters =
     [
         "Features/ExternalIdentity/Composition/ExternalPrincipalMapper.cs",
-        "Features/Reminders/Composition/AccountReminderRecipientDirectory.cs",
-        "Features/Reminders/Composition/ExternalIdentityReminderRecipientDirectory.cs",
     ];
 
     private static readonly (string Starter, string Project)[] _hostsOfTheApisAdapters =

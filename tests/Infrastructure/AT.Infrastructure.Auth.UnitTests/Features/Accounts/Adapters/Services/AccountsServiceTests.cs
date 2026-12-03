@@ -157,5 +157,6 @@ public sealed class AccountsServiceTests : IDisposable
             _userManager,
             _signInManager,
             Substitute.For<IAppUserDirectory>(),
+            new FixedLanguage("en"),
             new FakeTimeProvider());
 }

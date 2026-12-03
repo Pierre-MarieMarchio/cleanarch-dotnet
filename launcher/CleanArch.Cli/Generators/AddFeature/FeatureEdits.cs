@@ -24,6 +24,9 @@ internal static class FeatureEdits
         "{",
         "    public Task<bool> ExistsAsync(UserId userId, CancellationToken cancellationToken = default) =>",
         "        Task.FromResult(true);",
+        string.Empty,
+        "    public Task<UserContact?> FindContactAsync(UserId userId, CancellationToken cancellationToken = default) =>",
+        "        Task.FromResult<UserContact?>(null);",
         "}",
     ];
 

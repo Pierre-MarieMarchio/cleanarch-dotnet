@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Security.Cryptography;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
@@ -13,6 +14,7 @@ internal sealed class AccountsService(
     UserManager<AppUser> userManager,
     SignInManager<AppUser> signInManager,
     IAppUserDirectory directory,
+    ICurrentLanguage currentLanguage,
     TimeProvider timeProvider) : IAccountsService
 {
     private static string? _decoyPasswordHash;
@@ -35,6 +37,7 @@ internal sealed class AccountsService(
             UserName = email,
             Email = email,
             CreatedAt = timeProvider.GetUtcNow(),
+            Language = currentLanguage.Tag,
         };
 
         var refusals = await RefusalsOfTheSubmittedValuesAsync(user, password);

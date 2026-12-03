@@ -7,6 +7,8 @@ public sealed class AppUser : IdentityUser<Guid>
 {
     public DateTimeOffset CreatedAt { get; set; }
 
+    public string? Language { get; set; }
+
     internal ICollection<RefreshToken> RefreshTokens { get; } = [];
 
     internal ICollection<RefreshTokenFamilyRecord> RefreshTokenFamilies { get; } = [];

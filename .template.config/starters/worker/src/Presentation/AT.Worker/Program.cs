@@ -2,9 +2,6 @@
 using AppTemplate.Application;
 //#endif
 using AppTemplate.Application.Core;
-//#if (reminders)
-using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
-//#endif
 using AppTemplate.Infrastructure.Core;
 using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Persistence;
@@ -21,9 +18,6 @@ using AppTemplate.Worker.Features.Auth.Composition;
 using AppTemplate.Worker.Features.BackgroundJobs.Jobs;
 //#if (externalAuth)
 using AppTemplate.Worker.Features.ExternalIdentity.Composition;
-//#endif
-//#if (reminders)
-using AppTemplate.Worker.Features.Reminders.Composition;
 //#endif
 
 var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder(args);
@@ -51,15 +45,6 @@ builder.Services.AddFiles(builder.Configuration);
 //#endif
 //#if (notes)
 builder.Services.AddNotes();
-//#endif
-//#if (reminders)
-/*#if (localAuth)*/
-
-builder.Services.AddScoped<IReminderRecipientDirectory, AccountReminderRecipientDirectory>();
-/*#else
-
-builder.Services.AddScoped<IReminderRecipientDirectory, ExternalIdentityReminderRecipientDirectory>();
-#endif*/
 //#endif
 
 builder.Services.AddPurgeExpiredIdempotencyKeys();

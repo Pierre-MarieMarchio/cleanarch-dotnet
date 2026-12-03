@@ -2,7 +2,6 @@
 using AppTemplate.Application.Core.Common.Results;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderDiagnostics;
 using AppTemplate.Application.Features.Reminders.Ports.ReminderNotifier;
-using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
 using AppTemplate.Application.Features.TodoLists.Ports.TodoItemQueries;
 using AppTemplate.Domain.Features.Reminders.Model.Entities;
 using AppTemplate.Domain.Features.Reminders.Model.ValueObjects;
@@ -18,7 +17,7 @@ public sealed class FireDueRemindersCommandHandler(
     IReminderRepository reminders,
     ITodoItemQueries todoItems,
     IReminderNotifier notifier,
-    IReminderRecipientDirectory recipients,
+    IUserAccountDirectory accounts,
     IReminderDiagnostics diagnostics,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
@@ -98,15 +97,11 @@ public sealed class FireDueRemindersCommandHandler(
             return Outcome.Settled;
         }
 
-        var recipient = await recipients.FindAsync(reminder.OwnerId, cancellationToken);
+        var contact = await accounts.FindContactAsync(reminder.OwnerId, cancellationToken);
 
-        if (recipient is null)
+        if (contact?.Email is not { Length: > 0 } email)
         {
-            logger.LogWarning(
-                "Reminder {ReminderId} has no account to notify; owner {OwnerId} is gone.",
-                reminder.Id,
-                reminder.OwnerId);
-
+            LogNobodyToNotify(reminder, contact);
             reminder.Cancel();
 
             return await TrySaveAsync(reminder, cancellationToken) ? Outcome.Settled : Outcome.Conflicted;
@@ -115,7 +110,12 @@ public sealed class FireDueRemindersCommandHandler(
         try
         {
             await notifier.NotifyAsync(
-                new ReminderNotification(reminder.OwnerId, recipient, reminder.TodoItemId, reminder.DueAt),
+                new ReminderNotification(
+                    reminder.OwnerId,
+                    email,
+                    contact.DisplayName ?? email,
+                    reminder.TodoItemId,
+                    reminder.DueAt),
                 cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -133,6 +133,24 @@ public sealed class FireDueRemindersCommandHandler(
         reminder.MarkNotified(now);
 
         return await TryRecordTheAttemptEvenWhileStoppingAsync(reminder) ? Outcome.Notified : Outcome.Conflicted;
+    }
+
+    private void LogNobodyToNotify(Reminder reminder, UserContact? contact)
+    {
+        if (contact is null)
+        {
+            logger.LogWarning(
+                "Reminder {ReminderId} has no account to notify; owner {OwnerId} is gone.",
+                reminder.Id,
+                reminder.OwnerId);
+
+            return;
+        }
+
+        logger.LogWarning(
+            "Reminder {ReminderId} has no address to notify; the account of owner {OwnerId} holds no email.",
+            reminder.Id,
+            reminder.OwnerId);
     }
 
     private void LogFailedAttempt(Reminder reminder, Exception exception)

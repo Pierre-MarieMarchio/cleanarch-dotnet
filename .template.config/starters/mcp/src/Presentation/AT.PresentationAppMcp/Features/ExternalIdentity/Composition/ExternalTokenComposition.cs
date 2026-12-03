@@ -1,15 +1,9 @@
 ﻿using AppTemplate.Application;
-//#if (reminders)
-using AppTemplate.Application.Features.Reminders.Ports.ReminderRecipients;
-//#endif
 using AppTemplate.Infrastructure.Persistence;
 using AppTemplate.Presentation.Core;
 using AppTemplate.PresentationAppMcp.Common.Hosting;
 using AppTemplate.PresentationAppMcp.Common.Security;
 using AppTemplate.PresentationAppMcp.Features.ExternalIdentity.Configuration.Options;
-//#if (reminders)
-using AppTemplate.PresentationAppMcp.Features.Reminders.Composition;
-//#endif
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -28,9 +22,6 @@ internal static class ExternalTokenComposition
 
         services.AddExternalIdentity();
         services.AddExternalIdentityPersistence(configuration);
-        //#if (reminders)
-        services.AddScoped<IReminderRecipientDirectory, ExternalIdentityReminderRecipientDirectory>();
-        //#endif
 
         services.AddAuthenticationExternalOptions();
         services.AddMcpOptions(configuration);

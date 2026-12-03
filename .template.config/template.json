@@ -1925,8 +1925,6 @@
             "tests/Integration/AT.Api.IntegrationTests/Security/RateLimitingTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/RefreshTokenTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Security/SecurityStampRotationTests.cs",
-            "src/Presentation/AT.Api/Features/Reminders/Composition/AccountReminderRecipientDirectory.cs",
-            "tests/Presentation/AT.Api.UnitTests/Features/Reminders/Composition/AccountReminderRecipientDirectoryTests.cs",
             "docs/guides/rotating-the-signing-key.md",
             "tests/EndToEnd/AT.EndToEnd.Tests/Accounts.cs",
             "tests/EndToEnd/AT.EndToEnd.Tests/FileTransferTests.cs",
@@ -1955,8 +1953,6 @@
           "exclude": [
             "src/**/Features/ExternalIdentity/**",
             "tests/**/Features/ExternalIdentity/**",
-            "src/Presentation/AT.Api/Features/Reminders/Composition/ExternalIdentityReminderRecipientDirectory.cs",
-            "tests/Presentation/AT.Api.UnitTests/Features/Reminders/Composition/ExternalIdentityReminderRecipientDirectoryTests.cs",
             "tests/Integration/AT.Api.IntegrationTests/Infrastructure/ExternalProvider.cs",
             "src/Presentation/AT.Presentation.Core/Common/Security/AuthenticationExternalOptions.cs",
             "src/Presentation/AT.Presentation.Core/Common/Security/AuthenticationExternalOptionsValidator.cs",
@@ -1976,6 +1972,7 @@
           "condition": "(!anyFeature)",
           "exclude": [
             "src/Application/AT.Application.Core/Common/Ports/IUserAccountDirectory.cs",
+            "src/Application/AT.Application.Core/Common/Ports/UserContact.cs",
             "src/Application/AT.Application.Core/Common/Ports/IDeletedAccountDataPolicy.cs",
             "src/Application/AT.Application.Core/Features/DeletedAccounts/**",
             "tests/Application/AT.Application.Core.UnitTests/Features/DeletedAccounts/**",
@@ -2399,15 +2396,13 @@
           "condition": "(!localAuth)",
           "exclude": [
             "**/Features/Auth/**",
-            "**/Components/Pages/SignIn.razor",
-            "**/AccountReminderRecipientDirectory*.cs"
+            "**/Components/Pages/SignIn.razor"
           ]
         },
         {
           "condition": "(!externalAuth)",
           "exclude": [
-            "**/Features/ExternalIdentity/**",
-            "**/ExternalIdentityReminderRecipientDirectory*.cs"
+            "**/Features/ExternalIdentity/**"
           ]
         },
         {
@@ -2449,7 +2444,6 @@
           "condition": "(!localAuth)",
           "exclude": [
             "**/Features/Auth/**",
-            "**/AccountReminderRecipientDirectory*.cs",
             "**/AccessKey*.cs",
             "**/TestKeys.cs"
           ]
@@ -2458,7 +2452,6 @@
           "condition": "(!externalAuth)",
           "exclude": [
             "**/Features/ExternalIdentity/**",
-            "**/ExternalIdentityReminderRecipientDirectory*.cs",
             "**/McpOptions*.cs",
             "**/TestTokens.cs"
           ]
@@ -2514,15 +2507,13 @@
         {
           "condition": "(!localAuth)",
           "exclude": [
-            "**/Features/Auth/**",
-            "**/AccountReminderRecipientDirectory.cs"
+            "**/Features/Auth/**"
           ]
         },
         {
           "condition": "(!externalAuth)",
           "exclude": [
-            "**/Features/ExternalIdentity/**",
-            "**/ExternalIdentityReminderRecipientDirectory.cs"
+            "**/Features/ExternalIdentity/**"
           ]
         },
         {

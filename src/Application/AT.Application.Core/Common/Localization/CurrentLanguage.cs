@@ -6,13 +6,15 @@ public static class CurrentLanguage
 {
     public const string FallbackTag = "en";
 
+    public const int TagMaxLength = 35;
+
     private static readonly Regex _wellFormed = new(
         @"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
         RegexOptions.None,
         TimeSpan.FromSeconds(1));
 
     public static bool IsWellFormed(string? tag) =>
-        !string.IsNullOrWhiteSpace(tag) && tag.Length <= 35 && _wellFormed.IsMatch(tag);
+        !string.IsNullOrWhiteSpace(tag) && tag.Length <= TagMaxLength && _wellFormed.IsMatch(tag);
 
     public static IEnumerable<string> Candidates(string tag)
     {

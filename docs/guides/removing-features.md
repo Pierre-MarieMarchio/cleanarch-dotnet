@@ -274,8 +274,8 @@ project.
 <!--#endif-->
 <!--#if (localAuth && reminders)-->
 
-Reminders reads its recipient from the local accounts: replace `AccountReminderRecipientDirectory`
-with a directory over your provider, or remove Reminders too.
+Reminders reads its recipient from the local accounts through `IUserAccountDirectory`: implement
+it over your provider in place of `AccountUserAccountDirectory`, or remove Reminders too.
 <!--#endif-->
 <!--#if (localAuth)-->
 

@@ -22,6 +22,7 @@ public sealed class AccountsServiceRegisterTests
     private const string _email = "someone@identity.test";
     private const string _normalizedEmail = "SOMEONE@IDENTITY.TEST";
     private const string _password = "Correct!Horse9";
+    private const string _language = "fr-CA";
 
     private readonly IUserEmailStore<AppUser> _store = Substitute.For<IUserEmailStore<AppUser>, IUserPasswordStore<AppUser>>();
     private readonly IdentityOptions _identityOptions = new()
@@ -47,13 +48,14 @@ public sealed class AccountsServiceRegisterTests
     }
 
     [Fact]
-    public async Task AnUnknownAddress_IsCreatedWithTheAddressAsItsUserName()
+    public async Task AnUnknownAddress_IsCreatedWithTheAddressAsItsUserName_InTheRequestsLanguage()
     {
         var registration = await CreateAccounts().RegisterAsync(_email, _password, TestToken);
 
         registration.Status.ShouldBe(AccountRegistrationStatus.Created);
         await _store.Received(1).CreateAsync(
-            Arg.Is<AppUser>(user => user.UserName == _email && user.Email == _email && !user.EmailConfirmed),
+            Arg.Is<AppUser>(user => user.UserName == _email && user.Email == _email && !user.EmailConfirmed
+                && user.Language == _language),
             Arg.Any<CancellationToken>());
     }
 
@@ -212,6 +214,7 @@ public sealed class AccountsServiceRegisterTests
             userManager,
             signInManager,
             Substitute.For<IAppUserDirectory>(),
+            new FixedLanguage(_language),
             new FakeTimeProvider());
     }
 

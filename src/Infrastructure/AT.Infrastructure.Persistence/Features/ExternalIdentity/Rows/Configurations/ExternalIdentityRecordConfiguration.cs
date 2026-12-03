@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Features.ExternalIdentity.Model.Policies;
+﻿using AppTemplate.Application.Core.Common.Localization;
+using AppTemplate.Application.Features.ExternalIdentity.Model.Policies;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Rows.Models;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +37,7 @@ internal sealed class ExternalIdentityRecordConfiguration : IEntityTypeConfigura
 
         builder.Property(identity => identity.Email).HasMaxLength(ExternalIdentityPolicy.EmailMaxLength);
         builder.Property(identity => identity.DisplayName).HasMaxLength(ExternalIdentityPolicy.DisplayNameMaxLength);
+        builder.Property(identity => identity.Language).HasMaxLength(CurrentLanguage.TagMaxLength);
         builder.Property(identity => identity.CreatedAt).IsRequired();
         builder.Property(identity => identity.LastSeenAt).IsRequired();
     }

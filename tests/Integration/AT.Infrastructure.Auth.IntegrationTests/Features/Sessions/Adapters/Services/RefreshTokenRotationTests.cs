@@ -278,6 +278,7 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
             scoped.GetRequiredService<IContextUnitOfWork<AuthDbContext>>(),
             scoped.GetRequiredService<AuthDbContext>(),
             scoped.GetRequiredService<TimeProvider>(),
+            new FixedLanguage("en"),
             new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()),
             log ?? Substitute.For<ISecurityEventLog>(),
             NullLogger<SessionTokensService>.Instance);
