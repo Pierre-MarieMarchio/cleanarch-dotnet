@@ -22,6 +22,7 @@ public sealed class LocalStackTests
             [.. Secrets()],
             static (options, _) => options.DisableDashboard = true,
             limit.Token);
+        StartFromAnEmptyDatabase(builder);
 
         await using var app = await builder.BuildAsync(limit.Token);
         await app.StartAsync(limit.Token);
@@ -59,6 +60,16 @@ public sealed class LocalStackTests
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         //#endif
+    }
+
+    private static void StartFromAnEmptyDatabase(IDistributedApplicationTestingBuilder builder)
+    {
+        var database = builder.Resources.Single(static resource => resource.Name == "db");
+
+        foreach (var volume in database.Annotations.OfType<ContainerMountAnnotation>().Where(static mount => mount.Type == ContainerMountType.Volume).ToList())
+        {
+            database.Annotations.Remove(volume);
+        }
     }
 
     private static IEnumerable<string> Secrets()
