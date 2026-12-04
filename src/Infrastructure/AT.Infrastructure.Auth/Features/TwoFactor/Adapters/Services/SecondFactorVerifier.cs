@@ -63,7 +63,7 @@ internal sealed class SecondFactorVerifier(
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        if (Fingerprint(code) is not { } fingerprint
+        if (FingerprintOf(code) is not { } fingerprint
             || !await userManager.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, code))
         {
             return false;
@@ -140,7 +140,7 @@ internal sealed class SecondFactorVerifier(
     private static bool IsLostRace(IdentityResult result) =>
         result.Errors.Any(error => error.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure));
 
-    private static string? Fingerprint(string code) =>
+    private static string? FingerprintOf(string code) =>
         int.TryParse(code, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
             ? Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(value.ToString(CultureInfo.InvariantCulture))))
             : null;
