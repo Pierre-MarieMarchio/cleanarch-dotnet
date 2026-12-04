@@ -181,8 +181,8 @@ Nothing is seeded. Data a feature needs at start belongs in its migration.
 ## Your own database
 
 <!--#if (api)-->
-Supply the connection string through user secrets; `AppTemplate.Api.csproj` already carries a
-`UserSecretsId`:
+Supply the connection string through user secrets; `Directory.Build.props` gives every host the
+same `UserSecretsId`, so each one reads what you set here:
 
 <!--#if (postgreSql)-->
 ```bash

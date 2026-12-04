@@ -13,6 +13,8 @@ using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Mediator;
@@ -59,6 +61,7 @@ internal sealed class PresentationHost : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        builder.ConfigureAppConfiguration((_, configuration) => ForgetTheDevelopersUserSecrets(configuration));
 
         foreach ((string key, string? value) in Settings)
         {
@@ -83,6 +86,14 @@ internal sealed class PresentationHost : WebApplicationFactory<Program>
             services.Configure<KeyManagementOptions>(options => options.XmlRepository = new InMemoryKeyRing());
             //#endif
         });
+    }
+
+    private static void ForgetTheDevelopersUserSecrets(IConfigurationBuilder configuration)
+    {
+        foreach (var secrets in configuration.Sources.OfType<JsonConfigurationSource>().Where(source => source.Path == "secrets.json").ToList())
+        {
+            configuration.Sources.Remove(secrets);
+        }
     }
 
     private sealed class FixedAuthenticationStateProvider(ClaimsPrincipal caller) : AuthenticationStateProvider
