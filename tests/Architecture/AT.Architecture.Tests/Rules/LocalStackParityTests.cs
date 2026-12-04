@@ -131,6 +131,19 @@ public sealed class LocalStackParityTests
     }
 
     [Fact]
+    public void EveryEndpointTheAppHostOpens_SaveTheWebApps_TakesAPortTheMachineChooses()
+    {
+        AppHostResources()
+            .Where(resource => !resource.Name.StartsWith("web-", StringComparison.Ordinal))
+            .SelectMany(resource => resource.Annotations.OfType<EndpointAnnotation>()
+                .Where(endpoint => endpoint.Port is not null)
+                .Select(endpoint => $"{resource.Name}: {endpoint.Name} on {endpoint.Port!.Value.ToString(CultureInfo.InvariantCulture)}"))
+            .ShouldBeEmpty(
+                "The app host binds no fixed port but a web app's, which its OpenID Connect redirects and compose.yml name, "
+                + "so it runs beside the Compose stack and finds no port taken; the dashboard shows each address.");
+    }
+
+    [Fact]
     public void EveryImageTheAppHostBuilds_ComesFromTheContextAndDockerfileItsComposeServiceNames()
     {
         var builds = ComposeBuilds();

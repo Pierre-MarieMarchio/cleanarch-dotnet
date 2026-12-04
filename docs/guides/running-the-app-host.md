@@ -47,23 +47,23 @@ only once Aspire can import a Compose file as its model, or the deployment moves
 | Resource | Started as | Compose service |
 |---|---|---|
 | <!--#if (postgreSql)--> |
-| `db` | a container, the PostgreSQL image `docker-compose.database.yml` pins, on port 5432 | `db` |
+| `db` | a container, the PostgreSQL image `docker-compose.database.yml` pins, its data in a volume | `db` |
 | <!--#endif--> |
 | <!--#if (sqlServer)--> |
-| `db` | a container, the SQL Server image `docker-compose.database.yml` pins, on port 1433 | `db` |
+| `db` | a container, the SQL Server image `docker-compose.database.yml` pins, its data in a volume | `db` |
 | <!--#endif--> |
 | <!--#if (sendsEmail)--> |
-| `mailpit` | a container, the mail catcher, its web UI on port 8025 and SMTP on 1025 | `mailpit` |
+| `mailpit` | a container, the mail catcher, with its web UI and SMTP | `mailpit` |
 | <!--#endif--> |
 | <!--#if (files)--> |
-| `objectstore` | a container, SeaweedFS with its bucket, on port 9000 | `objectstore` |
+| `objectstore` | a container, SeaweedFS with its bucket | `objectstore` |
 | <!--#endif--> |
 | <!--#if (localAuth)--> |
 | `migrate-identity` | a container built from the `Dockerfile`'s `migrate` stage, which applies the identity schema's migrations once the database is healthy, then exits | `migrate-identity` |
 | <!--#endif--> |
 | `migrate` | a container built from the `Dockerfile`'s `migrate` stage, which applies the business schema's migrations, then exits | `migrate` |
 | <!--#if (api)--> |
-| `api` | a process, on port 8080, once the containers are healthy and `migrate` has completed; it runs in Development, where it applies pending migrations at start, and finds none left | `api` |
+| `api` | a process, once the containers are healthy and `migrate` has completed; it runs in Development, where it applies pending migrations at start, and finds none left | `api` |
 | <!--#endif--> |
 | `worker` | a process, once the containers are healthy and `migrate` has completed | `worker` |
 | `presentation-<name>` | a process for each portal and MCP server, on a port the dashboard shows | `presentation-<name>` |
@@ -83,9 +83,13 @@ dashboard. A setting Compose requires, `${VARIABLE:?}` in `docker-compose.yml`, 
 file: give it to the host with `dotnet user-secrets`, or the host refuses to start, as Compose does
 (`EveryValueComposeGivesAHost_IsTheOneItsDevelopmentSettingsHold_UnlessTheAppHostGivesItsOwn`).
 
-It differs from Compose in three ways. The hosts run on this machine in `Development`, not in their
-images. The containers keep no data between runs, so each run starts from an empty database. The
-fixed ports are the ones Compose binds, so the two stacks do not run at the same time.
+It differs from Compose in two ways. The hosts run on this machine in `Development`, not in their
+images. Every container and host but a web app listens on a port the machine chooses at each run,
+which the dashboard shows, so the app host runs beside the Compose stack; a web app keeps the port
+`cleanarch.json` records, which its sign-in redirects name
+(`EveryEndpointTheAppHostOpens_SaveTheWebApps_TakesAPortTheMachineChooses`). The links mailed to
+people point at the API's address of the run. The database keeps its data in a volume between runs,
+as under Compose.
 <!--#if (api)-->
 The API also believes forwarded headers from the loopback rather than from Compose's backend
 network: the app host's own proxy listens on the API's port and reaches the API from the loopback,
@@ -114,7 +118,10 @@ The secrets are Aspire parameters, never values in the code:
 | `external-auth-browser-client-id` | the public client a Blazor WebAssembly app signs people in with, served to it as `SIGN_IN_CLIENT_ID` beside the provider as `SIGN_IN_AUTHORITY` | empty until you set it |
 <!--#endif-->
 
-A generated value is kept in the app host's user secrets, so it survives a restart.
+Aspire keeps a generated value outside the project, so it survives a restart: in
+`~/.aspire/secrets/<UserSecretsId>/`, or `%USERPROFILE%\.aspire\secrets\<UserSecretsId>\` on Windows,
+where `<UserSecretsId>` is the one the app host's project file declares. `dotnet user-secrets` does
+not hold it, although the app host reads a parameter set there.
 A parameter whose value may stay empty is declared with `AsOptional()`: Aspire counts an empty
 string as no value, and stops the stack on a required parameter that has none.
 
@@ -145,7 +152,7 @@ The dashboard lists every resource as running, healthy where it has a health che
 The migration containers alone show as finished, with exit code 0.
 <!--#endif-->
 <!--#if (api)-->
-`curl http://localhost:8080/health` answers `200`.
+The API's `/health`, at the address the dashboard shows for it, answers `200`.
 <!--#endif-->
 `LocalStackTests`, in
 `tests/Integration/AT.AppHost.IntegrationTests`, proves the same against Docker on every run of the
@@ -162,9 +169,15 @@ service, whose loopback the app host cannot reach, so run it where Docker is loc
 
 ## Undo
 
-Stop the run with Ctrl+C: the hosts stop, and the containers and their network are removed. To
-forget the generated secrets as well:
+Stop the run with Ctrl+C: the hosts stop, and the containers and their network are removed; the
+database's volume stays. To start again from an empty database, delete the folder of the generated
+secrets and remove that volume together, since the database it holds was created with the generated
+password. The app host's volume is the one whose name ends in `-db-data`; Compose's ends in
+`_db-data`:
 
 ```bash
-dotnet user-secrets clear --project src/AppHost
+grep -o '<UserSecretsId>[^<]*' src/AppHost/*.csproj
+rm -r ~/.aspire/secrets/<that UserSecretsId>
+docker volume ls --filter name=db-data
+docker volume rm <the volume ending in -db-data>
 ```

@@ -49,18 +49,20 @@ internal sealed partial class LocalStack
         var images = ContainerImages.FromCompose(project.Root);
 
         /*#if (sqlServer)
-        var database = builder.AddSqlServer("db", port: 1433)
+        var database = builder.AddSqlServer("db")
             .WithComposeImage(images)
             .WithEnvironment("MSSQL_MEMORY_LIMIT_MB", "1024")
+            .WithDataVolume()
             .AddDatabase(_databaseName);
 
         _database = database;
         _connectionString = database;
         #else*/
-        var database = builder.AddPostgres("db", builder.AddParameter("db-username", "appuser"), port: 5432)
+        var database = builder.AddPostgres("db", builder.AddParameter("db-username", "appuser"))
             .WithComposeImage(images)
             .WithEnvironment("POSTGRES_DB", _databaseName)
             .WithEnvironment("POSTGRES_INITDB_ARGS", "--encoding=UTF8 --locale=C")
+            .WithDataVolume()
             .AddDatabase(_databaseName);
 
         _database = database;
@@ -75,8 +77,8 @@ internal sealed partial class LocalStack
             .WithEnvironment("MP_SMTP_AUTH_ACCEPT_ANY", "true")
             .WithEnvironment("MP_SMTP_AUTH_ALLOW_INSECURE", "true")
             .WithEnvironment("MP_MAX_MESSAGES", "500")
-            .WithHttpEndpoint(port: 8025, targetPort: 8025, name: "ui")
-            .WithEndpoint(port: 1025, targetPort: 1025, scheme: "tcp", name: "smtp");
+            .WithHttpEndpoint(targetPort: 8025, name: "ui")
+            .WithEndpoint(targetPort: 1025, scheme: "tcp", name: "smtp");
 
         _emailPassword = builder.AddParameter("email-password", string.Empty, secret: true).AsOptional();
         //#endif
@@ -92,7 +94,7 @@ internal sealed partial class LocalStack
                 "-admin.ui=false", "-webdav=false", "-s3.port.iceberg=0", "-s3.port.lance=0")
             .WithEnvironment("AWS_ACCESS_KEY_ID", _storageAccessKeyId)
             .WithEnvironment("AWS_SECRET_ACCESS_KEY", _storageSecretKey)
-            .WithHttpEndpoint(port: 9000, targetPort: 9000, name: "s3")
+            .WithHttpEndpoint(targetPort: 9000, name: "s3")
             .WithHttpEndpoint(targetPort: 8888, name: "filer")
             .WithHttpHealthCheck("/healthz", endpointName: "s3")
             .WithHttpHealthCheck($"/buckets/{_bucketName}/", endpointName: "filer");
@@ -127,16 +129,16 @@ internal sealed partial class LocalStack
                 host.WaitFor(api);
             };
 
-        var kinds = HostKind.All();
+        /*#if (localAuth)*/
+        var others = StartTheOtherHosts(waitForTheSchema, waitForUpstream);
 
-        foreach (var host in _project.Presentation.Where(host => host.Framework != "api"))
+        foreach (var host in api is null ? others : [api, .. others])
         {
-            var kind = kinds.GetValueOrDefault(host.Framework) ?? throw new InvalidOperationException(
-                $"{ProjectFile.FileName} records the host {host.Name} as {host.Framework}, and no {nameof(HostKind)} under "
-                + $"src/AppHost lists {host.Framework} among its frameworks: add one that says how the host starts.");
-
-            kind.Start(new HostStart(this, host, waitForTheSchema, waitForUpstream));
+            WithMailedLinks(host, api ?? host);
         }
+        /*#else
+        StartTheOtherHosts(waitForTheSchema, waitForUpstream);
+        #endif*/
 
         foreach (var app in _project.WebApps)
         {
@@ -145,12 +147,30 @@ internal sealed partial class LocalStack
         }
     }
 
+    private List<IResourceBuilder<DotnetProjectResource>> StartTheOtherHosts(
+        Action<IResourceBuilder<DotnetProjectResource>> waitForTheSchema,
+        Action<IResourceBuilder<DotnetProjectResource>> waitForUpstream)
+    {
+        var kinds = HostKind.All();
+
+        return
+        [
+            .. _project.Presentation
+                .Where(host => host.Framework != "api")
+                .Select(host => (kinds.GetValueOrDefault(host.Framework) ?? throw new InvalidOperationException(
+                        $"{ProjectFile.FileName} records the host {host.Name} as {host.Framework}, and no {nameof(HostKind)} under "
+                        + $"src/AppHost lists {host.Framework} among its frameworks: add one that says how the host starts."))
+                    .Start(new HostStart(this, host, waitForTheSchema, waitForUpstream)))
+                .OfType<IResourceBuilder<DotnetProjectResource>>(),
+        ];
+    }
+
     private IResourceBuilder<DotnetProjectResource> AddApi(
         PresentationProject host,
         Action<IResourceBuilder<DotnetProjectResource>> waitForTheSchema)
     {
         var api = AddHost("api", host)
-            .WithHttpEndpoint(port: 8080, name: "http")
+            .WithHttpEndpoint(name: "http")
             .WithHttpHealthCheck(_healthPath)
             .WithEnvironment("ReverseProxy__Enabled", "true")
             .WithEnvironment("ReverseProxy__KnownProxies__0", IPAddress.Loopback.ToString())
@@ -227,6 +247,21 @@ internal sealed partial class LocalStack
     }
 
     //#if (localAuth)
+    private static void WithMailedLinks(IResourceBuilder<DotnetProjectResource> host, IResourceBuilder<DotnetProjectResource> pages)
+    {
+        if (!pages.Resource.Annotations.OfType<EndpointAnnotation>().Any(endpoint => endpoint.Name == "http"))
+        {
+            return;
+        }
+
+        var address = pages.GetEndpoint("http");
+
+        host
+            .WithEnvironment("EmailConfirmation__ConfirmEmailUrl", $"{address}/confirm-email")
+            .WithEnvironment("PasswordReset__ResetPasswordUrl", $"{address}/reset-password")
+            .WithEnvironment("EmailChange__ConfirmEmailChangeUrl", $"{address}/confirm-email-change");
+    }
+
     internal void WithSessionTokens(IResourceBuilder<DotnetProjectResource> host) =>
         host.WithEnvironment("Jwt__Key", _jwtKey);
 
@@ -275,9 +310,6 @@ internal sealed partial class LocalStack
 
         //#if (localAuth)
         project
-            .WithEnvironment("EmailConfirmation__ConfirmEmailUrl", "http://localhost:8080/confirm-email")
-            .WithEnvironment("PasswordReset__ResetPasswordUrl", "http://localhost:8080/reset-password")
-            .WithEnvironment("EmailChange__ConfirmEmailChangeUrl", "http://localhost:8080/confirm-email-change")
             .WithEnvironment("IdentitySeed__Enabled", _seedEnabled)
             .WithEnvironment("IdentitySeed__AdminPassword", _seedAdminPassword);
         //#endif
