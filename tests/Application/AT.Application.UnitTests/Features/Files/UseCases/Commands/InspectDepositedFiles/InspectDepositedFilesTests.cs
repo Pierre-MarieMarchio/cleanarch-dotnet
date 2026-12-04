@@ -4,6 +4,7 @@ using AppTemplate.Application.Features.Files.Configuration.Options;
 using AppTemplate.Application.Features.Files.Model.Policies;
 using AppTemplate.Application.Features.Files.Ports.FileContentScanner;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
+using AppTemplate.Application.Features.Files.Services;
 using AppTemplate.Application.Features.Files.UseCases.Commands.InspectDepositedFiles;
 using AppTemplate.Application.UnitTests.TestDoubles;
 using AppTemplate.Domain.Core.Common.Primitives;
@@ -394,11 +395,9 @@ public sealed class InspectDepositedFilesTests
 
     private InspectDepositedFilesCommandHandler UseCase() => new(
         _repository,
-        _content,
-        _scanner,
+        new DepositedFileInspectionService(_content, _scanner, _files.AsOptions(), NullLogger<DepositedFileInspectionService>.Instance),
         _unitOfWork,
         TheClock.Start(),
         _lease,
-        _files.AsOptions(),
         NullLogger<InspectDepositedFilesCommandHandler>.Instance);
 }
