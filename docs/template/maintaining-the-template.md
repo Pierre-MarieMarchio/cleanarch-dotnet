@@ -363,6 +363,11 @@ This version generates PostgreSQL, SQL Server and SQLite. MySQL is not a value o
 because the stable EF Core 10 providers cannot map the owned JSON entity Identity's passkeys use; no
 page names a MySQL branch, and the `tablePrefixes` symbol covers SQLite alone.
 
+A provider whose stable Entity Framework Core package lags the .NET major by one version leaves that
+version line: the line is generated without it until the package follows. The cost of the matrix sits in
+the copied overlays above, which a change to the PostgreSQL files repeats, not in the two ways of
+versioning rows.
+
 A version that generates a provider adds its value to `template.json`: the choice, a computed symbol,
 a source copying the folder under that symbol, its lines in the shared files above, and its place in
 `refusedOptions` wherever a combination excludes it. While its overlay is unfinished the value

@@ -291,6 +291,10 @@ value or a builder decides: options and their validators, `AddHttpClient`, `AddD
 between two transports or two stores, hosted services. `RegistrationConventionTests` holds that the
 convention registers nothing outside the table.
 
+Scrutor has one main maintainer, and the convention is what this project keeps, not the package: the way
+out is the registrations written by hand in each module, or ServiceScan.SourceGenerator, under the same
+folders and lifetimes and the same tests, which read the container and not the call that filled it.
+
 The convention registers a port only where none is registered yet, as `TryAdd` does: a registration
 written before the module's call wins, so a team replaces an adapter by registering its own before
 `Add<Module>Module`, and the module's line for that port is skipped. The contracts that take every
