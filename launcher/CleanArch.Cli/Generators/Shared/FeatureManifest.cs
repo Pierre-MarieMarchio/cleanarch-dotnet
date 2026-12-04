@@ -107,6 +107,23 @@ internal sealed class FeatureManifest
         return new FeatureManifest(PathOf(features), top, null, []);
     }
 
+    internal static IEnumerable<(string Features, FeatureManifest? Manifest, string? Problem)> All(string root)
+    {
+        string folder = System.IO.Path.Combine(root, Folder);
+
+        if (!Directory.Exists(folder))
+        {
+            yield break;
+        }
+
+        foreach (string features in Directory.EnumerateFiles(folder, "*.json").Select(System.IO.Path.GetFileNameWithoutExtension).OfType<string>().Order(StringComparer.Ordinal))
+        {
+            var manifest = Read(root, features, out string? problem);
+
+            yield return (features, manifest, problem);
+        }
+    }
+
     internal static FeatureManifest? Read(string root, string features, out string? problem)
     {
         string path = PathOf(features);

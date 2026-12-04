@@ -53,7 +53,7 @@ internal sealed class ReportBuilder(ReportProcesses processes)
             Keep(folder, [(older.Tree, versions.From.Version), (newer.Tree, versions.To.Version)]);
         }
 
-        var report = new Report(project.Name, versions.From.Version, versions.To.Version, decisions, comparison, diffs, changelog, request.Json, request.Keep);
+        var report = new Report(project.Name, versions.From.Version, versions.To.Version, decisions, comparison, ReducibleFeatures.In(trees), diffs, changelog, request.Json, request.Keep);
 
         if (request.Json is { } file)
         {

@@ -269,7 +269,7 @@ as `false`: the lines that option writes are the team's to replace, so no file s
 
 | Command | Does |
 |---|---|
-| `upgrade-report` | generates the project's options at the version `cleanarch.json` records and at the target, then classifies each file between the two and this project, and names each setting an appsettings file here still sets that the target no longer ships, without writing in the project; `--to` names the target, by default the latest stable version that still generates the `targetFramework` recorded, and a version that no longer generates it is refused; `--source` reads a `.nupkg` or a folder of them in place of the NuGet sources, `--json` writes the report outside the project, `--keep <folder>` keeps both generations there |
+| `upgrade-report` | generates the project's options at the version `cleanarch.json` records and at the target, then classifies each file between the two and this project, names each setting an appsettings file here still sets that the target no longer ships, and, from `.feature-manifest/`, each file of a generated feature that still holds code the generator no longer writes, without writing in the project; `--to` names the target, by default the latest stable version that still generates the `targetFramework` recorded, and a version that no longer generates it is refused; `--source` reads a `.nupkg` or a folder of them in place of the NuGet sources, `--json` writes the report outside the project, `--keep <folder>` keeps both generations there |
 
 [Upgrading](../guides/upgrading.md) says how to read the report and take the version.
 
