@@ -60,15 +60,20 @@ public sealed class SessionTokensServiceTests
         _table.Received(1).Add(_account.UserId, tokenSession, Arg.Any<string>(), tokenSignedInAt, Arg.Any<DateTimeOffset>());
     }
 
-    private SessionTokensService CreateService(IFirstAccessTokenIssuer accessTokens) =>
-        new(
-            _table,
-            _families,
-            accessTokens,
-            Substitute.For<IAppUserDirectory>(),
-            _unitOfWork,
-            new AuthDbContext(new DbContextOptionsBuilder<AuthDbContext>().UseDatabase(DatabaseFaults.UnreachableConnectionString).Options),
-            _clock,
-            new FixedLanguage("en"),
-            Options.Create(new RefreshTokenOptions()));
+    private SessionTokensService CreateService(IFirstAccessTokenIssuer accessTokens)
+    {
+        var options = Options.Create(new RefreshTokenOptions());
+        var context = new AuthDbContext(new DbContextOptionsBuilder<AuthDbContext>().UseDatabase(DatabaseFaults.UnreachableConnectionString).Options);
+
+        return new SessionTokensService(
+            new RefreshTokenIssuer(
+                _table,
+                _families,
+                accessTokens,
+                new SignInLanguageService(Substitute.For<IAppUserDirectory>(), new FixedLanguage("en")),
+                _unitOfWork,
+                _clock,
+                options),
+            new RefreshTokenRotationService(_table, _families, _unitOfWork, context, _clock, options));
+    }
 }

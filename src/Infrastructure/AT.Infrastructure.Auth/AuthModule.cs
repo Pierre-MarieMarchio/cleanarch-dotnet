@@ -58,6 +58,9 @@ public static class AuthModule
 
         services.AddScoped<SecondFactorVerifier>();
         services.AddScoped<PasskeyCeremonyStateIssuer>();
+        services.AddScoped<SignInLanguageService>();
+        services.AddScoped<RefreshTokenIssuer>();
+        services.AddScoped<RefreshTokenRotationService>();
 
         services.TryAddScoped<ISecurityEventOriginProvider, UnknownSecurityEventOriginProvider>();
         services.TryAddScoped<IAccessTokenIssuer, NoSessionAccessTokenIssuer>();
