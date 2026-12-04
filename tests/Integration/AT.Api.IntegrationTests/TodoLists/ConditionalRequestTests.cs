@@ -24,7 +24,7 @@ public sealed class ConditionalRequestTests(ApiFixture fixture) : IntegrationTes
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Headers.ETag.ShouldNotBeNull();
-        response.Headers.ETag!.IsWeak.ShouldBeFalse("If-Match uses strong comparison; a weak tag can never match.");
+        response.Headers.ETag.IsWeak.ShouldBeFalse("If-Match uses strong comparison; a weak tag can never match.");
         response.Headers.ETag.Tag.ShouldStartWith("\"");
         response.Headers.ETag.Tag.ShouldEndWith("\"");
         response.Headers.ETag.Tag.Length.ShouldBeGreaterThan(2, "an empty tag identifies nothing.");

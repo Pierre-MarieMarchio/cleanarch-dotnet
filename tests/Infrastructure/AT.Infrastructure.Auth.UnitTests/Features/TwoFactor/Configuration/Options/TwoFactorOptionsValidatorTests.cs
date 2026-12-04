@@ -1,4 +1,5 @@
-﻿using AppTemplate.Infrastructure.Auth.Features.TwoFactor.Configuration.Options;
+﻿using System.Globalization;
+using AppTemplate.Infrastructure.Auth.Features.TwoFactor.Configuration.Options;
 using Shouldly;
 using Xunit;
 
@@ -18,7 +19,7 @@ public sealed class TwoFactorOptionsValidatorTests
     public void Validate_RejectsAChallengeLifetimeOutsideTheAllowedRange(string lifetime)
     {
         var options = Valid();
-        options.ChallengeLifetime = TimeSpan.Parse(lifetime);
+        options.ChallengeLifetime = TimeSpan.Parse(lifetime, CultureInfo.InvariantCulture);
 
         _validator.Validate(name: null, options).Failed.ShouldBeTrue();
     }

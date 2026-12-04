@@ -32,7 +32,7 @@ internal sealed class SmtpRelayDouble : IAsyncDisposable
     public int Quits => Volatile.Read(ref _quits);
 
     public MimeMessage LastMessage() =>
-        MimeMessage.Load(new MemoryStream(Encoding.UTF8.GetBytes(Volatile.Read(ref _lastMessage))));
+        MimeMessage.Load(new MemoryStream(Encoding.UTF8.GetBytes(Volatile.Read(ref _lastMessage))), _stopped.Token);
 
     public static SmtpRelayDouble Start(
         bool closesAfterEachMail = false,

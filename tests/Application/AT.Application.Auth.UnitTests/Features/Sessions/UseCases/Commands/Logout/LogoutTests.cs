@@ -80,6 +80,6 @@ public sealed class LogoutTests
     {
         await _useCase.Handle(new LogoutCommand("an-opaque-secret"), TestToken);
 
-        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(default, cancellationToken: Arg.Any<CancellationToken>());
+        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(Guid.Empty, cancellationToken: Arg.Any<CancellationToken>());
     }
 }

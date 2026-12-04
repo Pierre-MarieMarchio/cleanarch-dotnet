@@ -30,7 +30,7 @@ public sealed class SecurityHeaderOptionsTests
         var result = _validator.Validate(name: null, new SecurityHeaderOptions { ContentSecurityPolicy = policy });
 
         result.Failed.ShouldBeTrue();
-        result.Failures!.ShouldHaveSingleItem().ShouldContain("must not be blank");
+        result.Failures.ShouldHaveSingleItem().ShouldContain("must not be blank");
     }
 
     [Fact]

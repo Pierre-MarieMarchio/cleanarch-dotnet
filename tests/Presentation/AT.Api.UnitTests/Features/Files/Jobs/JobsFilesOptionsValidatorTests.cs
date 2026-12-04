@@ -1,4 +1,5 @@
-﻿using AppTemplate.Api.Features.Files.Jobs;
+﻿using System.Globalization;
+using AppTemplate.Api.Features.Files.Jobs;
 using Shouldly;
 using Xunit;
 
@@ -21,7 +22,7 @@ public sealed class JobsFilesOptionsValidatorTests
     [InlineData("1.00:00:00")]
     public void Validate_Succeeds_AtEachPurgeBoundary(string interval)
     {
-        var options = new JobsFilesOptions { PurgeAbandonedRegistrationsInterval = TimeSpan.Parse(interval) };
+        var options = new JobsFilesOptions { PurgeAbandonedRegistrationsInterval = TimeSpan.Parse(interval, CultureInfo.InvariantCulture) };
 
         _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
     }
@@ -31,7 +32,7 @@ public sealed class JobsFilesOptionsValidatorTests
     [InlineData("7.00:00:00")]
     public void Validate_Succeeds_AtEachReclaimBoundary(string interval)
     {
-        var options = new JobsFilesOptions { ReclaimOrphanedContentInterval = TimeSpan.Parse(interval) };
+        var options = new JobsFilesOptions { ReclaimOrphanedContentInterval = TimeSpan.Parse(interval, CultureInfo.InvariantCulture) };
 
         _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
     }

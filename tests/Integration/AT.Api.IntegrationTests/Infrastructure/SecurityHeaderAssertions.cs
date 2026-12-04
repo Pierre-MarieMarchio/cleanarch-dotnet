@@ -29,6 +29,6 @@ public static class SecurityHeaderAssertions
             .ShouldBeTrue(
                 $"No '{name}' header. Present: {string.Join(", ", response.Headers.Select(header => header.Key))}");
 
-        return values!.Single();
+        return values.Single();
     }
 }

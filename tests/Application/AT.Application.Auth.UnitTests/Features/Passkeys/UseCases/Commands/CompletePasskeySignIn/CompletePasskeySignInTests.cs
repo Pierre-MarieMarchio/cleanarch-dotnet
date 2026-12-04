@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+﻿using System.Globalization;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.Passkeys.UseCases.Commands.CompletePasskeySignIn;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
@@ -127,9 +128,9 @@ public sealed class CompletePasskeySignInTests
     private void GivenTheTokensAreIssued() =>
         _sessionTokens.StartEachSessionWith(
             "the-access-token",
-            DateTimeOffset.Parse("2026-10-11T11:00:00Z"),
+            DateTimeOffset.Parse("2026-10-11T11:00:00Z", CultureInfo.InvariantCulture),
             "the-refresh-token",
-            DateTimeOffset.Parse("2026-10-11T12:00:00Z"));
+            DateTimeOffset.Parse("2026-10-11T12:00:00Z", CultureInfo.InvariantCulture));
 
     private void GivenTheAssertionSucceeded(bool twoFactorEnabled = false) =>
         _passkeys.CompleteSignInAsync("the-credential", "the-state", Arg.Any<CancellationToken>())

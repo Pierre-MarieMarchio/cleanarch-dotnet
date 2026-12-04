@@ -98,7 +98,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             JwtBearerDefaults.AuthenticationScheme,
             options =>
             {
-                var writeProblem = options.Events!.OnChallenge;
+                var writeProblem = options.Events.OnChallenge;
 
                 options.Events.OnChallenge = context =>
                 {
