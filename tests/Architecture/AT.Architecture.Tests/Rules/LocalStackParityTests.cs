@@ -435,6 +435,49 @@ public sealed class LocalStackParityTests
         }
     }
 
+    [Fact]
+    public void TwoKindsOfHostListingTheSameFramework_StopTheAppHost_NamingBoth()
+    {
+        Should.Throw<InvalidOperationException>(() => HostKind.ByFramework([new KioskHost(), new TouchScreenHost()]))
+            .Message.ShouldStartWith(
+                $"{nameof(KioskHost)} and {nameof(TouchScreenHost)}",
+                Case.Sensitive,
+                "Two ways of starting one framework is a mistake under src/AppHost, which the message points at by type.");
+    }
+
+    [Fact]
+    public void AnEnvironmentAServiceExtends_GivesTheChildsValueOfAKeyBothList()
+    {
+        var root = Directory.CreateTempSubdirectory("local-stack-");
+
+        try
+        {
+            File.WriteAllText(
+                Path.Combine(root.FullName, ComposeStack.MainFile),
+                """
+                services:
+                  parent:
+                    environment:
+                      - SHARED=parent
+                      - INHERITED=parent
+                  child:
+                    extends:
+                      service: parent
+                    environment:
+                      - SHARED=child
+                """);
+
+            ComposeStack.Read(root.FullName).Services["child"].Environment.ShouldBe(
+                new Dictionary<string, string?>(StringComparer.Ordinal) { ["SHARED"] = "child", ["INHERITED"] = "parent" },
+                ignoreOrder: true,
+                "Compose merges an extended service's environment by key, the child's value winning.");
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -723,4 +766,18 @@ public sealed class LocalStackParityTests
             service => service.Name,
             service => service.Environment.Keys.ToHashSet(StringComparer.Ordinal),
             StringComparer.Ordinal);
+
+    private sealed class KioskHost : HostKind
+    {
+        internal override IReadOnlyList<string> Frameworks => ["kiosk"];
+
+        internal override IResourceBuilder<DotnetProjectResource>? Start(HostStart start) => null;
+    }
+
+    private sealed class TouchScreenHost : HostKind
+    {
+        internal override IReadOnlyList<string> Frameworks => ["kiosk"];
+
+        internal override IResourceBuilder<DotnetProjectResource>? Start(HostStart start) => null;
+    }
 }

@@ -41,7 +41,7 @@ internal sealed class ComposeStack
 
     private Dictionary<object, object?> Resolved(string file, string service)
     {
-        var definition = Mapping(Mapping(Document(file).GetValueOrDefault("services")).GetValueOrDefault(service));
+        var definition = WithTheEnvironmentByKey(Mapping(Mapping(Document(file).GetValueOrDefault("services")).GetValueOrDefault(service)));
 
         if (Mapping(definition.GetValueOrDefault("extends")) is not { Count: > 0 } extends)
         {
@@ -66,6 +66,23 @@ internal sealed class ComposeStack
         }
 
         return document;
+    }
+
+    private static Dictionary<object, object?> WithTheEnvironmentByKey(Dictionary<object, object?> definition)
+    {
+        if (definition.GetValueOrDefault("environment") is not List<object?> entries)
+        {
+            return definition;
+        }
+
+        var environment = new Dictionary<object, object?>();
+
+        foreach (string[] pair in entries.Cast<string>().Select(entry => entry.Split('=', 2)))
+        {
+            environment[pair[0]] = pair.Length > 1 ? pair[1] : null;
+        }
+
+        return new Dictionary<object, object?>(definition) { ["environment"] = environment };
     }
 
     private static Dictionary<object, object?> Merged(Dictionary<object, object?> parent, IEnumerable<KeyValuePair<object, object?>> child)
@@ -107,15 +124,9 @@ internal sealed record ComposeService(string Name, string Folder, Dictionary<obj
 {
     internal string? Image => Definition.GetValueOrDefault("image") as string;
 
-    internal Dictionary<string, string?> Environment => Definition.GetValueOrDefault("environment") switch
-    {
-        List<object?> entries => entries
-            .Cast<string>()
-            .Select(entry => entry.Split('=', 2))
-            .ToDictionary(pair => pair[0], pair => pair.Length > 1 ? pair[1] : null, StringComparer.Ordinal),
-        var mapping => ComposeStack.Mapping(mapping)
-            .ToDictionary(entry => (string)entry.Key, entry => entry.Value as string, StringComparer.Ordinal),
-    };
+    internal Dictionary<string, string?> Environment =>
+        ComposeStack.Mapping(Definition.GetValueOrDefault("environment"))
+            .ToDictionary(entry => (string)entry.Key, entry => entry.Value as string, StringComparer.Ordinal);
 
     internal Dictionary<string, string> Build => Definition.GetValueOrDefault("build") switch
     {
