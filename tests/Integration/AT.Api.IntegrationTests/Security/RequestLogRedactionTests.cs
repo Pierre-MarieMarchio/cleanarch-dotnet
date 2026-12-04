@@ -102,17 +102,19 @@ public sealed class RequestLogRedactionTests(ApiFixture fixture) : IntegrationTe
             "joined back by identifier before they say anything.");
     }
 
-    [Fact]
-    public async Task TheLivenessProbe_IsNotLogged()
+    [Theory]
+    [InlineData("/health")]
+    [InlineData("/health/ready")]
+    public async Task AHealthProbe_IsNotLogged(string probe)
     {
         var client = CreateClient();
 
-        using var response = await client.GetAsync(new Uri("/health", UriKind.Relative), TestToken);
+        using var response = await client.GetAsync(new Uri(probe, UriKind.Relative), TestToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         Fixture.Logs.Snapshot()
             .Where(record => record.Message.Contains("/health", StringComparison.Ordinal))
-            .ShouldBeEmpty();
+            .ShouldBeEmpty($"An orchestrator calls {probe} every few seconds, which would bury the requests that matter.");
     }
 
     private async Task<string> RequestTheUnservedRouteAsync()

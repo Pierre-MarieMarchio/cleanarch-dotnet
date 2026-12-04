@@ -11,7 +11,7 @@ How to see what the API is doing: its logs, its metrics and traces, and its heal
 ## Logs
 
 The API logs structured JSON to the console (`AddJsonConsole`, scopes included); the level of each
-category is `Logging:LogLevel:*`. Every request but the health probes writes one entry, from
+category is `Logging:LogLevel:*`. Every request but those the two health endpoints serve writes one entry, from
 ASP.NET Core's HTTP logging under the `Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware`
 category; its message reads:
 
