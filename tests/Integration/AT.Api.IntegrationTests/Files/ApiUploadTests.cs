@@ -3,8 +3,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using AppTemplate.Api.Features.Files.Contracts.Responses;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
+using AppTemplate.Application.Core.Common.Validation;
 using AppTemplate.Application.Features.Files.Configuration.Options;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Domain.Core.Common.Primitives;
@@ -165,6 +167,75 @@ public sealed class ApiUploadTests(ApiFixture fixture) : IntegrationTestBase(fix
 
         overCeiling.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await overCeiling.Content.ReadAsStringAsync(TestToken)).ShouldContain("\"file\"");
+    }
+
+    [Fact]
+    public async Task AFormWithoutAFilePart_Answers400OnTheFile()
+    {
+        var (client, _, _) = await SignInAsync("uploader");
+        using var form = new MultipartFormDataContent { { new StringContent("document"), "category" } };
+
+        using var response = await client.PostAsync(new Uri(_uploadsRoute, UriKind.Relative), form, TestToken);
+
+        await ShouldBeRefusedOnTheFileAsync(response);
+    }
+
+    [Fact]
+    public async Task AFormWithTwoFileParts_Answers400OnTheFile()
+    {
+        var (client, _, _) = await SignInAsync("uploader");
+        using var form = AForm(AText(100), "one.txt", "text/plain");
+        using var second = new ByteArrayContent(AText(100));
+        second.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+        form.Add(second, "file", "two.txt");
+
+        using var response = await client.PostAsync(new Uri(_uploadsRoute, UriKind.Relative), form, TestToken);
+
+        await ShouldBeRefusedOnTheFileAsync(response);
+    }
+
+    [Fact]
+    public async Task AFilePartUnderAnotherName_IsIgnored_SoTheFormHasNoFile()
+    {
+        var (client, _, _) = await SignInAsync("uploader");
+        using var content = new ByteArrayContent(AText(100));
+        content.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent("document"), "category" },
+            { content, "attachment", "one.txt" },
+        };
+
+        using var response = await client.PostAsync(new Uri(_uploadsRoute, UriKind.Relative), form, TestToken);
+
+        await ShouldBeRefusedOnTheFileAsync(response);
+    }
+
+    [Fact]
+    public async Task AFilePartBesideAPartUnderAnotherName_IsStored()
+    {
+        var (client, _, _) = await SignInAsync("uploader");
+        using var form = AForm(AText(100), "one.txt", "text/plain");
+        using var other = new ByteArrayContent(AText(100));
+        other.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+        form.Add(other, "attachment", "two.txt");
+
+        using var response = await client.PostAsync(new Uri(_uploadsRoute, UriKind.Relative), form, TestToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestToken));
+        (await ApiJson.ReadAsync<StoredFileResponse>(response, TestToken)).Name.ShouldBe("one.txt");
+    }
+
+    private static async Task ShouldBeRefusedOnTheFileAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var problem = await ApiJson.ReadProblemAsync(response, TestToken);
+        problem.Code.ShouldBe(ValidationError.Code);
+
+        using var body = JsonDocument.Parse(problem.Body);
+        body.RootElement.GetProperty("errors").GetProperty("file").EnumerateArray().Select(message => message.GetString())
+            .ShouldBe(["Exactly one file part is required."]);
     }
 
     private static byte[] AText(int length) =>

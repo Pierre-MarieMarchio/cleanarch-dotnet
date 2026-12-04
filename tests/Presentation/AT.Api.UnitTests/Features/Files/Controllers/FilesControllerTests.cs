@@ -258,7 +258,7 @@ public sealed class FilesControllerTests
         var httpContext = AContext();
 
         var action = await AController(httpContext).Upload(
-            AnUploadRequest(httpContext, file: null),
+            AnUploadRequest(),
             TestContext.Current.CancellationToken);
 
         ShouldBeRefusedOnTheFile(action.Result!);
@@ -271,7 +271,7 @@ public sealed class FilesControllerTests
         var httpContext = AContext();
 
         var action = await AController(httpContext).Upload(
-            AnUploadRequest(httpContext, AFormFile("one.pdf"), extraFile: AFormFile("two.pdf")),
+            AnUploadRequest(AFormFile("one.pdf"), AFormFile("two.pdf")),
             TestContext.Current.CancellationToken);
 
         ShouldBeRefusedOnTheFile(action.Result!);
@@ -286,7 +286,7 @@ public sealed class FilesControllerTests
             .Returns(Result.Failure<Versioned<StoredFileDto>>(StoredFileErrors.ApiUploadNotAllowed("document")));
 
         var action = await AController(httpContext).Upload(
-            AnUploadRequest(httpContext, AFormFile("report.pdf")),
+            AnUploadRequest(AFormFile("report.pdf")),
             TestContext.Current.CancellationToken);
 
         StatusOf(action.Result!).ShouldBe(StatusCodes.Status409Conflict);
@@ -322,32 +322,11 @@ public sealed class FilesControllerTests
             Headers = new HeaderDictionary { ["Content-Type"] = "application/pdf" },
         };
 
-    private static UploadFileRequest AnUploadRequest(
-        HttpContext httpContext,
-        IFormFile? file,
-        string? name = null,
-        IFormFile? extraFile = null)
+    private static UploadFileRequest AnUploadRequest(params IFormFile[] files)
     {
-        var files = new FormFileCollection();
+        FormFileCollection parts = [.. files];
 
-        if (file is not null)
-        {
-            files.Add(file);
-        }
-
-        if (extraFile is not null)
-        {
-            files.Add(extraFile);
-        }
-
-        httpContext.Request.Form = new FormCollection(
-            new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>(StringComparer.Ordinal)
-            {
-                ["category"] = "document",
-            },
-            files);
-
-        return new UploadFileRequest("document", file, name);
+        return new UploadFileRequest("document", parts, null);
     }
 
     private static void ShouldBeRefusedOnTheFile(ActionResult action)

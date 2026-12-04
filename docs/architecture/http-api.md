@@ -82,7 +82,7 @@ content type answers `415` `request.unsupportedMediaType`, and a larger body `41
 `request.tooLarge`.
 <!--#if (files)-->
 The one exception is `POST /api/v1/files/uploads`, which takes `multipart/form-data` carrying a
-file's bytes, up to `Files:ApiUploadMaxBytes` plus 16 KiB of framing.
+file's bytes in exactly one part named `file`, up to `Files:ApiUploadMaxBytes` plus 16 KiB of framing.
 <!--#endif-->
 
 ## Writes: PUT, named operations, PATCH
