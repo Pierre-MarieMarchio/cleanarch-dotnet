@@ -93,11 +93,9 @@ internal static class ClamAvScanner
         {
             await reply;
         }
-        catch (OperationCanceledException)
+        catch (Exception exception) when (exception is OperationCanceledException or IOException)
         {
-        }
-        catch (IOException)
-        {
+            // The exchange is abandoned: only its end matters, not how it ended.
         }
     }
 
@@ -131,6 +129,7 @@ internal static class ClamAvScanner
         }
         catch (IOException)
         {
+            // clamd closed the connection first; its reply gives the verdict.
         }
         finally
         {

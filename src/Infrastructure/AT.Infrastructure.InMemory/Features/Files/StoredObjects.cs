@@ -8,7 +8,7 @@ public sealed class StoredObjects(TimeProvider timeProvider)
 {
     public const string Origin = "https://files.in-memory.invalid";
 
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<string, DepositedObject> _objects = new(StringComparer.Ordinal);
 
     private readonly byte[] _signingKey = RandomNumberGenerator.GetBytes(32);
