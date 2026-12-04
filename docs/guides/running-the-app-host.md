@@ -70,7 +70,10 @@ only once Aspire can import a Compose file as its model, or the deployment moves
 | `web-<name>` | a container built from the app's `Dockerfile`, relaying to the API, on the port `cleanarch.json` records for the app | `web-<name>` |
 
 The app host reads the hosts and the web apps from `cleanarch.json`, so a host or an app the project
-gains later starts with the others; a desktop app is left to its own start. Each host runs in
+gains later starts with the others. How a kind of host starts is a type of its own beside
+`src/AppHost/Common/Hosting/HostKind.cs`, which lists the frameworks it starts: a new kind of host adds
+one, and a host whose framework no type lists stops the app host with its name. A desktop app is
+left to its own start. Each host runs in
 Development and reads its `appsettings.Development.json`, which holds the defaults `docker-compose.yml`
 gives the same settings. The app host gives a host only what it decides itself: the connection string
 `Default`, a reference to the database it creates; the addresses of the containers it starts and the

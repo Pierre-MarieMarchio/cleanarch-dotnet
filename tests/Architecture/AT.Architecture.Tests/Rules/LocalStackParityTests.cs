@@ -387,6 +387,28 @@ public sealed class LocalStackParityTests
         }
     }
 
+    [Fact]
+    public void AHostOfAFrameworkNoHostKindLists_StopsTheAppHost_WhileADesktopAppIsLeftToItsOwnStart()
+    {
+        var unknown = Directory.CreateTempSubdirectory("local-stack-");
+        var desktop = Directory.CreateTempSubdirectory("local-stack-");
+
+        try
+        {
+            Should.Throw<InvalidOperationException>(() => AppHostResources(ProjectRecording(unknown.FullName, ("Api", "api"), ("Kiosk", "kiosk"))))
+                .Message.ShouldContain("Kiosk as kiosk", Case.Sensitive, "A host whose kind the app host cannot start stops it, rather than leaving the host out unseen.");
+            AppHostResources(ProjectRecording(desktop.FullName, ("Api", "api"), ("Desktop", "avalonia")))
+                .OfType<DotnetProjectResource>()
+                .Select(project => project.Name)
+                .ShouldBe(["api"], "A desktop app opens on the developer's screen from its own project, so the app host starts no process for it.");
+        }
+        finally
+        {
+            unknown.Delete(recursive: true);
+            desktop.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

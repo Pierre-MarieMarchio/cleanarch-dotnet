@@ -127,20 +127,15 @@ internal sealed partial class LocalStack
                 host.WaitFor(api);
             };
 
-        foreach (var host in _project.Presentation)
+        var kinds = HostKind.All();
+
+        foreach (var host in _project.Presentation.Where(host => host.Framework != "api"))
         {
-            switch (host.Framework)
-            {
-                case "blazor-server":
-                    AddPortal(host, waitForUpstream);
-                    break;
-                case "mcp":
-                    AddMcpServer(host, waitForUpstream);
-                    break;
-                case "worker":
-                    AddWorker(host, waitForTheSchema);
-                    break;
-            }
+            var kind = kinds.GetValueOrDefault(host.Framework) ?? throw new InvalidOperationException(
+                $"{ProjectFile.FileName} records the host {host.Name} as {host.Framework}, and no {nameof(HostKind)} under "
+                + $"src/AppHost lists {host.Framework} among its frameworks: add one that says how the host starts.");
+
+            kind.Start(new HostStart(this, host, waitForTheSchema, waitForUpstream));
         }
 
         foreach (var app in _project.WebApps)
@@ -169,39 +164,17 @@ internal sealed partial class LocalStack
         return api;
     }
 
-    private void AddPortal(PresentationProject host, Action<IResourceBuilder<DotnetProjectResource>> waitForUpstream)
-    {
-        var portal = AddHost($"presentation-{Kebab(host.Name)}", host)
+    internal IResourceBuilder<DotnetProjectResource> AddHttpHost(PresentationProject host) =>
+        AddHost($"presentation-{Kebab(host.Name)}", host)
             .WithHttpEndpoint(name: "http")
             .WithHttpHealthCheck(_healthPath);
+    /*#if (externalAuth)
 
-        waitForUpstream(portal);
-        //#if (localAuth)
-        WithSessionTokens(portal);
-        //#endif
-        /*#if (externalAuth)
-
-        portal
+    internal void WithInteractiveClient(IResourceBuilder<DotnetProjectResource> host) =>
+        host
             .WithEnvironment("Authentication__External__Interactive__ClientId", _interactiveClientId)
             .WithEnvironment("Authentication__External__Interactive__ClientSecret", _interactiveClientSecret);
-        #endif*/
-    }
-
-    private void AddMcpServer(PresentationProject host, Action<IResourceBuilder<DotnetProjectResource>> waitForUpstream)
-    {
-        var server = AddHost($"presentation-{Kebab(host.Name)}", host)
-            .WithHttpEndpoint(name: "http")
-            .WithHttpHealthCheck(_healthPath);
-
-        waitForUpstream(server);
-        /*#if (externalAuth)
-
-        server.WithEnvironment("Mcp__Resource", $"{server.GetEndpoint("http")}/mcp");
-        #endif*/
-    }
-
-    private void AddWorker(PresentationProject host, Action<IResourceBuilder<DotnetProjectResource>> waitForTheSchema) =>
-        waitForTheSchema(AddHost("worker", host).WithEnvironment("DOTNET_ENVIRONMENT", "Development"));
+    #endif*/
 
     private Action<IResourceBuilder<DotnetProjectResource>> WaitForTheServicesAndTheMigrations(IResourceBuilder<ContainerResource> migrations) =>
         host =>
@@ -254,7 +227,7 @@ internal sealed partial class LocalStack
     }
 
     //#if (localAuth)
-    private void WithSessionTokens(IResourceBuilder<DotnetProjectResource> host) =>
+    internal void WithSessionTokens(IResourceBuilder<DotnetProjectResource> host) =>
         host.WithEnvironment("Jwt__Key", _jwtKey);
 
     //#endif
@@ -293,7 +266,7 @@ internal sealed partial class LocalStack
 
     private static bool PublishesTheDotNetClient(WebApp app) => app.Framework == "blazor-wasm";
 
-    private IResourceBuilder<DotnetProjectResource> AddHost(string name, PresentationProject host)
+    internal IResourceBuilder<DotnetProjectResource> AddHost(string name, PresentationProject host)
     {
         var project = _builder.AddDotnetProject(name, _project.ProjectPath(host.Name), options => options.ExcludeLaunchProfile = true)
             .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development");
