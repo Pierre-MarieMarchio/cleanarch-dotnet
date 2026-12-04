@@ -158,11 +158,13 @@ public sealed class ObservabilityExtensionsTests
         Task<bool> flushed = Task.Run(() => tracer.ForceFlush());
 
         HttpListenerContext request = await received.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        (string Method, string Path, string? ContentType) sent =
+            (request.Request.HttpMethod, request.Request.Url!.AbsolutePath, request.Request.ContentType);
         request.Response.Close();
 
-        request.Request.HttpMethod.ShouldBe("POST");
-        request.Request.Url!.AbsolutePath.ShouldBe("/v1/traces");
-        request.Request.ContentType.ShouldBe("application/x-protobuf");
+        sent.Method.ShouldBe("POST");
+        sent.Path.ShouldBe("/v1/traces");
+        sent.ContentType.ShouldBe("application/x-protobuf");
         (await flushed).ShouldBeTrue();
     }
 
