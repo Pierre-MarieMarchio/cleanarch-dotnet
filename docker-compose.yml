@@ -80,7 +80,6 @@ x-host-environment: &host-environment
   Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN_0:-}
   #endif
 
-# The settings of the background jobs, for the one host that runs them.
 x-jobs-environment: &jobs-environment
   #if (jobsWorker)
   # One worker runs the passes; a second one stands by under each lease.
