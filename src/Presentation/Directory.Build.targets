@@ -1,0 +1,10 @@
+<Project>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)..'))" />
+
+  <!-- Here rather than in Directory.Build.props, which MSBuild reads before the project sets its OutputType. -->
+  <PropertyGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
+    <UserSecretsId>31e7f540-0654-40db-a23e-4ea43d88972b</UserSecretsId>
+  </PropertyGroup>
+
+</Project>
