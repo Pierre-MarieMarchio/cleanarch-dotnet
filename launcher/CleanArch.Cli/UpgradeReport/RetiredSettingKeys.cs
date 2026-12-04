@@ -18,14 +18,15 @@ internal static class RetiredSettingKeys
         var older = new FoldedTree(trees.Older, ProjectTree.Files(trees.Older));
         var newer = new FoldedTree(trees.Newer, ProjectTree.Files(trees.Newer));
         var project = new FoldedTree(trees.Project, projectFiles);
+        var documented = DocumentedSettings.In(Path.Combine(trees.Newer, "docs", "reference", "configuration.md"));
 
         return older.Keys
             .Where(path => _settingsFile.IsMatch(path) && newer.Holds(path) && project.Holds(path))
             .Order(StringComparer.Ordinal)
-            .SelectMany(path => StillSet(project.PathOf(path), older.Full(path), newer.Full(path), project.Full(path), version));
+            .SelectMany(path => StillSet(project.PathOf(path), older.Full(path), newer.Full(path), project.Full(path), version, documented));
     }
 
-    private static IEnumerable<string> StillSet(string shown, string older, string newer, string project, string version)
+    private static IEnumerable<string> StillSet(string shown, string older, string newer, string project, string version, DocumentedSettings? documented)
     {
         if (KeysIn(project) is not { } set)
         {
@@ -36,7 +37,7 @@ internal static class RetiredSettingKeys
         retired.ExceptWith(KeysIn(newer) ?? []);
 
         return retired
-            .Where(set.Contains)
+            .Where(key => set.Contains(key) && documented?.Documents(key) != true)
             .Order(StringComparer.OrdinalIgnoreCase)
             .Select(key => $"{shown} sets {key}, which version {version} no longer has: the changelog this report closes with says what replaces it.");
     }

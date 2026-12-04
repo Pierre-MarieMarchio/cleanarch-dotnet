@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using AppTemplate.AppHost;
@@ -58,18 +57,6 @@ public sealed class LocalStackParityTests
         @"^(?:\$\{[A-Z0-9_]+:-[^}]+\}|[0-9.]+):\$\{[A-Z0-9_]+:-(?<port>\d+)\}:\d+$",
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
-
-    private static readonly Lazy<List<(string Section, Type Type)>> _optionsTypes = new(() =>
-    [
-        .. Directory
-            .EnumerateFiles(AppContext.BaseDirectory, $"{typeof(AppHostModule).Assembly.GetName().Name![..^".AppHost".Length]}.*.dll")
-            .Select(Assembly.LoadFrom)
-            .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type is { IsClass: true, IsAbstract: false } && type.GetConstructor(Type.EmptyTypes) is not null)
-            .Select(type => (Field: type.GetField("SectionName", BindingFlags.Public | BindingFlags.Static), Type: type))
-            .Where(candidate => candidate.Field is { IsLiteral: true } && candidate.Field.GetRawConstantValue() is string)
-            .Select(candidate => ((string)candidate.Field!.GetRawConstantValue()!, candidate.Type)),
-    ]);
 
     [Fact]
     public void EveryComposeService_IsAnAppHostResourceOfTheSameName_AndEveryResourceAComposeService()
@@ -194,11 +181,13 @@ public sealed class LocalStackParityTests
                 {
                     source = "by its options class";
 
-                    if (!OptionsDefault(path, out developmentValue))
+                    if (!OptionsDefaults.TryFind(path, out object? classDefault))
                     {
                         unread.Add($"{host.Name}: {key}");
                         continue;
                     }
+
+                    developmentValue = OptionsDefaults.Text(classDefault);
                 }
 
                 if (!SameSetting(composeValue, developmentValue ?? string.Empty))
@@ -673,63 +662,6 @@ public sealed class LocalStackParityTests
 
         return image.SHA256 is null ? $"{registry}{image.Image}:{image.Tag}" : $"{registry}{image.Image}@sha256:{image.SHA256}";
     }
-
-    private static bool OptionsDefault(string path, out string? value)
-    {
-        value = null;
-        string[] segments = path.Split(':');
-
-        for (int length = segments.Length - 1; length > 0; length--)
-        {
-            string section = string.Join(':', segments[..length]);
-            var defaults = _optionsTypes.Value
-                .Where(type => type.Section == section)
-                .Select(type => (Found: PropertyPath(Activator.CreateInstance(type.Type), segments[length..], out object? found), Value: found))
-                .ToList();
-
-            if (defaults.Count > 0)
-            {
-                var found = defaults.Where(candidate => candidate.Found).Select(candidate => Text(candidate.Value)).Distinct(StringComparer.Ordinal).ToList();
-                value = found.FirstOrDefault();
-
-                return found.Count == 1;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool PropertyPath(object? instance, string[] segments, out object? value)
-    {
-        value = instance;
-
-        foreach (string segment in segments)
-        {
-            if (value is System.Collections.IList list && int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture, out int index))
-            {
-                value = index < list.Count ? list[index] : null;
-            }
-            else if (value?.GetType().GetProperty(segment, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase) is { } property)
-            {
-                value = property.GetValue(value);
-            }
-            else
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static string? Text(object? value) =>
-        value switch
-        {
-            null => null,
-            TimeSpan span => span.ToString("c", CultureInfo.InvariantCulture),
-            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-            _ => value.ToString(),
-        };
 
     private static IConfiguration DevelopmentSettings(string projectFolder) =>
         new ConfigurationBuilder()

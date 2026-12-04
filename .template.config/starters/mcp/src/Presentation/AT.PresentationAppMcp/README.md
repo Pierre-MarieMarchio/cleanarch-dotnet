@@ -353,21 +353,6 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
           await accessKeys.RevokeAllAsync(request.UserId, cancellationToken);
   ```
 
-- in `src/Presentation/AT.Api/appsettings.json`, after the lines:
-
-  ```json
-      "RetentionInDays": 7
-    },
-  ```
-
-  add:
-
-  ```json
-    "AccessKeys": {
-      "MaximumLifetimeInDays": 90
-    },
-  ```
-
 - in `tests/Architecture/AT.Architecture.Tests/Rules/PortConventionTests.cs`, before the line:
 
   ```csharp

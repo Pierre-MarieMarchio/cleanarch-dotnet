@@ -166,7 +166,7 @@ It does not install itself: the tool that runs it is the one this project pins i
 | `add field <Features> "<fields>"` | fields added to a feature `add feature` wrote, each that cannot be null with the default the stored rows receive |
 | <!--#endif--> |
 | `add use-case <Features> <UseCase>` | one operation on a feature of the rich shape; `--kind command` or `query`, `--input` |
-| `add setting <Features> <Section>` | a feature's options class and validator, registered, with its section in each host's `appsettings.json` and the configuration reference; `--keys` |
+| `add setting <Features> <Section>` | a feature's options class and validator, registered, with its required keys in each host's `appsettings.json` and its table in the configuration reference; `--keys` |
 | `add event <Features> <Event>` | a domain event of a feature of the rich shape, with `--consumer <Features>:<Reaction>` or `--unconsumed "<reason>"`, and `--fields` |
 | `remove feature <Features>` | reports what removing the feature involves and writes nothing; with `--apply`, refused while what it changes is not committed, removes it as its manifest records it |
 <!--#if (!canAddFeature)-->

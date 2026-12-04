@@ -22,6 +22,11 @@ a default applies when the key is absent. No host's `appsettings.json` holds a s
 <!--#endif--> Loading and secrets are in
 [Deployment](../guides/deployment.md).
 
+A host's `appsettings.json` holds the blanks a deployment supplies and the values that differ from
+the code, nothing else: every other key takes the default of its options class, the one the Default
+column shows. `AppsettingsDefaultsTests` refuses a value the file repeats from its options class, so
+the two never drift apart.
+
 The Default column is what a deployment gets. `appsettings.Development.json` on the host, and
 the defaults `docker-compose.yml` writes for a variable `.env` leaves unset, carry the same development
 values over it, so a host run alone, under Compose or under the app host behaves alike.

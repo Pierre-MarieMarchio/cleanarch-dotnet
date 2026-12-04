@@ -80,6 +80,38 @@ x-host-environment: &host-environment
   Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN_0:-}
   #endif
 
+# The settings of the background jobs, for the one host that runs them.
+x-jobs-environment: &jobs-environment
+  #if (jobsWorker)
+  # One worker runs the passes; a second one stands by under each lease.
+  #else
+  # false on an instance that only serves HTTP; with several instances, true on exactly one.
+  #endif
+  Jobs__Enabled: ${JOBS_ENABLED:-true}
+
+  Jobs__Maintenance__Interval: ${JOBS_MAINTENANCE_INTERVAL:-01:00:00}
+  Jobs__Maintenance__PurgeExpiredIdempotencyKeysEnabled: ${JOBS_MAINTENANCE_PURGE_IDEMPOTENCY_KEYS:-true}
+  #if (localAuth)
+  Jobs__Maintenance__PurgeExpiredRefreshTokensEnabled: ${JOBS_MAINTENANCE_PURGE_REFRESH_TOKENS:-true}
+  #endif
+
+  #if (reminders)
+  Jobs__Reminders__Interval: ${JOBS_REMINDERS_INTERVAL:-00:01:00}
+  Jobs__Reminders__Enabled: ${JOBS_REMINDERS_ENABLED:-true}
+  #endif
+
+  #if (files)
+  # Inspection off stops the Files feature, and reclaim off leaks storage: docs/reference/configuration.md.
+  Jobs__Files__InspectDepositedFilesInterval: ${JOBS_FILES_INSPECT_INTERVAL:-00:01:00}
+  Jobs__Files__InspectDepositedFilesEnabled: ${JOBS_FILES_INSPECT_ENABLED:-true}
+  Jobs__Files__InspectDepositedFilesBatchSize: ${JOBS_FILES_INSPECT_BATCH_SIZE:-20}
+  Jobs__Files__PurgeAbandonedRegistrationsInterval: ${JOBS_FILES_PURGE_INTERVAL:-01:00:00}
+  Jobs__Files__PurgeAbandonedRegistrationsEnabled: ${JOBS_FILES_PURGE_ENABLED:-true}
+  Jobs__Files__ReclaimOrphanedContentInterval: ${JOBS_FILES_RECLAIM_INTERVAL:-12:00:00}
+  Jobs__Files__ReclaimOrphanedContentEnabled: ${JOBS_FILES_RECLAIM_ENABLED:-true}
+
+  #endif
+
 #if (anyWeb)
 # One line per web app: its compose.yml declares the service, built from src/Web.
 include:
@@ -272,34 +304,11 @@ services:
         PROJECT: src/Presentation/AT.Api
     restart: unless-stopped
     environment:
-      <<: *host-environment
-      #if (!jobsWorker)
-      # false on an instance that only serves HTTP; with several instances, true on exactly one.
-      Jobs__Enabled: ${JOBS_ENABLED:-true}
-
-      Jobs__Maintenance__Interval: ${JOBS_MAINTENANCE_INTERVAL:-01:00:00}
-      Jobs__Maintenance__PurgeExpiredIdempotencyKeysEnabled: ${JOBS_MAINTENANCE_PURGE_IDEMPOTENCY_KEYS:-true}
-      #if (localAuth)
-      Jobs__Maintenance__PurgeExpiredRefreshTokensEnabled: ${JOBS_MAINTENANCE_PURGE_REFRESH_TOKENS:-true}
-      #endif
-
-      #if (reminders)
-      Jobs__Reminders__Interval: ${JOBS_REMINDERS_INTERVAL:-00:01:00}
-      Jobs__Reminders__Enabled: ${JOBS_REMINDERS_ENABLED:-true}
-      #endif
-
-      #if (files)
-      # Inspection off stops the Files feature, and reclaim off leaks storage: docs/reference/configuration.md.
-      Jobs__Files__InspectDepositedFilesInterval: ${JOBS_FILES_INSPECT_INTERVAL:-00:01:00}
-      Jobs__Files__InspectDepositedFilesEnabled: ${JOBS_FILES_INSPECT_ENABLED:-true}
-      Jobs__Files__InspectDepositedFilesBatchSize: ${JOBS_FILES_INSPECT_BATCH_SIZE:-20}
-      Jobs__Files__PurgeAbandonedRegistrationsInterval: ${JOBS_FILES_PURGE_INTERVAL:-01:00:00}
-      Jobs__Files__PurgeAbandonedRegistrationsEnabled: ${JOBS_FILES_PURGE_ENABLED:-true}
-      Jobs__Files__ReclaimOrphanedContentInterval: ${JOBS_FILES_RECLAIM_INTERVAL:-12:00:00}
-      Jobs__Files__ReclaimOrphanedContentEnabled: ${JOBS_FILES_RECLAIM_ENABLED:-true}
-
-      #endif
-      #endif
+      <<:
+        - *host-environment
+        #if (!jobsWorker)
+        - *jobs-environment
+        #endif
       #if (localAuth)
       # Only a host that issues sessions holds the key that signs them.
       Jwt__Key: ${JWT_KEY:?set JWT_KEY in .env (min 32 bytes; openssl rand -base64 48)}
@@ -344,33 +353,8 @@ services:
         PROJECT: src/Presentation/AT.Worker
     restart: unless-stopped
     environment:
-      <<: *host-environment
+      <<: [*host-environment, *jobs-environment]
       DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
-      # One worker runs the passes; a second one stands by under each lease.
-      Jobs__Enabled: ${JOBS_ENABLED:-true}
-
-      Jobs__Maintenance__Interval: ${JOBS_MAINTENANCE_INTERVAL:-01:00:00}
-      Jobs__Maintenance__PurgeExpiredIdempotencyKeysEnabled: ${JOBS_MAINTENANCE_PURGE_IDEMPOTENCY_KEYS:-true}
-      #if (localAuth)
-      Jobs__Maintenance__PurgeExpiredRefreshTokensEnabled: ${JOBS_MAINTENANCE_PURGE_REFRESH_TOKENS:-true}
-      #endif
-
-      #if (reminders)
-      Jobs__Reminders__Interval: ${JOBS_REMINDERS_INTERVAL:-00:01:00}
-      Jobs__Reminders__Enabled: ${JOBS_REMINDERS_ENABLED:-true}
-      #endif
-
-      #if (files)
-      # Inspection off stops the Files feature, and reclaim off leaks storage: docs/reference/configuration.md.
-      Jobs__Files__InspectDepositedFilesInterval: ${JOBS_FILES_INSPECT_INTERVAL:-00:01:00}
-      Jobs__Files__InspectDepositedFilesEnabled: ${JOBS_FILES_INSPECT_ENABLED:-true}
-      Jobs__Files__InspectDepositedFilesBatchSize: ${JOBS_FILES_INSPECT_BATCH_SIZE:-20}
-      Jobs__Files__PurgeAbandonedRegistrationsInterval: ${JOBS_FILES_PURGE_INTERVAL:-01:00:00}
-      Jobs__Files__PurgeAbandonedRegistrationsEnabled: ${JOBS_FILES_PURGE_ENABLED:-true}
-      Jobs__Files__ReclaimOrphanedContentInterval: ${JOBS_FILES_RECLAIM_INTERVAL:-12:00:00}
-      Jobs__Files__ReclaimOrphanedContentEnabled: ${JOBS_FILES_RECLAIM_ENABLED:-true}
-
-      #endif
     depends_on:
       migrate:
         condition: service_completed_successfully

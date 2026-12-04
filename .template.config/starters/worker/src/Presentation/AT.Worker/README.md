@@ -69,34 +69,22 @@ the other passes are idempotent. The edits, to make by hand where the command st
   !src/Presentation/AT.Worker/appsettings.json
   ```
 
-- in `docker-compose.yml`, remove the lines:
+- in `docker-compose.yml`, remove the line:
 
   ```yaml
-        # false on an instance that only serves HTTP; with several instances, true on exactly one.
-        Jobs__Enabled: ${JOBS_ENABLED:-true}
+          - *jobs-environment
+  ```
 
-        Jobs__Maintenance__Interval: ${JOBS_MAINTENANCE_INTERVAL:-01:00:00}
-        Jobs__Maintenance__PurgeExpiredIdempotencyKeysEnabled: ${JOBS_MAINTENANCE_PURGE_IDEMPOTENCY_KEYS:-true}
-  <!--#if (localAuth)-->
-        Jobs__Maintenance__PurgeExpiredRefreshTokensEnabled: ${JOBS_MAINTENANCE_PURGE_REFRESH_TOKENS:-true}
-  <!--#endif-->
+- in `docker-compose.yml`, replace the line:
 
-  <!--#if (reminders)-->
-        Jobs__Reminders__Interval: ${JOBS_REMINDERS_INTERVAL:-00:01:00}
-        Jobs__Reminders__Enabled: ${JOBS_REMINDERS_ENABLED:-true}
-  <!--#endif-->
+  ```yaml
+    # false on an instance that only serves HTTP; with several instances, true on exactly one.
+  ```
 
-  <!--#if (files)-->
-        # Inspection off stops the Files feature, and reclaim off leaks storage: docs/reference/configuration.md.
-        Jobs__Files__InspectDepositedFilesInterval: ${JOBS_FILES_INSPECT_INTERVAL:-00:01:00}
-        Jobs__Files__InspectDepositedFilesEnabled: ${JOBS_FILES_INSPECT_ENABLED:-true}
-        Jobs__Files__InspectDepositedFilesBatchSize: ${JOBS_FILES_INSPECT_BATCH_SIZE:-20}
-        Jobs__Files__PurgeAbandonedRegistrationsInterval: ${JOBS_FILES_PURGE_INTERVAL:-01:00:00}
-        Jobs__Files__PurgeAbandonedRegistrationsEnabled: ${JOBS_FILES_PURGE_ENABLED:-true}
-        Jobs__Files__ReclaimOrphanedContentInterval: ${JOBS_FILES_RECLAIM_INTERVAL:-12:00:00}
-        Jobs__Files__ReclaimOrphanedContentEnabled: ${JOBS_FILES_RECLAIM_ENABLED:-true}
+  with:
 
-  <!--#endif-->
+  ```yaml
+    # One worker runs the passes; a second one stands by under each lease.
   ```
 
 <!--#if (files)-->
@@ -155,33 +143,8 @@ the other passes are idempotent. The edits, to make by hand where the command st
           PROJECT: src/Presentation/AT.Worker
       restart: unless-stopped
       environment:
-        <<: *host-environment
+        <<: [*host-environment, *jobs-environment]
         DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
-        # One worker runs the passes; a second one stands by under each lease.
-        Jobs__Enabled: ${JOBS_ENABLED:-true}
-
-        Jobs__Maintenance__Interval: ${JOBS_MAINTENANCE_INTERVAL:-01:00:00}
-        Jobs__Maintenance__PurgeExpiredIdempotencyKeysEnabled: ${JOBS_MAINTENANCE_PURGE_IDEMPOTENCY_KEYS:-true}
-  <!--#if (localAuth)-->
-        Jobs__Maintenance__PurgeExpiredRefreshTokensEnabled: ${JOBS_MAINTENANCE_PURGE_REFRESH_TOKENS:-true}
-  <!--#endif-->
-
-  <!--#if (reminders)-->
-        Jobs__Reminders__Interval: ${JOBS_REMINDERS_INTERVAL:-00:01:00}
-        Jobs__Reminders__Enabled: ${JOBS_REMINDERS_ENABLED:-true}
-  <!--#endif-->
-
-  <!--#if (files)-->
-        # Inspection off stops the Files feature, and reclaim off leaks storage: docs/reference/configuration.md.
-        Jobs__Files__InspectDepositedFilesInterval: ${JOBS_FILES_INSPECT_INTERVAL:-00:01:00}
-        Jobs__Files__InspectDepositedFilesEnabled: ${JOBS_FILES_INSPECT_ENABLED:-true}
-        Jobs__Files__InspectDepositedFilesBatchSize: ${JOBS_FILES_INSPECT_BATCH_SIZE:-20}
-        Jobs__Files__PurgeAbandonedRegistrationsInterval: ${JOBS_FILES_PURGE_INTERVAL:-01:00:00}
-        Jobs__Files__PurgeAbandonedRegistrationsEnabled: ${JOBS_FILES_PURGE_ENABLED:-true}
-        Jobs__Files__ReclaimOrphanedContentInterval: ${JOBS_FILES_RECLAIM_INTERVAL:-12:00:00}
-        Jobs__Files__ReclaimOrphanedContentEnabled: ${JOBS_FILES_RECLAIM_ENABLED:-true}
-
-  <!--#endif-->
       depends_on:
         migrate:
           condition: service_completed_successfully
@@ -237,66 +200,6 @@ the other passes are idempotent. The edits, to make by hand where the command st
   ```csharp
 
   builder.Services.AddBackgroundJobs(builder.Configuration);
-  ```
-
-- in `src/Presentation/AT.Api/appsettings.json`, remove the lines:
-
-  ```json
-    "Jobs": {
-      "Enabled": true,
-  <!--#if (reminders)-->
-      "Reminders": {
-        "Interval": "00:01:00",
-        "Enabled": true
-      },
-  <!--#endif-->
-  <!--#if (files)-->
-      "Files": {
-        "PurgeAbandonedRegistrationsInterval": "01:00:00",
-        "PurgeAbandonedRegistrationsEnabled": true,
-        "ReclaimOrphanedContentInterval": "12:00:00",
-        "ReclaimOrphanedContentEnabled": true,
-        "InspectDepositedFilesInterval": "00:01:00",
-        "InspectDepositedFilesEnabled": true,
-        "InspectDepositedFilesBatchSize": 20
-      },
-  <!--#endif-->
-      "Maintenance": {
-        "Interval": "01:00:00",
-  <!--#if (localAuth)-->
-        "PurgeExpiredRefreshTokensEnabled": true,
-        "PurgeExpiredSecurityEventsEnabled": true,
-  <!--#endif-->
-  <!--#if (anyFeature)-->
-        "SweepOrphanedUserDataEnabled": true,
-  <!--#endif-->
-  <!--#if (reminders)-->
-        "PurgeSettledRemindersEnabled": true,
-  <!--#endif-->
-        "PurgeExpiredIdempotencyKeysEnabled": true
-      }
-    },
-  ```
-
-- in `src/Presentation/AT.Api/appsettings.Development.json`, remove the lines:
-
-  ```json
-    "Jobs": {
-  <!--#if (reminders)-->
-      "Reminders": {
-        "Interval": "00:01:00"
-      },
-  <!--#endif-->
-  <!--#if (files)-->
-      "Files": {
-        "PurgeAbandonedRegistrationsInterval": "00:01:00",
-        "ReclaimOrphanedContentInterval": "00:05:00"
-      },
-  <!--#endif-->
-      "Maintenance": {
-        "Interval": "00:01:00"
-      }
-    },
   ```
 
 - in `tests/Integration/AT.Api.IntegrationTests/Infrastructure/ApiFactory.cs`, remove the line:

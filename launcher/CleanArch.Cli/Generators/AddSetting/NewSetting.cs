@@ -30,7 +30,7 @@ internal static class NewSetting
 
     private static readonly string[] _reservedSections =
     [
-        "AllowedHosts", "ConfigurationGuide", "ConnectionStrings", "Kestrel", "Logging", "Serilog",
+        "AllowedHosts", "ConnectionStrings", "Kestrel", "Logging", "Serilog",
     ];
 
     private static readonly string[] _reservedMembers = ["SectionName"];

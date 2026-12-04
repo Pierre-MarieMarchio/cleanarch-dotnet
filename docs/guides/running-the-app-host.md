@@ -15,7 +15,7 @@ host follows it: it reads each
 container's image from the Compose files when it starts, and `LocalStackParityTests` fails when a
 service of the Compose files is missing from the app host, when the app host starts something
 Compose does not, when a value Compose gives a host differs from the one the host's
-`appsettings.Development.json` holds, or when a web app listens on another port than its
+`appsettings.Development.json` holds, or its options class where the file holds none, or when a web app listens on another port than its
 `src/Web/apps/<App>/compose.yml` publishes.
 
 <!--#if (githubHost)-->
@@ -77,7 +77,7 @@ gains later starts with the others. How a kind of host starts is a type of its o
 one, and a host whose framework no type lists stops the app host with its name. A desktop app is
 left to its own start. Each host runs in
 Development and reads its `appsettings.Development.json`, which holds the defaults `docker-compose.yml`
-gives the same settings. The app host gives a host only what it decides itself: the connection string
+gives the same settings, or else takes those of its options classes. The app host gives a host only what it decides itself: the connection string
 `Default`, a reference to the database it creates; the addresses of the containers it starts and the
 links mailed to people, which point at the API; the secrets it generates and the parameters below; and
 `OpenTelemetry:Enabled` beside the `OTEL_*` variables Aspire gives it, so its telemetry lands in the

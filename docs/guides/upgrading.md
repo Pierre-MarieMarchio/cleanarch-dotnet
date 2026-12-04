@@ -53,8 +53,10 @@ is [the project tool](../reference/cli.md).
    default that changed. A renamed option reads as one removed and one added: the report never
    assumes that two options are the same. A setting the project's version ships in an
    appsettings file, that the newer version no longer has and that the file here still sets,
-   is listed with its file, and the changelog entry says what replaces it. The report reads those
-   files only: a value set in the environment or in a deployment is for you to look for.
+   is listed with its file, and the changelog entry says what replaces it. A key the newer file
+   drops while the newer configuration reference still documents it is still read, its default now
+   in the options class, and is not listed. The report reads those files only: a value set in the
+   environment or in a deployment is for you to look for.
 4. Copy each file listed under **Take** from `<folder>/<newer version>/<path>`: the newer version
    changed it, and this project did not.
 5. Merge each file listed under **Merge** by hand, from the diff the report closes with:

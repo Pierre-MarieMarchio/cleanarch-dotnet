@@ -15,7 +15,7 @@ internal static class AuthJobsExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddOptions<AuthPurgeOptions>()
-            .Bind(configuration.GetSection(JobsMaintenanceOptions.SectionName));
+            .Bind(configuration.GetSection(AuthPurgeOptions.SectionName));
 
         services.AddMaintenanceTask<PurgeExpiredRefreshTokensCommand>(
             "expired refresh-token grants",

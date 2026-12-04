@@ -14,7 +14,7 @@ internal static class OrphanedUserDataSweepJobsExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddOptions<OrphanedUserDataSweepOptions>()
-            .Bind(configuration.GetSection(JobsMaintenanceOptions.SectionName));
+            .Bind(configuration.GetSection(OrphanedUserDataSweepOptions.SectionName));
 
         services.AddMaintenanceTask<SweepOrphanedUserDataCommand>(
             "data of deleted accounts",
