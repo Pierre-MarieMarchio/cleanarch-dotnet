@@ -125,5 +125,12 @@ internal sealed record ComposeService(string Name, string Folder, Dictionary<obj
             .ToDictionary(entry => (string)entry.Key, entry => (string)entry.Value!, StringComparer.Ordinal),
     };
 
+    internal IEnumerable<(string Volume, string Target)> NamedVolumes =>
+        ComposeStack.Sequence(Definition.GetValueOrDefault("volumes"))
+            .OfType<string>()
+            .Select(mount => mount.Split(':'))
+            .Where(mount => mount is [{ Length: > 0 } source, _, ..] && source[0] is not ('.' or '/' or '~' or '$'))
+            .Select(mount => (mount[0], mount[1]));
+
     internal IEnumerable<string> Ports => ComposeStack.Sequence(Definition.GetValueOrDefault("ports")).OfType<string>();
 }
