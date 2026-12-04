@@ -86,7 +86,7 @@ internal sealed partial class LocalStack
         //#if (files)
         _storageSecretKey = builder.AddParameter("storage-secret-access-key", Generated(), secret: true, persist: true);
 
-        _objectStore = builder.AddContainer("objectstore", "chrislusf/seaweedfs")
+        var objectStore = builder.AddContainer("objectstore", "chrislusf/seaweedfs")
             .WithComposeImage(images)
             .WithArgs(
                 "mini", "-dir=/data", "-s3.port=9000", $"-bucket={_bucketName}",
@@ -98,6 +98,7 @@ internal sealed partial class LocalStack
             .WithHttpEndpoint(targetPort: 8888, name: "filer")
             .WithHttpHealthCheck("/healthz", endpointName: "s3")
             .WithHttpHealthCheck($"/buckets/{_bucketName}/", endpointName: "filer");
+        _objectStore = objectStore.WithVolume(VolumeNameGenerator.Generate(objectStore, "data"), "/data");
         //#endif
 
         //#if (localAuth)

@@ -58,7 +58,7 @@ only once Aspire can import a Compose file as its model, or the deployment moves
 | `mailpit` | a container, the mail catcher, with its web UI and SMTP | `mailpit` |
 | <!--#endif--> |
 | <!--#if (files)--> |
-| `objectstore` | a container, SeaweedFS with its bucket | `objectstore` |
+| `objectstore` | a container, SeaweedFS with its bucket, its data in a volume | `objectstore` |
 | <!--#endif--> |
 | <!--#if (localAuth)--> |
 | `migrate-identity` | a container built from the `Dockerfile`'s `migrate` stage, which applies the identity schema's migrations once the database is healthy, then exits | `migrate-identity` |
@@ -92,6 +92,10 @@ which the dashboard shows, so the app host runs beside the Compose stack; a web 
 (`EveryEndpointTheAppHostOpens_SaveTheWebApps_TakesAPortTheMachineChooses`). The links mailed to
 people point at the API's address of the run. The database keeps its data in a volume between runs,
 as under Compose.
+<!--#if (files)-->
+So does the object store, since a file's row in the database names its object there
+(`EveryContainerWhoseComposeServiceKeepsItsDataInAVolume_KeepsItInAVolumeUnderTheAppHost`).
+<!--#endif-->
 <!--#if (api)-->
 The API also believes forwarded headers from the loopback rather than from Compose's backend
 network: the app host's own proxy listens on the API's port and reaches the API from the loopback,
@@ -171,6 +175,21 @@ service, whose loopback the app host cannot reach, so run it where Docker is loc
 
 ## Undo
 
+<!--#if (files)-->
+Stop the run with Ctrl+C: the hosts stop, and the containers and their network are removed; the
+volumes of the database and of the object store stay. To start again from an empty stack, delete the
+folder of the generated secrets and remove both volumes together, since the database they hold was
+created with the generated password, and its rows name the objects the other holds. The app host's
+volumes are the ones whose names end in `-db-data` and `-objectstore-data`; Compose's end in
+`_db-data` and `_objectstore-data`:
+
+```bash
+grep -o '<UserSecretsId>[^<]*' src/AppHost/*.csproj
+rm -r ~/.aspire/secrets/<that UserSecretsId>
+docker volume ls --filter name=-data
+docker volume rm <the volume ending in -db-data> <the volume ending in -objectstore-data>
+```
+<!--#else-->
 Stop the run with Ctrl+C: the hosts stop, and the containers and their network are removed; the
 database's volume stays. To start again from an empty database, delete the folder of the generated
 secrets and remove that volume together, since the database it holds was created with the generated
@@ -183,3 +202,4 @@ rm -r ~/.aspire/secrets/<that UserSecretsId>
 docker volume ls --filter name=db-data
 docker volume rm <the volume ending in -db-data>
 ```
+<!--#endif-->

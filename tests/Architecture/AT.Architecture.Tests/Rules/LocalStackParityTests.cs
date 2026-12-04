@@ -149,6 +149,28 @@ public sealed class LocalStackParityTests
     }
 
     [Fact]
+    public void EveryContainerWhoseComposeServiceKeepsItsDataInAVolume_KeepsItInAVolumeUnderTheAppHost()
+    {
+        var kept = Compose().Services.Values.ToDictionary(
+            service => service.Name,
+            service => service.NamedVolumes.Select(volume => volume.Target).ToList(),
+            StringComparer.Ordinal);
+
+        kept.Values.SelectMany(targets => targets).ShouldNotBeEmpty("The Compose files keep the database in a volume; a parse that finds none is broken.");
+        AppHostResources()
+            .OfType<ContainerResource>()
+            .Where(container => kept.ContainsKey(container.Name))
+            .SelectMany(container => kept[container.Name]
+                .Except(container.Annotations.OfType<ContainerMountAnnotation>()
+                    .Where(mount => mount.Type == ContainerMountType.Volume)
+                    .Select(mount => mount.Target), StringComparer.Ordinal)
+                .Select(target => $"{container.Name}: Compose keeps {target} in a volume, the app host does not"))
+            .ShouldBeEmpty(
+                "A row the database keeps between runs points at what the other containers hold, such as a file's object: "
+                + "the app host keeps in a volume each folder Compose keeps in one, so nothing a row names is lost at a restart.");
+    }
+
+    [Fact]
     public async Task EveryValueComposeGivesAHost_IsTheOneItsDevelopmentSettingsHold_UnlessTheAppHostGivesItsOwn()
     {
         var services = Compose().Services;
