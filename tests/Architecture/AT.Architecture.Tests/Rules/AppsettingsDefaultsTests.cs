@@ -31,6 +31,27 @@ public sealed class AppsettingsDefaultsTests
                 + "class already gives is a second copy that drifts. Remove it from the file, or change the class's default.");
     }
 
+    [Fact]
+    public void EveryShippedSettingsFile_HoldsNoCommentButATemplateMarker()
+    {
+        ShippedSettingsFiles()
+            .SelectMany(file => File.ReadLines(file).Select((line, index) => (File: file, Number: index + 1, Text: line.TrimStart())))
+            .Where(line => line.Text.StartsWith("/*", StringComparison.Ordinal)
+                || (line.Text.StartsWith("//", StringComparison.Ordinal) && !line.Text.StartsWith("//#", StringComparison.Ordinal)))
+            .Select(line => $"{RepositoryTree.Relative(line.File)}:{line.Number}")
+            .ShouldBeEmpty(
+                "A generated project's JSON files are strict JSON, which the acceptance asserts on every leg: generation removes "
+                + "the //# markers, and any other comment stays and breaks a tool that reads the file. Say it in "
+                + "docs/reference/configuration.md instead.");
+    }
+
+    private static IEnumerable<string> ShippedSettingsFiles() =>
+        RepositoryTree.ProjectRoots
+            .Select(root => Path.Combine(root, "src", "Presentation"))
+            .Where(Directory.Exists)
+            .SelectMany(presentation => Directory.EnumerateDirectories(presentation))
+            .SelectMany(project => Directory.EnumerateFiles(project, "appsettings*.json"));
+
     private static IEnumerable<string> ShippedAppsettings() =>
         RepositoryTree.ProjectRoots
             .Select(root => Path.Combine(root, "src", "Presentation"))
