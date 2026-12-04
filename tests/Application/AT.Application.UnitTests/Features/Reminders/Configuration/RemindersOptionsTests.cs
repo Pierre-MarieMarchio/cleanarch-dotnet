@@ -53,8 +53,7 @@ public sealed class RemindersOptionsTests
             })
             .Build();
         var services = new ServiceCollection();
-        services.AddSingleton<IConfiguration>(configuration);
-        services.AddReminders();
+        services.AddApplicationModule(configuration);
 
         using var provider = services.BuildServiceProvider();
 
@@ -74,8 +73,7 @@ public sealed class RemindersOptionsTests
             })
             .Build();
         var services = new ServiceCollection();
-        services.AddSingleton<IConfiguration>(configuration);
-        services.AddReminders();
+        services.AddApplicationModule(configuration);
 
         using var provider = services.BuildServiceProvider();
         var bound = provider.GetRequiredService<IOptions<RemindersOptions>>().Value;

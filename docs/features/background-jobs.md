@@ -247,9 +247,6 @@ features and modules, gives every scope no caller and calls `AddBackgroundJobs`.
 then `dotnet cleanarch add presentation --name Worker` moves the API's `Common/Jobs`
 and `Features/*/Jobs` folders and their tests into it, their namespaces with them, with the `Jobs`
 settings, and the API stops calling `AddBackgroundJobs`.
-<!--#if (localAuth)-->
-The authentication purges move with `AddAuthMaintenanceJobs`, which the worker calls instead.
-<!--#endif-->
 A project generated with `--presentation worker` starts that way, and the `README.md` the item
 template writes in the worker's folder lists every other line the join changes.
 <!--#endif-->
@@ -272,9 +269,9 @@ stopped.
 ## Add a job
 
 **A purge or a sweep joins the maintenance timer**: a command, taking no input, whose handler returns
-the count it removed, registered with `AddMaintenanceTask`, which sends it on each pass, internal to
-the host that runs the jobs, from the feature's own `Features/<Feature>/Jobs/` folder, with its own
-switch:
+the count it removed, registered with `AddMaintenanceTask`, which sends it on each pass, by the
+`IFeatureJobs` class of the feature's own `Features/<Feature>/Jobs/` folder in the host that runs the
+jobs, with its own switch:
 
 ```csharp
 services.AddMaintenanceTask<PurgeExpiredExportsCommand>(
@@ -284,19 +281,20 @@ services.AddMaintenanceTask<PurgeExpiredExportsCommand>(
 ```
 
 <!--#if (!jobsWorker)-->
-`src/Presentation/AT.Api/Features/Maintenance/Jobs/MaintenanceJobsExtensions.cs` registers
+`src/Presentation/AT.Api/Features/Maintenance/Jobs/MaintenanceJobs.cs` registers
 the idempotency purge this way.
 <!--#endif-->
 <!--#if (jobsWorker)-->
-`src/Presentation/<Initials>.Worker/Features/Maintenance/Jobs/MaintenanceJobsExtensions.cs` registers
+`src/Presentation/<Initials>.Worker/Features/Maintenance/Jobs/MaintenanceJobs.cs` registers
 the idempotency purge this way.
 <!--#endif-->
 
 **A pass with its own interval joins `AddIntervalPass`**: a command of the same shape, and an
 `IntervalPass` read from options under `Jobs:<Feature>`, bound and validated only when
 `Jobs:Enabled` is true, that gives its interval, its switch and its `JobPass`: a label, what a
-switched-off pass leaves undone, and the feature's activity source and counters. One call from
-`AddBackgroundJobs` registers the feature; no feature writes a `BackgroundService` of its own.
+switched-off pass leaves undone, and the feature's activity source and counters. The feature's
+`IFeatureJobs` class registers it, and `AddBackgroundJobs` finds that class by its type, in the host
+that runs the jobs; no feature writes a `BackgroundService` of its own.
 
 ```csharp
 services.AddIntervalPass<SendDueDigestsCommand>(provider =>
@@ -308,11 +306,11 @@ services.AddIntervalPass<SendDueDigestsCommand>(provider =>
 ```
 
 <!--#if (reminders)-->
-`Features/Reminders/Jobs/ReminderJobsExtensions.cs`, in the host that runs the jobs, registers the
+`Features/Reminders/Jobs/ReminderJobs.cs`, in the host that runs the jobs, registers the
 reminder pass this way.
 <!--#endif-->
 <!--#if (files && !reminders)-->
-`Features/Files/Jobs/FileJobsExtensions.cs`, in the host that runs the jobs, registers the three file
+`Features/Files/Jobs/FileJobs.cs`, in the host that runs the jobs, registers the three file
 passes this way.
 <!--#endif-->
 <!--#if (!reminders && !files)-->

@@ -112,10 +112,10 @@ public sealed class LayoutConventionTests
         /*#if (webBlazorWasm)
         ["src/Web/apps/FrameworkSite"] = null,
         #endif*/
-        /*#if (jobsWorker && !publicApi)
+        /*#if (jobsWorker && localAuth)
         ["src/Presentation/AT.Worker"] = ["Composition", "Jobs"],
         #endif*/
-        /*#if (jobsWorker && publicApi)
+        /*#if (jobsWorker && !localAuth)
         ["src/Presentation/AT.Worker"] = ["Jobs"],
         #endif*/
         //#if (dotnetClient)
@@ -162,7 +162,7 @@ public sealed class LayoutConventionTests
 
         ["src/Application/AT.Application.Core"] =
             ["Collections", "Concurrency", "Events", "Idempotency", "Localization", "Policies",
-             "Ports", "Redaction", "Results", "UseCases", "Validation"],
+             "Ports", "Redaction", "Registration", "Results", "UseCases", "Validation"],
 
         /*#if (tagging)*/
         ["src/Application/AT.Application"] = ["Tagging"],
@@ -175,7 +175,7 @@ public sealed class LayoutConventionTests
         //#endif
 
         ["src/Infrastructure/AT.Infrastructure.Core"] =
-            ["Caching", "Contexts", "Options", "Saving", "Templating"],
+            ["Caching", "Contexts", "Options", "Registration", "Saving", "Templating"],
 
         ["src/Infrastructure/AT.Infrastructure.Email"] =
             ["Http", "Options", "Smtp"],

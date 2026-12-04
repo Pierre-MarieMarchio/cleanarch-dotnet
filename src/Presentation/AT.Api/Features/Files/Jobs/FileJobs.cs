@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Api.Features.Files.Jobs;
 
-internal static class FileJobsExtensions
+internal sealed class FileJobs : IFeatureJobs
 {
     private static readonly JobPass _abandonedRegistrations = Sweep(
         "abandoned registrations",
@@ -27,9 +27,7 @@ internal static class FileJobsExtensions
         "deposited to available, so this switch stops the feature rather than degrading it.",
         FileInstruments.DepositsInspected);
 
-    internal static IServiceCollection AddFileJobs(
-        this IServiceCollection services,
-        IConfiguration configuration)
+    public void Add(IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
@@ -71,8 +69,6 @@ internal static class FileJobsExtensions
                     settings.InspectDepositedFilesEnabled);
             },
             provider => new InspectDepositedFilesCommand(SettingsOf(provider).InspectDepositedFilesBatchSize));
-
-        return services;
     }
 
     private static JobsFilesOptions SettingsOf(IServiceProvider provider) =>

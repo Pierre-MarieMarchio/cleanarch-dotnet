@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Api.Features.Reminders.Jobs;
 
-internal static class ReminderJobsExtensions
+internal sealed class ReminderJobs : IFeatureJobs
 {
     private static readonly JobPass _dueReminders = new(
         "due reminders",
@@ -16,9 +16,7 @@ internal static class ReminderJobsExtensions
         ReminderInstruments.Iterations,
         ReminderInstruments.Notified);
 
-    internal static IServiceCollection AddReminderJobs(
-        this IServiceCollection services,
-        IConfiguration configuration)
+    public void Add(IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
@@ -44,7 +42,5 @@ internal static class ReminderJobsExtensions
             "Fired, cancelled and failed reminders will accumulate: nothing else removes them.",
             provider => provider.GetRequiredService<IOptions<ReminderPurgeOptions>>()
                 .Value.PurgeSettledRemindersEnabled);
-
-        return services;
     }
 }

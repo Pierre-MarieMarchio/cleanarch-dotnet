@@ -1,9 +1,6 @@
 ﻿//#if (reminders || files)
 using AppTemplate.Api.Common.Jobs;
 //#endif
-//#if (localAuth)
-using AppTemplate.Api.Features.Auth.Jobs;
-//#endif
 using AppTemplate.Api.Features.BackgroundJobs.Jobs;
 //#if (files)
 using AppTemplate.Api.Features.Files.Jobs;
@@ -217,9 +214,6 @@ public sealed class BackgroundJobsModuleTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddBackgroundJobs(configuration);
-        //#if (localAuth)
-        services.AddAuthMaintenanceJobs(configuration);
-        //#endif
 
         return services;
     }
@@ -230,9 +224,6 @@ public sealed class BackgroundJobsModuleTests
         builder.Configuration.AddInMemoryCollection(settings);
         builder.Services.AddLogging();
         builder.Services.AddBackgroundJobs(builder.Configuration);
-        //#if (localAuth)
-        builder.Services.AddAuthMaintenanceJobs(builder.Configuration);
-        //#endif
         configure?.Invoke(builder.Services);
 
         return builder.Build();

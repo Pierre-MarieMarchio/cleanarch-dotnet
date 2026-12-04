@@ -29,7 +29,7 @@ public sealed class FeatureFolderVocabularyTests
         ["Events"] = ["Event"],
         ["Helpers"] = ["Helpers", "Extensions"],
         ["Inventories"] = ["Inventory"],
-        ["Jobs"] = ["BackgroundService", "Extensions", "Instruments", "Module", "Options", "Task", "Telemetry"],
+        ["Jobs"] = ["BackgroundService", "Extensions", "Instruments", "Jobs", "Module", "Options", "Task", "Telemetry"],
         ["Locks"] = ["Lock"],
         ["Mapping"] = ["Mapper", "Mapping"],
         ["Models"] = ["Record"],

@@ -1,12 +1,10 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
+﻿using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Shouldly;
 using Xunit;
 
@@ -61,20 +59,6 @@ public sealed class AuthModuleHalvesTests
         (await provider.GetRequiredService<IAuthenticationSchemeProvider>().GetAllSchemesAsync()).ShouldBeEmpty(
             "The API reads a bearer token and the portal a cookie: a scheme the module registered would be one " +
             "more way into a host that never meant to read it.");
-    }
-
-    [Fact]
-    public void EachHalf_ComposesOnce_WhenAHostCallsItTwice()
-    {
-        var services = Compose(services => services
-            .AddAccountsCore(_configuration)
-            .AddSessionTokens(_configuration)
-            .AddAccountsCore(_configuration)
-            .AddSessionTokens(_configuration));
-
-        services.Count(descriptor => descriptor.ServiceType == typeof(IAccountsService)).ShouldBe(1);
-        services.Count(descriptor => descriptor.ServiceType == typeof(IValidateOptions<JwtOptions>)).ShouldBe(1);
-        services.Count(descriptor => descriptor.ServiceType == typeof(SessionTokenVerifier)).ShouldBe(1);
     }
 
     private static ServiceCollection Compose(Action<IServiceCollection> compose)

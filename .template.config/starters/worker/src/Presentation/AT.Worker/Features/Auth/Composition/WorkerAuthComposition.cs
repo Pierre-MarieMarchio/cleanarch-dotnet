@@ -2,7 +2,6 @@
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Infrastructure.Auth;
 using AppTemplate.Presentation.Core.Common.Email;
-using AppTemplate.Worker.Features.Auth.Jobs;
 
 namespace AppTemplate.Worker.Features.Auth.Composition;
 
@@ -20,7 +19,6 @@ internal static class WorkerAuthComposition
         services.AddAccountsCore(configuration);
         services.AddBackgroundEmailSender();
         services.AddScoped<ICurrentSession, NoCallerCurrentSession>();
-        services.AddAuthMaintenanceJobs(configuration);
 
         return services;
     }

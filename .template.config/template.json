@@ -1980,7 +1980,7 @@
             "src/Infrastructure/AT.Infrastructure.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory.cs",
             "src/Infrastructure/AT.Infrastructure.Persistence/Features/OrphanedUserData/**",
             "tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Features/OrphanedUserData/**",
-            "src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
+            "src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs",
             "src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",
             "tests/Infrastructure/AT.Infrastructure.Auth.UnitTests/Features/Accounts/Adapters/Directories/AccountUserAccountDirectoryTests.cs",
             "tests/Integration/AT.Infrastructure.Auth.IntegrationTests/Features/Accounts/Adapters/Directories/AccountUserAccountDirectoryTests.cs",
@@ -2572,7 +2572,7 @@
         {
           "condition": "(!anyFeature)",
           "exclude": [
-            "Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
+            "Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs",
             "Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs"
           ]
         }

@@ -26,8 +26,8 @@ What belongs to a host's transport, a header, a cookie or a tool's answer, belon
 ## The behaviours the pipeline runs
 
 `AddUseCasePipeline` in `src/Application/AT.Application.Core/ApplicationCoreModule.cs` registers
-the behaviours once. Each registration that brings use cases calls it, a feature's as much as the
-platform's own, so every host runs them without an edit of its own. The order of registration is
+the behaviours once. Each module that brings use cases calls it, so every host runs them without an
+edit of its own. The order of registration is
 the order of nesting: the first registered wraps all the others.
 
 | Order | Behaviour | Why there |

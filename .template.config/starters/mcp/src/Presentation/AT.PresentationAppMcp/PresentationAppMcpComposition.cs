@@ -1,6 +1,4 @@
-﻿//#if (anyFeature)
-using AppTemplate.Application;
-//#endif
+﻿using AppTemplate.Application;
 using AppTemplate.Infrastructure.Core;
 using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Persistence;
@@ -54,18 +52,7 @@ public static class PresentationAppMcpComposition
             options.ServiceLifetime = ServiceLifetime.Scoped;
             options.GenerateTypesAsInternal = true;
         });
-        //#if (todoLists)
-        services.AddTodoLists();
-        //#endif
-        //#if (reminders)
-        services.AddReminders();
-        //#endif
-        //#if (files)
-        services.AddFiles(configuration);
-        //#endif
-        //#if (notes)
-        services.AddNotes();
-        //#endif
+        services.AddApplicationModule(configuration);
 
         services.AddCacheStore();
         services.AddPersistenceModule(configuration);

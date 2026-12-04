@@ -1,19 +1,8 @@
 ﻿//#if (files)
 using AppTemplate.Application.Features.Files.Configuration.Options;
 //#endif
-//#if (files && todoLists)
-using AppTemplate.Application.Features.Files.UseCases.Commands.RegisterFile;
-//#endif
-//#if (reminders && todoLists)
-using AppTemplate.Application.Features.Reminders.UseCases.Commands.ScheduleReminder;
-//#endif
-//#if (todoLists)
-using AppTemplate.Application.Features.TodoLists.UseCases.Commands.CreateTodoList;
-//#endif
 using FluentValidation;
-//#if (files)
 using Microsoft.Extensions.Configuration;
-//#endif
 using Microsoft.Extensions.DependencyInjection;
 //#if (files)
 using Microsoft.Extensions.Options;
@@ -45,30 +34,13 @@ public sealed class ApplicationModuleTests
         offenders.ShouldBeEmpty(
             "A validator the feature calls do not register once is a rule the request is never held to.");
     }
-    //#if (todoLists)
-
-    [Fact]
-    public void AFeatureCall_RegistersItsOwnVerticalAndNoOther()
-    {
-        var services = new ServiceCollection();
-        services.AddTodoLists();
-
-        services.ShouldContain(descriptor => descriptor.ServiceType == typeof(IValidator<CreateTodoListCommand>));
-        //#if (reminders)
-        services.ShouldNotContain(descriptor => descriptor.ServiceType == typeof(IValidator<ScheduleReminderCommand>));
-        //#endif
-        //#if (files)
-        services.ShouldNotContain(descriptor => descriptor.ServiceType == typeof(IValidator<RegisterFileCommand>));
-        //#endif
-    }
-    //#endif
     //#if (files)
 
     [Fact]
     public void TheFilesSection_IsValidatedAtStart()
     {
         var services = new ServiceCollection();
-        services.AddFiles(new ConfigurationBuilder().Build());
+        services.AddApplicationModule(new ConfigurationBuilder().Build());
 
         using var provider = services.BuildServiceProvider();
 
@@ -80,7 +52,7 @@ public sealed class ApplicationModuleTests
     public void TheFilesSection_BindsItsCategories()
     {
         var services = new ServiceCollection();
-        services.AddFiles(FilesConfiguration());
+        services.AddApplicationModule(FilesConfiguration());
 
         using var provider = services.BuildServiceProvider();
         provider.GetRequiredService<IStartupValidator>().Validate();
@@ -104,18 +76,11 @@ public sealed class ApplicationModuleTests
     {
         var services = new ServiceCollection();
 
-        //#if (todoLists)
-        services.AddTodoLists();
-        //#endif
-        //#if (reminders)
-        services.AddReminders();
-        //#endif
-        //#if (files)
-        services.AddFiles(FilesConfiguration());
-        //#endif
-        //#if (notes)
-        services.AddNotes();
-        //#endif
+        /*#if (files)*/
+        services.AddApplicationModule(FilesConfiguration());
+        /*#else
+        services.AddApplicationModule(new ConfigurationBuilder().Build());
+        #endif*/
 
         return services;
     }

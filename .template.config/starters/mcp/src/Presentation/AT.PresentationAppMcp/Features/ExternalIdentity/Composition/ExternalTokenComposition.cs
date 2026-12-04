@@ -1,6 +1,4 @@
-﻿using AppTemplate.Application;
-using AppTemplate.Infrastructure.Persistence;
-using AppTemplate.Presentation.Core;
+﻿using AppTemplate.Presentation.Core;
 using AppTemplate.PresentationAppMcp.Common.Hosting;
 using AppTemplate.PresentationAppMcp.Common.Security;
 using AppTemplate.PresentationAppMcp.Features.ExternalIdentity.Configuration.Options;
@@ -19,9 +17,6 @@ internal static class ExternalTokenComposition
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
-
-        services.AddExternalIdentity();
-        services.AddExternalIdentityPersistence(configuration);
 
         services.AddAuthenticationExternalOptions();
         services.AddMcpOptions(configuration);

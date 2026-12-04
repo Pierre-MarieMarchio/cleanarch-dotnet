@@ -5,15 +5,14 @@ using AppTemplate.Api.Common.Localization;
 using AppTemplate.Api.Common.Security;
 using AppTemplate.Api.Features.ExternalIdentity.Composition;
 using AppTemplate.Api.UnitTests.Composition;
-//#if (notes)
 using AppTemplate.Application;
-//#endif
 using AppTemplate.Application.Core.Common.Ports;
 //#if (notes)
 using AppTemplate.Application.Features.Notes.Model.Dtos;
 using AppTemplate.Application.Features.Notes.Services;
 //#endif
 using AppTemplate.Infrastructure.Core.Common.Contexts;
+using AppTemplate.Infrastructure.Persistence;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Presentation.Core.Common.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -74,6 +73,11 @@ public sealed class ExternalAuthenticationHostTests : IAsyncLifetime
             ["Authentication:External:Roles:Source"] = "Claim",
             ["Authentication:External:Roles:ClaimPath"] = "realm_access.roles",
             ["Authentication:External:Roles:AdministratorRole"] = "app-admin",
+            //#if (files)
+            ["Files:Categories:document:AllowedMediaTypes:0"] = "application/pdf",
+            ["Files:Categories:document:MaxSizeInBytes"] = "1048576",
+            ["Files:Categories:document:UploadModes:0"] = "Direct",
+            //#endif
         });
 
         builder.Logging.ClearProviders();
@@ -81,9 +85,8 @@ public sealed class ExternalAuthenticationHostTests : IAsyncLifetime
         var services = builder.Services;
         services.AddApiCallerIdentity();
         services.AddRequestLanguage();
-        //#if (notes)
-        services.AddNotes();
-        //#endif
+        services.AddApplicationModule(builder.Configuration);
+        services.AddPersistenceModule(builder.Configuration);
         services.AddExternalAuthentication(builder.Configuration);
         SqliteSavingHost.OnSqlite<AppDbContext>(services, database);
 

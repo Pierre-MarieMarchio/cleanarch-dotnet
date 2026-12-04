@@ -67,57 +67,6 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
 `cleanarch.json`. The edits, to make by hand where the command stops:
 
 <!--#if (localAuth)-->
-- in `src/Infrastructure/AT.Infrastructure.Auth/AuthModule.cs`, before the line:
-
-  ```csharp
-  using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
-  ```
-
-  add:
-
-  ```csharp
-  using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeyGrants;
-  using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
-  ```
-
-- in `src/Infrastructure/AT.Infrastructure.Auth/AuthModule.cs`, before the line:
-
-  ```csharp
-  using AppTemplate.Infrastructure.Auth.Features.Accounts.Access.Queries;
-  ```
-
-  add:
-
-  ```csharp
-  using AppTemplate.Infrastructure.Auth.Features.AccessKeys.Access.Tables;
-  using AppTemplate.Infrastructure.Auth.Features.AccessKeys.Adapters.Services;
-  ```
-
-- in `src/Infrastructure/AT.Infrastructure.Auth/AuthModule.cs`, after the line:
-
-  ```csharp
-          services.TryAddScoped<ISpentPasskeyCeremonyTable, SpentPasskeyCeremonyTable>();
-  ```
-
-  add:
-
-  ```csharp
-          services.TryAddScoped<IAccessKeyTable, AccessKeyTable>();
-  ```
-
-- in `src/Infrastructure/AT.Infrastructure.Auth/AuthModule.cs`, after the line:
-
-  ```csharp
-          services.AddScoped<IPasskeyService, PasskeyService>();
-  ```
-
-  add:
-
-  ```csharp
-          services.AddScoped<IAccessKeysService, AccessKeysService>();
-          services.AddScoped<IAccessKeyGrants, AccessKeyGrantsService>();
-  ```
-
 - in `src/Infrastructure/AT.Infrastructure.Auth/Common/Contexts/AuthDbContext.cs`, before the line:
 
   ```csharp
@@ -976,16 +925,16 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   ```
 
 <!--#if (todoLists || notes)-->
-- in `docs/guides/removing-features.md`, after the line:
+- in `docs/guides/removing-features.md`, after the lines:
 
   ```markdown
-  | `src/Infrastructure/AT.Infrastructure.Persistence/PersistenceModule.cs` | the `Add<Features>Feature` method and its call |
+  | File | Change |
+  |---|---|
   ```
 
   add:
 
   ```markdown
-  | the MCP server's `<Host>Composition.cs` | the `Add<Features>()` line |
   | the MCP server's `<Host>Composition.cs`, `Features/<Features>/Tools` and its tests, and `TestSupport/ToolCatalogue.cs` | the feature's `WithTools` line, its tools, their tests and their names |
   ```
 

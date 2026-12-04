@@ -65,9 +65,9 @@ both commit, or neither does.
    invariants still guard its state. It stages and does not commit; a rule the aggregate may refuse
    becomes a value of the status. A feature of the simple shape, which has no aggregate, stages
    through its store instead, after checking its input policy.
-3. Register it in `Add<B>` of `ApplicationModule`, beside `<B>`'s other services:
-   `services.AddScoped<I<Capability>, <Capability>Service>();`. A host that composes `<A>` then
-   needs `Add<B>` too, as a read port does.
+3. Register nothing: a class of a feature's `Services/` folder is registered, scoped, against the
+   interfaces it implements, in every host that composes the application layer
+   ([registration by convention](../architecture/layers-and-projects.md#registration-by-convention)).
 4. Take the port in `<A>`'s handler, call it, map each status to one of `<A>`'s errors, then commit
    through `IUnitOfWork`: both features' rows live in the business context, so that one commit saves
    both, and the events `<B>`'s aggregate raised are published after it.

@@ -1,11 +1,5 @@
-﻿using AppTemplate.Api.Common.Jobs;
-//#if (files)
-using AppTemplate.Api.Features.Files.Jobs;
-//#endif
-using AppTemplate.Api.Features.Maintenance.Jobs;
-//#if (reminders)
-using AppTemplate.Api.Features.Reminders.Jobs;
-//#endif
+﻿using System.Reflection;
+using AppTemplate.Api.Common.Jobs;
 using AppTemplate.Presentation.Core.Common.Jobs;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -34,19 +28,19 @@ public static class BackgroundJobsModule
         services.AddBackgroundScope();
         services.TryAddSingleton(TimeProvider.System);
 
-        services.AddMaintenanceJobs(configuration);
-        //#if (anyFeature)
-        services.AddOrphanedUserDataSweepJobs(configuration);
-        //#endif
-        //#if (reminders)
-        services.AddReminderJobs(configuration);
-        //#endif
-        //#if (files)
-        services.AddFileJobs(configuration);
-        //#endif
+        foreach (var jobs in FeatureJobsIn(typeof(BackgroundJobsModule).Assembly))
+        {
+            jobs.Add(services, configuration);
+        }
 
         services.AddBackgroundJobsTelemetry();
 
         return services;
     }
+
+    private static IEnumerable<IFeatureJobs> FeatureJobsIn(Assembly host) =>
+        host.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IFeatureJobs).IsAssignableFrom(type))
+            .OrderBy(type => type.FullName, StringComparer.Ordinal)
+            .Select(type => (IFeatureJobs)Activator.CreateInstance(type)!);
 }
