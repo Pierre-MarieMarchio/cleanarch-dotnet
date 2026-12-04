@@ -146,6 +146,19 @@ public sealed class AddCommandTests : IDisposable
     }
 
     [Fact]
+    public void AddPresentation_ToAProjectRecordingTheAppHost_TellsTheTemplateSo()
+    {
+        using var project = new SampleProject(SampleProject.Api.Replace("\"sonar\": true", "\"sonar\": true, \"aspire\": true", StringComparison.Ordinal));
+
+        Run(["add", "presentation", "--yes", "--name", "Portal", "--framework", "blazor-server"], project.Root).ShouldBe(CleanArchCommand.Succeeded);
+
+        Lines().ShouldContain(
+            line => line.Contains("cleanarch-presentation -n Portal --framework blazor-server ", StringComparison.Ordinal)
+                && line.Contains(" --aspire true", StringComparison.Ordinal),
+            "add presentation reads the app host from cleanarch.json, as every other option it gives the template, so the starter's README names the app host's files.");
+    }
+
+    [Fact]
     public void AddWebApp_ToAProjectWithoutAWebHost_TellsTheTemplateItHoldsNoHttpFolder()
     {
         using var project = new SampleProject(SampleProject.WorkerOnly);
