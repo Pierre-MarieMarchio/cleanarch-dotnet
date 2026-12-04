@@ -375,8 +375,9 @@ row carries that id.
 Storing the subject on every row would spread the provider's identifier format through the schema,
 and changing provider would rewrite every table; with the mapping, it is the one place that knows a
 caller's subject. A mapping is written while the request is being authenticated, in a transaction
-of its own, and two first requests racing on the unique index over issuer and subject both end with
-the winner's owner id. Removing a mapping is final: a caller who signs in again is provisioned
+of its own, as [ports and adapters](../architecture/ports-and-adapters.md#repository-queries-store-table)
+allows a write outside any use case, and two first requests racing on the unique index over issuer
+and subject both end with the winner's owner id. Removing a mapping is final: a caller who signs in again is provisioned
 afresh, under a new owner id with none of the old one's data.
 `ExternalIdentityProvisioningTests`, `ExternalPrincipalMapperTests` and `TokenRoleMappingTests`
 hold provisioning and both role sources. Several providers resolving to one person would need

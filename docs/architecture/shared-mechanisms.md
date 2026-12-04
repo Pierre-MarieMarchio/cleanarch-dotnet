@@ -35,8 +35,9 @@ remember. A key names the owner of what it holds.
 <!--#if (tagging)-->
 
 The tags an owner has already used are cached this way, under the key and for the one-minute
-lifetime `UsedTagsCache` decides: a suggestion a minute out of date costs a tag typed in full, and
-whatever changes an owner's tags drops the entry.
+lifetime `UsedTagsCache` decides: a suggestion a minute out of date costs a tag typed in full. A use
+case that adds, removes or replaces an owner's tags drops the entry; one that deletes what carries
+tags leaves it to expire.
 <!--#endif-->
 
 Responses are not cached. Every read is a caller's own behind default-deny authorisation, so a cache
