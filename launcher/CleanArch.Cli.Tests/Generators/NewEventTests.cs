@@ -109,40 +109,48 @@ public sealed partial class NewEventTests
 
         foreach (string path in edited)
         {
-            byte[] bytes = File.ReadAllBytes(Path.Combine(root, path));
-            bool bom = bytes is [0xEF, 0xBB, 0xBF, ..];
-            List<string> lines = [.. Encoding.UTF8.GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0)).Split('\n')];
-
-            foreach (var edit in edits.Where(edit => edit.GetProperty("path").GetString() == path).Reverse())
-            {
-                string anchor = edit.GetProperty("anchor").GetString()!;
-                bool preceding = edit.GetProperty("position").GetString() == "before";
-                string[] added = [.. edit.GetProperty("lines").EnumerateArray().Select(line => line.GetString()!)];
-                string[] replaced = edit.TryGetProperty("replaced", out var was) ? [.. was.EnumerateArray().Select(line => line.GetString()!)] : [];
-                int at = Enumerable.Range(0, lines.Count).FirstOrDefault(
-                    index => lines[index] == anchor
-                        && (preceding
-                            ? index >= added.Length && lines.Skip(index - added.Length).Take(added.Length).SequenceEqual(added)
-                            : lines.Skip(index + 1).Take(added.Length).SequenceEqual(added)),
-                    -1);
-
-                expect(at >= 0, $"The manifest records lines {(preceding ? "before" : "after")} '{anchor}' in {path} that are not there.");
-
-                if (at >= 0)
-                {
-                    int start = preceding ? at - added.Length : at + 1;
-
-                    lines.RemoveRange(start, added.Length);
-                    lines.InsertRange(start, replaced);
-                }
-            }
-
-            byte[] undone = [.. bom ? Encoding.UTF8.Preamble : [], .. Encoding.UTF8.GetBytes(string.Join('\n', lines))];
-
-            expect(
-                Convert.ToHexStringLower(SHA256.HashData(undone)) == before[path],
-                $"Undoing the edits the manifest records in {path} does not give back the file as it was.");
+            UndoEditsOf(root, path, edits, before[path], expect);
         }
+    }
+
+    private static int IndexOfEdit(List<string> lines, string anchor, bool preceding, string[] added) =>
+        Enumerable.Range(0, lines.Count).FirstOrDefault(
+            index => lines[index] == anchor
+                && (preceding
+                    ? index >= added.Length && lines.Skip(index - added.Length).Take(added.Length).SequenceEqual(added)
+                    : lines.Skip(index + 1).Take(added.Length).SequenceEqual(added)),
+            -1);
+
+    private static void UndoEditsOf(string root, string path, List<JsonElement> edits, string original, Action<bool, string> expect)
+    {
+        byte[] bytes = File.ReadAllBytes(Path.Combine(root, path));
+        bool bom = bytes is [0xEF, 0xBB, 0xBF, ..];
+        List<string> lines = [.. Encoding.UTF8.GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0)).Split('\n')];
+
+        foreach (var edit in edits.Where(edit => edit.GetProperty("path").GetString() == path).Reverse())
+        {
+            string anchor = edit.GetProperty("anchor").GetString()!;
+            bool preceding = edit.GetProperty("position").GetString() == "before";
+            string[] added = [.. edit.GetProperty("lines").EnumerateArray().Select(line => line.GetString()!)];
+            string[] replaced = edit.TryGetProperty("replaced", out var was) ? [.. was.EnumerateArray().Select(line => line.GetString()!)] : [];
+            int at = IndexOfEdit(lines, anchor, preceding, added);
+
+            expect(at >= 0, $"The manifest records lines {(preceding ? "before" : "after")} '{anchor}' in {path} that are not there.");
+
+            if (at >= 0)
+            {
+                int start = preceding ? at - added.Length : at + 1;
+
+                lines.RemoveRange(start, added.Length);
+                lines.InsertRange(start, replaced);
+            }
+        }
+
+        byte[] undone = [.. bom ? Encoding.UTF8.Preamble : [], .. Encoding.UTF8.GetBytes(string.Join('\n', lines))];
+
+        expect(
+            Convert.ToHexStringLower(SHA256.HashData(undone)) == original,
+            $"Undoing the edits the manifest records in {path} does not give back the file as it was.");
     }
 
     private static Dictionary<string, string> Snapshot(string root) =>

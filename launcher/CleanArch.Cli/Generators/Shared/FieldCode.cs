@@ -5,6 +5,10 @@ namespace CleanArch.Cli.Generators.Shared;
 
 internal static class FieldCode
 {
+    private const string _open = "    {";
+    private const string _close = "    }";
+    private const string _fact = "    [Fact]";
+
     internal const string AnonymisedText = "[deleted account]";
 
     internal const int IndexNameMaxLength = 63;
@@ -252,7 +256,7 @@ internal static class FieldCode
         }
 
         string present = field.Nullable ? "present" : "value";
-        var lines = new List<string> { $"    private static {type} {name}({type} value)", "    {" };
+        var lines = new List<string> { $"    private static {type} {name}({type} value)", _open };
 
         if (field.Nullable)
         {
@@ -286,7 +290,7 @@ internal static class FieldCode
         }
 
         lines.Add(field.Kind == FieldKind.DateTimeOffset ? $"        return {present}.ToUniversalTime();" : $"        return {present};");
-        lines.Add("    }");
+        lines.Add(_close);
 
         return Joined(lines);
     }
@@ -613,14 +617,14 @@ internal static class FieldCode
         [
             Joined(
             [
-                "    [Fact]",
+                _fact,
                 "    public void Create_KeepsEveryField_WithItsStringsTrimmed()",
-                "    {",
+                _open,
                 $"        var %L% = %A%.Create(%OwnerIdArg%{Arguments(fields, Padded)});",
                 string.Empty,
                 "        %L%.Id.ShouldNotBe(Guid.Empty);",
                 Asserted(1),
-                "    }",
+                _close,
             ]),
             .. fields.Where(field => field.Kind == FieldKind.DateTimeOffset).Select(InUtc),
             .. _refusable.SelectMany(field => Invalid(field, "%A%").Select(invalid => Refuses(field, invalid.Case, invalid.Value))),
@@ -630,15 +634,15 @@ internal static class FieldCode
         {
             yield return Joined(
             [
-                "    [Fact]",
+                _fact,
                 "    public void Update_ReplacesEveryField()",
-                "    {",
+                _open,
                 $"        var %L% = %A%.Rehydrate(Guid.CreateVersion7(), %OwnerIdArg%{_ones});",
                 string.Empty,
                 $"        %L%.Update({Arguments(fields, field => Sample(field, 2))});",
                 string.Empty,
                 Asserted(2),
-                "    }",
+                _close,
             ]);
 
             if (_refusable.FirstOrDefault() is { } first)
@@ -653,21 +657,21 @@ internal static class FieldCode
             {
                 yield return Joined(
                 [
-                    "    [Fact]",
+                    _fact,
                     "    public void Rehydrate_KeepsWhatWasStored_EvenOverTheCurrentLimit()",
-                    "    {",
+                    _open,
                     $"        string stored = new('a', %A%.{text.Name}MaxLength + 1);",
                     string.Empty,
                     $"        var %L% = %A%.Rehydrate(Guid.CreateVersion7(), %OwnerIdArg%{WithOne(fields, text, "stored")});",
                     string.Empty,
                     $"        %L%.{text.Name}.ShouldBe(stored);",
-                    "    }",
+                    _close,
                 ]);
             }
 
             yield return Joined(
             [
-                "    [Fact]",
+                _fact,
                 "    public void Rehydrate_RefusesAnEmptyId() =>",
                 $"        Should.Throw<DomainException>(() => %A%.Rehydrate(Guid.Empty, %OwnerIdArg%{_ones}));",
             ]);
@@ -704,15 +708,15 @@ internal static class FieldCode
 
             return Joined(
             [
-                "    [Fact]",
+                _fact,
                 $"    public void Update_Refuses{first.Name}{name}_AndChangesNothing()",
-                "    {",
+                _open,
                 $"        var %L% = %A%.Rehydrate(Guid.CreateVersion7(), %OwnerIdArg%{_ones});",
                 string.Empty,
                 $"        Should.Throw<DomainException>(() => %L%.Update({Arguments(fields, field => ReferenceEquals(field, first) ? value : Sample(field, 2))}));",
                 string.Empty,
                 Asserted(1),
-                "    }",
+                _close,
             ]);
         }
     }
@@ -741,23 +745,23 @@ internal static class FieldCode
                 "    [Theory]",
                 .. decimals.Select(field => $"    [InlineData(nameof(%A%Record.{field.Name}), {holder}.{field.Name}Precision, {holder}.{field.Name}Scale)]"),
                 "    public void EveryDecimalColumn_HasThePrecisionAndScaleTheValidatorAllows(string property, int precision, int scale)",
-                "    {",
+                _open,
                 "        var column = Entity().FindProperty(property)!;",
                 string.Empty,
                 "        column.GetPrecision().ShouldBe(precision);",
                 "        column.GetScale().ShouldBe(scale);",
-                "    }",
+                _close,
             ]));
         }
 
         tests.Add(Joined(
         [
-            "    [Fact]",
+            _fact,
             "    public void EveryRequiredField_IsANonNullableColumn()",
-            "    {",
+            _open,
             .. fields.Select(field =>
                 $"        Entity().FindProperty(nameof(%A%Record.{field.Name}))!.IsNullable.ShouldBe{(field.Nullable ? "True" : "False")}();"),
-            "    }",
+            _close,
         ]));
 
         return Joined(tests, "\n\n");
