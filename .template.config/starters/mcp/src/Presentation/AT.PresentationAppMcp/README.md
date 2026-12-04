@@ -793,6 +793,30 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
           ["Tools"] = ["Tools"],
   ```
 
+- in `tests/Architecture/AT.Architecture.Tests/AppTemplate.Architecture.Tests.csproj`, after the line:
+
+  ```xml
+      <ProjectReference Include="..\..\..\src\Presentation\AT.Presentation.Core\AppTemplate.Presentation.Core.csproj" />
+  ```
+
+  add:
+
+  ```xml
+      <ProjectReference Include="..\..\..\src\Presentation\AT.PresentationAppMcp\AppTemplate.PresentationAppMcp.csproj" />
+  ```
+
+- in `tests/Architecture/AT.Architecture.Tests/Composition/HostComposition.cs`, after the line:
+
+  ```csharp
+              ["Localization:DefaultCulture"] = "en",
+  ```
+
+  add:
+
+  ```csharp
+              ["Mcp:Resource"] = "https://localhost/mcp",
+  ```
+
 - in `tests/Architecture/AT.Architecture.Tests/Rules/OutboundHttpTests.cs`, after the
   lines:
 
@@ -943,7 +967,7 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   add:
 
   ```markdown
-  Each host composes itself, so the call goes in the `Program.cs` of the portal or the MCP server too
+  Each host composes itself, so the call goes in the composition of the portal or the MCP server too
   ([composition](../architecture/layers-and-projects.md#composition)). The account directory a first
   owner feature brings goes into the module that owns the accounts, once, and every host that composes
   it gets it.
@@ -961,8 +985,8 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   add:
 
   ```markdown
-  | the MCP server's `Program.cs` | the `Add<Features>()` line |
-  | the MCP server's `Program.cs`, `Features/<Features>/Tools` and its tests, and `TestSupport/ToolCatalogue.cs` | the feature's `WithTools` line, its tools, their tests and their names |
+  | the MCP server's `<Host>Composition.cs` | the `Add<Features>()` line |
+  | the MCP server's `<Host>Composition.cs`, `Features/<Features>/Tools` and its tests, and `TestSupport/ToolCatalogue.cs` | the feature's `WithTools` line, its tools, their tests and their names |
   ```
 
 <!--#endif-->

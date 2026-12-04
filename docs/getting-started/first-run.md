@@ -502,9 +502,9 @@ dotnet cleanarch add feature Widgets Widget --access owner --deletion delete
 
 It writes every layer but an HTTP one, which this project does not hold, a manifest under
 `.feature-manifest`, and the feature's page in `docs/features/`; it makes the edits that compose the
-feature, each host's `Program.cs` among them; then it lists the page in the documentation index,
-builds and adds the `AddWidgets` migration for the new tables. Start the stack again, which rebuilds
-`migrate` with the new migration and applies it before the hosts start, then run the tests:
+feature, each host's `<Host>Composition.cs` among them; then it lists the page in the documentation
+index, builds and adds the `AddWidgets` migration for the new tables. Start the stack again, which
+rebuilds `migrate` with the new migration and applies it before the hosts start, then run the tests:
 
 ```bash
 docker compose up -d --build --wait

@@ -147,19 +147,18 @@ Delete a parent folder left empty; `LayoutConventionTests` names one you missed.
 | `src/Infrastructure/AT.Infrastructure.Persistence/PersistenceModule.cs` | the `Add<Features>Feature` method and its call |
 | `src/Infrastructure/AT.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs` | the set, the schema constant, the `ApplyConfiguration` calls |
 | <!--#if (presentationBlazorServer)--> |
-| the portal's `Program.cs` | the `Add<Features>()` line |
+| the portal's `<Host>Composition.cs` | the `Add<Features>()` line |
 | <!--#endif--> |
 | <!--#if (presentationMcp)--> |
-| the MCP server's `Program.cs` | the `Add<Features>()` line |
-| the MCP server's `Program.cs`, `Features/<Features>/Tools` and its tests, and `TestSupport/ToolCatalogue.cs` | the feature's `WithTools` line, its tools, their tests and their names |
+| the MCP server's `<Host>Composition.cs` | the `Add<Features>()` line |
+| the MCP server's `<Host>Composition.cs`, `Features/<Features>/Tools` and its tests, and `TestSupport/ToolCatalogue.cs` | the feature's `WithTools` line, its tools, their tests and their names |
 | <!--#endif--> |
 | <!--#if (api)--> |
-| `src/Presentation/AT.Api/Program.cs` | the `Add<Features>()` line |
+| `src/Presentation/AT.Api/ApiComposition.cs` | the `Add<Features>()` line |
 | <!--#endif--> |
 | <!--#if (jobsWorker)--> |
-| `src/Presentation/<Initials>.Worker/Program.cs` | the same line |
+| `src/Presentation/<Initials>.Worker/WorkerComposition.cs` | the same line |
 | <!--#endif--> |
-| `tests/Architecture/AT.Architecture.Tests/Composition/HostComposition.cs` | the same calls |
 | `tests/Application/AT.Application.UnitTests/ApplicationModuleTests.cs` | the feature's call and the facts naming its types |
 | <!--#if (api)--> |
 | `tests/Integration/AT.Api.IntegrationTests/Infrastructure/TestDatabase.cs` | the feature's schema |
@@ -225,7 +224,7 @@ it, delete `Features/Files/` in every layer with its test mirrors, the integrati
 `tests/Infrastructure/AT.Infrastructure.Storage.UnitTests` with their solution entries. Then
 edit:
 
-- the four registration files above, and `AddStorageModule` in `Program.cs`;
+- the four registration files above, and `AddStorageModule` in each host's `<Host>Composition.cs`;
 <!--#if (api)-->
 - the storage reference in `AppTemplate.Api.csproj`;
 <!--#endif-->
@@ -262,7 +261,7 @@ applies it next; one that applied none applies them all and ends without the fea
 
 Delete `src/Application/AT.Application.Auth`, `src/Infrastructure/AT.Infrastructure.Auth`
 and `src/Presentation/AT.Api/Features/Auth` with their tests and solution entries, and the
-`AddAuthFeature` line in `Program.cs`; the `identity` migration goes with its project. The host then
+`AddAuthFeature` line in `ApiComposition.cs`; the `identity` migration goes with its project. The host then
 owes an authentication scheme of its own and the `Administrator` policy.
 <!--#endif-->
 <!--#if (localAuth && !api)-->
@@ -270,7 +269,7 @@ owes an authentication scheme of its own and the `Administrator` policy.
 
 Delete `src/Application/AT.Application.Auth`, `src/Infrastructure/AT.Infrastructure.Auth` and the
 `Features/Auth` folder of each host under `src/Presentation` with their tests and solution entries, and
-the line that composes it in each host's `Program.cs`; the `identity` migration goes with its
+the line that composes it in each host's `<Host>Composition.cs`; the `identity` migration goes with its
 project.
 <!--#endif-->
 <!--#if (localAuth && reminders)-->
@@ -280,7 +279,7 @@ it over your provider in place of `AccountUserAccountDirectory`, or remove Remin
 <!--#endif-->
 <!--#if (localAuth)-->
 
-`TheApiContainer_BuildsWithoutAuthentication` proves the rest composes without it.
+Once it is gone, `ContainerCompositionTests` builds each host without it under strict validation.
 
 <!--#endif-->
 ## Verify

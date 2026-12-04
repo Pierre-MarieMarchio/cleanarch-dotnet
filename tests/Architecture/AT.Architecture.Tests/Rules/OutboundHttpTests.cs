@@ -47,8 +47,8 @@ public sealed class OutboundHttpTests
     [Fact]
     public void EveryHost_InstallsTheOutboundPolicy()
     {
-        var entryPoints = ProjectReferenceGraph.Hosts
-            .Select(host => Path.Combine(ProjectReferenceGraph.RootOf(host), "Program.cs"))
+        var compositions = ProjectReferenceGraph.Hosts
+            .Select(ProjectReferenceGraph.CompositionOf)
             .Order(StringComparer.Ordinal)
             .ToList();
 
@@ -73,8 +73,8 @@ public sealed class OutboundHttpTests
             "Each host arrives through this list, so that the line below is read about it too: " +
             "the API, each presentation project that is a server host, and the worker when the jobs run apart.");
 
-        var missing = entryPoints
-            .Where(entryPoint => !_policyInstalled.IsMatch(File.ReadAllText(entryPoint)))
+        var missing = compositions
+            .Where(composition => !_policyInstalled.IsMatch(File.ReadAllText(composition)))
             .Select(RepositoryTree.Relative)
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -82,7 +82,7 @@ public sealed class OutboundHttpTests
         missing.ShouldBeEmpty(
             "A host that does not install the outbound policy hands every client its modules " +
             "register an unbounded timeout and no retry budget. The call belongs beside the module " +
-            "composition, in Common/Outbound/.");
+            "composition, in the host's <Host>Composition.cs, beside its Program.cs.");
     }
 
     [Fact]

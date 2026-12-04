@@ -1,36 +1,11 @@
-﻿//#if (anyFeature || externalAuth)
-using AppTemplate.Application;
-//#endif
-//#if (localAuth)
-using AppTemplate.Application.Auth;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
-//#endif
-using AppTemplate.Application.Core;
-using AppTemplate.Application.Core.Common.Ports;
-using AppTemplate.Domain.Core.Common.Primitives;
-//#if (localAuth)
-using AppTemplate.Infrastructure.Auth;
-//#endif
-using AppTemplate.Infrastructure.Core;
+﻿using System.Reflection;
+using AppTemplate.Architecture.Tests.Fixtures;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
-using AppTemplate.Infrastructure.Email;
-using AppTemplate.Infrastructure.InMemory;
-using AppTemplate.Infrastructure.Persistence;
-//#if (files)
-using AppTemplate.Infrastructure.Storage;
-//#endif
-using AppTemplate.Presentation.Core;
-//#if (localAuth)
-using AppTemplate.Presentation.Core.Common.Email;
-//#endif
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-//#if (anyFeature)
-using Microsoft.Extensions.DependencyInjection.Extensions;
-//#endif
-using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Xunit;
 
 namespace AppTemplate.Architecture.Tests.Composition;
 
@@ -45,6 +20,11 @@ internal static class HostComposition
         ValidateOnBuild = true,
         ValidateScopes = true,
     };
+
+    internal static IReadOnlyDictionary<string, ComposedHost> Hosts { get; } =
+        ProjectReferenceGraph.Hosts.ToDictionary(host => host.Name, ComposedHostOf, StringComparer.Ordinal);
+
+    internal static TheoryData<string> HostNames => new(Hosts.Keys);
 
     internal static IReadOnlyDictionary<string, string?> ValidSettings { get; } =
         new Dictionary<string, string?>(StringComparer.Ordinal)
@@ -74,6 +54,12 @@ internal static class HostComposition
 
             //#endif
             ["Localization:DefaultCulture"] = "en",
+            /*#if (externalAuth && presentationBlazorServer)
+            ["Authentication:External:Interactive:ClientId"] = "app-template-portal",
+            #endif*/
+            /*#if (presentationMcp)
+            ["Mcp:Resource"] = "https://localhost/mcp",
+            #endif*/
 
             //#if (localAuth)
             ["EmailConfirmation:ConfirmEmailUrl"] = "https://localhost:5001/confirm-email",
@@ -82,6 +68,11 @@ internal static class HostComposition
             ["PasswordReset:ResetPasswordUrl"] = "https://localhost:5001/reset-password",
 
             //#endif
+            /*#if (externalAuth)
+            ["Authentication:External:Authority"] = "https://identity-provider.invalid/",
+            ["Authentication:External:Audience"] = "app-template-api",
+
+            #endif*/
             ["Email:Smtp:Host"] = "smtp.example.invalid",
             ["Email:Smtp:Port"] = "587",
             ["Email:FromAddress"] = "no-reply@example.invalid",
@@ -110,356 +101,59 @@ internal static class HostComposition
             .Build();
     }
 
-    //#if (localAuth)
-    internal static IConfiguration ConfigurationWithout(string section) =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection(ValidSettings.Where(setting => !setting.Key.StartsWith($"{section}:", StringComparison.Ordinal)))
-            .Build();
-
-    //#endif
-    internal static ServiceCollection ComposeApi(IConfiguration configuration)
+    internal static IServiceCollection Compose(string host, IConfiguration configuration)
     {
-        var services = new ServiceCollection();
+        var composed = Hosts[host];
+        IHostApplicationBuilder builder = composed.ServesHttp
+            ? WebApplication.CreateEmptyBuilder(new() { EnvironmentName = Environments.Development, ContentRootPath = AppContext.BaseDirectory })
+            : Microsoft.Extensions.Hosting.Host.CreateEmptyApplicationBuilder(new() { EnvironmentName = Environments.Development, ContentRootPath = AppContext.BaseDirectory });
 
-        AddHostSuppliedServices(services, configuration);
+        builder.Configuration.AddConfiguration(configuration);
+        if (composed.ServesHttp)
+        {
+            AddTheRoutingWebApplicationCreateBuilderRegisters(builder.Services);
+        }
 
-        //#if (todoLists)
-        services.AddTodoLists();
-        //#endif
-        //#if (reminders)
-        services.AddReminders();
-        //#endif
-        //#if (files)
-        services.AddFiles(configuration);
-        //#endif
-        //#if (notes)
-        services.AddNotes();
-        //#endif
-        //#if (localAuth)
-        services.AddAuthApplication();
-        //#endif
-        services.AddPurgeExpiredIdempotencyKeys();
-        //#if (anyFeature)
-        services.AddOrphanedUserDataSweep();
-        //#endif
-        services.AddCacheStore();
-        services.AddPersistenceModule(configuration);
-        //#if (localAuth)
-        services.AddAccountsCore(configuration);
-        services.AddSessionTokens(configuration);
-        services.AddBackgroundEmailSender();
-        //#endif
-        services.AddEmailModule(configuration);
-        //#if (files)
-        services.AddStorageModule(configuration);
-        //#endif
+        composed.AddServices(builder.Services, builder.Configuration);
 
-        AddHostSuppliedAdapters(services);
-
-        return services;
+        return builder.Services;
     }
 
-    internal static ServiceCollection ComposeBackgroundOnly(IConfiguration configuration)
+    private static void AddTheRoutingWebApplicationCreateBuilderRegisters(IServiceCollection services) =>
+        services.AddRouting();
+
+    private static ComposedHost ComposedHostOf(ProjectNode host)
     {
-        var services = new ServiceCollection();
+        ArchitectureAssemblies.RequireDirectReference(host.Name, ProjectReferenceGraph.ArchitectureTestReferences);
 
-        AddHostSuppliedServices(services, configuration);
+        string composition = $"{host.Name}.{ProjectReferenceGraph.CompositionNameOf(host)}";
+        var addServices = Assembly.Load(new AssemblyName(host.Name))
+            .GetType(composition)?
+            .GetMethod("AddServices", BindingFlags.Public | BindingFlags.Static, [typeof(IServiceCollection), typeof(IConfiguration)])
+            ?? throw new InvalidOperationException(
+                $"'{host.Name}' composes its services nowhere this test can call: each host declares " +
+                $"public static void AddServices(IServiceCollection, IConfiguration) on {composition}, " +
+                "and its Program.cs calls it, so that the container this test builds is the one the host builds.");
 
-        //#if (todoLists)
-        services.AddTodoLists();
-        //#endif
-        //#if (reminders)
-        services.AddReminders();
-        //#endif
-        //#if (files)
-        services.AddFiles(configuration);
-        //#endif
-        //#if (notes)
-        services.AddNotes();
-        //#endif
-        //#if (localAuth)
-        services.AddAuthApplication();
-        //#endif
-        services.AddPurgeExpiredIdempotencyKeys();
-        //#if (anyFeature)
-        services.AddOrphanedUserDataSweep();
-        //#endif
-        services.AddCacheStore();
-        services.AddPersistenceModule(configuration);
-        //#if (localAuth)
-        services.AddAccountsCore(configuration);
-        services.AddBackgroundEmailSender();
-        //#endif
-        services.AddEmailModule(configuration);
-        //#if (files)
-        services.AddStorageModule(configuration);
-        //#endif
-
-        AddBackgroundOnlyAdapters(services);
-
-        return services;
+        return new(
+            addServices.CreateDelegate<Action<IServiceCollection, IConfiguration>>(),
+            ServesHttp: host.Sdk == "Microsoft.NET.Sdk.Web");
     }
 
-    //#if (externalAuth)
-    internal const string ExternalIdentityNamespace = "AppTemplate.Application.Features.ExternalIdentity";
-
-    internal static ServiceCollection ComposeApiWithExternalIdentity(IConfiguration configuration) =>
-        WithExternalIdentity(ComposeApi(configuration), configuration);
-
-    internal static ServiceCollection ComposeBackgroundOnlyWithExternalIdentity(IConfiguration configuration) =>
-        WithExternalIdentity(ComposeBackgroundOnly(configuration), configuration);
-
-    private static ServiceCollection WithExternalIdentity(ServiceCollection services, IConfiguration configuration)
+    internal static IServiceCollection WithoutTheRegistrationsOf(this IServiceCollection services, Assembly module)
     {
-        //#if (anyFeature)
-        services.RemoveAll<IUserAccountDirectory>();
-        //#endif
-        services.AddExternalIdentity();
-        services.AddExternalIdentityPersistence(configuration);
-
-        return services;
-    }
-
-    //#endif
-    internal static ServiceCollection ComposeTestHost(IConfiguration configuration)
-    {
-        var services = ComposeApi(configuration);
-
-        services.AddInMemoryModule();
-
-        return services;
-    }
-
-    //#if (localAuth)
-    internal static ServiceCollection ComposeBackgroundOnlyWithoutAuthentication(IConfiguration configuration)
-    {
-        var services = new ServiceCollection();
-
-        AddHostSuppliedServices(services, configuration);
-        RemoveTheHandlersOfAuthentication(services);
-
-        //#if (todoLists)
-        services.AddTodoLists();
-        //#endif
-        //#if (reminders)
-        services.AddReminders();
-        //#endif
-        //#if (files)
-        services.AddFiles(configuration);
-        //#endif
-        //#if (notes)
-        services.AddNotes();
-        //#endif
-        services.AddPurgeExpiredIdempotencyKeys();
-        //#if (anyFeature)
-        services.AddOrphanedUserDataSweep();
-        //#endif
-        services.AddCacheStore();
-        services.AddPersistenceModule(configuration);
-        services.AddEmailModule(configuration);
-        //#if (files)
-        services.AddStorageModule(configuration);
-        //#endif
-
-        AddBackgroundOnlyAdapters(services);
-
-        return services;
-    }
-
-    //#endif
-    /*#if (localAuth)*/
-    internal static ServiceCollection ComposeApiWithoutTheEmailModule(IConfiguration configuration)
-    /*#else
-    internal static ServiceCollection ComposeApiWithoutThePersistenceModule(IConfiguration configuration)
-    #endif*/
-    {
-        var services = new ServiceCollection();
-
-        AddHostSuppliedServices(services, configuration);
-
-        //#if (todoLists)
-        services.AddTodoLists();
-        //#endif
-        //#if (reminders)
-        services.AddReminders();
-        //#endif
-        //#if (files)
-        services.AddFiles(configuration);
-        //#endif
-        //#if (notes)
-        services.AddNotes();
-        //#endif
-        //#if (localAuth)
-        services.AddAuthApplication();
-        //#endif
-        services.AddPurgeExpiredIdempotencyKeys();
-        //#if (anyFeature)
-        services.AddOrphanedUserDataSweep();
-        //#endif
-        services.AddCacheStore();
-        /*#if (localAuth)*/
-        services.AddPersistenceModule(configuration);
-        services.AddAccountsCore(configuration);
-        services.AddSessionTokens(configuration);
-        services.AddBackgroundEmailSender();
-        /*#else
-        services.AddEmailModule(configuration);
-        #endif*/
-
-        AddHostSuppliedAdapters(services);
-
-        return services;
-    }
-
-    //#if (localAuth)
-    internal static ServiceCollection ComposeApiWithoutAuthentication(IConfiguration configuration)
-    {
-        var services = new ServiceCollection();
-
-        AddHostSuppliedServices(services, configuration);
-        RemoveTheHandlersOfAuthentication(services);
-
-        //#if (todoLists)
-        services.AddTodoLists();
-        //#endif
-        //#if (reminders)
-        services.AddReminders();
-        //#endif
-        //#if (files)
-        services.AddFiles(configuration);
-        //#endif
-        //#if (notes)
-        services.AddNotes();
-        //#endif
-        services.AddPurgeExpiredIdempotencyKeys();
-        //#if (anyFeature)
-        services.AddOrphanedUserDataSweep();
-        //#endif
-        services.AddCacheStore();
-        services.AddPersistenceModule(configuration);
-        services.AddEmailModule(configuration);
-        //#if (files)
-        services.AddStorageModule(configuration);
-        //#endif
-
-        AddHostSuppliedAdapters(services);
-
-        return services;
-    }
-
-    private static void RemoveTheHandlersOfAuthentication(ServiceCollection services)
-    {
-        var authentication = typeof(ApplicationAuthModule).Assembly;
-
-        foreach (var descriptor in services.Where(descriptor => descriptor.ImplementationType?.Assembly == authentication).ToList())
+        foreach (var descriptor in services.Where(descriptor => RegisteredBy(descriptor) == module).ToList())
         {
             services.Remove(descriptor);
         }
+
+        return services;
     }
 
-    //#endif
-    private static void AddHostSuppliedServices(IServiceCollection services, IConfiguration configuration)
-    {
-        services.AddSingleton(configuration);
-        services.AddSingleton<IHostEnvironment>(new ArchitectureTestHostEnvironment());
-        services.AddLogging();
-        services.AddLocalizationOptions();
-        services.AddMediator(options =>
-        {
-            options.ServiceLifetime = ServiceLifetime.Scoped;
-            options.GenerateTypesAsInternal = true;
-        });
-    }
-
-    private static void AddHostSuppliedAdapters(IServiceCollection services)
-    {
-        services.AddHttpContextAccessor();
-        services.AddScoped<ICurrentUser, ArchitectureTestCurrentUser>();
-        //#if (anyFeature)
-        services.TryAddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();
-        //#endif
-        //#if (localAuth)
-        services.AddScoped<ICurrentSession, ArchitectureTestCurrentSession>();
-        //#endif
-    }
-
-    private static void AddBackgroundOnlyAdapters(IServiceCollection services)
-    {
-        services.AddScoped<ICurrentUser, ArchitectureTestBackgroundCurrentUser>();
-        services.AddBackgroundAuditActor();
-        //#if (anyFeature)
-        services.TryAddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();
-        //#endif
-        //#if (localAuth)
-        services.AddScoped<ICurrentSession, ArchitectureTestBackgroundCurrentSession>();
-        //#endif
-    }
+    private static Assembly? RegisteredBy(ServiceDescriptor descriptor) =>
+        descriptor.IsKeyedService
+            ? (descriptor.KeyedImplementationType ?? descriptor.KeyedImplementationFactory?.Method.DeclaringType ?? descriptor.KeyedImplementationInstance?.GetType())?.Assembly
+            : (descriptor.ImplementationType ?? descriptor.ImplementationFactory?.Method.DeclaringType ?? descriptor.ImplementationInstance?.GetType())?.Assembly;
 }
 
-internal sealed class ArchitectureTestCurrentUser : ICurrentUser
-{
-    private static readonly UserId _userId = UserId.Create(new("11111111-1111-1111-1111-111111111111"));
-
-    public UserId? UserId => _userId;
-}
-
-//#if (localAuth)
-internal sealed class ArchitectureTestCurrentSession : ICurrentSession
-{
-    private static readonly Guid _sessionId = new("22222222-2222-2222-2222-222222222222");
-
-    public Guid? SessionId => _sessionId;
-
-    public DateTimeOffset? AuthenticatedAt => null;
-
-    public SessionClient Client => SessionClient.Unknown;
-}
-
-internal sealed class ArchitectureTestBackgroundCurrentSession : ICurrentSession
-{
-    public Guid? SessionId => throw new NotSupportedException(
-        "A background scope has no current session. A use case that reads ICurrentSession.SessionId " +
-        "cannot run unmodified from there.");
-
-    public DateTimeOffset? AuthenticatedAt => throw new NotSupportedException(
-        "A background scope has no current session. A use case that reads ICurrentSession.AuthenticatedAt " +
-        "cannot run unmodified from there.");
-
-    public SessionClient Client => SessionClient.Unknown;
-}
-
-//#endif
-
-internal sealed class ArchitectureTestBackgroundCurrentUser : ICurrentUser
-{
-    public UserId? UserId => throw new NotSupportedException(
-        "A background scope has no current user. A use case that reads ICurrentUser.UserId cannot " +
-        "run unmodified from there.");
-}
-
-//#if (anyFeature)
-internal sealed class ArchitectureTestUserAccountDirectory : IUserAccountDirectory
-{
-    public Task<bool> ExistsAsync(UserId userId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(true);
-
-    public Task<IReadOnlyList<UserId>> FindMissingAsync(
-        IReadOnlyList<UserId> userIds,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<UserId>>([]);
-
-    public Task<UserContact?> FindContactAsync(UserId userId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<UserContact?>(null);
-}
-//#endif
-
-internal sealed class ArchitectureTestHostEnvironment : IHostEnvironment
-{
-    public string EnvironmentName { get; set; } = Environments.Development;
-
-    public string ApplicationName { get; set; } = "AppTemplate.Architecture.Tests";
-
-    public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
-
-    public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-}
+internal sealed record ComposedHost(Action<IServiceCollection, IConfiguration> AddServices, bool ServesHttp);

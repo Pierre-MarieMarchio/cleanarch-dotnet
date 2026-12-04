@@ -134,7 +134,8 @@ offer the feature through its use cases.
 <!--#endif-->
 Then it makes the edits that compose the feature: the schema, set and configuration in
 `AppDbContext`, an `Add<Features>()` in `ApplicationModule`, the adapters in `PersistenceModule`, the
-call in `Program.cs`, and the two test compositions, with the usings each needs. It then runs
+call in each host's `<Host>Composition.cs` and in the application tests' composition, with the usings
+each needs. It then runs
 `docs-index`, which lists the feature's page in the index of `docs/features/` by its frontmatter.
 <!--#if (api)-->
 Its section of the route table and the row of its refusal go to `docs/reference/api.md`. It also
@@ -148,20 +149,20 @@ deleted leaves no column naming it and a second pass changes nothing, and erasin
 who modified the row last and when, and raises its version.
 <!--#endif-->
 The project's first feature that holds an account's id, an owner feature or a shared aggregate, makes
-seven more, for the account-deletion sweep it brings with it; a tree with neither the local accounts nor
+six more, for the account-deletion sweep it brings with it; a tree with neither the local accounts nor
 an external identity mapping refuses it, having no directory to ask whether an account is gone. One
 of them adds `Queries` to the `Common/` words of Persistence, the folder of `OwnerIdPage`.
 Each edit is placed beside a line the command finds, and every one is checked before anything
 is written: when a line is missing because the file changed, it writes nothing, prints the edits to
 make by hand and names the one that failed. An edit already in place counts as made, never repeated.
 <!--#if ((presentationBlazorServer || presentationMcp) && api)-->
-Each host composes itself, so the call goes in the `Program.cs` of the portal or the MCP server too
+Each host composes itself, so the call goes in the composition of the portal or the MCP server too
 ([composition](../architecture/layers-and-projects.md#composition)). The account directory a first
 owner feature brings goes into the module that owns the accounts, once, and every host that composes
 it gets it.
 <!--#endif-->
 <!--#if (!api)-->
-Each host composes itself, so the call goes in every host's `Program.cs`
+Each host composes itself, so the call goes in every host's composition
 ([composition](../architecture/layers-and-projects.md#composition)). The account directory a first
 owner feature brings goes into the module that owns the accounts, once, and every host that composes
 it gets it.
@@ -193,7 +194,7 @@ It makes the edits rather than print them: a dozen lines copied by hand, in orde
 goes wrong, and making the edits that can
 be made while printing the rest would leave a tree half composed, which neither builds nor says which
 half is missing. Discovering the features by reflection or a source generator would need no edit, at
-the price of a composition nobody reads in `Program.cs`, which every host states line by line.
+the price of a composition nobody reads in `<Host>Composition.cs`, which every host states line by line.
 <!--#endif-->
 
 ## What you write by hand
@@ -492,10 +493,10 @@ Some lists change only on purpose, and a test fails until they name what you add
 | You added | What has to say so |
 |---|---|
 | <!--#if (anyFeature)--> |
-| A registration | `HostComposition` in the architecture tests and the call in `ApplicationModuleTests` |
+| A registration | the host's `<Host>Composition.cs`, which `ContainerCompositionTests` builds, and the call in `ApplicationModuleTests` |
 | <!--#endif--> |
 | <!--#if (!anyFeature)--> |
-| A registration | `HostComposition` in the architecture tests |
+| A registration | the host's `<Host>Composition.cs`, which `ContainerCompositionTests` builds |
 | <!--#endif--> |
 | <!--#if (api)--> |
 | A route or a contract | the OpenAPI reference, rewritten by `dotnet cleanarch openapi` and read in the review; the route's row under `## Routes` of [the API reference](../reference/api.md#routes), checked both ways by `ApiRouteTableTests` |

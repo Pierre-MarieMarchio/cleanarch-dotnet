@@ -251,50 +251,6 @@ internal static class TextEdits
             }
         }
 
-        internal void PlaceInEachMethod(string path, string anchor, bool before, string line)
-        {
-            if (Open(path) is not { } sheet)
-            {
-                return;
-            }
-
-            int found = 0;
-            int index = 0;
-
-            while (index < sheet.Lines.Count)
-            {
-                if (sheet.Lines[index].Trim() == anchor)
-                {
-                    found++;
-                    index += PlaceInMethod(sheet, index, before, line);
-                }
-
-                index++;
-            }
-
-            if (found == 0)
-            {
-                Fail($"no line reads '{anchor}', the line the edit is placed beside in each method.");
-            }
-        }
-
-        private int PlaceInMethod(Sheet sheet, int anchor, bool before, string line)
-        {
-            int start = FindLast(sheet, candidate => candidate == "    {", anchor);
-            int end = Find(sheet, candidate => candidate == "    }", anchor);
-
-            if (Find(sheet, candidate => candidate.Trim() == line.Trim(), start, end) >= 0)
-            {
-                Kept.Add(Step);
-
-                return 0;
-            }
-
-            Insert(sheet, anchor, before, [line]);
-
-            return 1;
-        }
-
         internal void AppendToMethod(string path, string method, string prefix, string line)
         {
             if (Open(path) is not { } sheet)

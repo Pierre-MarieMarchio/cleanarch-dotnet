@@ -96,7 +96,7 @@ public sealed class ObservabilityRegistrationTests
         hosts.ShouldNotBeEmpty();
 
         var offenders = hosts
-            .Where(host => !_observabilityCall.IsMatch(File.ReadAllText(Path.Combine(ProjectReferenceGraph.RootOf(host), "Program.cs"))))
+            .Where(host => !_observabilityCall.IsMatch(File.ReadAllText(ProjectReferenceGraph.CompositionOf(host))))
             .Select(host => host.Name)
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -104,7 +104,7 @@ public sealed class ObservabilityRegistrationTests
         offenders.ShouldBeEmpty(
             "The shared observability registers the OTLP exporters for logs, traces and metrics behind one " +
             "setting; a host that does not call it, directly or through its own thin extension, exports none " +
-            "of them. These hosts' Program.cs call neither 'AddObservability' nor 'AddApiObservability'.");
+            "of them. These hosts' composition files call neither 'AddObservability' nor 'AddApiObservability'.");
     }
 
     [Fact]

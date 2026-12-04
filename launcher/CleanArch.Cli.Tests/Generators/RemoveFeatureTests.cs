@@ -142,6 +142,16 @@ public sealed class RemoveFeatureTests
 
     private const string _program = "builder.Services.AddTodoLists();\n\nbuilder.Services.AddCacheStore();\n";
 
+    private const string _hostProgram = "HostComposition.AddServices(builder.Services, builder.Configuration);\n";
+
+    private const string _composition = "        services.AddTodoLists();\n\n        services.AddCacheStore();\n";
+
+    private static void PutHost(string root, string host, string composition)
+    {
+        Put(root, $"src/Presentation/{host}/Program.cs", _hostProgram);
+        Put(root, $"src/Presentation/{host}/{host[(host.LastIndexOf('.') + 1)..]}Composition.cs", composition);
+    }
+
     private static string Skeleton(string scratch, string edits = "")
     {
         string root = NewRoot(scratch);
@@ -477,7 +487,6 @@ public sealed class RemoveFeatureTests
         Put(root, "src/Infrastructure/A.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs", _appDbContext);
         Put(root, "src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs", "        AddIdempotencyFeature(services, configuration);\n    private static void AddIdempotencyFeature(\n");
         Put(root, "src/Application/A.Application/ApplicationModule.cs", "    private static void AddFeature(this IServiceCollection services, string vertical)\n");
-        Put(root, "tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs", _hostComposition);
         Put(root, NewFeatureTests.LayoutConventionsPath, NewFeatureTests.BareLayoutConventions);
         Put(root, "docs/README.md", "# Documentation\n");
         Put(root, "docs/reference/api.md", "## Routes\n\n## Error codes\n\n### Resources\n\n| `code` | Status | When |\n|---|---|---|\n");
@@ -488,22 +497,12 @@ public sealed class RemoveFeatureTests
         + "    internal DbSet<IdempotencyRecord> IdempotencyKeys => Set<IdempotencyRecord>();\n"
         + "        modelBuilder.ApplyConfiguration(new IdempotencyRecordConfiguration());\n";
 
-    private const string _hostComposition =
-        "        services.AddPurgeExpiredIdempotencyKeys();\n"
-        + "    {\n"
-        + "        services.AddScoped<ICurrentUser, ArchitectureTestCurrentUser>();\n"
-        + "    }\n"
-        + "    {\n"
-        + "        services.AddBackgroundAuditActor();\n"
-        + "    }\n"
-        + "internal sealed class ArchitectureTestHostEnvironment : IHostEnvironment;\n";
-
     internal static string Tree(string scratch, Action<string>? ground = null)
     {
         string root = NewRoot(scratch);
 
         Projects(root);
-        Put(root, "src/Presentation/A.Api/Program.cs", _program);
+        PutHost(root, "A.Api", _composition);
         Put(root, "src/Application/A.Application.Core/Common/Ports/IUserDataErasurePolicy.cs", "// the reaction this tree already ships\n");
         ground?.Invoke(root);
         Commit(root);
@@ -535,13 +534,13 @@ public sealed class RemoveFeatureTests
             expect(report.Code == 0 && Same(generated, Snapshot(root)) && report.Output.Contains("Blockers: none.", StringComparison.Ordinal), $"The report on a fresh {features} changed the tree or found a blocker: {report.Output}");
             expect(!report.Output.Contains("undoes the 0 edit(s)", StringComparison.Ordinal), $"The report on a composed {features} lists no edit to undo: {report.Output}");
 
-            string program = Path.Combine(root, "src/Presentation/A.Api/Program.cs");
-            string registered = File.ReadAllText(program);
+            string composition = Path.Combine(root, "src/Presentation/A.Api/ApiComposition.cs");
+            string registered = File.ReadAllText(composition);
 
-            File.AppendAllText(program, $"builder.Services.Add{features}();\n");
+            File.AppendAllText(composition, $"        services.Add{features}();\n");
             Commit(root);
-            Refused(expect, $"{features} registered a second time by hand", root, features, "still use its types", "src/Presentation/A.Api/Program.cs:");
-            File.WriteAllText(program, registered);
+            Refused(expect, $"{features} registered a second time by hand", root, features, "still use its types", "src/Presentation/A.Api/ApiComposition.cs:");
+            File.WriteAllText(composition, registered);
 
             string edited = Directory.EnumerateFiles(Path.Combine(root, "src/Application/A.Application/Features", features), "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal).First();
 
@@ -692,9 +691,8 @@ public sealed class RemoveFeatureTests
         {
             foreach (string file in new[]
             {
-                "src/Presentation/A.Api/Program.cs", "src/Application/A.Application/ApplicationModule.cs",
+                "src/Presentation/A.Api/ApiComposition.cs", "src/Application/A.Application/ApplicationModule.cs",
                 "src/Infrastructure/A.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs", "src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs",
-                "tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs",
             })
             {
                 Put(root, file, "using Acme.Application;\nusing System;\n\n" + File.ReadAllText(Path.Combine(root, file)));
@@ -729,7 +727,7 @@ public sealed class RemoveFeatureTests
 
         Projects(root);
 
-        Put(root, "src/Presentation/A.Api/Program.cs", "builder.Services.AddPurgeExpiredIdempotencyKeys();\n");
+        PutHost(root, "A.Api", "        services.AddPurgeExpiredIdempotencyKeys();\n");
         Put(root, "src/Application/A.Application.Core/Common/Ports/ICurrentUser.cs", "public interface ICurrentUser;\n");
         Put(root, "src/Application/A.Application.Core/ApplicationCoreModule.cs", "    public static IServiceCollection AddUseCasePipeline(this IServiceCollection services) => services;\n");
         Put(root, "src/Application/A.Application.Core/Common/Events/UserAccountDeleted.cs", "/// rather than trusting delivery, see <c>IUserDataErasurePolicy</c>;\npublic sealed record UserAccountDeleted;\n");
@@ -870,7 +868,7 @@ public sealed class RemoveFeatureTests
         [
             "src/Application/A.Application.Core/ApplicationCoreModule.cs|public static IServiceCollection AddOrphanedUserDataSweep(this IServiceCollection services, int again)",
             "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs|services.AddOrphanedUserDataSweepJobs(configuration, again: true);",
-            "tests/Architecture/A.Architecture.Tests/Composition/HostComposition.cs|internal sealed class SecondUserAccountDirectory : IUserAccountDirectory",
+            "src/Presentation/A.Api/ApiComposition.cs|internal sealed class SecondUserAccountDirectory : IUserAccountDirectory",
         ];
 
         foreach (string registration in registrations)
@@ -1049,7 +1047,7 @@ public sealed class RemoveFeatureTests
             {
                 Directory.Delete(Path.Combine(tree, "src/Presentation/A.Api"), recursive: true);
                 Directory.Delete(Path.Combine(tree, "tests/Presentation/A.Api.UnitTests"), recursive: true);
-                Put(tree, "src/Presentation/A.Portal/Program.cs", _program);
+                PutHost(tree, "A.Portal", _composition);
             });
             string features = combination[0];
             var original = Snapshot(root);

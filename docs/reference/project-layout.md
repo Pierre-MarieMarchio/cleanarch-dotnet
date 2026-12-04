@@ -27,7 +27,8 @@ The root folders `src`, `tests` and `tools` are lowercase, as every other root f
 project that has them capitalised.
 
 Every project has the same shape: `Common/` for what knows no feature, `Features/<Feature>/` for the
-rest, and a root that holds only the `.csproj`, one composition file (`Program.cs` or the project's
+rest, and a root that holds only the `.csproj`, its composition (a host's `Program.cs` and the
+`<Host>Composition.cs` it registers its services through, or the project's
 `…Module.cs`) and the folders `Common/`, `Features/`, `Migrations/` and `Properties/`.
 <!--#if (presentationBlazorServer)-->
 The portal's root also holds `Components/` and `wwwroot/`, which its framework's

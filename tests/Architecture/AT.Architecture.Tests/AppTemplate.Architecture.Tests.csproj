@@ -34,6 +34,15 @@
     <ProjectReference Include="..\..\..\src\Presentation\AT.Api\AppTemplate.Api.csproj" />
     <!--#endif-->
     <ProjectReference Include="..\..\..\src\Presentation\AT.Presentation.Core\AppTemplate.Presentation.Core.csproj" />
+    <!--#if (presentationMcp)
+    <ProjectReference Include="..\..\..\src\Presentation\AT.PresentationAppMcp\AppTemplate.PresentationAppMcp.csproj" />
+    #endif-->
+    <!--#if (presentationBlazorServer)
+    <ProjectReference Include="..\..\..\src\Presentation\AT.PresentationAppPortal\AppTemplate.PresentationAppPortal.csproj" />
+    #endif-->
+    <!--#if (jobsWorker)
+    <ProjectReference Include="..\..\..\src\Presentation\AT.Worker\AppTemplate.Worker.csproj" />
+    #endif-->
     <ProjectReference Include="..\..\..\src\Domain\AT.Domain\AppTemplate.Domain.csproj" />
     <ProjectReference Include="..\..\..\src\Domain\AT.Domain.Core\AppTemplate.Domain.Core.csproj" />
     <ProjectReference Include="..\..\..\src\Infrastructure\AT.Infrastructure.Core\AppTemplate.Infrastructure.Core.csproj" />

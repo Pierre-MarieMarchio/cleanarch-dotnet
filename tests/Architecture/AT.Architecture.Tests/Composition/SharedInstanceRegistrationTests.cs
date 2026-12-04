@@ -7,10 +7,13 @@ namespace AppTemplate.Architecture.Tests.Composition;
 
 public sealed class SharedInstanceRegistrationTests
 {
-    [Fact]
-    public void EveryAggregateTracker_ResolvesAsOneInstanceUnderEveryContractItServes()
+    public static TheoryData<string> Hosts => HostComposition.HostNames;
+
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void EveryAggregateTracker_ResolvesAsOneInstanceUnderEveryContractItServes(string host)
     {
-        var services = HostComposition.ComposeApi(HostComposition.Configuration());
+        var services = HostComposition.Compose(host, HostComposition.Configuration());
         using var provider = services.BuildServiceProvider(HostComposition.StrictValidation);
         using var scope = provider.CreateScope();
 
@@ -48,10 +51,11 @@ public sealed class SharedInstanceRegistrationTests
         }
     }
 
-    [Fact]
-    public void TheAggregateTracker_IsNotSharedBetweenScopes()
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void TheAggregateTracker_IsNotSharedBetweenScopes(string host)
     {
-        var services = HostComposition.ComposeApi(HostComposition.Configuration());
+        var services = HostComposition.Compose(host, HostComposition.Configuration());
         using var provider = services.BuildServiceProvider(HostComposition.StrictValidation);
 
         var tracker = TrackerTypes(services).FirstOrDefault();

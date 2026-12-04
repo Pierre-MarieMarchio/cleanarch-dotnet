@@ -331,6 +331,32 @@ the command stops:
           ["AppTemplate.PresentationAppPortal"] = ["Components", "wwwroot"],
   ```
 
+- in `tests/Architecture/AT.Architecture.Tests/AppTemplate.Architecture.Tests.csproj`, after the line:
+
+  ```xml
+      <ProjectReference Include="..\..\..\src\Presentation\AT.Presentation.Core\AppTemplate.Presentation.Core.csproj" />
+  ```
+
+  add:
+
+  ```xml
+      <ProjectReference Include="..\..\..\src\Presentation\AT.PresentationAppPortal\AppTemplate.PresentationAppPortal.csproj" />
+  ```
+
+<!--#if (externalAuth)-->
+- in `tests/Architecture/AT.Architecture.Tests/Composition/HostComposition.cs`, after the line:
+
+  ```csharp
+              ["Localization:DefaultCulture"] = "en",
+  ```
+
+  add:
+
+  ```csharp
+              ["Authentication:External:Interactive:ClientId"] = "app-template-portal",
+  ```
+
+<!--#endif-->
 - in `tests/Architecture/AT.Architecture.Tests/Rules/OutboundHttpTests.cs`, after the
   lines:
 
@@ -491,7 +517,7 @@ the command stops:
   add:
 
   ```markdown
-  Each host composes itself, so the call goes in the `Program.cs` of the portal or the MCP server too
+  Each host composes itself, so the call goes in the composition of the portal or the MCP server too
   ([composition](../architecture/layers-and-projects.md#composition)). The account directory a first
   owner feature brings goes into the module that owns the accounts, once, and every host that composes
   it gets it.
@@ -507,7 +533,7 @@ the command stops:
   add:
 
   ```markdown
-  | the portal's `Program.cs` | the `Add<Features>()` line |
+  | the portal's `<Host>Composition.cs` | the `Add<Features>()` line |
   ```
 
 <!--#endif-->
