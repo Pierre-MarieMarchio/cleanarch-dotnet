@@ -64,6 +64,10 @@
       "longName": "ci",
       "shortName": ""
     },
+    "aspire": {
+      "longName": "aspire",
+      "shortName": ""
+    },
     "workerIsNamedWorker": {
       "longName": "worker-is-named-worker",
       "shortName": "",

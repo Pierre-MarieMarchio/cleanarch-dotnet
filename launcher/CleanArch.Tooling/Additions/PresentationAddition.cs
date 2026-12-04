@@ -33,6 +33,7 @@ internal sealed partial class PresentationAddition(AdditionFlow flow)
             ["hasHttp"] = Condition.Of(project.HasHttp),
             ["codeHost"] = project.CodeHost,
             ["ci"] = Condition.Of(project.Ci),
+            ["aspire"] = Condition.Of(project.Aspire),
         };
         flow.Detected(project, manifest, detected);
 

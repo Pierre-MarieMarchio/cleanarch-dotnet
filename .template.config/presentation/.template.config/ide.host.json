@@ -81,6 +81,13 @@
         "text": "Project generated with --ci"
       },
       "isVisible": true
+    },
+    {
+      "id": "aspire",
+      "name": {
+        "text": "Project generated with --aspire"
+      },
+      "isVisible": true
     }
   ]
 }

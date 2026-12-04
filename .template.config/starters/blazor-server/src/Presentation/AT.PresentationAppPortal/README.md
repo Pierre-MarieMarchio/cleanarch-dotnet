@@ -26,8 +26,8 @@ A project generated without this presentation project takes it later, at the pro
 dotnet new cleanarch-presentation -n PresentationAppPortal --framework blazor-server --project-name AppTemplate
 ```
 
-Pass the project's `--auth`, `--examples`, `--files`, `--database`, `--code-host`, `--agent-files` and
-`--has-api` too when they are not the defaults: the project's files are written for them.
+Pass the project's `--auth`, `--examples`, `--files`, `--database`, `--code-host`, `--agent-files`,
+`--has-api` and `--aspire` too when they are not the defaults: the project's files are written for them.
 
 It writes this folder, its tests and `docs/features/presentation.md`. The lines `--presentation`
 writes in files the item template cannot edit are listed below, each placed by the lines it goes
@@ -345,6 +345,21 @@ the command stops:
               "AppTemplate.PresentationAppPortal",
   ```
 
+<!--#if (aspire && !localAuth)-->
+- in `tests/Architecture/AT.Architecture.Tests/Rules/LocalStackParityTests.cs`, after the lines:
+
+  ```csharp
+      private static readonly Dictionary<string, string> _containerOnlySettings = new(StringComparer.Ordinal)
+      {
+  ```
+
+  add:
+
+  ```csharp
+          ["DataProtection__KeysDirectory"] = "a path in the container's volume; a host the app host runs in Development keeps its key ring in the user profile",
+  ```
+
+<!--#endif-->
 <!--#if (api)-->
 - in `tests/Architecture/AT.Architecture.Tests/Rules/HttpSurfaceTests.cs`, replace the line:
 

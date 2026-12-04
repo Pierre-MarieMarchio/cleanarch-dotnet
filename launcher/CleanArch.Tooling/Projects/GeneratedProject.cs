@@ -43,7 +43,8 @@ public static class GeneratedProject
             File.Exists(Path.Combine(root, PipelineOf(codeHost))),
             File.Exists(Path.Combine(root, "AGENTS.md")),
             Directory.Exists(Path.Combine(root, "src", "Presentation", ProjectFacts.FolderOf(name, "Api"))),
-            Directory.Exists(Path.Combine(root, "src", "Presentation", ProjectFacts.FolderOf(name, "Presentation.Core"), "Http")));
+            Directory.Exists(Path.Combine(root, "src", "Presentation", ProjectFacts.FolderOf(name, "Presentation.Core"), "Http")),
+            Directory.Exists(Path.Combine(root, "src", "AppHost")));
     }
 
     private static string CodeHost(string root)

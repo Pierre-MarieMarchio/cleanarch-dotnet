@@ -24,7 +24,8 @@ Compose is the reference because it is the shape a deployment copies: generating
 app host would make every change to an image or a setting go through a generator the reviewers do not
 read, and copying the images into the app host would fail every Dependabot pull request on a Compose
 image until someone copied the reference across. `LocalStackParityTests` lists by name, with its
-reason, each service, setting or variable in which the two stacks differ. The dashboard and the
+reason, each service, setting or variable in which the two stacks differ, and fails on an entry that
+names none of them any more. The dashboard and the
 orchestrator come from the Aspire CLI that the version of `Aspire.Hosting.AppHost` pins, run through `dnx`, with no workload
 and no global tool installed. SQLite is refused with the app host: its file lives in a volume Compose
 shares between containers, which the processes the app host starts cannot share. The app host
@@ -37,7 +38,8 @@ Compose is the reference because it is the shape a deployment copies: generating
 app host would make every change to an image or a setting go through a generator the reviewers do not
 read, and copying the images into the app host would fail every update of a Compose image until
 someone copied the reference across. `LocalStackParityTests` lists by name, with its reason, each
-service, setting or variable in which the two stacks differ. The dashboard and the orchestrator come
+service, setting or variable in which the two stacks differ, and fails on an entry that names none of
+them any more. The dashboard and the orchestrator come
 from the Aspire CLI that the version of `Aspire.Hosting.AppHost` pins, run through `dnx`, with no workload and no global tool
 installed. SQLite is refused with the app host: its file lives in a volume Compose shares between
 containers, which the processes the app host starts cannot share. The app host becomes the reference

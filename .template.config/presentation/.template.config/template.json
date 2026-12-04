@@ -383,6 +383,13 @@
       "defaultValue": "true",
       "description": "The project's --ci value: the worker's lines to add name the release pipeline only where the project has it."
     },
+    "aspire": {
+      "type": "parameter",
+      "displayName": "Project generated with --aspire",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "The project's --aspire value: the lines a starter's README asks to add name the app host's files only where the project has them."
+    },
     "githubCi": {
       "type": "computed",
       "value": "(ci && githubHost)"
