@@ -1565,7 +1565,7 @@ both tools with no change to them.
 | Version | the same `templateVersion`; the launcher installs `CleanArch.WebApi.Templates` at its own version |
 | Thread | drawn with the glyphs every console font carries, as the paragraphs below the table say |
 | Packages | `Spectre.Console` and `System.CommandLine`, pinned in `launcher/Directory.Packages.props`, which imports the repository's |
-| Analysis | `SonarAnalyzer.CSharp`, pinned beside them, runs its default rules on all seven projects, and the build fails on any of them; a method of the four projects that ship holds a cognitive complexity (S3776) of 15 at most, set in `launcher/.editorconfig`. The measure counts nesting and breaks in flow rather than branches, so a flat `switch` stays cheap and a method that nests is split. A finding is fixed in the code, never silenced |
+| Analysis | `SonarAnalyzer.CSharp`, referenced by the repository's `Directory.Build.props`, which also covers `launcher/`, runs its default rules and the ones the root `.editorconfig` raises on all seven projects, and the build fails on any of them; a method of the four projects that ship holds a cognitive complexity (S3776) of 15 at most, set in `launcher/.editorconfig`. The measure counts nesting and breaks in flow rather than branches, so a flat `switch` stays cheap and a method that nests is split. A finding is fixed in the code, never silenced |
 | Gate | `verify` restores, formats, builds and tests the launcher's solution, all seven projects, after the project's gate; CI's `launcher` job does the same |
 | Release | `template-release.yml` packs it beside the template package, with its symbol package, installs it as a tool, generates the defaults with it, and publishes it with the template package |
 

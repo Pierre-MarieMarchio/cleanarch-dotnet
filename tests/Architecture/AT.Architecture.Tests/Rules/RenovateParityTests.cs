@@ -59,6 +59,8 @@ public sealed class RenovateParityTests
 
     private static readonly Regex _targetFramework = new(@"<TargetFramework>net(?<major>\d+)\.\d+</TargetFramework>", RegexOptions.None, _budget);
 
+    private static readonly Regex _analysisGroup = new(@"<ItemGroup\s+Label=""Analysis"">.*?</ItemGroup>", RegexOptions.Singleline, _budget);
+
     private static readonly Regex _lineProps = new(@"^Directory\.Packages\.net(?<major>\d+)\.\d+\.props$", RegexOptions.None, _budget);
 
     private static readonly Regex _packageVersion = new(@"<PackageVersion\s+Include=""(?<name>[^""]+)""\s+Version=""(?<major>\d+)\.", RegexOptions.None, _budget);
@@ -457,7 +459,7 @@ public sealed class RenovateParityTests
         var files = RepositoryTree.SourceFiles(root, "*", _skippedFolders).ToList();
 
         var packages = Directory.EnumerateFiles(root, "Directory.Packages*.props")
-            .SelectMany(file => _packageVersion.Matches(File.ReadAllText(file))
+            .SelectMany(file => _packageVersion.Matches(_analysisGroup.Replace(File.ReadAllText(file), ""))
                 .Where(version => Major(version) == (_lineProps.Match(Path.GetFileName(file)) is { Success: true } line ? Major(line) : major))
                 .Select(version => version.Groups["name"].Value))
             .Concat(files.Where(file => Path.GetFileName(file) == "dotnet-tools.json")
