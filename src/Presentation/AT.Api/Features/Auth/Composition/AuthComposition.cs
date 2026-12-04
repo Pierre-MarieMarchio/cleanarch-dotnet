@@ -1,8 +1,5 @@
 ﻿using AppTemplate.Api.Common.Hosting;
 using AppTemplate.Api.Features.Auth.Configuration.Options;
-//#if (!jobsWorker)
-using AppTemplate.Api.Features.Auth.Jobs;
-//#endif
 using AppTemplate.Application.Auth;
 using AppTemplate.Infrastructure.Auth;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
@@ -34,9 +31,6 @@ internal static class AuthComposition
         services.AddSessionBearer();
         services.AddBackgroundEmailSender();
         services.AddApiCurrentSession();
-        //#if (!jobsWorker)
-        services.AddAuthMaintenanceJobs(configuration);
-        //#endif
         //#if (browserSessions)
 
         services.AddBrowserSessionDocumentation();

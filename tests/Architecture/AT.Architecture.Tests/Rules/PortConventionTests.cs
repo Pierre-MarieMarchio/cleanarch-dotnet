@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
 using System.Text.RegularExpressions;
+using AppTemplate.Architecture.Tests.Composition;
 using AppTemplate.Architecture.Tests.Fixtures;
 using Shouldly;
 using Xunit;
@@ -105,6 +106,39 @@ public sealed class PortConventionTests
                 "A port the application layer declares but never consumes is a decision that has " +
                 "moved out of this layer. Either something here should be calling it, or it does not " +
                 "belong to this layer at all.");
+    }
+
+    public static TheoryData<string> Hosts => HostComposition.HostNames;
+
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void EveryApplicationPort_HasOneImplementation_InAHostThatConsumesIt(string host)
+    {
+        var services = HostComposition.Compose(host, HostComposition.Configuration());
+        var implementations = services
+            .Select(descriptor => descriptor.IsKeyedService ? descriptor.KeyedImplementationType : descriptor.ImplementationType)
+            .OfType<Type>()
+            .ToList();
+        var consumed = implementations.SelectMany(DependenciesOf).ToHashSet();
+        var takenAsSeveral = implementations
+            .Concat(ApplicationLayerTypes)
+            .SelectMany(type => type.GetConstructors())
+            .SelectMany(constructor => constructor.GetParameters())
+            .Select(parameter => parameter.ParameterType)
+            .Where(IsSequence)
+            .SelectMany(ContractsOf)
+            .ToHashSet();
+
+        Ports
+            .Where(port => !takenAsSeveral.Contains(port))
+            .Select(port => (Port: port, Registered: services.Count(descriptor => !descriptor.IsKeyedService && descriptor.ServiceType == port)))
+            .Where(port => port.Registered > 1 || (port.Registered == 0 && consumed.Contains(port.Port)))
+            .Select(port => $"{port.Port.FullName}: {port.Registered} registered")
+            .Order(StringComparer.Ordinal)
+            .ShouldBeEmpty(
+                "A port the host consumes resolves to one implementation, the last one registered: a second " +
+                "registration is an adapter the host never runs, and a convention that appends where it " +
+                "should skip leaves the earlier explicit choice silently overridden.");
     }
 
     [Fact]
@@ -257,10 +291,13 @@ public sealed class PortConventionTests
             .SelectMany(ContractsOf)
             .Distinct()];
 
+    private static bool IsSequence(Type parameterType) =>
+        parameterType is { IsGenericType: true }
+        && parameterType.GetGenericTypeDefinition() == typeof(IEnumerable<>);
+
     private static IEnumerable<Type> ContractsOf(Type parameterType)
     {
-        if (parameterType is { IsGenericType: true }
-            && parameterType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+        if (IsSequence(parameterType))
         {
             return parameterType.GetGenericArguments()[0] is { IsInterface: true } port ? [port] : [];
         }

@@ -66,8 +66,8 @@ public sealed class ExternalIdentityProvisioningTests : IAsyncLifetime
         services.AddLogging();
         services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
         services.AddApiCallerIdentity();
-        services.AddExternalIdentity();
-        services.AddExternalIdentityPersistence(configuration);
+        services.AddApplicationModule(configuration);
+        services.AddPersistenceModule(configuration);
         services.AddSingleton<TimeProvider>(_clock);
         services.AddSingleton<IDomainEventPublisher>(_published);
         services.AddSingleton<ICurrentLanguage>(_language);

@@ -31,8 +31,8 @@ FluentValidation validator beside them. A host sends the message through `ISende
 and writes the dispatch at compile time, one typed `Send` per message, and refuses to build when a
 message has no handler or two. MediatR is refused: its licence is commercial.
 
-Three pipeline behaviours, registered once and in this order by `AddUseCasePipeline`, which every
-feature's registration calls, wrap every message: tracing and a duration histogram, a log line for a
+Three pipeline behaviours, registered once and in this order by `AddUseCasePipeline`, which each
+module bringing use cases calls, wrap every message: tracing and a duration histogram, a log line for a
 failed use case, then the message's validators. A message its validator refuses never reaches its
 handler; the behaviour answers a failed `Result`, which `Result` and `Result<T>` can build without the
 behaviour knowing `T`, through `IFailable<TSelf>`. The commit stays `IUnitOfWork`, called by the

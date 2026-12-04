@@ -1,49 +1,21 @@
-﻿//#if (accessKeys)
-using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeyGrants;
-using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
-//#endif
-using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountQueries;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.ReAuthentication;
-using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalIdentity;
-using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalLogins;
-using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
-using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventQueries;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.Sessions;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
-using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
+﻿using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 //#if (anyFeature)
 using AppTemplate.Application.Core.Common.Ports;
 //#endif
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Common.Options;
-//#if (accessKeys)
-using AppTemplate.Infrastructure.Auth.Features.AccessKeys.Access.Tables;
-using AppTemplate.Infrastructure.Auth.Features.AccessKeys.Adapters.Services;
-//#endif
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Access.Queries;
+//#if (anyFeature)
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
+//#endif
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Providers;
-using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seeding;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Rows.Models;
-using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Access.Tables;
-using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Configuration.Options;
-using AppTemplate.Infrastructure.Auth.Features.Passkeys.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.Passkeys.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Passkeys.Configuration.Options;
-using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Access.Queries;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Adapters.Providers;
-using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Configuration.Options;
-using AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Directories;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
@@ -72,11 +44,6 @@ public static class AuthModule
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        if (services.Any(descriptor => descriptor.ServiceType == typeof(IAccountsService)))
-        {
-            return services;
-        }
-
         AddValidatedOptions(services, configuration);
 
         AddSeedingOptions(services, configuration);
@@ -85,50 +52,22 @@ public static class AuthModule
         services.AddContextUnitOfWork<AuthDbContext>();
         services.AddSystemClock();
 
-        services.TryAddScoped<IRefreshTokenTable, RefreshTokenTable>();
-        services.TryAddScoped<IRefreshTokenFamilyTable, RefreshTokenFamilyTable>();
-        services.TryAddScoped<ISpentExternalTokenTable, SpentExternalTokenTable>();
-        services.TryAddScoped<ISpentPasskeyCeremonyTable, SpentPasskeyCeremonyTable>();
-        //#if (accessKeys)
-        services.TryAddScoped<IAccessKeyTable, AccessKeyTable>();
-        //#endif
-
         services.TryAddScoped<IIdentitySeeder, IdentitySeeder>();
 
-        services.AddScoped<IAccountsService, AccountsService>();
-        services.AddScoped<IEmailTokensService, EmailTokensService>();
-        services.AddScoped<ISessionTokensService, SessionTokensService>();
-        services.AddScoped<ISessionsService, SessionsService>();
-        services.AddScoped<ITwoFactorService, TwoFactorService>();
         services.AddScoped<SecondFactorVerifier>();
-        services.AddScoped<IPasskeyService, PasskeyService>();
-        //#if (accessKeys)
-        services.AddScoped<IAccessKeysService, AccessKeysService>();
-        services.AddScoped<IAccessKeyGrants, AccessKeyGrantsService>();
-        //#endif
         services.AddScoped<PasskeyCeremonyStateIssuer>();
-        services.AddScoped<IAccountAdministrationService, AccountAdministrationService>();
-        services.AddScoped<IReAuthenticationService, ReAuthenticationService>();
-        services.AddScoped<IExternalIdentityVerifier, ExternalIdentityVerifier>();
-        services.AddScoped<IExternalLoginsService, ExternalLoginsService>();
-        services.AddScoped<IAccountEmailFactory, AccountEmailFactory>();
-        services.AddScoped<ISecurityEventLog, SecurityEventLog>();
-        services.AddScoped<ISecurityEventQueries, SecurityEventQueries>();
-        services.AddScoped<IAccountQueries, AccountQueries>();
 
         services.TryAddScoped<ISecurityEventOriginProvider, UnknownSecurityEventOriginProvider>();
-
-        services.AddScoped<IAppUserDirectory, AppUserDirectory>();
-        //#if (anyFeature)
-        services.TryAddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();
-        //#endif
         services.TryAddScoped<IAccessTokenIssuer, NoSessionAccessTokenIssuer>();
+        //#if (anyFeature)
+        services.Replace(ServiceDescriptor.Scoped<IUserAccountDirectory, AccountUserAccountDirectory>());
+        //#endif
 
         AddExternalIdentityKeys(services);
         AddIdentityCore(services);
         AddDataProtection(services, configuration);
 
-        return services;
+        return services.AddAdapters(typeof(AuthModule).Assembly);
     }
 
     public static IServiceCollection AddSessionTokens(
@@ -137,11 +76,6 @@ public static class AuthModule
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
-
-        if (services.Any(descriptor => descriptor.ImplementationType == typeof(AccessTokenIssuer)))
-        {
-            return services;
-        }
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))

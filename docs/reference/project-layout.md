@@ -84,7 +84,8 @@ src/Domain/
                                         Features/<F>/{Model/{Entities,Events,ValueObjects},Repositories}
 src/Application/
   AT.Application.Core                   Common/{Collections,Concurrency,Events,Idempotency,Localization,
-                                                Policies,Ports,Redaction,Results,UseCases,Validation}
+                                                Policies,Ports,Redaction,Registration,Results,UseCases,
+                                                Validation}
                                         Features/<F>/UseCases/Commands/<Operation>
 <!--#if (tagging)-->
   AT.Application                        Common/{Tagging}
@@ -105,7 +106,7 @@ src/Application/
                                                   SecurityEvents}/{UseCases,Ports,Model/{Errors,Policies}}
 <!--#endif-->
 src/Infrastructure/
-  AT.Infrastructure.Core                Common/{Caching,Contexts,Options,Saving,Templating}
+  AT.Infrastructure.Core                Common/{Caching,Contexts,Options,Registration,Saving,Templating}
                                         no Features/
   AT.Infrastructure.Persistence
 <!--#if (canAddFeature)-->
@@ -234,7 +235,11 @@ src/Presentation/
 <!--#endif-->
 <!--#if (jobsWorker)-->
   <Initials>.Worker                     Common/{Jobs,Security}
+<!--#if (localAuth)-->
                                         Features/<F>/{Composition,Jobs}
+<!--#else-->
+                                        Features/<F>/Jobs
+<!--#endif-->
 <!--#endif-->
 <!--#if (aspire)-->
 src/AppHost/                            no layer: the app host's project at its root
@@ -388,7 +393,7 @@ A type's suffix names its nature, and the nature names its folder:
 | `…Options`, `…Seeder` | `Configuration/Options/`, `Configuration/Seeding/`; a job's options, `Jobs/` |
 | `…Request`, `…Response`, `…Mapping` (wire) | `Contracts/Requests/`, `Contracts/Responses/`, `Contracts/Mapping/` |
 | `…Controller` | `Controllers/` |
-| `…BackgroundService`, `…Task`, `…Telemetry` | `Jobs/` |
+| `…BackgroundService`, `…Task`, `…Telemetry`, a feature's `…Jobs` | `Jobs/` |
 | `…Composition`, a host-supplied `…Directory`, `…Provider` or `…Session` | `Composition/` |
 | <!--#if (presentationMcp)--> |
 | `…Tools`, the MCP server's tools of one feature | `Tools/` |

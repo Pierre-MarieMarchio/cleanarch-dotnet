@@ -7,6 +7,7 @@ using AppTemplate.Domain.Features.Reminders.Model.Entities;
 using AppTemplate.Domain.Features.Reminders.Model.ValueObjects;
 using AppTemplate.Domain.Features.Reminders.Repositories;
 using AppTemplate.Domain.Features.TodoLists.Model.Events;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Shouldly;
@@ -28,7 +29,7 @@ public sealed class CancelRemindersOnTodoItemRemovedConsumerTests
     public void TheConsumer_IsRegisteredForItsEvent()
     {
         var services = new ServiceCollection();
-        services.AddReminders();
+        services.AddApplicationModule(new ConfigurationBuilder().Build());
 
         services.ShouldContain(descriptor =>
             descriptor.ServiceType == typeof(IDomainEventConsumer<TodoItemRemovedDomainEvent>)

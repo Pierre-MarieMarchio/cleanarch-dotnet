@@ -256,12 +256,60 @@ generator can be told to map only the members a mapping names.
 
 ## Composition
 
-Each project exposes one registration class, and each feature one line in the `<Host>Composition.cs`
-of each host that composes features: `Program.cs` registers through that class alone, and
+Each project exposes one registration class, and each host calls those of the modules it composes in
+its `<Host>Composition.cs`: `Program.cs` registers through that class alone, and
 `ContainerCompositionTests` builds the same class under strict validation, so a module a host forgets
-fails a test rather than the first start. There is no call that adds a whole layer, and no project that composes
-a host on another's behalf: deleting a feature's folder and its lines is the whole removal, and a
-module stays optional because nothing registers its ports on its behalf.
+fails a test rather than the first start. No feature has a line of its own: `AddApplicationModule`
+composes every feature of the application layer, and each infrastructure module registers its own
+adapters, both by the convention below. No project composes a host on another's behalf: deleting a
+feature's folders is the whole removal, and a module stays optional because nothing registers its
+ports on its behalf.
+
+### Registration by convention
+
+A module registers what its folders already say, with Scrutor, over its own assembly alone. In an
+infrastructure module, each concrete class of an adapter folder is registered against the interfaces
+it implements that the application or domain layers declare, or the module itself, with the lifetime
+its folder sets:
+
+| Folder | Lifetime |
+|---|---|
+| `Rows/Mapping`, `Adapters/Observability` | singleton |
+| `Rows/Tracking`, `Access/Repositories`, `Access/Queries`, `Access/Stores`, `Access/Tables` | scoped |
+| `Adapters/Directories`, `Adapters/Locks`, `Adapters/Checkpoints`, `Adapters/Services` | scoped |
+
+A tracker is registered once, and each contract it serves resolves that one instance within a scope
+(`SharedInstanceRegistrationTests`). In the application layer, each class of a feature's `Services`
+folder is registered, scoped, against the interfaces it implements, and each class under
+`Services/Consumers` joins the consumers of its event. `AddValidatorsFromAssembly` finds the
+validators of each application assembly whatever their folder, and `AddBackgroundJobs` runs each
+`IFeatureJobs` class of the host that runs the jobs.
+
+Every other folder (`Providers`, `Scanners`, `Inventories`, `Transfers`, `Policies`, `Common/`) stays
+written in its module until a case shows which lifetime it needs, and so does what a configuration
+value or a builder decides: options and their validators, `AddHttpClient`, `AddDbContext`, the switch
+between two transports or two stores, hosted services. `RegistrationConventionTests` holds that the
+convention registers nothing outside the table.
+
+The convention registers a port only where none is registered yet, as `TryAdd` does: a registration
+written before the module's call wins, so a team replaces an adapter by registering its own before
+`Add<Module>Module`, and the module's line for that port is skipped. The contracts that take every
+implementation are appended instead: event consumers, erasure policies, aggregate flushers, domain
+event sources and pipeline behaviours, which `SeveralImplementationsTests` counts. `PortConventionTests`
+holds that each port a host consumes resolves to one implementation in it.
+<!--#if (localAuth)-->
+The authentication module is the exception for the ports it chooses between two implementations of
+its own: it sets them with `Replace`, because the host's composition makes that choice, not the order
+of the calls. `AddSessionTokens` sets `IAccessTokenIssuer` over the issuer that refuses, which
+`AddAccountsCore` gives a host that starts no session.
+<!--#endif-->
+<!--#if (localAuth && anyFeature)-->
+`AddAccountsCore` sets `IUserAccountDirectory` the same way, over the directory of external
+identities the persistence module registers.
+<!--#endif-->
+<!--#if (localAuth)-->
+A team replaces one of those ports by registering its own after the module's call.
+<!--#endif-->
 
 Where a presentation project runs decides how it reaches the use cases. One that runs on the server
 references the application layer and the infrastructure modules it needs and calls the use cases in
@@ -308,22 +356,7 @@ lease the only thing between them. `TheJobs_RunInOneHost` holds that one host al
 
 ```csharp
 builder.Services.AddOutboundHttp();
-<!--#if (todoLists)-->
-builder.Services.AddTodoLists();
-<!--#endif-->
-<!--#if (reminders)-->
-builder.Services.AddReminders();
-<!--#endif-->
-<!--#if (files)-->
-builder.Services.AddFiles(builder.Configuration);
-<!--#endif-->
-<!--#if (notes)-->
-builder.Services.AddNotes();
-<!--#endif-->
-builder.Services.AddPurgeExpiredIdempotencyKeys();
-<!--#if (anyFeature)-->
-builder.Services.AddOrphanedUserDataSweep();
-<!--#endif-->
+builder.Services.AddApplicationModule(builder.Configuration);
 builder.Services.AddCacheStore();
 builder.Services.AddPersistenceModule(builder.Configuration);
 builder.Services.AddEmailModule(builder.Configuration);
@@ -344,9 +377,9 @@ builder.Services.AddExternalAuthentication(builder.Configuration);
 <!--#if (localAuth || externalAuth)-->
 
 <!--#if (localAuth)-->
-`AddAuthFeature` composes the authentication use cases, the identity module, its purge jobs, its
-readiness check, the `Administrator` policy and its development migration and seed; a host without
-local accounts deletes that line and its folder.
+`AddAuthFeature` composes the authentication use cases, the identity module, its readiness check,
+the `Administrator` policy and its development migration and seed; a host without local accounts
+deletes that line and its folder.
 <!--#endif-->
 <!--#if (externalAuth)-->
 `AddExternalAuthentication` composes the provider's bearer validation, the mapping of its subjects
@@ -354,7 +387,7 @@ to owners and the `Administrator` policy.
 <!--#endif-->
 <!--#endif-->
 
-`TheApiContainer_BuildsUnderStrictValidation` builds the API's container with `ValidateOnBuild` and
+`TheHostContainer_BuildsUnderStrictValidation` builds the API's container with `ValidateOnBuild` and
 `ValidateScopes`, so a missing or mis-scoped registration fails a test rather than a request.
 
 ## Decisions

@@ -137,39 +137,27 @@ Delete `Features/<Feature>/` in every layer that has one, and its mirror under `
 <!--#endif-->
 <!--#if (todoLists || notes)-->
 
-Delete a parent folder left empty; `LayoutConventionTests` names one you missed.
+Delete a parent folder left empty; `LayoutConventionTests` names one you missed. No module and no
+host names a feature: [the convention](../architecture/layers-and-projects.md#registration-by-convention)
+registers what its folders hold, so deleting them takes its registrations with them.
 
 ### What to edit
 
 | File | Change |
 |---|---|
-| `src/Application/AT.Application/ApplicationModule.cs` | the feature's `Add<Features>()` method and its constant |
-| `src/Infrastructure/AT.Infrastructure.Persistence/PersistenceModule.cs` | the `Add<Features>Feature` method and its call |
-| <!--#if (presentationBlazorServer)--> |
-| the portal's `<Host>Composition.cs` | the `Add<Features>()` line |
-| <!--#endif--> |
 | <!--#if (presentationMcp)--> |
-| the MCP server's `<Host>Composition.cs` | the `Add<Features>()` line |
 | the MCP server's `<Host>Composition.cs`, `Features/<Features>/Tools` and its tests, and `TestSupport/ToolCatalogue.cs` | the feature's `WithTools` line, its tools, their tests and their names |
 | <!--#endif--> |
-| <!--#if (api)--> |
-| `src/Presentation/AT.Api/ApiComposition.cs` | the `Add<Features>()` line |
-| <!--#endif--> |
-| <!--#if (jobsWorker)--> |
-| `src/Presentation/<Initials>.Worker/WorkerComposition.cs` | the same line |
-| <!--#endif--> |
-| `tests/Application/AT.Application.UnitTests/ApplicationModuleTests.cs` | the feature's call and the facts naming its types |
 | <!--#if (api)--> |
 | `tests/Integration/AT.Api.IntegrationTests/Infrastructure/TestDatabase.cs` | the feature's schema |
 | <!--#endif--> |
 | <!--#endif--> |
 | <!--#if (todoLists)--> |
+| `src/Application/AT.Application/ApplicationModule.cs` | the Reminders options and their validator |
 | <!--#if (!jobsWorker)--> |
-| `src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs` | `AddReminderJobs` |
 | `src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/BackgroundJobsTelemetry.cs` | the reminder source and meters |
 | <!--#endif--> |
 | <!--#if (jobsWorker)--> |
-| `src/Presentation/<Initials>.Worker/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs` | `AddReminderJobs` |
 | `src/Presentation/<Initials>.Worker/Features/BackgroundJobs/Jobs/BackgroundJobsTelemetry.cs` | the reminder source and meters |
 | <!--#endif--> |
 | `src/Infrastructure/AT.Infrastructure.Email/EmailModule.cs` | the reminder notifier; `IEmailSender` stays |
@@ -223,11 +211,12 @@ it, delete `Features/Files/` in every layer with its test mirrors, the integrati
 `tests/Infrastructure/AT.Infrastructure.Storage.UnitTests` with their solution entries. Then
 edit:
 
-- the four registration files above, and `AddStorageModule` in each host's `<Host>Composition.cs`;
+- the Files options and their validator in `src/Application/AT.Application/ApplicationModule.cs`, and
+  `AddStorageModule` in each host's `<Host>Composition.cs`;
 <!--#if (api)-->
 - the storage reference in `AppTemplate.Api.csproj`;
 <!--#endif-->
-- `AddFileJobs` and the file instruments of the background jobs;
+- the file instruments of the background jobs;
 - the `Files` and `Jobs:Files` settings, and the object store in Compose and `.env.example`;
 - [the Files page](../features/files.md), then `docs-index`, which drops it from the index.
 <!--#endif-->

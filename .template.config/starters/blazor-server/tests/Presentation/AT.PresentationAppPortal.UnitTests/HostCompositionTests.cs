@@ -1,5 +1,4 @@
 ﻿using System.Security.Claims;
-using AppTemplate.Application.Core;
 using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Domain.Core.Common.Events;
@@ -74,7 +73,7 @@ public sealed class HostCompositionTests
         using var host = new PresentationHost(SignedIn(_caller), services =>
         {
             services.AddSingleton(seen);
-            services.AddDomainEventConsumer<SomethingHappened, CallerProbe>();
+            services.AddScoped<IDomainEventConsumer<SomethingHappened>, CallerProbe>();
         });
         using var circuit = host.Services.CreateScope();
 

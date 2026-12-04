@@ -1,7 +1,4 @@
-﻿//#if (anyFeature)
-using AppTemplate.Application;
-//#endif
-using AppTemplate.Application.Core;
+﻿using AppTemplate.Application;
 using AppTemplate.Infrastructure.Core;
 using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Persistence;
@@ -16,9 +13,6 @@ using AppTemplate.Worker.Common.Security;
 using AppTemplate.Worker.Features.Auth.Composition;
 //#endif
 using AppTemplate.Worker.Features.BackgroundJobs.Jobs;
-//#if (externalAuth)
-using AppTemplate.Worker.Features.ExternalIdentity.Composition;
-//#endif
 
 namespace AppTemplate.Worker;
 
@@ -37,24 +31,7 @@ public static class WorkerComposition
             options.GenerateTypesAsInternal = true;
         });
 
-        //#if (todoLists)
-        services.AddTodoLists();
-        //#endif
-        //#if (reminders)
-        services.AddReminders();
-        //#endif
-        //#if (files)
-        services.AddFiles(configuration);
-        //#endif
-        //#if (notes)
-        services.AddNotes();
-        //#endif
-
-        services.AddPurgeExpiredIdempotencyKeys();
-        //#if (anyFeature)
-
-        services.AddOrphanedUserDataSweep();
-        //#endif
+        services.AddApplicationModule(configuration);
 
         services.AddCacheStore();
         services.AddPersistenceModule(configuration);
@@ -65,13 +42,10 @@ public static class WorkerComposition
         //#endif
 
         services.AddWorkerCallerIdentity();
-        /*#if (localAuth)*/
+        //#if (localAuth)
 
         services.AddWorkerAuthentication(configuration);
-        /*#elseif (externalAuth)
-
-        services.AddWorkerExternalIdentity(configuration);
-        #endif*/
+        //#endif
 
         services.AddObservability(configuration, typeof(WorkerComposition).Assembly);
 

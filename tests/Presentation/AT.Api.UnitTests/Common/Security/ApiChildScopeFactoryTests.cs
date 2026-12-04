@@ -4,7 +4,6 @@ using AppTemplate.Api.Common.Security;
 using AppTemplate.Api.Features.Auth.Composition;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 //#endif
-using AppTemplate.Application.Core;
 using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Domain.Core.Common.Events;
 using AppTemplate.Infrastructure.Core;
@@ -72,7 +71,7 @@ public sealed class ApiChildScopeFactoryTests
         //#endif
         services.AddSavingInterceptors();
         services.AddSingleton<WhatTheConsumerSaw>();
-        services.AddDomainEventConsumer<SomethingHappened, CallerProbe>();
+        services.AddScoped<IDomainEventConsumer<SomethingHappened>, CallerProbe>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }

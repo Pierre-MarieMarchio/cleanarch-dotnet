@@ -92,9 +92,10 @@ A fact no aggregate carries, such as an operation's own outcome, is published th
 
 Consumers run in process, after the commit and outside its transaction, each in a scope of its own
 with its own context, so a consumer that saves commits a transaction of its own and one that fails
-leaves nothing staged for the next. A consumer implements `IDomainEventConsumer<TEvent>` and is
-registered with `AddDomainEventConsumer`; one that throws is logged and skipped, so delivery is at
-most once. Every consumer therefore re-derives its precondition when it runs and is idempotent by
+leaves nothing staged for the next. A consumer implements `IDomainEventConsumer<TEvent>` in its
+feature's `Services/Consumers` folder, which registers it beside the event's other consumers
+([registration by convention](layers-and-projects.md#registration-by-convention)); one that throws is
+logged and skipped, so delivery is at most once. Every consumer therefore re-derives its precondition when it runs and is idempotent by
 shape, and a sweep, not a retry, is the guarantee behind a fact that must not be lost. It reads whom
 it acts for from the event, never from `ICurrentUser`, since a job has no caller and a request's
 caller is whoever raised the event. `DomainEventTests` fails when an event is neither consumed nor

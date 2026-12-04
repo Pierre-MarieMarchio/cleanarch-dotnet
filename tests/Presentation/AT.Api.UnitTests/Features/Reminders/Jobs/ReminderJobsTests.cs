@@ -11,7 +11,7 @@ using Xunit;
 
 namespace AppTemplate.Api.UnitTests.Features.Reminders.Jobs;
 
-public sealed class ReminderJobsExtensionsTests
+public sealed class ReminderJobsTests
 {
     [Fact]
     public void TheReminderPass_RunsOnItsOwnIntervalAndSwitch_AndCountsOnTheReminderMeter()
@@ -27,7 +27,7 @@ public sealed class ReminderJobsExtensionsTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(TimeProvider.System);
-        services.AddReminderJobs(configuration);
+        new ReminderJobs().Add(services, configuration);
         using var provider = services.BuildServiceProvider();
 
         IntervalPass schedule = provider.GetServices<IHostedService>()
@@ -55,7 +55,7 @@ public sealed class ReminderJobsExtensionsTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(TimeProvider.System);
-        services.AddReminderJobs(configuration);
+        new ReminderJobs().Add(services, configuration);
         using var provider = services.BuildServiceProvider();
 
         var purge = provider.GetServices<IMaintenanceTask>()

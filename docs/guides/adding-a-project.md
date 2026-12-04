@@ -33,6 +33,9 @@ says. A new folder in an existing project is not a new project.
 4. Give it its registration class at its root, `<Capability>Module` with an
    `Add<Capability>Module` extension method, the only source file a project root holds. Its adapters
    are internal, so a host composes them through that method alone; `AdapterVisibilityTests` holds it.
+   For an infrastructure module, the method writes what a setting or a builder decides, then ends with
+   `AddAdapters(typeof(<Capability>Module).Assembly)`, which registers its adapter folders by
+   [convention](../architecture/layers-and-projects.md#registration-by-convention).
 5. Reference it from each host that composes it, and call `Add<Capability>Module` in that host's
    `<Host>Composition.cs`. Only a host references an infrastructure module.
 6. Write its unit test project, `tests/<Layer>/<Initials>.<Layer>.<Capability>.UnitTests/`, from a

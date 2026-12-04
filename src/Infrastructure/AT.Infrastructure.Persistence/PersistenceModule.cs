@@ -1,91 +1,14 @@
 ﻿using AppTemplate.Application.Core.Common.Idempotency;
 using AppTemplate.Application.Core.Common.Ports;
-//#if (externalAuth)
-using AppTemplate.Application.Features.ExternalIdentity.Ports.ExternalIdentityQueries;
-using AppTemplate.Application.Features.ExternalIdentity.Ports.ExternalIdentityStore;
-using AppTemplate.Application.Features.ExternalIdentity.Ports.RoleAssignmentQueries;
-//#endif
-//#if (files)
-using AppTemplate.Application.Features.Files.Ports.OrphanSweepCheckpoint;
-using AppTemplate.Application.Features.Files.Ports.OwnerQuotaLock;
-using AppTemplate.Application.Features.Files.Ports.StoredFileQueries;
-using AppTemplate.Application.Features.Files.Ports.StoredFileTagQueries;
-//#endif
-//#if (notes)
-using AppTemplate.Application.Features.Notes.Ports.NoteQueries;
-using AppTemplate.Application.Features.Notes.Ports.NoteStore;
-//#endif
-//#if (reminders)
-using AppTemplate.Application.Features.Reminders.Ports.ReminderDiagnostics;
-using AppTemplate.Application.Features.Reminders.Ports.ReminderQueries;
-using AppTemplate.Application.Features.Reminders.Ports.SettledReminderStore;
-//#endif
-//#if (todoLists)
-using AppTemplate.Application.Features.TodoLists.Ports.TodoItemQueries;
-using AppTemplate.Application.Features.TodoLists.Ports.TodoItemTagQueries;
-using AppTemplate.Application.Features.TodoLists.Ports.TodoListQueries;
-//#endif
-//#if (files)
-using AppTemplate.Domain.Features.Files.Model.Entities;
-using AppTemplate.Domain.Features.Files.Repositories;
-//#endif
-//#if (reminders)
-using AppTemplate.Domain.Features.Reminders.Model.Entities;
-using AppTemplate.Domain.Features.Reminders.Repositories;
-//#endif
-//#if (todoLists)
-using AppTemplate.Domain.Features.TodoLists.Model.Entities;
-using AppTemplate.Domain.Features.TodoLists.Repositories;
-//#endif
 using AppTemplate.Infrastructure.Core;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Core.Common.Options;
 using AppTemplate.Infrastructure.Core.Common.Saving;
-//#if (canAddFeature)
-using AppTemplate.Infrastructure.Core.Common.Saving.DomainEvents;
-using AppTemplate.Infrastructure.Core.Common.Saving.Tracking;
-//#endif
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Common.Idempotency;
 using AppTemplate.Infrastructure.Persistence.Common.Leases;
-//#if (externalAuth)
-using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Access.Queries;
-using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Access.Stores;
-//#if (anyFeature)
-using AppTemplate.Infrastructure.Persistence.Features.ExternalIdentity.Adapters.Directories;
-//#endif
-//#endif
-//#if (files)
-using AppTemplate.Infrastructure.Persistence.Features.Files.Access.Queries;
-using AppTemplate.Infrastructure.Persistence.Features.Files.Access.Repositories;
-using AppTemplate.Infrastructure.Persistence.Features.Files.Adapters.Checkpoints;
-using AppTemplate.Infrastructure.Persistence.Features.Files.Adapters.Locks;
-using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Mapping;
-using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Models;
-using AppTemplate.Infrastructure.Persistence.Features.Files.Rows.Tracking;
-//#endif
-//#if (notes)
-using AppTemplate.Infrastructure.Persistence.Features.Notes.Access.Queries;
-using AppTemplate.Infrastructure.Persistence.Features.Notes.Access.Stores;
-//#endif
 //#if (anyFeature)
 using AppTemplate.Infrastructure.Persistence.Features.OrphanedUserData.Adapters.Policies;
-//#endif
-//#if (reminders)
-using AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Queries;
-using AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Repositories;
-using AppTemplate.Infrastructure.Persistence.Features.Reminders.Access.Stores;
-using AppTemplate.Infrastructure.Persistence.Features.Reminders.Adapters.Observability;
-using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Mapping;
-using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Models;
-using AppTemplate.Infrastructure.Persistence.Features.Reminders.Rows.Tracking;
-//#endif
-//#if (todoLists)
-using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Access.Queries;
-using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Access.Repositories;
-using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Mapping;
-using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Models;
-using AppTemplate.Infrastructure.Persistence.Features.TodoLists.Rows.Tracking;
 //#endif
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -107,27 +30,10 @@ public static class PersistenceModule
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        if (AlreadyComposed(services))
-        {
-            return services;
-        }
-
         string connectionString = DefaultConnectionString.Require(configuration);
 
         AddDatabaseOptions(services, configuration);
         AddSharedServices(services);
-        //#if (todoLists)
-        AddTodoListsFeature(services);
-        //#endif
-        //#if (reminders)
-        AddRemindersFeature(services);
-        //#endif
-        //#if (files)
-        AddFilesFeature(services);
-        //#endif
-        //#if (notes)
-        AddNotesFeature(services);
-        //#endif
         //#if (anyFeature)
         AddOrphanedUserDataFeature(services);
         //#endif
@@ -135,47 +41,9 @@ public static class PersistenceModule
         AddContext(services, connectionString);
         AddContextFactory(services);
 
-        return services;
-    }
-    //#if (externalAuth)
-
-    public static IServiceCollection AddExternalIdentityPersistence(
-        this IServiceCollection services,
-        IConfiguration configuration)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configuration);
-
-        services.AddPersistenceModule(configuration);
-
-        services.TryAddScoped<IExternalIdentityStore, ExternalIdentityStore>();
-        services.TryAddScoped<IExternalIdentityQueries, ExternalIdentityQueries>();
-        services.TryAddScoped<IRoleAssignmentQueries, RoleAssignmentQueries>();
-        //#if (anyFeature)
-        services.TryAddScoped<IUserAccountDirectory, ExternalIdentityUserAccountDirectory>();
-        //#endif
-
-        return services;
-    }
-    //#endif
-
-    private static bool AlreadyComposed(IServiceCollection services) =>
-        services.Any(descriptor => descriptor.ServiceType == typeof(AppDbContext));
-
-    //#if (canAddFeature)
-    private static void AddScopedTracker<TTracker, TAggregate, TRecord>(IServiceCollection services)
-        where TTracker : class, IAggregateTracker<TAggregate, TRecord>
-        where TAggregate : class
-        where TRecord : class
-    {
-        services.TryAddScoped<TTracker>();
-        services.TryAddScoped<IAggregateTracker<TAggregate, TRecord>>(
-            provider => provider.GetRequiredService<TTracker>());
-        services.AddScoped<IAggregateFlusher>(provider => provider.GetRequiredService<TTracker>());
-        services.AddScoped<IDomainEventSource>(provider => provider.GetRequiredService<TTracker>());
+        return services.AddAdapters(typeof(PersistenceModule).Assembly);
     }
 
-    //#endif
     private static void AddDatabaseOptions(IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<DatabaseOptions>()
@@ -197,58 +65,6 @@ public static class PersistenceModule
             provider => provider.GetRequiredService<IContextUnitOfWork<AppDbContext>>());
     }
 
-    //#if (todoLists)
-    private static void AddTodoListsFeature(IServiceCollection services)
-    {
-        services.TryAddSingleton<ITodoListMapper, TodoListMapper>();
-
-        AddScopedTracker<TodoListTracker, TodoList, TodoListRecord>(services);
-
-        services.TryAddScoped<ITodoListRepository, TodoListRepository>();
-        services.TryAddScoped<ITodoListQueries, TodoListQueries>();
-        services.TryAddScoped<ITodoItemQueries, TodoItemQueries>();
-        services.TryAddScoped<ITodoItemTagQueries, TodoItemTagQueries>();
-    }
-
-    //#endif
-    //#if (files)
-    private static void AddFilesFeature(IServiceCollection services)
-    {
-        services.TryAddScoped<IOwnerQuotaLock, OwnerQuotaLock>();
-
-        services.TryAddSingleton<IStoredFileMapper, StoredFileMapper>();
-
-        AddScopedTracker<StoredFileTracker, StoredFile, StoredFileRecord>(services);
-
-        services.TryAddScoped<IStoredFileRepository, StoredFileRepository>();
-        services.TryAddScoped<IStoredFileQueries, StoredFileQueries>();
-        services.TryAddScoped<IStoredFileTagQueries, StoredFileTagQueries>();
-        services.TryAddScoped<IOrphanSweepCheckpoint, OrphanSweepCheckpoint>();
-    }
-
-    //#endif
-    //#if (notes)
-    private static void AddNotesFeature(IServiceCollection services)
-    {
-        services.TryAddScoped<INoteStore, NoteStore>();
-        services.TryAddScoped<INoteQueries, NoteQueries>();
-    }
-
-    //#endif
-    //#if (reminders)
-    private static void AddRemindersFeature(IServiceCollection services)
-    {
-        services.TryAddSingleton<IReminderMapper, ReminderMapper>();
-
-        AddScopedTracker<ReminderTracker, Reminder, ReminderRecord>(services);
-
-        services.TryAddScoped<IReminderRepository, ReminderRepository>();
-        services.TryAddScoped<IReminderQueries, ReminderQueries>();
-        services.TryAddScoped<ISettledReminderStore, SettledReminderStore>();
-        services.TryAddSingleton<IReminderDiagnostics, ReminderDiagnostics>();
-    }
-
-    //#endif
     //#if (anyFeature)
     private static void AddOrphanedUserDataFeature(IServiceCollection services) =>
         services.AddScoped<IUserDataErasurePolicy, SharedAuthorErasurePolicy<AppDbContext>>();

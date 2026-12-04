@@ -164,37 +164,12 @@ the other passes are idempotent. The edits, to make by hand where the command st
 
   ```
 
-<!--#if (localAuth)-->
-- in `src/Presentation/AT.Api/Features/Auth/Composition/AuthComposition.cs`, remove the line:
-
-  ```csharp
-  using AppTemplate.Api.Features.Auth.Jobs;
-  ```
-
-<!--#endif-->
-<!--#if (localAuth)-->
-- in `src/Presentation/AT.Api/Features/Auth/Composition/AuthComposition.cs`, remove the line:
-
-  ```csharp
-          services.AddAuthMaintenanceJobs(configuration);
-  ```
-
-<!--#endif-->
 - in `src/Presentation/AT.Api/ApiComposition.cs`, remove the line:
 
   ```csharp
   using AppTemplate.Api.Features.BackgroundJobs.Jobs;
   ```
 
-<!--#if (anyFeature)-->
-- in `src/Presentation/AT.Api/ApiComposition.cs`, remove the lines:
-
-  ```csharp
-
-          services.AddOrphanedUserDataSweep();
-  ```
-
-<!--#endif-->
 - in `src/Presentation/AT.Api/ApiComposition.cs`, remove the lines:
 
   ```csharp
@@ -279,7 +254,7 @@ the other passes are idempotent. The edits, to make by hand where the command st
   ```
 
 <!--#endif-->
-<!--#if (!publicApi)-->
+<!--#if (localAuth)-->
 - in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the line:
 
   ```csharp
@@ -293,7 +268,7 @@ the other passes are idempotent. The edits, to make by hand where the command st
   ```
 
 <!--#endif-->
-<!--#if (publicApi)-->
+<!--#if (!localAuth)-->
 - in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the line:
 
   ```csharp
@@ -444,9 +419,6 @@ the other passes are idempotent. The edits, to make by hand where the command st
   then `dotnet cleanarch add presentation --name Worker` moves the API's `Common/Jobs`
   and `Features/*/Jobs` folders and their tests into it, their namespaces with them, with the `Jobs`
   settings, and the API stops calling `AddBackgroundJobs`.
-  <!--#if (localAuth)-->
-  The authentication purges move with `AddAuthMaintenanceJobs`, which the worker calls instead.
-  <!--#endif-->
   A project generated with `--presentation worker` starts that way, and the `README.md` the item
   template writes in the worker's folder lists every other line the join changes.
   ```
@@ -470,14 +442,14 @@ the other passes are idempotent. The edits, to make by hand where the command st
 - in `docs/features/background-jobs.md`, replace the lines:
 
   ```markdown
-  `src/Presentation/AT.Api/Features/Maintenance/Jobs/MaintenanceJobsExtensions.cs` registers
+  `src/Presentation/AT.Api/Features/Maintenance/Jobs/MaintenanceJobs.cs` registers
   the idempotency purge this way.
   ```
 
   with:
 
   ```markdown
-  `src/Presentation/<Initials>.Worker/Features/Maintenance/Jobs/MaintenanceJobsExtensions.cs` registers
+  `src/Presentation/<Initials>.Worker/Features/Maintenance/Jobs/MaintenanceJobs.cs` registers
   the idempotency purge this way.
   ```
 
@@ -581,32 +553,16 @@ the other passes are idempotent. The edits, to make by hand where the command st
 
   ```
 
-<!--#if (todoLists || notes)-->
-- in `docs/guides/removing-features.md`, after the line:
-
-  ```markdown
-  | `src/Presentation/AT.Api/ApiComposition.cs` | the `Add<Features>()` line |
-  ```
-
-  add:
-
-  ```markdown
-  | `src/Presentation/<Initials>.Worker/WorkerComposition.cs` | the same line |
-  ```
-
-<!--#endif-->
 <!--#if (todoLists)-->
-- in `docs/guides/removing-features.md`, replace the lines:
+- in `docs/guides/removing-features.md`, replace the line:
 
   ```markdown
-  | `src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs` | `AddReminderJobs` |
   | `src/Presentation/AT.Api/Features/BackgroundJobs/Jobs/BackgroundJobsTelemetry.cs` | the reminder source and meters |
   ```
 
   with:
 
   ```markdown
-  | `src/Presentation/<Initials>.Worker/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs` | `AddReminderJobs` |
   | `src/Presentation/<Initials>.Worker/Features/BackgroundJobs/Jobs/BackgroundJobsTelemetry.cs` | the reminder source and meters |
   ```
 
@@ -654,6 +610,10 @@ the other passes are idempotent. The edits, to make by hand where the command st
                                                         Contracts/{Mapping,Requests,Responses},
                                                         Controllers}
     <Initials>.Worker                     Common/{Jobs,Security}
+  <!--#if (localAuth)-->
                                           Features/<F>/{Composition,Jobs}
+  <!--#else-->
+                                          Features/<F>/Jobs
+  <!--#endif-->
   ```
 <!--#endif-->

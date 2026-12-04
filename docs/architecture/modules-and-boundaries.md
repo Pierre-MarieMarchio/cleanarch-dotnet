@@ -49,7 +49,7 @@ or `HttpPipelineModule`. It is a composition concept, never a business partition
 <!--#if (externalAuth)-->
 
 The mapping of an external provider's subjects to owners is a business feature of the persistence
-module, in the `external_identity` schema, composed by `AddExternalIdentityPersistence`.
+module, in the `external_identity` schema, registered with the module's other adapters.
 <!--#endif-->
 
 The in-memory module is the one no host composes; see
@@ -71,11 +71,12 @@ An adapter that answers such a port lives in the module that owns the data it re
 module's composition method registers it, so every host that composes the module gets the one copy.
 A host implements only what reads its own request or principal, such as `ICurrentUser`.
 <!--#if (anyFeature && localAuth)-->
-`AddAccountsCore` registers `AccountUserAccountDirectory`, over the local accounts.
+`AddAccountsCore` registers `AccountUserAccountDirectory`, over the local accounts, in place of any
+other directory registered before it: the module that owns the accounts answers for them.
 <!--#endif-->
 <!--#if (anyFeature && externalAuth)-->
-`AddExternalIdentityPersistence` registers `ExternalIdentityUserAccountDirectory`, over the external
-identity mapping.
+`AddPersistenceModule` registers `ExternalIdentityUserAccountDirectory`, over the external identity
+mapping.
 <!--#endif-->
 `HostAdapterTests` refuses a host type that implements a port a module supplies.
 
@@ -94,7 +95,7 @@ calls that no longer commit with the caller.
 
 `Reminders` needs to know that a to-do item exists, who owns it and whether it is done. It asks
 `ITodoItemQueries`, a narrow port `TodoLists` declares and implements, and never reads the to-do
-rows itself. `AddReminders()` therefore needs `AddTodoLists()` in the same host.
+rows itself. Removing `TodoLists` therefore takes `Reminders` with it.
 <!--#endif-->
 
 ## Two Common/ folders

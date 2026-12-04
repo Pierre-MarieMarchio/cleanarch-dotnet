@@ -14,7 +14,7 @@ using Xunit;
 
 namespace AppTemplate.Api.UnitTests.Features.Files.Jobs;
 
-public sealed class FileJobsExtensionsTests
+public sealed class FileJobsTests
 {
     [Fact]
     public void EachFilePass_RunsOnItsOwnIntervalAndSwitch_AndCountsOnItsOwnCounter()
@@ -92,7 +92,7 @@ public sealed class FileJobsExtensionsTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(TimeProvider.System);
-        services.AddFileJobs(configuration);
+        new FileJobs().Add(services, configuration);
 
         return services.BuildServiceProvider();
     }

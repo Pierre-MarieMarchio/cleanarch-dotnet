@@ -30,8 +30,8 @@ A reminder's `status` is one of four values, and a client must handle all four:
 
 `Reminder` is an aggregate of its own, apart from [to-do lists](todo-lists.md): it names an item by
 the ids of its list and of the item, and asks `ITodoItemQueries`, a port TodoLists implements, whether
-that item exists, belongs to the caller and is completed. `AddReminders()` therefore needs
-`AddTodoLists()` in the same host ([modules and boundaries](../architecture/modules-and-boundaries.md)).
+that item exists, belongs to the caller and is completed. Reminders therefore cannot stay without
+to-do lists ([modules and boundaries](../architecture/modules-and-boundaries.md)).
 The rows live in the `reminders` schema, in the `Reminders` table.
 
 Scheduling an item that is missing or another caller's answers `404` `reminder.targetNotFound`, an
@@ -63,7 +63,7 @@ needs `write`. Rescheduling and cancelling are not offered as tools.
 
 ### The pass that sends them
 
-`FireDueReminders` is the pass. The host that runs the jobs runs it on a timer: `ReminderJobsExtensions`,
+`FireDueReminders` is the pass. The host that runs the jobs runs it on a timer: `ReminderJobs`,
 in that host's `Features/Reminders/Jobs` folder, registers it, as [background jobs](background-jobs.md)
 describes for every job and says which host that is.
 It holds the lease `apptemplate.reminders.fire-due`, so only one instance runs a pass at a time, and

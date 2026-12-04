@@ -46,9 +46,9 @@ internal static class MaintenanceJobsHarness
         services.AddScoped(_ => refreshTokens);
         services.AddScoped(_ => securityEvents);
         //#endif
-        services.AddMaintenanceJobs(configuration);
+        new MaintenanceJobs().Add(services, configuration);
         //#if (localAuth)
-        services.AddAuthMaintenanceJobs(configuration);
+        new AuthJobs().Add(services, configuration);
         //#endif
         services.AddSingleton(Options.Create(options));
         //#if (localAuth)

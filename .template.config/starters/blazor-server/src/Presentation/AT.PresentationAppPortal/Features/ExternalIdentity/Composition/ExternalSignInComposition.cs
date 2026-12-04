@@ -1,6 +1,4 @@
-﻿using AppTemplate.Application;
-using AppTemplate.Infrastructure.Persistence;
-using AppTemplate.Presentation.Core;
+﻿using AppTemplate.Presentation.Core;
 using AppTemplate.Presentation.Core.Common.Security;
 using AppTemplate.PresentationAppPortal.Features.ExternalIdentity.Configuration.Options;
 using Microsoft.AspNetCore.Antiforgery;
@@ -24,9 +22,6 @@ internal static class ExternalSignInComposition
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
-
-        services.AddExternalIdentity();
-        services.AddExternalIdentityPersistence(configuration);
 
         services.AddAuthenticationExternalOptions();
         services.AddOptions<AuthenticationExternalInteractiveOptions>()

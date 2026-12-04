@@ -1,6 +1,4 @@
 ﻿using AppTemplate.Api.Features.ExternalIdentity.Configuration.Options;
-using AppTemplate.Application;
-using AppTemplate.Infrastructure.Persistence;
 using AppTemplate.Presentation.Core;
 using AppTemplate.Presentation.Core.Common.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -17,9 +15,6 @@ internal static class ExternalAuthenticationComposition
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
-
-        services.AddExternalIdentity();
-        services.AddExternalIdentityPersistence(configuration);
 
         services.AddAuthenticationExternalOptions();
 

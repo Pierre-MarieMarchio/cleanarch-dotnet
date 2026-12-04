@@ -1,6 +1,5 @@
 ﻿using System.Collections.Concurrent;
 using System.Net;
-using AppTemplate.Application.Core;
 using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Domain.Core.Common.Events;
 using AppTemplate.Infrastructure.Core.Common.Saving.DomainEvents;
@@ -80,7 +79,7 @@ public sealed class CallerOriginTests
         using var host = new PresentationHost(configure: services =>
         {
             services.AddSingleton(seen);
-            services.AddDomainEventConsumer<SomethingHappened, OriginProbe>();
+            services.AddScoped<IDomainEventConsumer<SomethingHappened>, OriginProbe>();
         });
         using var circuit = host.Services.CreateScope();
         Recorded(circuit.ServiceProvider);

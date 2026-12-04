@@ -417,7 +417,7 @@ private ValidatedHandler<<UseCase>Command, Result> UseCase() =>
     new(new <UseCase>CommandHandler(_repository).Handle, new <UseCase>CommandValidator());
 ```
 
-Nothing is registered by hand: `AddFeature` in `ApplicationModule` finds the validator by folder, and
+Nothing is registered by hand: `AddApplicationModule` registers every validator of the assembly, and
 each host's generated mediator registers the handler, behind the use-case pipeline that runs the
 validator first. When the feature has a manifest, the files join it, so `remove feature --apply`
 removes them with the feature, edited or not.
@@ -488,9 +488,7 @@ re-derives its precondition so running twice is running once. The dispatcher log
 throws and drops the event, so the consumer's generated test `TheReaction_IsWritten` fails until you
 replace it with the tests of the reaction: `verify` and the CI stay red until then, so a reaction
 nobody wrote cannot pass the gate; and, when a consumer later joins an
-event listed as unconsumed, the deletion of its entry, which `DomainEventTests` demands. Where the
-project holds no `Add<Features>` in its `ApplicationModule`, register the consumer by hand with
-`AddDomainEventConsumer`.
+event listed as unconsumed, the deletion of its entry, which `DomainEventTests` demands.
 [Reaching another feature](reaching-another-feature.md#a-domain-event) covers raising the event,
 writing the consumer, testing both, and what happens when a consumer fails.
 
@@ -500,12 +498,7 @@ Some lists change only on purpose, and a test fails until they name what you add
 
 | You added | What has to say so |
 |---|---|
-| <!--#if (anyFeature)--> |
-| A registration | the host's `<Host>Composition.cs`, which `ContainerCompositionTests` builds, and the call in `ApplicationModuleTests` |
-| <!--#endif--> |
-| <!--#if (!anyFeature)--> |
-| A registration | the host's `<Host>Composition.cs`, which `ContainerCompositionTests` builds |
-| <!--#endif--> |
+| A class outside the folders the convention reads | its registration in its module or in the host's `<Host>Composition.cs`, which `ContainerCompositionTests` builds; [registration by convention](../architecture/layers-and-projects.md#registration-by-convention) lists those folders |
 | <!--#if (api)--> |
 | A route or a contract | the OpenAPI reference, rewritten by `dotnet cleanarch openapi` and read in the review; the route's row under `## Routes` of [the API reference](../reference/api.md#routes), checked both ways by `ApiRouteTableTests` |
 | An error code | its row and status in [the API reference](../reference/api.md#error-codes), checked both ways by `ErrorCodeTableTests` and against the status by `ErrorCodeStatusTests` |

@@ -82,6 +82,7 @@
         "Npgsql.*",
         //#endif
         "Scalar.*",
+        "Scrutor",
         //#if (files)
         "AWSSDK.*",
         //#endif

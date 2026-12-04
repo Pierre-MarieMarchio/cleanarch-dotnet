@@ -523,20 +523,6 @@ the command stops:
   it gets it.
   ```
 
-<!--#if (todoLists || notes)-->
-- in `docs/guides/removing-features.md`, after the line:
-
-  ```markdown
-  | `src/Infrastructure/AT.Infrastructure.Persistence/PersistenceModule.cs` | the `Add<Features>Feature` method and its call |
-  ```
-
-  add:
-
-  ```markdown
-  | the portal's `<Host>Composition.cs` | the `Add<Features>()` line |
-  ```
-
-<!--#endif-->
 - in `SECURITY.md`, after the line:
 
   ```markdown

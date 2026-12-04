@@ -1,5 +1,7 @@
-﻿using AppTemplate.Application.Core.Common.Ports;
+﻿using System.Reflection;
+using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Infrastructure.Core.Common.Caching;
+using AppTemplate.Infrastructure.Core.Common.Registration;
 using AppTemplate.Infrastructure.Core.Common.Saving;
 using AppTemplate.Infrastructure.Core.Common.Saving.Auditing;
 using AppTemplate.Infrastructure.Core.Common.Saving.DomainEvents;
@@ -13,6 +15,16 @@ namespace AppTemplate.Infrastructure.Core;
 
 public static class InfrastructureCoreModule
 {
+    public static IServiceCollection AddAdapters(this IServiceCollection services, Assembly module)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(module);
+
+        AdapterRegistration.Register(services, module);
+
+        return services;
+    }
+
     public static IServiceCollection AddBackgroundAuditActor(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);

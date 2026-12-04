@@ -4,11 +4,8 @@ using System.Security.Claims;
 using System.Text.RegularExpressions;
 //#endif
 using AppTemplate.Api.Common.Security;
-//#if (todoLists || notes)
 using AppTemplate.Application;
-//#endif
 //#if (todoLists)
-using AppTemplate.Application.Core;
 using AppTemplate.Application.Core.Common.Events;
 //#endif
 //#if (todoLists)
@@ -86,15 +83,7 @@ internal sealed partial class SqliteSavingHost : IAsyncDisposable
         services.AddSingleton<IHttpContextAccessor>(httpContextAccessor);
         services.AddApiCallerIdentity();
 
-        //#if (todoLists)
-        services.AddTodoLists();
-        //#endif
-        //#if (notes)
-        services.AddNotes();
-        //#endif
-        //#if (reminders)
-        services.AddReminders();
-        //#endif
+        services.AddApplicationModule(Configuration());
         services.AddPersistenceModule(Configuration());
         //#if (localAuth)
         services.AddAccountsCore(Configuration());
@@ -103,8 +92,8 @@ internal sealed partial class SqliteSavingHost : IAsyncDisposable
 
         services.AddSingleton(published);
         //#if (todoLists)
-        services.AddDomainEventConsumer<TodoListCreatedDomainEvent, RecordingCreatedConsumer>();
-        services.AddDomainEventConsumer<TodoItemCompletedDomainEvent, RecordingCompletedConsumer>();
+        services.AddScoped<IDomainEventConsumer<TodoListCreatedDomainEvent>, RecordingCreatedConsumer>();
+        services.AddScoped<IDomainEventConsumer<TodoItemCompletedDomainEvent>, RecordingCompletedConsumer>();
         //#endif
 
         OnSqlite<AppDbContext>(services, businessDatabase);

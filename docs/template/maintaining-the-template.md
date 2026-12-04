@@ -976,8 +976,8 @@ API is left out whole, and two
 sources of `template.json` copy them under the worker and its tests. Each namespace they declare has
 a generated switch symbol, `jobsNamespace<Folder>`, whose value is the API's or the worker's; a job
 folder a new feature brings needs one, and `TemplatePackagingTests` fails until it has it. The API's
-own files condition what composes the jobs (`AddBackgroundJobs`, `AddAuthMaintenanceJobs`, the
-sweep's registration and the `Jobs` settings) on `!jobsWorker`. The renaming goes through switch
+own files condition what composes the jobs (`AddBackgroundJobs` and the `Jobs` settings) on
+`!jobsWorker`. The renaming goes through switch
 symbols because a replacement given as a custom operation is not applied to the files a glob selects;
 an engine that applied a replacement to one source's files alone would make them unnecessary. The
 jobs live once, in the API, rather than copied into the starter, where the two copies would drift,

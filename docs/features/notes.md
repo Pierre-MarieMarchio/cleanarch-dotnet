@@ -32,8 +32,8 @@ carry the version it read: a stale one is refused, and one for a note that is mi
 caller's is `404`. The list is sorted by `title` or `createdAt`, newest first by default, and pages
 of 20 by default and 100 at most, by offset or by cursor.
 
-A host that holds the application layer composes Notes with `AddNotes()` in its own `<Host>Composition.cs` and reaches
-it through `INoteService`. An MCP server, when this project holds one, offers it as the tools
+A host that holds the application layer composes Notes with the rest of it, through
+`AddApplicationModule` in its own `<Host>Composition.cs`, and reaches it through `INoteService`. An MCP server, when this project holds one, offers it as the tools
 `list_notes`, `get_note` and `create_note`, in its `Features/Notes/Tools` folder: the first two need the
 `read` scope of the caller's credential, the last one `write`.
 

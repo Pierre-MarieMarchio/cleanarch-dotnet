@@ -130,6 +130,7 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <!--#endif-->
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.1" />
+    <PackageVersion Include="Scrutor" Version="7.0.0" />
   </ItemGroup>
 
   <!--#if (aspire)-->
