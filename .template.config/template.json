@@ -2430,9 +2430,9 @@
       ]
     },
     {
-      "source": "./.template.config/starters/avalonia/",
+      "source": "./.template.config/variants/desktop/",
       "target": "./",
-      "condition": "(presentationAvalonia)",
+      "condition": "(presentationAvalonia || presentationWpf)",
       "modifiers": [
         {
           "condition": "(!externalAuth)",
@@ -2444,6 +2444,11 @@
           ]
         }
       ]
+    },
+    {
+      "source": "./.template.config/starters/avalonia/",
+      "target": "./",
+      "condition": "(presentationAvalonia)"
     },
     {
       "source": "./.template.config/starters/mcp/",
@@ -2496,18 +2501,7 @@
     {
       "source": "./.template.config/starters/wpf/",
       "target": "./",
-      "condition": "(presentationWpf)",
-      "modifiers": [
-        {
-          "condition": "(!externalAuth)",
-          "exclude": [
-            "**/Common/Hosting/SignInOptions*.cs",
-            "**/Common/Sessions/**",
-            "**/TestSupport/ScriptedBrowser.cs",
-            "**/TestSupport/StubProvider.cs"
-          ]
-        }
-      ]
+      "condition": "(presentationWpf)"
     },
     {
       "source": "./.template.config/starters/worker/",

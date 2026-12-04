@@ -1594,16 +1594,6 @@ public sealed class TemplatePackagingTests
     private static string ElsewherePattern(string elsewhere) =>
         elsewhere.StartsWith('!') ? elsewhere : $@"(?<!!\(?)\b(?:{elsewhere})\b";
 
-    private static IEnumerable<string> FilesUnder(string path)
-    {
-        if (Directory.Exists(path))
-        {
-            return Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories);
-        }
-
-        return File.Exists(path) ? [path] : [];
-    }
-
     private static List<string> Words(string segment)
     {
         var words = new List<string>();
@@ -2828,22 +2818,37 @@ public sealed class TemplatePackagingTests
     }
 
     [Fact]
-    public void TheWpfStartersSharedCode_IsTheAvaloniaStartersOwn_ByteForByte()
+    public void NoFileOfTheAvaloniaStarter_IsByteIdenticalToItsWpfCounterpart()
     {
-        string[] avalonia = SharedDesktopCode("avalonia");
-        string[] wpf = SharedDesktopCode("wpf");
+        string[] avalonia = FilesOf(Path.Combine(StartersFolder, "avalonia"));
+        string[] wpf = FilesOf(Path.Combine(StartersFolder, "wpf"));
+        string[] shared = FilesOf(DesktopOverlayFolder);
 
-        avalonia.Length.ShouldBeGreaterThanOrEqualTo(20, "Far fewer files were found than the Avalonia starter's shared code and its tests hold, so this rule is not reading them.");
-        wpf.ShouldBe(
-            avalonia,
-            "The WPF starter holds a copy of the Avalonia starter's hosting, desktop session, settings and their tests, at the same paths. Change both copies together; a third desktop client is the time to move them into a project of their own.");
+        avalonia.ShouldNotBeEmpty("The Avalonia starter holds no file, so this rule compares nothing.");
+        shared.Length.ShouldBeGreaterThanOrEqualTo(20, "Far fewer files were found in the desktop overlay than the two desktop starters share, so this rule is not reading it.");
 
-        foreach (string path in avalonia)
-        {
-            File.ReadAllBytes(Path.Combine(StartersFolder, "wpf", path)).ShouldBe(
-                File.ReadAllBytes(Path.Combine(StartersFolder, "avalonia", path)),
-                $"wpf/{path} differs from avalonia/{path}: change both copies together.");
-        }
+        string[] copies = [.. avalonia
+            .Intersect(wpf, StringComparer.Ordinal)
+            .Where(path => File.ReadAllBytes(Path.Combine(StartersFolder, "avalonia", path)).SequenceEqual(File.ReadAllBytes(Path.Combine(StartersFolder, "wpf", path))))];
+
+        copies.ShouldBeEmpty(
+            $"These files are the same in the Avalonia and the WPF starters: move them to .template.config/variants/desktop, which both copy, so that a change is made once: {string.Join(", ", copies)}.");
+    }
+
+    [Theory]
+    [InlineData("avalonia")]
+    [InlineData("wpf")]
+    public void NoFileOfADesktopStarter_SharesItsPathWithTheDesktopOverlay(string starter)
+    {
+        string[] own = FilesOf(Path.Combine(StartersFolder, starter));
+        string[] shared = FilesOf(DesktopOverlayFolder);
+
+        own.ShouldNotBeEmpty($"The {starter} starter holds no file, so this rule compares nothing.");
+
+        string[] collisions = [.. own.Intersect(shared, StringComparer.Ordinal)];
+
+        collisions.ShouldBeEmpty(
+            $"The {starter} starter and .template.config/variants/desktop both write these paths, so the generated project holds whichever source the engine copies last: keep each file in one of them: {string.Join(", ", collisions)}.");
     }
 
     [Fact]
@@ -3015,6 +3020,7 @@ public sealed class TemplatePackagingTests
 
         string[] read = [.. PresentationStarters()
             .SelectMany(starter => Directory.EnumerateFiles(Path.Combine(StartersFolder, starter), "*", SearchOption.AllDirectories))
+            .Concat(Directory.EnumerateFiles(DesktopOverlayFolder, "*", SearchOption.AllDirectories))
             .Append(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "docs", "features", "presentation.md"))
             .SelectMany(File.ReadLines)
             .Select(line => _condition.Match(line))
@@ -3055,6 +3061,10 @@ public sealed class TemplatePackagingTests
             JsonNode.DeepEquals(StarterModifiers(project.RootElement, "./.template.config/starters/", starter), StarterModifiers(item.RootElement, "../starters/", starter)).ShouldBeTrue(
                 $"cleanarch-presentation must leave out of the {starter} starter exactly what the project template leaves out, under the same conditions.");
         }
+
+        StarterModifiers(project.RootElement, "./.template.config/variants/", "desktop").ShouldNotBeNull("The desktop overlay is copied without a modifier, so its sign-in files would reach a project without external authentication.");
+        JsonNode.DeepEquals(StarterModifiers(project.RootElement, "./.template.config/variants/", "desktop"), StarterModifiers(item.RootElement, "../variants/", "desktop")).ShouldBeTrue(
+            "cleanarch-presentation must leave out of the desktop overlay exactly what the project template leaves out, under the same conditions.");
     }
 
     [Theory]
@@ -3239,9 +3249,9 @@ public sealed class TemplatePackagingTests
             : [];
 
     private static JsonNode? StarterModifiers(JsonElement manifest, string startersSource, string starter) =>
-        JsonNode.Parse(manifest.GetProperty("sources").EnumerateArray()
+        manifest.GetProperty("sources").EnumerateArray()
             .Single(source => Text(source, "source") == $"{startersSource}{starter}/")
-            .GetProperty("modifiers").GetRawText());
+            .TryGetProperty("modifiers", out var modifiers) ? JsonNode.Parse(modifiers.GetRawText()) : null;
 
     private static bool ChoosesTheStarterOrReadsTheProject(JsonElement symbol, string facet) =>
         Facet(symbol, facet) is { } value
@@ -3314,25 +3324,12 @@ public sealed class TemplatePackagingTests
 
     private const string _workerStarter = "worker";
 
-    private static readonly string[] _sharedDesktopCode =
-    [
-        "src/Presentation/AT.PresentationAppDesktop/Common",
-        "src/Presentation/AT.PresentationAppDesktop/appsettings.json",
-        "tests/Presentation/AT.PresentationAppDesktop.UnitTests/Common",
-        "tests/Presentation/AT.PresentationAppDesktop.UnitTests/TestSupport",
-        "tests/Presentation/AT.PresentationAppDesktop.UnitTests/ViewModels/MainViewModelTests.cs",
-    ];
+    private static string DesktopOverlayFolder => Path.Combine(ProjectReferenceGraph.RepositoryRoot, ".template.config", "variants", "desktop");
 
-    private static string[] SharedDesktopCode(string starter)
-    {
-        string root = Path.Combine(StartersFolder, starter);
-
-        return [.. _sharedDesktopCode
-            .Select(path => Path.Combine(root, path))
-            .SelectMany(FilesUnder)
+    private static string[] FilesOf(string root) =>
+        [.. Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)];
-    }
 
     private static readonly Regex _combination = new(@"\([^()]*&&[^()]*\)", RegexOptions.None, TimeSpan.FromSeconds(5));
 
