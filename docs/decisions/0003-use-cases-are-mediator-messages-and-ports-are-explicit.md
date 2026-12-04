@@ -94,3 +94,9 @@ describe the vocabulary and its rules.
 A use case needs behaviour the pipeline cannot give every message alike, a port's callers keep
 needing query shapes no named method can anticipate, or a stable Mediator generates the handlers of a
 generic notification, which would let domain events travel through the pipeline.
+
+It is also when Mediator, which has one main maintainer, stops being published or a major breaks the
+generated dispatch. A handler is a plain class and every port is explicit, so nothing outside the
+composition depends on the mediator but the `ISender` calls and the three pipeline behaviours. A way out
+is a dispatch written by hand, or another source-generated mediator, behind the same `ISender` calls:
+it costs the behaviours and the registration of the handlers, not the use cases.
