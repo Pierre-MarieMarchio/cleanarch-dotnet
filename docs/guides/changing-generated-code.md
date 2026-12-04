@@ -99,7 +99,7 @@ A copy changes the text of one file, or of a report, and nothing else:
 | the text of the file it writes: its usings, members, attributes, comments, tests | which files a generation writes, their paths and their names |
 | which lines each option keeps, through its directives | the options, their defaults and their refusals |
 | how the fields, parameters or keys are written, through its blocks | their grammar and the code each token holds |
-| | the edits of files no template writes: the composition, the context, the indexes of pages |
+| | the edits of files no template writes: the reference pages, the closed lists, the indexes of pages |
 | the text of the report, through its directives and tokens | the facts it reports, and the refusals, warnings and steps of a run |
 | <!--#if (canAddFeature)--> |
 | | the feature's page, written from `docs/_page-templates/feature.md` |
@@ -315,15 +315,10 @@ the event `PlaceholderNotedDomainEvent` of `Placeholders`, consumed by `Listener
 
 Its reference names are `PlaceholderNoted`, the event's name without `DomainEvent`, `Placeholders`
 the folder of the feature that raises it, `Listeners` the folder of the feature that consumes it,
-and `NotifyListeners` the reaction. The registration in `ApplicationModule.cs`, the entry of an
-unconsumed event in `DomainEventTests.cs` stay the tool's; its report is a template, as
-[reports](#reports) says.
-
-### The flags of add event
-
-| Flag | Holds when |
-|---|---|
-| `configured` | The feature of `--consumer` takes the configuration: its `Add<Features>` method has an `IConfiguration` parameter. |
+and `NotifyListeners` the reaction. The consumer needs no registration, its folder being one the
+[convention](../architecture/layers-and-projects.md#registration-by-convention) reads; the entry of
+an unconsumed event in `DomainEventTests.cs` stays the tool's; its report is a template, as
+[reports](#reports) says. Its templates take no flag.
 
 ### The fields of an event
 
@@ -351,7 +346,6 @@ value it breaks it with.
 
 | Flag | Holds when |
 |---|---|
-| `configured` | The feature's `Add<Features>` method takes the configuration, so the tests pass it the one they build. |
 | `required` | A key is required: a `secret`, or a `string` without a default, so a valid section gives it a value. |
 
 ### Blocks over keys
@@ -419,7 +413,7 @@ It takes the flags of add feature, those of every report, and these:
 | Flag | Holds when |
 |---|---|
 | `api` | The project has the API, so the feature's routes and its refusal join the API reference. |
-| `reaction` | The project had no feature that holds an account's id, an owner one or a shared aggregate, so the account-deleted reaction ships with this one, in five more edits. |
+| `reaction` | The project had no feature that holds an account's id, an owner one or a shared aggregate, so the account-deleted reaction ships with this one, with the one edit that registers its author erasure policy. |
 | `fieldTests` | The integration test of the fields is written, and the database fixture truncates the feature's schema. |
 | `sorted` | A field sorts the list. |
 | `kept` | Under `anonymise`, a field is kept as it was: one that is not a string, a text or nullable. |
@@ -427,8 +421,8 @@ It takes the flags of add feature, those of every report, and these:
 | `inPlace` | An edit was in place already, so it was left as it was and not recorded. |
 
 Its tokens: `%Count%` and `%Files%`, the files written; `%Options%`, the options in words;
-`%Manifest%`, the feature's manifest; `%Skipped%`, the test projects not in the tree; `%Edits%`, the
-numbered edits; `%TestDatabase%`, the database fixture of the integration tests; `%S%`, the
+`%Manifest%`, the feature's manifest; `%Skipped%`, the test projects not in the tree; `%Edits%`, what
+registers the feature by convention and the reaction's edit; `%TestDatabase%`, the database fixture of the integration tests; `%S%`, the
 feature's schema; `%Fields%`, `%Sortable%` and `%Kept%`, the fields as declared, those the list
 sorts by and those anonymising keeps; `%Steps%`, the commands a run takes; `%Page%`, `%PageTemplate%` and `%Unwritten%`, the
 feature's page, its template, and why it was not written; `%Routes%` and `%ErrorRow%`, the route
@@ -477,13 +471,14 @@ the hosts that serve the feature, without the API.
 
 ### The report of add event
 
-It takes the flags of add event, those of every report, and this one:
+It takes the flags of every report, and this one:
 
 | Flag | Holds when |
 |---|---|
 | `consumed` | `--consumer`: a feature reacts to the event, and its consumer is written. |
 
-Its tokens: `%Count%` and `%Files%`, the files written; `%Edited%`, the files edited.
+Its tokens: `%Count%` and `%Files%`, the files written; `%Edited%`, the files edited, which only an
+unconsumed event's entry in `DomainEventTests.cs` is.
 
 ### The report of add setting
 

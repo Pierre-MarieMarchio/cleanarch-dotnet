@@ -49,10 +49,9 @@ its validator and their tests from code templates, this project's copies where i
 
 - The options class and its validator in `Features/<Features>/Configuration/Options/`, and the test
   of each key's bounds and of the start-up refusal beside the other feature tests.
-- The registration in `Add<Features>`, read from the container with `BindConfiguration` where the
-  call does not take the configuration yet, so no call site changes.
-- For a required key, the section in `appsettings.json` of each host that composes the feature, with
-  that key empty.
+- The registration in `AddApplicationModule`, bound from the configuration it takes.
+- For a required key, the section in `appsettings.json` of each host that composes the application
+  layer, with that key empty.
 - The section's table in [the configuration reference](../reference/configuration.md), with the
   bounds as notes, under the group named for the feature.
 - The `Configuration/Options` folder word in `LayoutConventionTests`, when the project lacks it.
@@ -63,7 +62,7 @@ its validator and their tests from code templates, this project's copies where i
 What stays yours: step 4, the sentence in each Notes cell saying what the key changes, the secret's
 value in `dotnet user-secrets` or the environment, and a value for any test that starts a host.
 
-Where the project holds no `Add<Features>` in its `ApplicationModule`, follow the steps by hand.
+Where the project's `ApplicationModule` holds no `AddApplicationModule`, follow the steps by hand.
 
 ## The steps by hand
 
@@ -83,8 +82,7 @@ Where the project holds no `Add<Features>` in its `ApplicationModule`, follow th
 2. Write `<Section>OptionsValidator : IValidateOptions<<Section>Options>` beside it, failing with a
    message that names the key, as `IdempotencyPurgeOptions` does:
    `'<Section>:<Key>' must be between 1 and 100000.`
-3. Register both in the feature's `Add<Features>` of `ApplicationModule`, which then takes the
-   configuration:
+3. Register both in `AddApplicationModule` of `ApplicationModule`, after its guards:
 
    ```csharp
    services.AddOptions<<Section>Options>()
@@ -94,11 +92,7 @@ Where the project holds no `Add<Features>` in its `ApplicationModule`, follow th
        ServiceDescriptor.Singleton<IValidateOptions<<Section>Options>, <Section>OptionsValidator>());
    ```
 
-   The build then names every call site to pass `IConfiguration` to: each host's
-   `<Host>Composition.cs`, the feature calls in the application tests, and any test host that composes
-   the feature. A call that does not take the configuration can read it from the container instead,
-   with `.BindConfiguration(<Section>Options.SectionName)` in place of `.Bind(...)`, and no call site
-   changes.
+   Every host that composes the application layer then binds and validates the section.
 4. Inject `IOptions<<Section>Options>` into the validator or the use case that applies the rule.
 5. Add a `` ### `<Section>` `` heading under its group in
    [the configuration reference](../reference/configuration.md), with a

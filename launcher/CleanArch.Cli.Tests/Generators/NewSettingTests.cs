@@ -24,7 +24,7 @@ public sealed partial class NewSettingTests
     public void DefaultsOnly() => Expectations.Hold(DefaultsOnlyCases);
 
     [Fact]
-    public void ConfigurationParameter() => Expectations.Hold(ConfigurationParameterCases);
+    public void ComposingHosts() => Expectations.Hold(ComposingHostsCases);
 
     [Fact]
     public void Anchor() => Expectations.Hold(AnchorCases);
@@ -49,6 +49,8 @@ public sealed partial class NewSettingTests
     private const string _api = "src/Presentation/A.Api/appsettings.json";
 
     private const string _worker = "src/Presentation/A.Worker/appsettings.json";
+
+    private const string _desk = "src/Presentation/A.Desk/appsettings.json";
 
     private const string _guide = "docs/reference/configuration.md";
 
@@ -82,7 +84,7 @@ public sealed partial class NewSettingTests
         Put(
             _module,
             """
-            using Acme.Application.Core.Common.Events;
+            using Acme.Application.Core;
             using Microsoft.Extensions.Configuration;
             using Microsoft.Extensions.DependencyInjection;
 
@@ -90,29 +92,24 @@ public sealed partial class NewSettingTests
 
             public static class ApplicationModule
             {
-                public static IServiceCollection AddInvoices(this IServiceCollection services)
-                {
-                    ArgumentNullException.ThrowIfNull(services);
-
-                    services.AddFeature("Invoices");
-
-                    return services;
-                }
-
-                public static IServiceCollection AddNotes(this IServiceCollection services, IConfiguration configuration)
+                public static IServiceCollection AddApplicationModule(
+                    this IServiceCollection services,
+                    IConfiguration configuration)
                 {
                     ArgumentNullException.ThrowIfNull(services);
                     ArgumentNullException.ThrowIfNull(configuration);
 
-                    services.AddFeature("Notes");
+                    var assembly = typeof(ApplicationModule).Assembly;
 
-                    return services;
+                    return services.AddFeatureServices(assembly);
                 }
             }
 
             """);
-        Put("src/Presentation/A.Api/Program.cs", "builder.Services.AddInvoices();\nbuilder.Services.AddNotes(builder.Configuration);\n");
-        Put("src/Presentation/A.Worker/Program.cs", "builder.Services.AddInvoices();\n");
+        Put("src/Presentation/A.Api/Program.cs", "builder.Services.AddApplicationModule(builder.Configuration);\n");
+        Put("src/Presentation/A.Worker/Program.cs", "builder.Services.AddApplicationModule(builder.Configuration);\n");
+        Put("src/Presentation/A.Desk/Program.cs", "return 0;\n");
+        Put(_desk, "{\n  \"AllowedHosts\": \"*\"\n}\n");
         Put(_api, "{\n  \"Logging\": {\n    \"LogLevel\": {\n      \"Default\": \"Information\"\n    }\n  },\n  \"AllowedHosts\": \"*\"\n}\n");
         Put(_worker, "{\n  \"Logging\": {\n    \"LogLevel\": {\n      \"Default\": \"Information\"\n    }\n  }\n}\n");
         Put(_guide, "# Configuration\n\n## Database\n\n### `Database`\n\n| Key | Type | Default | Notes |\n|---|---|---|---|\n| `MaxPoolSize` | int | `20` | 1–500. |\n\n## Notes\n\n### `NoteLimits`\n\n| Key | Type | Default | Notes |\n|---|---|---|---|\n| `Max` | int | `5` | 1–9. |\n\n## Beyond the sections\n\nText.\n");
@@ -342,7 +339,7 @@ public sealed partial class NewSettingTests
 
         Holds(module, "using Acme.Application.Features.Invoices.Configuration.Options;\n", "The module's usings");
         Holds(module, "using Microsoft.Extensions.DependencyInjection.Extensions;\nusing Microsoft.Extensions.Options;\n", "The module's usings");
-        Holds(module, "        ArgumentNullException.ThrowIfNull(services);\n\n        services.AddOptions<InvoiceLimitsOptions>()\n            .BindConfiguration(InvoiceLimitsOptions.SectionName)\n            .ValidateOnStart();\n        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<InvoiceLimitsOptions>, InvoiceLimitsOptionsValidator>());\n\n        services.AddFeature(\"Invoices\");", "The registration");
+        Holds(module, "        ArgumentNullException.ThrowIfNull(configuration);\n\n        services.AddOptions<InvoiceLimitsOptions>()\n            .Bind(configuration.GetSection(InvoiceLimitsOptions.SectionName))\n            .ValidateOnStart();\n        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<InvoiceLimitsOptions>, InvoiceLimitsOptionsValidator>());\n\n        var assembly = typeof(ApplicationModule).Assembly;", "The registration");
 
         foreach (string appsettings in new[] { _api, _worker })
         {
@@ -386,7 +383,7 @@ public sealed partial class NewSettingTests
         Holds(testSource, "public void Owner_PastItsBounds_NamesTheKey(int length)", "The tests");
         Holds(testSource, "[InlineData(2)]\n    [InlineData(41)]", "The tests");
         Holds(testSource, "[InlineData(5000000001L)]", "The tests");
-        Holds(testSource, "services.AddSingleton<IConfiguration>(configuration);\n        services.AddInvoices();", "The tests");
+        Holds(testSource, "services.AddApplicationModule(configuration);", "The tests");
         Holds(testSource, "failure.ToString().ShouldContain(\"'InvoiceLimits:MaxItems'\");", "The tests");
         Holds(testSource, "bound.Interval.ShouldBe(TimeSpan.FromSeconds(1));", "The tests");
         Holds(testSource, "[\"InvoiceLimits:Owner\"] = new string('b', 3),", "The tests");
@@ -505,28 +502,19 @@ public sealed partial class NewSettingTests
         }
     }
 
-    private static void ConfigurationParameterCases(string scratch, Action<bool, string> expect)
+    private static void ComposingHostsCases(string scratch, Action<bool, string> expect)
     {
         string root = NewTree(scratch);
-        var before = Snapshot(root);
         var result = Invoke(root, "Notes", "NoteRetention", "--keys", "Days:int(1..30)=7, Token:secret");
 
-        expect(result.Code == 0, $"A feature taking the configuration was refused: {result.Error}");
-
-        foreach (string finding in DeclaredTypeProblems(root, before))
-        {
-            expect(false, finding);
-        }
-
+        expect(result.Code == 0, $"A setting of a second feature was refused: {result.Error}");
         expect(
-            Read(root, _module).Contains("            .Bind(configuration.GetSection(NoteRetentionOptions.SectionName))\n", StringComparison.Ordinal),
-            "A feature that takes the configuration was not bound from it.");
-        expect(!Read(root, _module).Contains("BindConfiguration", StringComparison.Ordinal), "A feature that takes the configuration was bound a second way.");
+            Read(root, _api).Contains("\"NoteRetention\"", StringComparison.Ordinal) && Read(root, _worker).Contains("\"NoteRetention\"", StringComparison.Ordinal),
+            "A host that composes the application layer, and so binds every setting of it, did not get the section.");
+        expect(!Read(root, _desk).Contains("NoteRetention", StringComparison.Ordinal), "A host that does not compose the application layer got the section.");
         expect(
-            Read(root, "tests/Application/A.Application.UnitTests/Features/Notes/Configuration/NoteRetentionOptionsTests.cs").Contains("services.AddNotes(configuration);", StringComparison.Ordinal),
-            "The tests did not pass the configuration the feature takes.");
-        expect(Read(root, _api).Contains("\"NoteRetention\"", StringComparison.Ordinal), "The only host composing Notes did not get the section.");
-        expect(!Read(root, _worker).Contains("NoteRetention", StringComparison.Ordinal), "A host that does not compose the feature got its section.");
+            result.Output.Contains("A.Api, A.Worker", StringComparison.Ordinal) && !result.Output.Contains("A.Desk", StringComparison.Ordinal),
+            "The report does not name the hosts that compose the application layer, and those alone.");
     }
 
     private static void AnchorCases(string scratch, Action<bool, string> expect)
@@ -536,8 +524,8 @@ public sealed partial class NewSettingTests
 
         (string Name, string[] Args, string File, Func<string, string> Damage, string Fragment)[] cases =
         [
-            ("no method", args, _module, text => text.Replace("AddInvoices", "AddBills", StringComparison.Ordinal), "the registration in AddInvoices"),
-            ("no guard", args, _module, text => text.Replace("ArgumentNullException.ThrowIfNull(services);\n\n        services.AddFeature(\"Invoices\")", "services.AddFeature(\"Invoices\")", StringComparison.Ordinal), "the registration in AddInvoices"),
+            ("no method", args, _module, text => text.Replace("AddApplicationModule", "AddBills", StringComparison.Ordinal), "the registration in AddApplicationModule"),
+            ("no guard", args, _module, text => text.Replace("        ArgumentNullException.ThrowIfNull(services);\n        ArgumentNullException.ThrowIfNull(configuration);\n", string.Empty, StringComparison.Ordinal), "the registration in AddApplicationModule"),
             ("not an object", secret, _api, _ => "[]\n", "the Limits section of"),
             ("no guide end", args, _guide, text => text.Replace("## Beyond the sections", "## Elsewhere", StringComparison.Ordinal), "the Limits section of"),
             ("no vocabulary list", args, _vocabulary, text => text.Replace("[\"src/Application/A.Application\"]", "[\"src/Application/A.Elsewhere\"]", StringComparison.Ordinal), "the Configuration/Options folder word of"),
@@ -571,7 +559,7 @@ public sealed partial class NewSettingTests
 
         (string Name, Func<string, string> Damage)[] usings =
         [
-            ("usings out of order", text => text.Replace("using Acme.Application.Core.Common.Events;\nusing Microsoft.Extensions.Configuration;", "using Microsoft.Extensions.Configuration;\nusing Acme.Application.Core.Common.Events;", StringComparison.Ordinal)),
+            ("usings out of order", text => text.Replace("using Acme.Application.Core;\nusing Microsoft.Extensions.Configuration;", "using Microsoft.Extensions.Configuration;\nusing Acme.Application.Core;", StringComparison.Ordinal)),
             ("no usings", text => text[text.IndexOf("namespace", StringComparison.Ordinal)..]),
         ];
         string[] added = ["using Acme.Application.Features.Invoices.Configuration.Options;", "using Microsoft.Extensions.DependencyInjection.Extensions;", "using Microsoft.Extensions.Options;"];
@@ -597,8 +585,8 @@ public sealed partial class NewSettingTests
         string unhosted = NewTree(scratch);
 
         File.Delete(Path.Combine(unhosted, "src/Presentation/A.Worker/Program.cs"));
-        File.WriteAllText(Path.Combine(unhosted, "src/Presentation/A.Api/Program.cs"), "builder.Services.AddNotes(builder.Configuration);\n");
-        ExpectRefusal(unhosted, ["Invoices", "Limits", "--keys", "Max:int(1..9)=1"], "No host composes Invoices", expect);
+        File.WriteAllText(Path.Combine(unhosted, "src/Presentation/A.Api/Program.cs"), "builder.Services.AddPersistenceModule(builder.Configuration);\n");
+        ExpectRefusal(unhosted, ["Invoices", "Limits", "--keys", "Max:int(1..9)=1"], "No host composes the application layer", expect);
 
         string template = NewTree(scratch);
         string module = Path.Combine(template, _module);
@@ -694,7 +682,7 @@ public sealed partial class NewSettingTests
                 ["Invoices", "Toggles", "--keys", "Strict:bool=true, Verbose:bool=false, Retries:int(0..5)=3"],
             ]),
         (
-            "feature taking the configuration",
+            "a second feature",
             [
                 ["Notes", "NoteRetention", "--keys", "Days:int(1..30)=7"],
                 ["Notes", "NoteSecrets", "--keys", "Owner:string(3..40), Token:secret"],
@@ -724,12 +712,12 @@ public sealed partial class NewSettingTests
 
     private static readonly (string Group, string Digest)[] _outputDigests =
     [
-        ("every kind", "9867612d271abed67ddd42c1c51682b0b9e65da52e4739da588af4a371c65b8c"),
-        ("defaults only", "4a7d06b34c9c4c55c2e1ffd4e04a6d26d651beef3a7c3207e031ea298bbff5c5"),
-        ("feature taking the configuration", "327699354abc2f2ec8c281264ef42a48dc34c368a82b5d62d2e1a2fff2e44c92"),
-        ("edge values", "2e184374eaaa44b0a25efaac4224b17eb5fe104f12f1f2e2a21bcfb09351563d"),
-        ("lengths and a lone secret", "11297f22611b8a5562048518c99fea5364bbbb828434785de2eebf5939425c2a"),
-        ("refused", "ae5a9117df15478aa393083cc5b677a2f74c6dc5a81003a9a63b811457fd123b"),
+        ("every kind", "a096d7ac3d632bbf5cc8d9c727c17362856364ba61a65f6a16452a303b246aca"),
+        ("defaults only", "dbc707ccff14a6ad56faf20e8fb6acf3b2d4ace80dfcd9f1641ae077b59733e1"),
+        ("a second feature", "e9ed3b88563b91e464e2b7ee98f1cacdbb1120b12be116c662a918d3a49d092b"),
+        ("edge values", "0fa2093ca2de043e7535715208101feba309220f0d10842af87f71a20e9352dd"),
+        ("lengths and a lone secret", "824e1724d57f2d87f09f009f0ba0f42cfaa182b58ea2b2cad4c76b9096b49405"),
+        ("refused", "3619884e3144d754f349be353e91a2807ba27393fc64523fa518128582bebe0a"),
     ];
 
     private static void OutputCases(string scratch, Action<bool, string> expect)

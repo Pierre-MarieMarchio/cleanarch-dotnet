@@ -132,11 +132,12 @@ This project holds no HTTP API, so it writes no controller, no contract and no A
 offer the feature through its use cases.
 
 <!--#endif-->
-Then it makes the edits that compose the feature: an `Add<Features>()` in `ApplicationModule`, the
-adapters in `PersistenceModule`, the call in each host's `<Host>Composition.cs` and in the application
-tests' composition, with the usings each needs. `AppDbContext` is not among them: it applies the
-feature's configuration by scanning its assembly, and the configuration holds the feature's schema.
-It then runs
+It edits no module and no host to compose the feature: the
+[convention](../architecture/layers-and-projects.md#registration-by-convention) registers what its
+folders hold, its adapters wherever the persistence module is composed and its service, its consumer
+and its validators wherever the application layer is, and `AppDbContext` applies its configuration
+by scanning its assembly, the configuration holding the feature's schema. It refuses a project whose
+`ApplicationModule` or `PersistenceModule` does not register by convention. It then runs
 `docs-index`, which lists the feature's page in the index of `docs/features/` by its frontmatter.
 <!--#if (api)-->
 Its section of the route table and the row of its refusal go to `docs/reference/api.md`. It also
@@ -149,23 +150,24 @@ without its event anonymise them once, the second pass sweeping nothing. Under `
 deleted leaves no column naming it and a second pass changes nothing, and erasing the creator keeps
 who modified the row last and when, and raises its version.
 <!--#endif-->
-The project's first feature that holds an account's id, an owner feature or a shared aggregate, makes
-five more, for the account-deletion sweep it brings with it; a tree with neither the local accounts nor
+The project's first feature that holds an account's id, an owner feature or a shared aggregate,
+brings the account-deletion sweep with it, whose directory and job the convention registers, and makes
+one edit, the author erasure policy in `PersistenceModule`; a tree with neither the local accounts nor
 an external identity mapping refuses it, having no directory to ask whether an account is gone.
 Each edit is placed beside a line the command finds, and every one is checked before anything
 is written: when a line is missing because the file changed, it writes nothing, prints the edits to
 make by hand and names the one that failed. An edit already in place counts as made, never repeated.
 <!--#if ((presentationBlazorServer || presentationMcp) && api)-->
-Each host composes itself, so the call goes in the composition of the portal or the MCP server too
-([composition](../architecture/layers-and-projects.md#composition)). The account directory a first
-owner feature brings goes into the module that owns the accounts, once, and every host that composes
-it gets it.
+Each host composes the application layer and the modules itself, so the portal or the MCP server
+gets the feature too, without an edit ([composition](../architecture/layers-and-projects.md#composition)).
+The account directory a first owner feature brings goes into the module that owns the accounts, once,
+and every host that composes it gets it.
 <!--#endif-->
 <!--#if (!api)-->
-Each host composes itself, so the call goes in every host's composition
-([composition](../architecture/layers-and-projects.md#composition)). The account directory a first
-owner feature brings goes into the module that owns the accounts, once, and every host that composes
-it gets it.
+Each host composes the application layer and the modules itself, so every host gets the feature
+without an edit ([composition](../architecture/layers-and-projects.md#composition)). The account
+directory a first owner feature brings goes into the module that owns the accounts, once, and every
+host that composes it gets it.
 <!--#endif-->
 <!--#if (presentationMcp)-->
 The feature brings no tool: the MCP server offers a use case only once its tool is declared by hand,
@@ -473,8 +475,8 @@ exists is refused, so running it twice duplicates nothing. `--dry-run` prints wh
 
 - the event, a sealed record under `Model/Events/` of the feature's domain folder, with its test;
 - with `--consumer <Features>:<Reaction>`, `<Reaction>On<Event>Consumer` in `Services/Consumers/` of
-  the feature that reacts, its `AddDomainEventConsumer` line in that feature's `Add<Features>`, and
-  a test that the consumer is registered for the event;
+  the feature that reacts, which the convention registers among the event's consumers, and a test
+  that it is registered for the event;
 - with `--unconsumed`, the event's name and the reason in `_deliberatelyUnconsumed` of
   `DomainEventTests`.
 

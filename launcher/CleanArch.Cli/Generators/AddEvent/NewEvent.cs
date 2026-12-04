@@ -135,9 +135,7 @@ internal static class NewEvent
             return null;
         }
 
-        bool? takes = listener is null ? false : ConsumerTakesConfiguration(root, prefix, name, listener, problems);
-
-        if (takes is null)
+        if (listener is not null && !ConsumerCanBeWritten(root, prefix, name, listener, problems))
         {
             return null;
         }
@@ -149,10 +147,10 @@ internal static class NewEvent
             return null;
         }
 
-        return new EventSpec(prefix, features, name, fields, listener?.Features, listener?.Reaction, takes.Value, request.Unconsumed?.Trim(), manifest?.Path);
+        return new EventSpec(prefix, features, name, fields, listener?.Features, listener?.Reaction, request.Unconsumed?.Trim(), manifest?.Path);
     }
 
-    private static bool? ConsumerTakesConfiguration(string root, string prefix, string name, Listener listener, List<string> problems)
+    private static bool ConsumerCanBeWritten(string root, string prefix, string name, Listener listener, List<string> problems)
     {
         string application = Full(root, SourceProject(prefix, "Application"));
 
@@ -160,7 +158,7 @@ internal static class NewEvent
         {
             problems.Add($"No feature called {listener.Features} to react: '{SourceProject(prefix, "Application")}/Features/{listener.Features}' does not exist.");
 
-            return null;
+            return false;
         }
 
         string eventBase = name[..^EventSpec.Suffix.Length];
@@ -170,14 +168,10 @@ internal static class NewEvent
         {
             problems.Add($"{Path.GetRelativePath(root, consumerFile).Replace('\\', '/')} exists. A consumer is written once; after that it is edited.");
 
-            return null;
+            return false;
         }
 
-        string module = Path.Combine(application, "ApplicationModule.cs");
-
-        return File.Exists(module)
-            && Regex.Match(File.ReadAllText(module), $@"public static IServiceCollection Add{listener.Features}\(this IServiceCollection services(?<rest>[^)]*)\)", RegexOptions.None, TimeSpan.FromSeconds(2)) is { Success: true } method
-            && Regex.IsMatch(method.Groups["rest"].Value, @"IConfiguration configuration\b", RegexOptions.None, TimeSpan.FromSeconds(1));
+        return true;
     }
 
     private static bool ManifestUnread(string features, string? unread, List<string> problems)

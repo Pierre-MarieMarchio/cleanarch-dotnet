@@ -101,13 +101,23 @@ public sealed class ReportOverrideTests
 
         string flagged = NewEventTests.NewTree(scratch);
 
-        Put(flagged, "add-event", $"#if dryrun && !consumed && !configured\n{_marker} %Count%\n#endif\n");
+        Put(flagged, "add-event", $"#if dryrun && !consumed\n{_marker} %Count%\n#endif\n");
 
         var read = NewEventTests.Invoke(flagged, "Invoices", "InvoicePaidDomainEvent", "--unconsumed", "Nothing reacts to it", "--dry-run");
 
         expect(
             read.Code == 0 && read.Output == $"{_marker} 2\n",
-            $"A report.txt naming a mode flag, a flag of its report and one of its generator, and a token of the tool's report, was not read: {read.Error}{read.Output}");
+            $"A report.txt naming a mode flag and a flag of its report, and a token of the tool's report, was not read: {read.Error}{read.Output}");
+
+        string required = NewSettingTests.NewTree(scratch);
+
+        Put(required, "add-setting", $"#if dryrun && !required\n{_marker} %Count%\n#endif\n");
+
+        var setting = NewSettingTests.Invoke(required, "Invoices", "InvoiceLimits", "--keys", "Max:int(1..9)=1", "--dry-run");
+
+        expect(
+            setting.Code == 0 && setting.Output == $"{_marker} 2\n",
+            $"A report.txt naming a flag of its generator was not read: {setting.Error}{setting.Output}");
     });
 
     private static (Func<string, string> Tree, Func<string, (int Code, string Output, string Error)> Run) Case(string generator) => generator switch

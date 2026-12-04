@@ -38,7 +38,7 @@ internal static class FeatureFlags
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["api"] = "The project has the API, so the feature's routes and its refusal join the API reference.",
-            ["reaction"] = "The project had no feature that holds an account's id, an owner one or a shared aggregate, so the account-deleted reaction ships with this one, in five more edits.",
+            ["reaction"] = "The project had no feature that holds an account's id, an owner one or a shared aggregate, so the account-deleted reaction ships with this one, with the one edit that registers its author erasure policy.",
             ["fieldTests"] = "The integration test of the fields is written, and the database fixture truncates the feature's schema.",
             ["sorted"] = "A field sorts the list.",
             ["kept"] = "Under `anonymise`, a field is kept as it was: one that is not a string, a text or nullable.",

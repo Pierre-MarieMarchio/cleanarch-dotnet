@@ -9,7 +9,6 @@ internal sealed record EventSpec(
     IReadOnlyList<Field> Fields,
     string? ConsumerFeatures,
     string? Reaction,
-    bool ConsumerTakesConfiguration,
     string? Unconsumed,
     string? Manifest)
 {

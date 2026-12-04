@@ -11,12 +11,16 @@ Wrote %Count% file(s):
 #endif
 %Files%
 
-#if dryrun
+#if consumed
+Nothing to register: AddApplicationModule registers what the Services/Consumers folder of a feature holds,
+as docs/architecture/layers-and-projects.md#registration-by-convention says.
+#elif dryrun
 Would edit:
+%Edited%
 #else
 Edited:
-#endif
 %Edited%
+#endif
 
 What is left to you:
   - Raise it: call RaiseDomainEvent(new PlaceholderNotedDomainEvent(...)) in the aggregate method that makes the fact true; nothing publishes an event no aggregate raises.

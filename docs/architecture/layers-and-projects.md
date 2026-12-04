@@ -318,11 +318,11 @@ client generated from its document and references neither layer. Sending every p
 the API would make a server-rendered site carry an HTTP call and a token per user for a process that
 could call the use case directly.
 
-Each host composes itself: its feature registrations, its modules, its caller's identity and its
+Each host composes itself: the application layer, its modules, its caller's identity and its
 authentication. No host references another (`NoHost_ReferencesAnotherHost`), and
 `OnlyAHost_ReferencesInfrastructureModules` treats every project with a `Program.cs` alike, but a
 client, which references the .NET client alone. One project composing every host would hold the
-feature lines once, and make each host's composition a call into a project that serves several
+module calls once, and make each host's composition a call into a project that serves several
 masters: a host that needs one module less or one adapter more would have to work around it. What
 two hosts genuinely share and is no composition, settings that describe a provider or a mapping that
 knows no host, goes to `Presentation.Core` while it stays free of ASP.NET Core, and an HTTP

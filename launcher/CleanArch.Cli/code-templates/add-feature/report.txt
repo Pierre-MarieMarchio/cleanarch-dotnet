@@ -12,27 +12,24 @@ Manifest: %Manifest% (the options, the SHA-256 of each file above, and each edit
 #endif
 %Skipped%
 
-#if applied
-The feature composes through these edits, each placed beside a line it found and recorded in the manifest.
-#elif dryrun
-A run without --dry-run makes these edits, each placed beside a line it finds, or none when a line is missing.
-#else
-None of these edits was made: the feature does not compose until all are.
-#endif
-#if reaction
-Nine edits: four like every feature, and five more because this project was generated
+#if reaction && applied
+One edit, placed beside a line it found and recorded in the manifest, because this project was generated
 with no feature that holds an account's id, so its account-deleted reaction ships with this one.
 remove feature refuses to remove this feature while another feature that holds one still uses these files.
-#else
-Four edits, each somewhere an absence should be visible:
-
+#elif reaction && dryrun
+One edit, which a run without --dry-run places beside a line it finds, or not at all when the line is missing,
+because this project was generated with no feature that holds an account's id, so its account-deleted
+reaction ships with this one.
+#elif reaction
+The one edit was not made: the account-deleted reaction this project lacks, which ships with this feature,
+does not compose until it is.
 #endif
 
 %Edits%
 #if fieldTests
 
- +. %TestDatabase%: "%S%", before AppDbContext.PlatformSchema,
-     so the database fixture truncates the table the feature's integration test writes to
+%TestDatabase% takes "%S%", before AppDbContext.PlatformSchema,
+so the database fixture truncates the table the feature's integration test writes to.
 #elif api
 
 When integration tests exercise the feature, "%S%" also joins the schemas their database

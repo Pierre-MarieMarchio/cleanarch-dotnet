@@ -38,12 +38,7 @@ public sealed class PlaceholderLimitsOptionsTests
             })
             .Build();
         var services = new ServiceCollection();
-#if configured
-        services.AddPlaceholders(configuration);
-#else
-        services.AddSingleton<IConfiguration>(configuration);
-        services.AddPlaceholders();
-#endif
+        services.AddApplicationModule(configuration);
 
         using var provider = services.BuildServiceProvider();
 
@@ -64,12 +59,7 @@ public sealed class PlaceholderLimitsOptionsTests
             })
             .Build();
         var services = new ServiceCollection();
-#if configured
-        services.AddPlaceholders(configuration);
-#else
-        services.AddSingleton<IConfiguration>(configuration);
-        services.AddPlaceholders();
-#endif
+        services.AddApplicationModule(configuration);
 
         using var provider = services.BuildServiceProvider();
         var bound = provider.GetRequiredService<IOptions<PlaceholderLimitsOptions>>().Value;

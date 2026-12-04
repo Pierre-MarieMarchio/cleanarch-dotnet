@@ -71,11 +71,7 @@ internal static class FeatureReport
     {
         private readonly HashSet<string> _flags = Flags(spec);
 
-        private readonly string[] _hosts = ComposingHosts(root, spec);
-
         private bool IsRecord => spec.Model == "record";
-
-        private bool IsOwner => spec.Access == "owner";
 
         private string Persistence => ProjectOf(spec, "src/Infrastructure", "Infrastructure.Persistence");
 
@@ -84,134 +80,56 @@ internal static class FeatureReport
             using var output = new StringWriter { NewLine = "\n" };
             var sections = new Sections(output, root, spec);
 
-            sections.Composition();
-            sections.ModuleTests();
+            sections.Convention();
             sections.Reaction();
 
             return output.ToString().Trim('\n');
         }
 
-        private void Composition()
+        private void Convention()
         {
-            output.WriteLine();
-            ApplicationModule();
-            output.WriteLine();
-            PersistenceModule();
-            output.WriteLine();
-            Hosts();
+            output.WriteLine("  No module and no host names the feature: each registers what the feature's folders hold,");
+            output.WriteLine("  as docs/architecture/layers-and-projects.md#registration-by-convention says.");
+            output.WriteLine($"    AddPersistenceModule: {string.Join("; ", Adapters())}");
+            output.WriteLine($"    AddApplicationModule: {string.Join("; ", Services())}");
         }
 
-        private void ApplicationModule()
+        private string[] Adapters()
         {
             string a = spec.Type;
 
-            output.WriteLine($"  1. {ProjectOf(spec, "src/Application", "Application")}/ApplicationModule.cs: an Add{spec.Features}() beside the others");
-            output.WriteLine($"       services.AddFeature(\"{spec.Features}\");   // its validators, found by folder, and the use-case pipeline");
-
-            if (IsRecord || _flags.Contains("changesOne"))
-            {
-                output.WriteLine($"       services.AddScoped<I{a}Service, {a}Service>();");
-            }
-
-            if (IsOwner)
-            {
-                string verb = spec.Deletion == "anonymise" ? "Anonymise" : "Delete";
-
-                output.WriteLine($"       services.AddDomainEventConsumer<UserAccountDeleted, {verb}{a}OnAccountDeletedConsumer>();");
-                output.WriteLine($"       services.AddScoped<IUserDataErasurePolicy, {verb}{a}OnAccountDeletedConsumer>();");
-                output.WriteLine("     // the declared fate of this feature's data once the account that owned it is gone, applied");
-                output.WriteLine("     // by the consumer when the fact arrives and by the sweep when it never does");
-            }
+            return
+            [
+                .. IsRecord && _flags.Contains("store") ? [$"I{a}Store"] : Array.Empty<string>(),
+                .. IsRecord ? Array.Empty<string>() : [$"I{a}Mapper, a singleton", $"{a}Tracker", $"I{a}Repository"],
+                .. _flags.Contains("reads") ? [$"I{a}Queries"] : Array.Empty<string>(),
+            ];
         }
 
-        private void PersistenceModule()
+        private string[] Services()
         {
             string a = spec.Type;
+            string verb = spec.Deletion == "anonymise" ? "Anonymise" : "Delete";
 
-            output.WriteLine($"  2. {Persistence}/PersistenceModule.cs: an Add{spec.Features}Feature(services),");
-            output.WriteLine("     called from AddPersistenceModule, registering the adapters of this feature's ports:");
-
-            if (IsRecord && _flags.Contains("store"))
-            {
-                output.WriteLine($"       services.TryAddScoped<I{a}Store, {a}Store>();");
-            }
-
-            if (!IsRecord)
-            {
-                output.WriteLine($"       services.TryAddSingleton<I{a}Mapper, {a}Mapper>();");
-                output.WriteLine($"       AddScopedTracker<{a}Tracker, {a}, {a}Record>(services);");
-                output.WriteLine($"       services.TryAddScoped<I{a}Repository, {a}Repository>();");
-            }
-
-            if (_flags.Contains("reads"))
-            {
-                output.WriteLine($"       services.TryAddScoped<I{a}Queries, {a}Queries>();");
-            }
-        }
-
-        private void Hosts()
-        {
-            output.WriteLine($"  3. {HostCompositionOf(_hosts[0])}: services.Add{spec.Features}(); beside the other features,");
-            output.WriteLine($"     with using {spec.Prefix}.Application; if the file has none yet");
-
-            foreach (string host in _hosts.Skip(1))
-            {
-                output.WriteLine($"     and {HostCompositionOf(host)} the same, since that host composes the features itself");
-            }
-
-            output.WriteLine("     The container tests compose each host through that file, so they resolve what the feature registers.");
-            output.WriteLine();
-        }
-
-        private void ModuleTests()
-        {
-            string moduleTests = $"{ProjectOf(spec, "tests/Application", "Application.UnitTests")}/ApplicationModuleTests.cs";
-
-            if (File.Exists(Path.Combine(root, moduleTests)))
-            {
-                output.WriteLine($"  4. {moduleTests}: services.Add{spec.Features}(); in ComposeEveryFeature,");
-                output.WriteLine("     so the registration facts read the feature's use cases and validators");
-            }
-            else
-            {
-                output.WriteLine($"  4. Nothing to edit: {moduleTests} is only generated with a feature,");
-                output.WriteLine("     and this project had none. Step 3 is what makes the container tests resolve the feature.");
-            }
+            return
+            [
+                "its validators",
+                .. IsRecord || _flags.Contains("changesOne") ? [$"I{a}Service"] : Array.Empty<string>(),
+                .. spec.Access == "owner"
+                    ? [$"{verb}{a}OnAccountDeletedConsumer, among the consumers of UserAccountDeleted and the erasure policies"]
+                    : Array.Empty<string>(),
+            ];
         }
 
         private void Reaction()
         {
-            if (spec.Reaction is not { } adapter)
+            if (spec.Reaction is null)
             {
                 return;
             }
 
-            string jobsHost = JobsHost(root, spec.Prefix);
-
             output.WriteLine();
-            output.WriteLine($"  5. {ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs: the AddOrphanedUserDataSweep()");
-            output.WriteLine("     method before AddUseCasePipeline, composing the use-case pipeline as AddPurgeExpiredIdempotencyKeys does:");
-
-            foreach (string line in FeatureEdits.SweepMethod())
-            {
-                output.WriteLine(line.Length == 0 ? string.Empty : "     " + line);
-            }
-
-            output.WriteLine();
-            output.WriteLine($"  6. {HostCompositionOf(jobsHost)}: services.AddOrphanedUserDataSweep(); beside");
-            output.WriteLine("     services.AddPurgeExpiredIdempotencyKeys();");
-            output.WriteLine();
-            output.WriteLine($"  7. src/Presentation/{jobsHost}/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs:");
-            output.WriteLine("     services.AddOrphanedUserDataSweepJobs(configuration); after services.AddMaintenanceJobs(configuration);");
-            output.WriteLine();
-            UserAccountDirectory(adapter);
-            output.WriteLine();
-            AuthorErasure();
-        }
-
-        private void AuthorErasure()
-        {
-            output.WriteLine($"  9. {Persistence}/PersistenceModule.cs: AddOrphanedUserDataFeature(services); before");
+            output.WriteLine($"  1. {Persistence}/PersistenceModule.cs: AddOrphanedUserDataFeature(services); before");
             output.WriteLine("     AddIdempotencyFeature(services, configuration);, the policy that erases a deleted account from");
             output.WriteLine("     the authors of every audited row no account owns, declared beside the other features:");
 
@@ -222,15 +140,8 @@ internal static class FeatureReport
 
             output.WriteLine($"     with using {spec.Prefix}.Application.Core.Common.Ports; and using");
             output.WriteLine($"     {spec.Prefix}.Infrastructure.Persistence.Features.OrphanedUserData.Adapters.Policies;");
-        }
-
-        private void UserAccountDirectory(string adapter)
-        {
-            var (module, anchor, line, usings) = FeatureEdits.DirectoryModule(spec, adapter);
-
-            output.WriteLine($"  8. {module}: {line}");
-            output.WriteLine($"     after {anchor}");
-            output.WriteLine($"     with using {string.Join("; and using ", usings)}; every host that composes the module gets the directory");
+            output.WriteLine("     The rest of the reaction registers by convention: the account directory from its folder,");
+            output.WriteLine($"     and the sweep as the OrphanedUserDataSweepJobs class {JobsHost(root, spec.Prefix)} finds.");
         }
     }
 }

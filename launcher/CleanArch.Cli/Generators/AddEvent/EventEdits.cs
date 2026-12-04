@@ -1,5 +1,4 @@
-﻿using System.Text.RegularExpressions;
-using CleanArch.Cli.Generators.Shared;
+﻿using CleanArch.Cli.Generators.Shared;
 using static CleanArch.Cli.Generators.Shared.ProjectFolders;
 
 namespace CleanArch.Cli.Generators.AddEvent;
@@ -11,34 +10,26 @@ internal static class EventEdits
         var editor = new TextEdits.Editor(root);
         var documents = new ProjectDocuments(root, "the event", problems);
 
-        if (spec.ConsumerFeatures is not null)
+        if (spec.ConsumerFeatures is null)
         {
-            RegisterConsumer(editor, documents, spec, problems);
+            ListUnconsumed(editor, documents, spec, root, problems);
         }
         else
         {
-            ListUnconsumed(editor, documents, spec, root, problems);
+            RequireTheConvention(documents, spec, problems);
         }
 
         return editor;
     }
 
-    private static void RegisterConsumer(TextEdits.Editor editor, ProjectDocuments documents, EventSpec spec, List<string> problems)
+    private static void RequireTheConvention(ProjectDocuments documents, EventSpec spec, List<string> problems)
     {
         string module = $"{SourceProject(spec.Prefix, "Application")}/ApplicationModule.cs";
+        string text = documents.Load(module);
 
-        if (documents.Load(module).Contains(spec.ConsumerName!, StringComparison.Ordinal))
+        if (text.Length > 0)
         {
-            problems.Add($"{module} already mentions {spec.ConsumerName}. A consumer is registered once.");
-        }
-
-        editor.Step = $"the registration in Add{spec.ConsumerFeatures} of {module}";
-        editor.Rewrite(module, text => Register(text, spec));
-        editor.Step = $"the usings of {module}";
-
-        foreach (string space in new[] { $"{spec.Prefix}.Application.Core", spec.EventNamespace, spec.ConsumerNamespace })
-        {
-            editor.Using(module, space);
+            RegistrationConvention.RequireInText(module, text, "AddFeatureServices", "the consumer", problems);
         }
     }
 
@@ -56,27 +47,6 @@ internal static class EventEdits
         documents.Load(list);
         editor.Step = $"the _deliberatelyUnconsumed list of {list}";
         editor.Rewrite(list, text => Excuse(text, spec));
-    }
-
-    private static string? Register(string text, EventSpec spec)
-    {
-        var method = new Regex($@"public static IServiceCollection Add{spec.ConsumerFeatures}\(this IServiceCollection services[^)]*\)\s*\{{\n", RegexOptions.None, TimeSpan.FromSeconds(2)).Match(text);
-
-        if (!method.Success)
-        {
-            return null;
-        }
-
-        int start = method.Index + method.Length;
-        int next = text.IndexOf("\n    public static ", start, StringComparison.Ordinal);
-        int end = text.IndexOf("        return services;\n", start, StringComparison.Ordinal);
-
-        if (end < 0 || (next >= 0 && end > next) || !text[..end].EndsWith("\n\n", StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        return text.Insert(end, $"        services.AddDomainEventConsumer<{spec.Name}, {spec.ConsumerName}>();\n\n");
     }
 
     private static string? Excuse(string text, EventSpec spec)

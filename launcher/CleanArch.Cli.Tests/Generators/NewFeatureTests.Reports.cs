@@ -8,8 +8,8 @@ public sealed partial class NewFeatureTests
 {
     private static readonly (string Group, string Digest)[] _reportDigests =
     [
-        ("add feature, applied", "c899cb55ebbf6a77de4c640fafee9ba9944b009cde2963ee92ec8796b609fcca"),
-        ("add feature, refused", "83eb8d8c96ae0b76b780dd816d54baf2a6f7bace7298c55449f0d5dcb587c7e9"),
+        ("add feature, applied", "6124bbc8e5b65470eef58064992e764ba1ff2f701bc867fa9edf766bd820fcbb"),
+        ("add feature, refused", "05dd782a95baa2a3ec301d6610ba9b23a1fbd5ff4a6483d304fd54d1ed414139"),
         ("add field, refused", "fd30de14518a64ea57f30d9d4b57a28a2589a9419f82e73a2893581c7bcfe713"),
     ];
 
@@ -52,24 +52,26 @@ public sealed partial class NewFeatureTests
         yield return (fielded, "every type", Invoke(fielded, "Invoices", "Invoice", "--access", "owner", "--deletion", "anonymise", "--model", "aggregate", "--concurrency", "etag", "--fields", _everyType));
 
         string kept = NewTree(scratch);
-        string composition = System.IO.Path.Combine(kept, "src/Presentation/A.Api/ApiComposition.cs");
 
-        File.WriteAllText(composition, File.ReadAllText(composition).Replace(
-            "        services.AddPurgeExpiredIdempotencyKeys();",
-            "        services.AddWidgets();\n\n        services.AddPurgeExpiredIdempotencyKeys();",
-            StringComparison.Ordinal));
+        WriteTheRouteSection(kept);
 
         yield return (kept, "an edit in place", Invoke(kept, "Widgets", "Widget", "--access", "shared"));
     }
 
     private static IEnumerable<(string Root, string Label, (int Code, string Output, string Error) Result)> RefusedFeatures(string scratch)
     {
-        foreach (var (group, options, reaction, api, database) in _digestGroups.Where(entry => entry.Group is "record, shared" or "record, owner, delete, the project's first owner feature" or "record, owner, delete, without the API"))
+        foreach (var (group, options, reaction, api, database) in _digestGroups.Where(entry => entry.Group is "record, shared" or "record, owner, delete, the project's first owner feature"))
         {
             string root = DigestTree(scratch, reaction, api, database, integration: false);
-            string module = System.IO.Path.Combine(root, "src/Application/A.Application/ApplicationModule.cs");
 
-            File.WriteAllLines(module, File.ReadAllLines(module).Where(line => line != "    private static void AddFeature(this IServiceCollection services, string vertical)"));
+            if (reaction)
+            {
+                DropLine(root, "docs/reference/api.md", "## Error codes");
+            }
+            else
+            {
+                DropLine(root, _persistenceModulePath, "        AddIdempotencyFeature(services, configuration);");
+            }
 
             yield return (root, group, Invoke(root, ["Widgets", "Widget", .. options]));
         }

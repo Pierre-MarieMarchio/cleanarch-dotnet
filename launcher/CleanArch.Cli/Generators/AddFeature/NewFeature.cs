@@ -153,6 +153,22 @@ internal static class NewFeature
         }
     }
 
+    private static void RequireWhatRegistersTheReaction(string root, FeatureSpec spec, List<string> problems)
+    {
+        if (spec.Reaction == "Auth")
+        {
+            RegistrationConvention.Require(
+                root, $"{ProjectOf(spec, "src/Infrastructure", "Infrastructure.Auth")}/AuthModule.cs", "AddAdapters", "the account directory", problems);
+        }
+
+        RegistrationConvention.Require(
+            root,
+            $"{Presentation}/{JobsHost(root, spec.Prefix)}/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs",
+            "FeatureJobsIn",
+            "the sweep job",
+            problems);
+    }
+
     private static string? Reaction(string root, string prefix, bool hasApi, List<string> problems)
     {
         string policyPort = System.IO.Path.Combine(
@@ -352,6 +368,14 @@ internal static class NewFeature
                 $"'{System.IO.Path.GetRelativePath(root, context)}' does not scan its assembly for configurations, so the feature's "
                 + "would never reach the model. Make OnModelCreating call "
                 + "modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly), as docs/guides/upgrading.md says.");
+        }
+
+        RegistrationConvention.Require(root, $"{ProjectOf(spec, "src/Application", "Application")}/ApplicationModule.cs", "AddFeatureServices", "the feature's service and consumer", problems);
+        RegistrationConvention.Require(root, $"{persistence}/PersistenceModule.cs", "AddAdapters", "the feature's adapters", problems);
+
+        if (spec.Reaction is not null)
+        {
+            RequireWhatRegistersTheReaction(root, spec, problems);
         }
 
         if (problems.Count > 0)

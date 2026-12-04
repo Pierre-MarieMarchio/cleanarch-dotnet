@@ -366,7 +366,7 @@ the other passes are idempotent. The edits, to make by hand where the command st
   ## The worker
 
   `src/Presentation/<Initials>.Worker` is a generic host that runs the jobs and serves no HTTP. Its
-  `WorkerComposition.cs` composes the features and the modules the passes call, as the API's does, gives every
+  `WorkerComposition.cs` composes the application layer and the modules the passes call, as the API's does, gives every
   scope no caller, and calls `AddBackgroundJobs` from
   `Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs`; each feature's jobs are under its own
   `Features/<Feature>/Jobs/`.

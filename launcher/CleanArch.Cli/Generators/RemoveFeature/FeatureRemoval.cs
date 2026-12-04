@@ -25,7 +25,7 @@ internal static class FeatureRemoval
     [
         Rx(@"^src/Application/[^/]+\.Application\.Core/Common/Ports/(IUserDataErasurePolicy|IUserAccountDirectory|UserContact)\.cs$"),
         Rx(@"^src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData\.cs$"),
-        Rx(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/OrphanedUserDataSweep(JobsExtensions|Options)\.cs$"),
+        Rx(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/OrphanedUserDataSweep(Jobs|Options)\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy\.cs$"),
@@ -35,7 +35,7 @@ internal static class FeatureRemoval
         @"^(src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData|src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData)/");
 
     internal static readonly Regex _sharedUse = Rx(
-        @"\b(IUserDataErasurePolicy|IUserAccountDirectory|UserContact|SweepOrphanedUserDataCommand(Handler)?|AddOrphanedUserDataSweep(Jobs)?|OrphanedUserDataSweepOptions|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory|SharedAuthorErasurePolicy|AddOrphanedUserDataFeature)\b|\.Features\.OrphanedUserData\b");
+        @"\b(IUserDataErasurePolicy|IUserAccountDirectory|UserContact|SweepOrphanedUserDataCommand(Handler)?|OrphanedUserDataSweep(Jobs|Options)|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory|SharedAuthorErasurePolicy|AddOrphanedUserDataFeature)\b|\.Features\.OrphanedUserData\b");
 
     internal static readonly Regex _consumer = Rx(
         @"^(src|tests)/[^/]+/[^/]+/Features/[A-Z][A-Za-z0-9]*/Services/Consumers/(?<base>[A-Z][A-Za-z0-9]*)/[A-Z][A-Za-z0-9]*On\k<base>Consumer(Tests)?\.cs$");
@@ -340,7 +340,7 @@ internal static class FeatureRemoval
         {
             blockers.Add(
                 $"{uses.Count} line(s) no manifest records still register the account-deletion files this manifest brought "
-                + "(AddOrphanedUserDataSweep, AddOrphanedUserDataSweepJobs, the IUserAccountDirectory adapter, AddOrphanedUserDataFeature, the architecture tests' double): undo them first.");
+                + "(the IUserAccountDirectory adapter, AddOrphanedUserDataFeature, the architecture tests' double): undo them first.");
         }
     }
 

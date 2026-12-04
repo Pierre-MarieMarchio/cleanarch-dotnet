@@ -8,6 +8,11 @@ namespace CleanArch.Cli.Generators.AddSetting;
 
 internal static class SettingEdits
 {
+    private static readonly Regex _applicationModule = new(
+        @"public static IServiceCollection AddApplicationModule\(\s*this IServiceCollection services,\s*IConfiguration configuration\)\s*\{\n",
+        RegexOptions.None,
+        TimeSpan.FromSeconds(2));
+
     internal static (TextEdits.Editor Editor, List<string> Hosts) Edits(SettingSpec spec, string root, List<string> problems)
     {
         var editor = new TextEdits.Editor(root);
@@ -51,7 +56,7 @@ internal static class SettingEdits
             problems.Add($"{module} already mentions {spec.Options}. A setting is written once; after that it is edited.");
         }
 
-        Edit(editor, documents, module, $"the registration in Add{spec.Features} of {module}", text => Register(text, spec));
+        Edit(editor, documents, module, $"the registration in AddApplicationModule of {module}", text => Register(text, spec));
         editor.Step = $"the usings of {module}";
 
         foreach (string space in new[] { spec.Namespace, "Microsoft.Extensions.DependencyInjection.Extensions", "Microsoft.Extensions.Options" })
@@ -64,7 +69,7 @@ internal static class SettingEdits
     {
         var hosts = new List<string>();
 
-        foreach (string host in ComposingHosts(root, spec.Features))
+        foreach (string host in ComposingHosts(root))
         {
             hosts.Add(Path.GetFileName(host));
 
@@ -78,16 +83,16 @@ internal static class SettingEdits
 
         if (hosts.Count == 0)
         {
-            problems.Add($"No host composes {spec.Features}: none of src/Presentation/* calls Add{spec.Features}(), so no host would read the section. Register the feature in its host first, as docs/guides/adding-a-feature.md says.");
+            problems.Add("No host composes the application layer: none of src/Presentation/* calls AddApplicationModule(), so no host would read the section.");
         }
 
         return hosts;
     }
 
-    private static IEnumerable<string> ComposingHosts(string root, string features)
+    private static IEnumerable<string> ComposingHosts(string root)
     {
         string presentation = Full(root, Presentation);
-        string call = $".Add{features}(";
+        const string call = ".AddApplicationModule(";
 
         return Directory.Exists(presentation)
             ? Directory.EnumerateDirectories(presentation)
@@ -118,7 +123,7 @@ internal static class SettingEdits
 
     internal static string? Register(string text, SettingSpec spec)
     {
-        var signature = new Regex($@"public static IServiceCollection Add{spec.Features}\(this IServiceCollection services[^)]*\)\s*\{{\n", RegexOptions.None, TimeSpan.FromSeconds(2)).Match(text);
+        var signature = _applicationModule.Match(text);
 
         if (!signature.Success)
         {
@@ -146,12 +151,9 @@ internal static class SettingEdits
             return null;
         }
 
-        string bind = spec.TakesConfiguration
-            ? $".Bind(configuration.GetSection({spec.Options}.SectionName))"
-            : $".BindConfiguration({spec.Options}.SectionName)";
         string block =
             $"\n        services.AddOptions<{spec.Options}>()\n"
-            + $"            {bind}\n"
+            + $"            .Bind(configuration.GetSection({spec.Options}.SectionName))\n"
             + "            .ValidateOnStart();\n"
             + $"        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<{spec.Options}>, {spec.Validator}>());\n";
 

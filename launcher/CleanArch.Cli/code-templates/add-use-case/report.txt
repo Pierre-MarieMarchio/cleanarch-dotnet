@@ -19,7 +19,7 @@ Not written: '%Skipped%' is not in this tree, so the use case's tests were skipp
 Not written: ApprovePlaceholderTests.cs, whose UseCase() runs the handler behind its validator through TestDoubles/ValidatedHandler.cs, which this tree's application tests do not hold.
 #endif
 
-Nothing to register: AddFeature("Placeholders") in ApplicationModule finds its validator by folder, and each host's generated mediator registers its handler.
+Nothing to register: AddApplicationModule registers every validator of its assembly, and each host's generated mediator registers its handler.
 #if validator
 Until its body is written, %Input%Handler throws NotImplementedException; the pipeline answers what its validator refuses before the handler is reached.
 #else

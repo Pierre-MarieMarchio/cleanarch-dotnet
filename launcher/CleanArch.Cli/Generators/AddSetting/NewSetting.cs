@@ -12,7 +12,7 @@ internal static class NewSetting
     internal const string Usage =
         "Usage: dotnet cleanarch add setting <Features> <Section> --keys \"Name:type[(min..max)][=default], ...\"\n"
         + "           [--dry-run]\n"
-        + "  <Features>  the folder of an existing feature, composed by at least one host, e.g. Invoices\n"
+        + "  <Features>  the folder of an existing feature, e.g. Invoices\n"
         + "  <Section>   the configuration section, PascalCase, e.g. InvoiceReminders; its options class\n"
         + "              is <Section>Options and the section is the type's name without Options\n"
         + "  --keys      required. One entry per key, PascalCase name, then a type from this closed set:\n"
@@ -118,10 +118,7 @@ internal static class NewSetting
             return null;
         }
 
-        string module = Path.Combine(application, "ApplicationModule.cs");
-        bool takes = File.Exists(module) && TakesConfiguration(File.ReadAllText(module), features);
-
-        return new SettingSpec(prefix, features, section, keys, manifest?.Path, takes);
+        return new SettingSpec(prefix, features, section, keys, manifest?.Path);
     }
 
     private static List<string> SectionProblems(string section)
@@ -411,12 +408,5 @@ internal static class NewSetting
         long floor = kind == KeyKind.Int ? int.MinValue : long.MinValue;
 
         return value > floor && value < extreme;
-    }
-
-    private static bool TakesConfiguration(string moduleText, string features)
-    {
-        var signature = new Regex($@"public static IServiceCollection Add{features}\(this IServiceCollection services(?<rest>[^)]*)\)", RegexOptions.None, TimeSpan.FromSeconds(2)).Match(moduleText);
-
-        return signature.Success && Regex.IsMatch(signature.Groups["rest"].Value, @"IConfiguration configuration\b", RegexOptions.None, TimeSpan.FromSeconds(1));
     }
 }

@@ -22,7 +22,7 @@ internal static class EventPlan
     internal static List<Emission> Emissions(EventSpec spec, string root, TemplateOverrides templates)
     {
         var tokens = Tokens(spec);
-        var flags = EventFlags.Of(spec);
+        var flags = new HashSet<string>(StringComparer.Ordinal);
         var fields = EventBlocks.For(spec.Fields);
         var emissions = new List<Emission>();
 
