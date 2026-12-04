@@ -255,6 +255,7 @@ same name, `Template acceptance (<leg>)`, the check the `develop` ruleset requir
 | a framework starter under `.template.config/starters` | the legs that generate it: the every-starter leg alone for Vite and React Router |
 | `.template.config/starters/blazor-server`, `.template.config/starters/avalonia`, `.template.config/starters/wpf`, `.template.config/starters/mcp`, the `cleanarch-presentation` item template | the legs that pass that `--presentation`, or add the project with the item template |
 | `.template.config/starters/worker` | the legs that pass `--presentation worker` |
+| the `.template.config/variants/desktop` overlay | the legs of both desktop starters, the Windows ones included |
 | a `.template.config/variants/database-<name>` overlay | that provider's legs |
 | the `.template.config/variants/code-host-gitlab` overlay | the leg that passes `--code-host gitlab` |
 | `src/AppHost`, its integration tests and `LocalStackParityTests` | the leg that passes `--aspire true` |
@@ -784,6 +785,11 @@ project template copies the folder into the project's root under `presentationBl
 `presentationAvalonia`, which sets `dotnetClient`: it keeps the files `dotnet new avalonia.mvvm`
 writes at its root and in `Assets`, `ViewModels` and `Views`, owns the project file, `Program.cs`,
 `App.axaml.cs`, the main view model and window, and references the .NET client alone.
+`.template.config/variants/desktop` holds what the two desktop starters share, copied by a source of
+its own under `presentationAvalonia || presentationWpf`: the hosting under `Common/Hosting`, the
+session under `Common/Sessions`, the settings, and their tests with their test support, at their
+paths in a project. Each starter keeps what differs: its project files, `README.md`,
+`scaffold.json` and main view model, and the app and window of its framework.
 `.template.config/starters/mcp` holds an MCP server written whole,
 copied under `presentationMcp`: its `scaffold.json` is of kind `written`, in the shape of
 `dotnet new mcpserver --transport remote`, so the scaffold step only adds it to the solution;
@@ -802,10 +808,9 @@ every system, laid out as the Avalonia starter's: `App.xaml`, `MainWindow.xaml` 
 its usings, which `UseWPF` takes out of the implicit ones, so the files it shares with the Avalonia
 starter compile unchanged. Its one test project, on `net10.0-windows` too, runs on Windows alone,
 and the tasks name it as skipped elsewhere.
-Its hosting, session, settings and tests are a copy of the Avalonia starter's, at the same paths and in the same
-namespace: `TheWpfStartersSharedCode_IsTheAvaloniaStartersOwn_ByteForByte` fails until a
-change to one copy is made to the other, and a third desktop client is the time to move them into a
-project of their own.
+A file the two starters hold byte for byte moves to the overlay:
+`NoFileOfTheAvaloniaStarter_IsByteIdenticalToItsWpfCounterpart` fails otherwise. A change to the
+overlay runs both desktop legs, the Windows ones included.
 Each starter carries a token of its own, so that two hosts never meet on a path, a service or a port:
 `PresentationAppPortal` for Blazor, `PresentationAppMcp` for the MCP server, `PresentationAppDesktop`
 for Avalonia and WPF, each with its kebab-case (`presentation-app-portal`) and upper-case
