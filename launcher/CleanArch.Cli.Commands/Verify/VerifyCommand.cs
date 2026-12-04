@@ -8,6 +8,8 @@ internal static class VerifyCommand
 {
     public const string Name = "verify";
 
+    private const string _noRestore = "--no-restore";
+
     public static readonly CommandRegistration Registration = new(ProjectCommand.Refusal, Create);
 
     private static readonly string[] _templateGates = ["CheckDocPaths.cs", "CheckWorkflows.cs", "CheckGitLabCi.cs", "CheckComments.cs"];
@@ -54,8 +56,8 @@ internal static class VerifyCommand
                 shell,
                 [
                     Dotnet.Call(root, ["restore", solution, .. settings.Nodes]),
-                    Dotnet.StyleCheck(root, solution, "--no-restore"),
-                    Dotnet.Build(root, solution, settings.Configuration, ["--no-restore", .. settings.Nodes]),
+                    Dotnet.StyleCheck(root, solution, _noRestore),
+                    Dotnet.Build(root, solution, settings.Configuration, [_noRestore, .. settings.Nodes]),
                 ]),
             () => TestRuns.RunBuilt(project, shell, settings),
             .. Running(shell, ProjectLayout.Contexts(project).Select(context => Dotnet.Ef(root, context, ["migrations", "has-pending-model-changes"], "--no-build"))),
@@ -84,8 +86,8 @@ internal static class VerifyCommand
             ?
             [
                 Dotnet.Call(root, "restore", launcher),
-                Dotnet.StyleCheck(root, launcher, "--no-restore"),
-                Dotnet.Build(root, launcher, settings.Configuration, "--no-restore"),
+                Dotnet.StyleCheck(root, launcher, _noRestore),
+                Dotnet.Build(root, launcher, settings.Configuration, _noRestore),
                 Dotnet.Test(root, launcher, settings.Configuration, "--no-build"),
             ]
             : [];

@@ -42,15 +42,15 @@ public static class NewCommand
         Generate(session, [manifest.ShortName, "-n", asked.Name, "-o", target, .. options, .. ExistingFiles.Forced(asked.ExistingFiles)], asked, target);
         List<SetupOutcome> outcomes = SetUp(session, target, asked.Setup);
 
-        ItemAdditions.Equivalents(
-            session.Conversation,
-            session.Questionnaire.Asks,
-            LauncherCommands.InvocationWithArguments,
-            Name,
-            [manifest.ShortName, "-n", asked.Name, "-o", asked.Output, .. options],
-            session.Parsed.TemplateSource,
-            session.Parsed.Hive,
-            asked.Setup.Count == ProjectSetup.Steps.Count);
+        session.Conversation.Equivalents(
+            ItemAdditions.EquivalentLines(
+                session.Questionnaire.Asks,
+                LauncherCommands.InvocationWithArguments,
+                Name,
+                [manifest.ShortName, "-n", asked.Name, "-o", asked.Output, .. options],
+                new EngineOverrides(session.Parsed.TemplateSource, session.Parsed.Hive),
+                asked.Setup.Count == ProjectSetup.Steps.Count),
+            session.Questionnaire.Asks);
         Close(session, target, asked.Output, outcomes);
     }
 

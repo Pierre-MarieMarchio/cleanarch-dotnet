@@ -104,10 +104,12 @@ internal sealed class Generator(Func<string, TemplateEngine> engineIn, string ro
 
         return
         [
-            ("hasClient", Holds("*.Presentation.Client") ? "true" : "false"),
-            ("hasApi", Holds("*.Api") ? "true" : "false"),
-            ("hasHttp", Holds("*.Presentation.Core", "Http") ? "true" : "false"),
-            ("workspace", File.Exists(Path.Combine(tree, "src", "Web", "package.json")) ? "false" : "true"),
+            ("hasClient", Flag(Holds("*.Presentation.Client"))),
+            ("hasApi", Flag(Holds("*.Api"))),
+            ("hasHttp", Flag(Holds("*.Presentation.Core", "Http"))),
+            ("workspace", Flag(!File.Exists(Path.Combine(tree, "src", "Web", "package.json")))),
         ];
     }
+
+    private static string Flag(bool value) => value ? "true" : "false";
 }

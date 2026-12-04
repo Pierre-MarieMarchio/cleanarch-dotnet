@@ -54,9 +54,10 @@ internal static class NewField
 
         string migration = MigrationName(features, added);
         var templates = Overrides(root);
+        var change = new FieldRequest(root, features, manifest, templates, added, migration);
         var addition = added.Any(field => IsPresent(before.Fields, field))
-            ? Repeated(root, features, manifest, templates, before, added, migration, problems)
-            : Widened(root, features, manifest, templates, before, added, migration, problems);
+            ? Repeated(change, before, problems)
+            : Widened(change, before, problems);
 
         problems.AddRange(templates.Problems);
 
@@ -104,8 +105,17 @@ internal static class NewField
     private static bool IsPresent(IReadOnlyList<Field> existing, Field field) =>
         existing.Any(present => string.Equals(present.Name, field.Name, StringComparison.OrdinalIgnoreCase));
 
-    private static Addition? Repeated(string root, string features, FeatureManifest manifest, TemplateOverrides templates, FeatureSpec before, List<Field> added, string migration, List<string> problems)
+    private sealed record FieldRequest(
+        string Root,
+        string Features,
+        FeatureManifest Manifest,
+        TemplateOverrides Templates,
+        List<Field> Added,
+        string Migration);
+
+    private static Addition? Repeated(FieldRequest change, FeatureSpec before, List<string> problems)
     {
+        var (root, features, manifest, templates, added, migration) = change;
         var existing = before.Fields;
         string declared = string.Join(", ", added.Select(field => field.Declared));
         bool recorded = manifest.AddedFields.Any(entry => entry.Declaration == declared && entry.Migration == migration);
@@ -128,8 +138,9 @@ internal static class NewField
         return null;
     }
 
-    private static Addition? Widened(string root, string features, FeatureManifest manifest, TemplateOverrides templates, FeatureSpec before, List<Field> added, string migration, List<string> problems)
+    private static Addition? Widened(FieldRequest change, FeatureSpec before, List<string> problems)
     {
+        var (root, features, manifest, templates, added, migration) = change;
         var existing = before.Fields;
         IReadOnlyList<Field> combined = [.. existing, .. added];
         var known = FieldGrammar.NameProblems(existing, FieldProfile.Feature).ToHashSet(StringComparer.Ordinal);

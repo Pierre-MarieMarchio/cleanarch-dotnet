@@ -21,7 +21,7 @@ internal sealed class UseCaseReport
 
     private readonly Dictionary<string, string> _tokens;
 
-    private UseCaseReport(string root, UseCaseSpec spec, List<Emission> plan, List<Emission> contracts)
+    internal UseCaseReport(string root, UseCaseSpec spec, List<Emission> plan, List<Emission> contracts)
     {
         _root = root;
         _spec = spec;
@@ -53,14 +53,12 @@ internal sealed class UseCaseReport
 
     internal static FlagSet Vocabulary { get; } = ReportFlags.For(UseCaseFlags.Vocabulary, Shapes);
 
-    internal static void Write(TextWriter output, TemplateOverrides templates, string root, UseCaseSpec spec, List<Emission> plan, List<Emission> contracts, string? skipped, ReportMode mode)
+    internal void Write(TextWriter output, TemplateOverrides templates, string? skipped, ReportMode mode)
     {
-        var report = new UseCaseReport(root, spec, plan, contracts);
-
-        report.Files(skipped);
-        report.Inputs();
-        report.Http();
-        templates.WriteReport(output, mode, report._flags, report._tokens);
+        Files(skipped);
+        Inputs();
+        Http();
+        templates.WriteReport(output, mode, _flags, _tokens);
     }
 
     private void Hold(string flag, bool holds)

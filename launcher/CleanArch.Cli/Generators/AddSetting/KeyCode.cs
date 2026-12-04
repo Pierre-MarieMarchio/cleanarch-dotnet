@@ -4,6 +4,8 @@ namespace CleanArch.Cli.Generators.AddSetting;
 
 internal static class KeyCode
 {
+    private const string _secretValue = "\"a-secret\"";
+
     internal static string Default(SettingKey key) => key.IsRequired ? "string.Empty" : key.DefaultLiteral;
 
     internal static string Condition(SettingKey key) => key.Kind switch
@@ -28,7 +30,7 @@ internal static class KeyCode
 
     internal static string PassingParameter(SettingKey key) => key.Kind == KeyKind.Secret ? string.Empty : Parameter(key);
 
-    internal static string PassingValue(SettingKey key) => key.Kind == KeyKind.Secret ? "\"a-secret\"" : Value(key);
+    internal static string PassingValue(SettingKey key) => key.Kind == KeyKind.Secret ? _secretValue : Value(key);
 
     internal static string FailingCases(SettingKey key) => Cases(key.Kind switch
     {
@@ -55,11 +57,11 @@ internal static class KeyCode
         _ => "value",
     };
 
-    internal static string Valid(SettingKey key) => key.Kind == KeyKind.Secret ? "\"a-secret\"" : $"new string('a', {key.Min})";
+    internal static string Valid(SettingKey key) => key.Kind == KeyKind.Secret ? _secretValue : $"new string('a', {key.Min})";
 
     internal static string Setting(SettingKey key) => key.Kind switch
     {
-        KeyKind.Secret => "\"a-secret\"",
+        KeyKind.Secret => _secretValue,
         KeyKind.Text => $"new string('b', {OtherLength(key)})",
         KeyKind.Bool => key.Default == "true" ? "\"false\"" : "\"true\"",
         _ => $"\"{key.Bound(OtherNumber(key))}\"",
@@ -67,7 +69,7 @@ internal static class KeyCode
 
     internal static string Expected(SettingKey key) => key.Kind switch
     {
-        KeyKind.Secret => "\"a-secret\"",
+        KeyKind.Secret => _secretValue,
         KeyKind.Text => $"new string('b', {OtherLength(key)})",
         KeyKind.Bool => key.Default == "true" ? "false" : "true",
         KeyKind.Duration => SettingKey.SpanExpression(OtherNumber(key)),

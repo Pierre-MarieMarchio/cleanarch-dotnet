@@ -7,6 +7,11 @@ namespace CleanArch.Cli.Generators.AddFeature;
 
 internal static class NewFeature
 {
+    private const string _owner = "owner";
+    private const string _aggregate = "aggregate";
+    private const string _delete = "delete";
+    private const string _application = "Application";
+
     internal const string DefaultFields = "Name:string(200), Description:text(2000)";
 
     internal const string Usage =
@@ -47,11 +52,11 @@ internal static class NewFeature
         + "  migration and rewrites the OpenAPI reference and the clients written from it. A file comes\n"
         + "  from the project's copy of its code template, under code-templates/add-feature, where it has one.";
 
-    internal static readonly string[] _operationNames = ["get", "list", "create", "update", "delete"];
+    internal static readonly string[] _operationNames = ["get", "list", "create", "update", _delete];
 
     private static readonly string[] _reservedNames =
     [
-        "Access", "Api", "Application", "Auth", "Common", "Contracts", "Controllers", "Core", "Dtos",
+        "Access", "Api", _application, "Auth", "Common", "Contracts", "Controllers", "Core", "Dtos",
         "Domain", "Entities", "Errors", "Features", "Infrastructure", "Model", "Models", "Persistence",
         "Policies", "Ports", "Presentation", "Rows", "Services", "UseCases",
     ];
@@ -102,12 +107,12 @@ internal static class NewFeature
     {
         string access = request.Access;
 
-        if (access is not ("owner" or "shared"))
+        if (access is not (_owner or "shared"))
         {
             problems.Add($"--access '{access}' is not a choice. It is owner or shared.");
         }
 
-        if (access == "owner")
+        if (access == _owner)
         {
             CheckDeletion(request.Deletion, problems);
         }
@@ -123,7 +128,7 @@ internal static class NewFeature
     }
 
     private static bool HoldsAccountIds(string access, string model) =>
-        access == "owner" || (access == "shared" && model == "aggregate");
+        access == _owner || (access == "shared" && model == _aggregate);
 
     private static void CheckDeletion(string? deletion, List<string> problems)
     {
@@ -134,7 +139,7 @@ internal static class NewFeature
                 + "with its rows when the account that owns them is deleted: --deletion delete or "
                 + "--deletion anonymise.");
         }
-        else if (deletion is not ("delete" or "anonymise"))
+        else if (deletion is not (_delete or "anonymise"))
         {
             problems.Add($"--deletion '{deletion}' is not a choice. It is delete or anonymise.");
         }
@@ -142,7 +147,7 @@ internal static class NewFeature
 
     private static void CheckChoices(string model, string concurrency, List<string> problems)
     {
-        if (model is not ("record" or "aggregate"))
+        if (model is not ("record" or _aggregate))
         {
             problems.Add($"--model '{model}' is not a choice. It is record or aggregate.");
         }
@@ -172,7 +177,7 @@ internal static class NewFeature
     private static string? Reaction(string root, string prefix, bool hasApi, List<string> problems)
     {
         string policyPort = System.IO.Path.Combine(
-            root, "src", "Application", FolderOf(prefix, "Application.Core"), "Common", "Ports", "IUserDataErasurePolicy.cs");
+            root, "src", _application, FolderOf(prefix, "Application.Core"), "Common", "Ports", "IUserDataErasurePolicy.cs");
 
         if (File.Exists(policyPort))
         {
@@ -239,8 +244,8 @@ internal static class NewFeature
 
         bool Has(string operation) => operations.Contains(operation, StringComparer.Ordinal);
 
-        bool writes = Has("create") || Has("update") || Has("delete");
-        bool changes = Has("update") || Has("delete");
+        bool writes = Has("create") || Has("update") || Has(_delete);
+        bool changes = Has("update") || Has(_delete);
 
         if (Has("create") && !Has("get"))
         {
@@ -263,7 +268,7 @@ internal static class NewFeature
                 + "version would be stored and published for nothing. Add update or delete, or use --concurrency none.");
         }
 
-        if (model == "aggregate" && concurrency == "none")
+        if (model == _aggregate && concurrency == "none")
         {
             problems.Add(
                 "--model aggregate needs --concurrency etag. An aggregate is loaded whole and written whole, "
@@ -272,7 +277,7 @@ internal static class NewFeature
                 + "--model record if last write wins is what the feature wants.");
         }
 
-        if (model == "aggregate" && !writes)
+        if (model == _aggregate && !writes)
         {
             problems.Add(
                 "--model aggregate needs at least one of create, update or delete: a feature that only reads "
@@ -338,10 +343,10 @@ internal static class NewFeature
 
         string[] projects =
         [
-            ProjectOf(spec, "src/Application", "Application"),
+            ProjectOf(spec, "src/Application", _application),
             persistence,
             .. spec.HasApi ? [ProjectOf(spec, "src/Presentation", "Api")] : Array.Empty<string>(),
-            .. spec.Model == "aggregate" ? [ProjectOf(spec, "src/Domain", "Domain")] : Array.Empty<string>(),
+            .. spec.Model == _aggregate ? [ProjectOf(spec, "src/Domain", "Domain")] : Array.Empty<string>(),
         ];
 
         foreach (string project in projects.Where(project => !Directory.Exists(System.IO.Path.Combine(root, project))))
@@ -370,7 +375,7 @@ internal static class NewFeature
                 + "modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly), as docs/guides/upgrading.md says.");
         }
 
-        RegistrationConvention.Require(root, $"{ProjectOf(spec, "src/Application", "Application")}/ApplicationModule.cs", "AddFeatureServices", "the feature's service and consumer", problems);
+        RegistrationConvention.Require(root, $"{ProjectOf(spec, "src/Application", _application)}/ApplicationModule.cs", "AddFeatureServices", "the feature's service and consumer", problems);
         RegistrationConvention.Require(root, $"{persistence}/PersistenceModule.cs", "AddAdapters", "the feature's adapters", problems);
 
         if (spec.Reaction is not null)
@@ -405,7 +410,7 @@ internal static class NewFeature
             spec.Type,
             plan.Select(emission => System.IO.Path.GetFileNameWithoutExtension(emission.Path)),
             spec.Deletion,
-            spec.Access == "owner",
+            spec.Access == _owner,
             spec.Has("list")));
 
         string manifest = ManifestPath(spec);

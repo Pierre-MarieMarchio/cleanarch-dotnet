@@ -57,14 +57,12 @@ public sealed class ItemAdditions
         conversation.Perform($"Installing {package}", $"{package} ready", () => engine.EnsureInstalled(source, version, workingDirectory));
     }
 
-    public static void Equivalents(
-        Conversation conversation,
+    public static IReadOnlyList<string> EquivalentLines(
         bool asks,
         string invocation,
         string command,
         IReadOnlyList<string> dotnetNew,
-        string? templateSource,
-        string? hive,
+        EngineOverrides overrides,
         bool setup = false,
         IReadOnlyList<string>? then = null)
     {
@@ -74,22 +72,21 @@ public sealed class ItemAdditions
             launcher.Add("--setup");
         }
 
-        if (templateSource is not null)
+        if (overrides.TemplateSource is not null)
         {
-            launcher.AddRange(["--template-source", templateSource]);
+            launcher.AddRange(["--template-source", overrides.TemplateSource]);
         }
 
         List<string> engine = [.. dotnetNew];
-        if (hive is not null)
+        if (overrides.Hive is not null)
         {
-            launcher.AddRange(["--hive", hive]);
-            engine.AddRange(["--debug:custom-hive", hive]);
+            launcher.AddRange(["--hive", overrides.Hive]);
+            engine.AddRange(["--debug:custom-hive", overrides.Hive]);
         }
 
         string engineLine = TemplateEngine.CommandLine("dotnet new", engine);
-        conversation.Equivalents(
-            asks ? [TemplateEngine.CommandLine(invocation, launcher), engineLine, .. then ?? []] : [engineLine, .. then ?? []],
-            asks);
+
+        return asks ? [TemplateEngine.CommandLine(invocation, launcher), engineLine, .. then ?? []] : [engineLine, .. then ?? []];
     }
 
     public void WebApp(ProjectFacts project) => new WebAppAddition(_flow).Add(project);
