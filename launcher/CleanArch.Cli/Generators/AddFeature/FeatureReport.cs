@@ -161,18 +161,15 @@ internal static class FeatureReport
 
         private void Hosts()
         {
-            output.WriteLine($"  4. src/Presentation/{_hosts[0]}/Program.cs: builder.Services.Add{spec.Features}(); beside the other features,");
+            output.WriteLine($"  4. {HostCompositionOf(_hosts[0])}: services.Add{spec.Features}(); beside the other features,");
             output.WriteLine($"     with using {spec.Prefix}.Application; if the file has none yet");
 
             foreach (string host in _hosts.Skip(1))
             {
-                output.WriteLine($"     and src/Presentation/{host}/Program.cs the same, since that host composes the features itself");
+                output.WriteLine($"     and {HostCompositionOf(host)} the same, since that host composes the features itself");
             }
 
-            output.WriteLine();
-            output.WriteLine($"  5. {ProjectOf(spec, "tests/Architecture", "Architecture.Tests")}/Composition/HostComposition.cs: services.Add{spec.Features}(); in each");
-            output.WriteLine("     composition that offers the feature, so the container tests resolve what it registers,");
-            output.WriteLine($"     with using {spec.Prefix}.Application; if the file has none yet");
+            output.WriteLine("     The container tests compose each host through that file, so they resolve what the feature registers.");
             output.WriteLine();
         }
 
@@ -182,13 +179,13 @@ internal static class FeatureReport
 
             if (File.Exists(Path.Combine(root, moduleTests)))
             {
-                output.WriteLine($"  6. {moduleTests}: services.Add{spec.Features}(); in ComposeEveryFeature,");
+                output.WriteLine($"  5. {moduleTests}: services.Add{spec.Features}(); in ComposeEveryFeature,");
                 output.WriteLine("     so the registration facts read the feature's use cases and validators");
             }
             else
             {
-                output.WriteLine($"  6. Nothing to edit: {moduleTests} is only generated with a feature,");
-                output.WriteLine("     and this project had none. Step 5 is what makes the container tests resolve the feature.");
+                output.WriteLine($"  5. Nothing to edit: {moduleTests} is only generated with a feature,");
+                output.WriteLine("     and this project had none. Step 4 is what makes the container tests resolve the feature.");
             }
         }
 
@@ -202,7 +199,7 @@ internal static class FeatureReport
             string jobsHost = JobsHost(root, spec.Prefix);
 
             output.WriteLine();
-            output.WriteLine($"  7. {ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs: the AddOrphanedUserDataSweep()");
+            output.WriteLine($"  6. {ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs: the AddOrphanedUserDataSweep()");
             output.WriteLine("     method before AddUseCasePipeline, composing the use-case pipeline as AddPurgeExpiredIdempotencyKeys does:");
 
             foreach (string line in FeatureEdits.SweepMethod())
@@ -211,17 +208,15 @@ internal static class FeatureReport
             }
 
             output.WriteLine();
-            output.WriteLine($"  8. src/Presentation/{jobsHost}/Program.cs: builder.Services.AddOrphanedUserDataSweep(); beside");
-            output.WriteLine("     builder.Services.AddPurgeExpiredIdempotencyKeys();");
+            output.WriteLine($"  7. {HostCompositionOf(jobsHost)}: services.AddOrphanedUserDataSweep(); beside");
+            output.WriteLine("     services.AddPurgeExpiredIdempotencyKeys();");
             output.WriteLine();
-            output.WriteLine($"  9. src/Presentation/{jobsHost}/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs:");
+            output.WriteLine($"  8. src/Presentation/{jobsHost}/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs:");
             output.WriteLine("     services.AddOrphanedUserDataSweepJobs(configuration); after services.AddMaintenanceJobs(configuration);");
             output.WriteLine();
             UserAccountDirectory(adapter);
             output.WriteLine();
-            DirectoryDouble();
-            output.WriteLine();
-            output.WriteLine($" 12. {FeatureEdits.LayoutConventions(spec)}: \"Queries\", after");
+            output.WriteLine($" 10. {FeatureEdits.LayoutConventions(spec)}: \"Queries\", after");
             output.WriteLine($"     {FeatureEdits.CommonQueriesAnchor} in the Common/ vocabulary of {Persistence},");
             output.WriteLine("     the folder that OwnerIdPage.cs, written with this feature, opens");
             output.WriteLine();
@@ -230,7 +225,7 @@ internal static class FeatureReport
 
         private void AuthorErasure()
         {
-            output.WriteLine($" 13. {Persistence}/PersistenceModule.cs: AddOrphanedUserDataFeature(services); before");
+            output.WriteLine($" 11. {Persistence}/PersistenceModule.cs: AddOrphanedUserDataFeature(services); before");
             output.WriteLine("     AddIdempotencyFeature(services, configuration);, the policy that erases a deleted account from");
             output.WriteLine("     the authors of every audited row no account owns, declared beside the other features:");
 
@@ -247,23 +242,9 @@ internal static class FeatureReport
         {
             var (module, anchor, line, usings) = FeatureEdits.DirectoryModule(spec, adapter);
 
-            output.WriteLine($" 10. {module}: {line}");
+            output.WriteLine($"  9. {module}: {line}");
             output.WriteLine($"     after {anchor}");
             output.WriteLine($"     with using {string.Join("; and using ", usings)}; every host that composes the module gets the directory");
-        }
-
-        private void DirectoryDouble()
-        {
-            output.WriteLine($" 11. {ProjectOf(spec, "tests/Architecture", "Architecture.Tests")}/Composition/HostComposition.cs: services.AddOrphanedUserDataSweep();");
-            output.WriteLine("     after services.AddPurgeExpiredIdempotencyKeys(); in each composition, and in AddHostSuppliedAdapters");
-            output.WriteLine("     and AddBackgroundOnlyAdapters the double that stands in for the directory where no account module is composed:");
-            output.WriteLine("       services.TryAddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();");
-            output.WriteLine("     with using Microsoft.Extensions.DependencyInjection.Extensions;, the double declared beside the others:");
-
-            foreach (string line in FeatureEdits.DirectoryDouble())
-            {
-                output.WriteLine("       " + line);
-            }
         }
     }
 }

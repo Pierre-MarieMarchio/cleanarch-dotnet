@@ -12,7 +12,7 @@ How each presentation project this project holds is created and composed, and ho
 
 <!--#if (presentationBlazorServer)-->
 `src/Presentation/<Initials>.Portal` is the portal, a Blazor Web App with server interactivity. It runs on the
-server and calls the use cases in its own process, with its own composition in its `Program.cs`:
+server and calls the use cases in its own process, with its own composition in its `<Host>Composition.cs`:
 the same features and modules as the other hosts, its own caller, its own sign-in, and neither jobs nor
 migrations ([composition](../architecture/layers-and-projects.md#composition)).
 Its tests are in `tests/Presentation/<Initials>.Portal.UnitTests`.
@@ -48,7 +48,7 @@ tests out and name them before and after the run, as
 <!--#if (presentationMcp)-->
 `src/Presentation/<Initials>.Mcp` is the MCP server, which speaks the Model Context Protocol: an agent's client, an
 assistant or an editor, connects to it over Streamable HTTP and calls its tools, each of which runs
-one use case in the server's own process. It has its own composition in its `Program.cs`: the same
+one use case in the server's own process. It has its own composition in its `<Host>Composition.cs`: the same
 features and modules as the other hosts, its own caller, its own authentication, and neither jobs nor
 migrations ([composition](../architecture/layers-and-projects.md#composition)).
 Every tool acts for the caller its credential names ([ADR 0005](../decisions/0005-an-mcp-server-acts-for-the-caller-its-credential-names.md)).
@@ -482,7 +482,7 @@ internal sealed class <Feature>Tools(ISender sender)
 }
 ```
 
-`Program.cs` registers the class with `server.WithTools<<Feature>Tools>();`. A tool that creates
+The server's `<Host>Composition.cs` registers the class with `server.WithTools<<Feature>Tools>();`. A tool that creates
 or changes takes `ToolPolicies.Write`, and `ReadOnly = false`. `ToolAnswer.From` turns the use
 case's result into the tool's answer. Each tool joins the catalogue the tests read,
 `TestSupport/ToolCatalogue.cs`, which `HostCompositionTests` and `McpAuthorizationTests` hold the

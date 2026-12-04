@@ -107,6 +107,9 @@ internal static class FeatureCode
             : null) ?? FolderOf(prefix, "Api");
     }
 
+    internal static string HostCompositionOf(string host) =>
+        $"src/Presentation/{host}/{host[(host.LastIndexOf('.') + 1)..]}Composition.cs";
+
     internal static bool IsClientPresentation(string folder) =>
         Directory.EnumerateFiles(folder, "*.csproj")
             .Any(project => File.ReadAllText(project).Contains(".Presentation.Client.csproj", StringComparison.Ordinal));

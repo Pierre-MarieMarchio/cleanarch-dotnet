@@ -82,6 +82,12 @@ internal static class ProjectReferenceGraph
     internal static string RootOf(ProjectNode project) =>
         Path.GetDirectoryName(Path.Combine(RepositoryRoot, project.RelativePath))!;
 
+    internal static string CompositionOf(ProjectNode host) =>
+        Path.Combine(RootOf(host), $"{CompositionNameOf(host)}.cs");
+
+    internal static string CompositionNameOf(ProjectNode host) =>
+        $"{host.Name[(host.Name.LastIndexOf('.') + 1)..]}Composition";
+
     internal static ProjectNode Project(string name) =>
         SourceProjects.TryGetValue(name, out var project)
             ? project

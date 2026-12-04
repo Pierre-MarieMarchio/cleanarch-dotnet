@@ -18,23 +18,6 @@ internal static class FeatureEdits
         "}",
     ];
 
-    internal static string[] DirectoryDouble() =>
-    [
-        "internal sealed class ArchitectureTestUserAccountDirectory : IUserAccountDirectory",
-        "{",
-        "    public Task<bool> ExistsAsync(UserId userId, CancellationToken cancellationToken = default) =>",
-        "        Task.FromResult(true);",
-        string.Empty,
-        "    public Task<IReadOnlyList<UserId>> FindMissingAsync(",
-        "        IReadOnlyList<UserId> userIds,",
-        "        CancellationToken cancellationToken = default) =>",
-        "        Task.FromResult<IReadOnlyList<UserId>>([]);",
-        string.Empty,
-        "    public Task<UserContact?> FindContactAsync(UserId userId, CancellationToken cancellationToken = default) =>",
-        "        Task.FromResult<UserContact?>(null);",
-        "}",
-    ];
-
     internal static readonly Regex _fileNamespace = new(@"^namespace\s+([A-Za-z0-9_.]+);", RegexOptions.Multiline, TimeSpan.FromSeconds(2));
 
     internal static string NamespaceOf(List<Emission> plan, string type) =>
@@ -55,17 +38,16 @@ internal static class FeatureEdits
     {
         var editor = new TextEdits.Editor(root);
         string[] hosts = ComposingHosts(root, spec);
-        string composition = $"{ProjectOf(spec, "tests/Architecture", "Architecture.Tests")}/Composition/HostComposition.cs";
 
         EditContext(editor, spec, plan);
         EditApplicationModule(editor, spec, plan);
         EditPersistenceModule(editor, spec, plan);
-        EditHosts(editor, spec, hosts, composition);
+        EditHosts(editor, spec, hosts);
         EditModuleTests(editor, root, spec);
 
         if (spec.Reaction is { } adapter)
         {
-            Reaction(editor, root, spec, adapter, composition);
+            Reaction(editor, root, spec, adapter);
         }
 
         if (WritesTheFieldTests(spec, plan))
@@ -184,26 +166,22 @@ internal static class FeatureEdits
         return [.. adapters.Where(adapter => adapter.Types.Any(type => Declares(plan, type)))];
     }
 
-    private static void EditHosts(TextEdits.Editor editor, FeatureSpec spec, string[] hosts, string composition)
+    private static void EditHosts(TextEdits.Editor editor, FeatureSpec spec, string[] hosts)
     {
         string f = spec.Features;
 
         foreach (string host in hosts)
         {
-            string program = $"src/Presentation/{host}/Program.cs";
-            editor.Step = $"edit 4 ({program})";
+            string composition = HostCompositionOf(host);
+            editor.Step = $"edit 4 ({composition})";
             editor.Place(
-                program,
-                ["builder.Services.AddPurgeExpiredIdempotencyKeys();", "builder.Services.AddCacheStore();"],
+                composition,
+                ["services.AddPurgeExpiredIdempotencyKeys();", "services.AddCacheStore();"],
                 before: true,
-                [$"builder.Services.Add{f}();", string.Empty],
-                $"builder.Services.Add{f}();");
-            editor.Using(program, $"{spec.Prefix}.Application");
+                [$"        services.Add{f}();", string.Empty],
+                $"services.Add{f}();");
+            editor.Using(composition, $"{spec.Prefix}.Application");
         }
-
-        editor.Step = $"edit 5 ({composition})";
-        editor.PlaceInEachMethod(composition, "services.AddPurgeExpiredIdempotencyKeys();", before: true, $"        services.Add{f}();");
-        editor.Using(composition, $"{spec.Prefix}.Application");
     }
 
     private static void EditModuleTests(TextEdits.Editor editor, string root, FeatureSpec spec)
@@ -212,7 +190,7 @@ internal static class FeatureEdits
 
         if (File.Exists(System.IO.Path.Combine(root, moduleTests)))
         {
-            editor.Step = $"edit 6 ({moduleTests})";
+            editor.Step = $"edit 5 ({moduleTests})";
             editor.AppendToMethod(moduleTests, "ServiceCollection ComposeEveryFeature()", "services.Add", $"        services.Add{spec.Features}();");
         }
     }
@@ -231,13 +209,13 @@ internal static class FeatureEdits
         }
     }
 
-    internal static void Reaction(TextEdits.Editor editor, string root, FeatureSpec spec, string adapter, string composition)
+    internal static void Reaction(TextEdits.Editor editor, string root, FeatureSpec spec, string adapter)
     {
         string p = spec.Prefix;
         string jobsHost = JobsHost(root, p);
 
         string core = $"{ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs";
-        editor.Step = $"edit 7 ({core})";
+        editor.Step = $"edit 6 ({core})";
         editor.Place(
             core,
             ["public static IServiceCollection AddUseCasePipeline("],
@@ -245,22 +223,21 @@ internal static class FeatureEdits
             [.. SweepMethod().Select(line => line.Length == 0 ? line : "    " + line), string.Empty],
             "public static IServiceCollection AddOrphanedUserDataSweep(");
 
-        string program = $"src/Presentation/{jobsHost}/Program.cs";
-        editor.Step = $"edit 8 ({program})";
+        string composition = HostCompositionOf(jobsHost);
+        editor.Step = $"edit 7 ({composition})";
         editor.Place(
-            program,
-            ["builder.Services.AddPurgeExpiredIdempotencyKeys();"],
+            composition,
+            ["services.AddPurgeExpiredIdempotencyKeys();"],
             before: false,
-            [string.Empty, "builder.Services.AddOrphanedUserDataSweep();"],
-            "builder.Services.AddOrphanedUserDataSweep();");
-        editor.Using(program, $"{p}.Application.Core");
+            [string.Empty, "        services.AddOrphanedUserDataSweep();"],
+            "services.AddOrphanedUserDataSweep();");
+        editor.Using(composition, $"{p}.Application.Core");
 
         string jobs = $"src/Presentation/{jobsHost}/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs";
-        editor.Step = $"edit 9 ({jobs})";
+        editor.Step = $"edit 8 ({jobs})";
         editor.Place(jobs, ["services.AddMaintenanceJobs(configuration);"], before: false, ["        services.AddOrphanedUserDataSweepJobs(configuration);"], "services.AddOrphanedUserDataSweepJobs(");
 
         DirectoryRegistration(editor, spec, adapter);
-        PlaceDirectoryDouble(editor, composition);
         CommonQueriesWord(editor, spec);
         AuthorErasureRegistration(editor, spec);
     }
@@ -274,7 +251,7 @@ internal static class FeatureEdits
     {
         string vocabulary = LayoutConventions(spec);
 
-        editor.Step = $"edit 12 ({vocabulary})";
+        editor.Step = $"edit 10 ({vocabulary})";
         editor.Place(vocabulary, [CommonQueriesAnchor], before: false, ["                \"Queries\","], "\"Queries\",");
     }
 
@@ -288,7 +265,7 @@ internal static class FeatureEdits
     {
         string module = $"{PersistenceProject(spec)}/PersistenceModule.cs";
 
-        editor.Step = $"edit 13 ({module})";
+        editor.Step = $"edit 11 ({module})";
         editor.Place(module, ["AddIdempotencyFeature(services, configuration);"], before: true, ["        AddOrphanedUserDataFeature(services);"], "AddOrphanedUserDataFeature(services);");
         editor.Place(
             module,
@@ -319,38 +296,13 @@ internal static class FeatureEdits
     {
         var (module, anchor, line, usings) = DirectoryModule(spec, adapter);
 
-        editor.Step = $"edit 10 ({module})";
+        editor.Step = $"edit 9 ({module})";
         editor.Place(module, [anchor], before: false, [$"        {line}"], line);
 
         foreach (string space in usings)
         {
             editor.Using(module, space);
         }
-    }
-
-    private static void PlaceDirectoryDouble(TextEdits.Editor editor, string composition)
-    {
-        string[] anchors = ["services.AddScoped<ICurrentUser, ArchitectureTestCurrentUser>();", "services.AddBackgroundAuditActor();"];
-
-        editor.Step = $"edit 11 ({composition})";
-        editor.PlaceInEachMethod(composition, "services.AddPurgeExpiredIdempotencyKeys();", before: false, "        services.AddOrphanedUserDataSweep();");
-
-        foreach (string anchor in anchors)
-        {
-            editor.PlaceInEachMethod(
-                composition,
-                anchor,
-                before: false,
-                "        services.TryAddScoped<IUserAccountDirectory, ArchitectureTestUserAccountDirectory>();");
-        }
-
-        editor.Place(
-            composition,
-            ["internal sealed class ArchitectureTestHostEnvironment"],
-            before: true,
-            [.. DirectoryDouble(), string.Empty],
-            "internal sealed class ArchitectureTestUserAccountDirectory");
-        editor.Using(composition, "Microsoft.Extensions.DependencyInjection.Extensions");
     }
 
     internal static List<string> RouteSection(FeatureSpec spec)

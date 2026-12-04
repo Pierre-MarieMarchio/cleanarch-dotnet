@@ -8,8 +8,8 @@ public sealed partial class NewFeatureTests
 {
     private static readonly (string Group, string Digest)[] _reportDigests =
     [
-        ("add feature, applied", "313c9667ccbbe84b1ca8ad7714f2c4f0f4a777634cf5f47fc8a14dbd0245be1d"),
-        ("add feature, refused", "3305a1a65fcb2c4137f3dd4e2344c22f0251cfc48b337ad6d333abda4566e90c"),
+        ("add feature, applied", "85fab83b964bb5fa93ee1bef4ce15eaf5ac1e47a7055024459cc17ce05f6c5e6"),
+        ("add feature, refused", "e69970548fa6d69cc5025572398d000f58de8453dec36043fbb1637c4b9167ec"),
         ("add field, refused", "57755d63f42e79f60464dc1b24f09b8a7ffe513df500a6ea3cdae0b7bc379ed9"),
     ];
 
@@ -52,11 +52,11 @@ public sealed partial class NewFeatureTests
         yield return (fielded, "every type", Invoke(fielded, "Invoices", "Invoice", "--access", "owner", "--deletion", "anonymise", "--model", "aggregate", "--concurrency", "etag", "--fields", _everyType));
 
         string kept = NewTree(scratch);
-        string program = System.IO.Path.Combine(kept, "src/Presentation/A.Api/Program.cs");
+        string composition = System.IO.Path.Combine(kept, "src/Presentation/A.Api/ApiComposition.cs");
 
-        File.WriteAllText(program, File.ReadAllText(program).Replace(
-            "builder.Services.AddPurgeExpiredIdempotencyKeys();",
-            "builder.Services.AddWidgets();\n\nbuilder.Services.AddPurgeExpiredIdempotencyKeys();",
+        File.WriteAllText(composition, File.ReadAllText(composition).Replace(
+            "        services.AddPurgeExpiredIdempotencyKeys();",
+            "        services.AddWidgets();\n\n        services.AddPurgeExpiredIdempotencyKeys();",
             StringComparison.Ordinal));
 
         yield return (kept, "an edit in place", Invoke(kept, "Widgets", "Widget", "--access", "shared"));

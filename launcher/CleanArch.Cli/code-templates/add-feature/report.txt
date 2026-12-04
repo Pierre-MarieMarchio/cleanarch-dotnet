@@ -20,11 +20,11 @@ A run without --dry-run makes these edits, each placed beside a line it finds, o
 None of these edits was made: the solution does not compile until edit 1 is made, nor the feature compose until all are.
 #endif
 #if reaction
-Thirteen edits: six like every feature, and seven more because this project was generated
+Eleven edits: five like every feature, and six more because this project was generated
 with no feature that holds an account's id, so its account-deleted reaction ships with this one.
 remove feature refuses to remove this feature while another feature that holds one still uses these files.
 #else
-Six edits, each somewhere an absence should be visible:
+Five edits, each somewhere an absence should be visible:
 
 #endif
 

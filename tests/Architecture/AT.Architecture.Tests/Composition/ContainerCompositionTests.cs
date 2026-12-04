@@ -8,13 +8,13 @@ using AppTemplate.Architecture.Tests.Fixtures;
 using AppTemplate.Infrastructure.Auth;
 //#endif
 //#if (localAuth)
-using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
+using AppTemplate.Infrastructure.Email;
 //#endif
-/*#if (externalAuth && anyFeature)
+using AppTemplate.Infrastructure.InMemory;
+/*#if (!localAuth)
 using AppTemplate.Infrastructure.Persistence;
 #endif*/
 using Mediator;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Shouldly;
@@ -24,33 +24,61 @@ namespace AppTemplate.Architecture.Tests.Composition;
 
 public sealed class ContainerCompositionTests
 {
+    public static TheoryData<string> Hosts => HostComposition.HostNames;
+
     /*#if (externalAuth)*/
     private static IReadOnlyList<Type> ApplicationPortContracts =>
         [.. ApplicationPorts.All.Where(port => !IsExternalIdentityPort(port))];
 
-    private static IReadOnlyList<Type> ExternalIdentityPortContracts =>
-        [.. ApplicationPorts.All.Where(IsExternalIdentityPort)];
-
     private static bool IsExternalIdentityPort(Type port) =>
-        port.Namespace?.StartsWith($"{HostComposition.ExternalIdentityNamespace}.", StringComparison.Ordinal) == true;
+        port.Namespace?.StartsWith("AppTemplate.Application.Features.ExternalIdentity.", StringComparison.Ordinal) == true;
     /*#else
     private static IReadOnlyList<Type> ApplicationPortContracts => ApplicationPorts.All;
     #endif*/
 
     [Fact]
-    public void TheApiContainer_BuildsUnderStrictValidation()
+    public void EveryHost_RegistersItsServicesInItsCompositionAlone()
     {
-        var services = HostComposition.ComposeApi(HostComposition.Configuration());
+        var hosts = ProjectReferenceGraph.Hosts.ToList();
+
+        hosts.ShouldNotBeEmpty("No host was found, so this rule and every theory below read nothing.");
+
+        hosts
+            .Where(host => !ComposesThroughItsCompositionAlone(host))
+            .Select(host => Path.Combine(ProjectReferenceGraph.RootOf(host), "Program.cs"))
+            .Select(RepositoryTree.Relative)
+            .Order(StringComparer.Ordinal)
+            .ShouldBeEmpty(
+                "The tests below build each host's container from its composition, so what the host " +
+                "registers anywhere else goes untested. Move each registration these Program.cs make " +
+                "into <Host>Composition.cs beside them, which they call once with builder.Services.");
+    }
+
+    private static bool ComposesThroughItsCompositionAlone(ProjectNode host)
+    {
+        string program = File.ReadAllText(Path.Combine(ProjectReferenceGraph.RootOf(host), "Program.cs"));
+        string call = $"{ProjectReferenceGraph.CompositionNameOf(host)}.AddServices(builder.Services, builder.Configuration);";
+
+        return program.Contains(call, StringComparison.Ordinal)
+            && program.Split("builder.Services").Length == 2;
+    }
+
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void TheHostContainer_BuildsUnderStrictValidation(string host)
+    {
+        var services = HostComposition.Compose(host, HostComposition.Configuration());
 
         using var provider = services.BuildServiceProvider(HostComposition.StrictValidation);
 
         provider.GetRequiredService<IStartupValidator>().Validate();
     }
 
-    [Fact]
-    public void TheApiContainer_ResolvesEveryRegisteredService()
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void TheHostContainer_ResolvesEveryRegisteredService(string host)
     {
-        var services = HostComposition.ComposeApi(HostComposition.Configuration());
+        var services = HostComposition.Compose(host, HostComposition.Configuration());
 
         AssertEveryServiceResolves(
             services,
@@ -58,10 +86,13 @@ public sealed class ContainerCompositionTests
             "exists to prevent: green build, clean start-up, broken request.");
     }
 
-    [Fact]
-    public void TheTestHostContainer_WithTheInMemoryModule_ResolvesEveryRegisteredService()
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void TheTestHostContainer_WithTheInMemoryModule_ResolvesEveryRegisteredService(string host)
     {
-        var services = HostComposition.ComposeTestHost(HostComposition.Configuration());
+        var services = HostComposition.Compose(host, HostComposition.Configuration());
+
+        services.AddInMemoryModule();
 
         AssertEveryServiceResolves(
             services,
@@ -69,8 +100,9 @@ public sealed class ContainerCompositionTests
             "them. If that leaves the graph unresolvable, every test host is broken.");
     }
 
-    [Fact]
-    public void TheApiContainer_ResolvesEveryUseCaseInTheApplicationAssembly()
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void TheHostContainer_ResolvesEveryUseCaseInTheApplicationAssembly(string host)
     {
         var implementations = UseCaseTypes.InTheApplicationLayer;
 
@@ -92,7 +124,7 @@ public sealed class ContainerCompositionTests
             $"two has stopped matching:{Environment.NewLine}  " +
             string.Join($"{Environment.NewLine}  ", divergence));
 
-        var services = HostComposition.ComposeApi(HostComposition.Configuration());
+        var services = HostComposition.Compose(host, HostComposition.Configuration());
 
         using var provider = services.BuildServiceProvider(HostComposition.StrictValidation);
         using var scope = provider.CreateScope();
@@ -114,14 +146,15 @@ public sealed class ContainerCompositionTests
         }
 
         failures.ShouldBeEmpty(
-            $"A use case exists that the composed host cannot hand to a controller.{Environment.NewLine}  " +
+            $"A use case exists that the composed host cannot hand to its callers.{Environment.NewLine}  " +
             string.Join($"{Environment.NewLine}  ", failures));
     }
 
-    [Fact]
-    public void EveryMessage_PassesThroughTheValidationBehaviour()
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void EveryMessage_PassesThroughTheValidationBehaviour(string host)
     {
-        var services = HostComposition.ComposeApi(HostComposition.Configuration());
+        var services = HostComposition.Compose(host, HostComposition.Configuration());
 
         using var provider = services.BuildServiceProvider(HostComposition.StrictValidation);
         using var scope = provider.CreateScope();
@@ -147,10 +180,12 @@ public sealed class ContainerCompositionTests
                 "not composed, or their answer is not a Result the behaviour can fail with.");
     }
 
-    [Fact]
-    public void TheApiContainer_ResolvesEveryApplicationPort()
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void TheHostContainer_ResolvesEveryApplicationPort(string host)
     {
         AssertResolvable(
+            host,
             ApplicationPortContracts,
             "Each port has exactly one adapter in exactly one module. A port with no registration " +
             "is a hole the compiler cannot see, because the port and the adapter live in different " +
@@ -195,21 +230,13 @@ public sealed class ContainerCompositionTests
             string.Join($"{Environment.NewLine}  ", ports));
     }
 
-    [Fact]
-    public void TheBackgroundOnlyContainer_BuildsUnderStrictValidation()
-    {
-        var services = HostComposition.ComposeBackgroundOnly(HostComposition.Configuration());
+    /*#if (externalAuth)
+    private static IReadOnlyList<Type> ExternalIdentityPortContracts =>
+        [.. ApplicationPorts.All.Where(IsExternalIdentityPort)];
 
-        Should.NotThrow(
-            () => services.BuildServiceProvider(HostComposition.StrictValidation).Dispose(),
-            "A process that only runs the jobs composes the same modules as the API but supplies no " +
-            "IHttpContextAccessor. A module that grew a dependency on one would start the API and " +
-            "stop that process, and only this test would say so.");
-    }
-
-    //#if (externalAuth)
-    [Fact]
-    public void TheExternalIdentityComposition_ResolvesItsPorts()
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void TheExternalIdentityComposition_ResolvesItsPorts(string host)
     {
         ExternalIdentityPortContracts.Count.ShouldBeGreaterThanOrEqualTo(
             3,
@@ -217,107 +244,48 @@ public sealed class ContainerCompositionTests
             "assignments; fewer were found, so the namespace this rule filters on no longer matches.");
 
         AssertResolvable(
+            host,
             ExternalIdentityPortContracts,
             "A host authenticating callers with an external provider maps each one through these " +
-            "ports on every request; one with no adapter fails the first authenticated call.",
-            HostComposition.ComposeApiWithExternalIdentity);
-
-        AssertResolvable(
-            ExternalIdentityPortContracts,
-            "The reminder job reads a recipient's address through these ports, from a scope with no " +
-            "request; one only the API's own composition could satisfy would fail there.",
-            HostComposition.ComposeBackgroundOnlyWithExternalIdentity);
+            "ports on every request, and the reminder job reads a recipient's address through them; " +
+            "one with no adapter fails the first authenticated call or the first reminder.");
     }
 
-    //#endif
+    #endif*/
     //#if (anyFeature)
-    [Fact]
-    public void TheAccountDirectory_IsTheOneTheModuleOwningTheAccountsRegisters()
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void TheAccountDirectory_IsTheOneTheModuleOwningTheAccountsRegisters(string host)
     {
         /*#if (localAuth)*/
         var owner = typeof(AuthModule).Assembly;
-        ServiceCollection[] compositions =
-        [
-            HostComposition.ComposeApi(HostComposition.Configuration()),
-            HostComposition.ComposeBackgroundOnly(HostComposition.Configuration()),
-        ];
         /*#else
         var owner = typeof(PersistenceModule).Assembly;
-        ServiceCollection[] compositions =
-        [
-            HostComposition.ComposeApiWithExternalIdentity(HostComposition.Configuration()),
-            HostComposition.ComposeBackgroundOnlyWithExternalIdentity(HostComposition.Configuration()),
-        ];
         #endif*/
 
-        foreach (var services in compositions)
-        {
-            using var provider = services.BuildServiceProvider(HostComposition.StrictValidation);
-            using var scope = provider.CreateScope();
-
-            scope.ServiceProvider.GetRequiredService<IUserAccountDirectory>().GetType().Assembly.ShouldBe(
-                owner,
-                "The module that owns the accounts registers the one account directory every host composes " +
-                "with it; a host that answers the port itself, or a module that stopped registering it, " +
-                "leaves the hosts to keep copies a fix would not reach.");
-        }
-    }
-
-    //#endif
-    [Fact]
-    public void TheBackgroundOnlyContainer_ResolvesEveryApplicationPort()
-    {
-        AssertResolvable(
-            ApplicationPortContracts,
-            "The jobs run through the same ports the API's controllers use. A port only the " +
-            "API's own composition could satisfy would fail here.",
-            HostComposition.ComposeBackgroundOnly);
-    }
-    //#if (localAuth)
-
-    [Fact]
-    public void TheBackgroundOnlyContainer_StartsWithoutAJwtSection()
-    {
-        var services = HostComposition.ComposeBackgroundOnly(HostComposition.ConfigurationWithout(JwtOptions.SectionName));
-
-        services.Where(descriptor => descriptor.ServiceType.GenericTypeArguments.Contains(typeof(JwtOptions))).ShouldBeEmpty(
-            "A process that only runs the jobs issues no session: the key that signs one would let whoever " +
-            "compromises it forge tokens for the API.");
+        var services = HostComposition.Compose(host, HostComposition.Configuration());
 
         using var provider = services.BuildServiceProvider(HostComposition.StrictValidation);
+        using var scope = provider.CreateScope();
 
-        Should.NotThrow(provider.GetRequiredService<IStartupValidator>().Validate);
+        scope.ServiceProvider.GetRequiredService<IUserAccountDirectory>().GetType().Assembly.ShouldBe(
+            owner,
+            "The module that owns the accounts registers the one account directory every host composes " +
+            "with it; a host that answers the port itself, or a module that stopped registering it, " +
+            "leaves the hosts to keep copies a fix would not reach.");
     }
 
-    [Fact]
-    public void TheBackgroundOnlyContainer_BuildsWithoutAuthentication()
-    {
-        var services = HostComposition.ComposeBackgroundOnlyWithoutAuthentication(HostComposition.Configuration());
-
-        Should.NotThrow(
-            () => services.BuildServiceProvider(HostComposition.StrictValidation).Dispose(),
-            "A module the jobs compose has started depending on an authentication port again.");
-    }
-
-    [Fact]
-    public void TheApiContainer_BuildsWithoutAuthentication()
-    {
-        var services = HostComposition.ComposeApiWithoutAuthentication(HostComposition.Configuration());
-
-        Should.NotThrow(
-            () => services.BuildServiceProvider(HostComposition.StrictValidation).Dispose(),
-            "A module has started depending on an authentication port, so removing authentication " +
-            "is no longer a matter of leaving its composition out.");
-    }
     //#endif
-
-    [Fact]
-    public void TheContainer_RefusesToBuild_WhenAModuleIsNotComposed()
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void TheContainer_RefusesToBuild_WhenAModuleIsNotComposed(string host)
     {
         /*#if (localAuth)*/
-        var services = HostComposition.ComposeApiWithoutTheEmailModule(HostComposition.Configuration());
+        var services = HostComposition.Compose(host, HostComposition.Configuration())
+            .WithoutTheRegistrationsOf(typeof(EmailModule).Assembly);
         /*#else
-        var services = HostComposition.ComposeApiWithoutThePersistenceModule(HostComposition.Configuration());
+        var services = HostComposition.Compose(host, HostComposition.Configuration())
+            .WithoutTheRegistrationsOf(typeof(PersistenceModule).Assembly);
         #endif*/
 
         var exception = Should.Throw<AggregateException>(
@@ -330,29 +298,21 @@ public sealed class ContainerCompositionTests
         #endif*/
     }
 
-    [Fact]
-    public void TheContainer_RefusesToStart_WhenAnOptionsSectionIsInvalid()
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public void TheContainer_RefusesToStart_WhenAnOptionsSectionIsInvalid(string host)
     {
-        /*#if (localAuth)*/
-        var configuration = HostComposition.Configuration(
-            new KeyValuePair<string, string?>("Jwt:Key", "too-short"));
-        /*#else
         var configuration = HostComposition.Configuration(
             new KeyValuePair<string, string?>("Email:Smtp:Host", ""));
-        #endif*/
 
-        var services = HostComposition.ComposeApi(configuration);
+        var services = HostComposition.Compose(host, configuration);
 
         using var provider = services.BuildServiceProvider(HostComposition.StrictValidation);
 
         var exception = Should.Throw<OptionsValidationException>(
             provider.GetRequiredService<IStartupValidator>().Validate);
 
-        /*#if (localAuth)*/
-        exception.Message.ShouldContain("Jwt:Key");
-        /*#else
         exception.Message.ShouldContain("Email:Smtp:Host");
-        #endif*/
     }
 
     private sealed record Resolution(List<string> Failures, int Resolved, List<string> OpenGenerics);
@@ -362,16 +322,17 @@ public sealed class ContainerCompositionTests
         var descriptors = services.ToList();
 
         descriptors.Count.ShouldBeGreaterThan(
-            50,
-            "The composed host is expected to hold dozens of descriptors even with no feature and no " +
-            "accounts (the context, the interceptor pipeline, the application layer). Far fewer means " +
-            "the composition failed quietly and this test is walking an almost-empty collection.");
+            100,
+            "The composed host is expected to hold well over a hundred descriptors even with no feature " +
+            "and no accounts (the hosting services, the context, the interceptor pipeline, the application " +
+            "layer). Far fewer means the composition failed quietly and this test is walking an " +
+            "almost-empty collection.");
 
         var resolution = Resolve(services, HostComposition.StrictValidation);
 
         resolution.Resolved.ShouldBeGreaterThan(
-            45,
-            $"Only {resolution.Resolved} services were resolved out of {descriptors.Count} descriptors " +
+            50,
+            $"Only {resolution.Resolved} of the project's services were resolved out of {descriptors.Count} descriptors " +
             $"({resolution.OpenGenerics.Count} open generics skipped), which is too few to be a real check.");
 
         resolution.Failures.ShouldBeEmpty(
@@ -389,7 +350,7 @@ public sealed class ContainerCompositionTests
         var openGenerics = new List<string>();
         int resolved = 0;
 
-        foreach (var descriptor in services)
+        foreach (var descriptor in services.Where(RegisteredForTheProject))
         {
             var serviceType = descriptor.ServiceType;
 
@@ -437,14 +398,24 @@ public sealed class ContainerCompositionTests
         return new Resolution(failures, resolved, openGenerics);
     }
 
-    private static void AssertResolvable(
-        IReadOnlyList<Type> serviceTypes,
-        string because,
-        Func<IConfiguration, ServiceCollection>? compose = null)
+    private static bool RegisteredForTheProject(ServiceDescriptor descriptor) =>
+        IsTheProjects(descriptor.ServiceType)
+        || IsTheProjects(descriptor.IsKeyedService ? descriptor.KeyedImplementationType : descriptor.ImplementationType)
+        || IsTheProjects(descriptor.IsKeyedService ? descriptor.KeyedImplementationFactory?.Method.DeclaringType : descriptor.ImplementationFactory?.Method.DeclaringType);
+
+    private static bool IsTheProjects(Type? type) =>
+        type is not null
+        && (type.Assembly.GetName().Name!.StartsWith(_projectAssemblyPrefix, StringComparison.Ordinal)
+            || type.GenericTypeArguments.Any(IsTheProjects));
+
+    private static readonly string _projectAssemblyPrefix =
+        typeof(ContainerCompositionTests).Assembly.GetName().Name![..^"Architecture.Tests".Length];
+
+    private static void AssertResolvable(string host, IReadOnlyList<Type> serviceTypes, string because)
     {
         serviceTypes.ShouldNotBeEmpty();
 
-        var services = (compose ?? HostComposition.ComposeApi)(HostComposition.Configuration());
+        var services = HostComposition.Compose(host, HostComposition.Configuration());
 
         using var provider = services.BuildServiceProvider(HostComposition.StrictValidation);
         using var scope = provider.CreateScope();

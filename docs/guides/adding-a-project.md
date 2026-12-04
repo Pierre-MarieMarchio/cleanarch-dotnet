@@ -34,7 +34,7 @@ says. A new folder in an existing project is not a new project.
    `Add<Capability>Module` extension method, the only source file a project root holds. Its adapters
    are internal, so a host composes them through that method alone; `AdapterVisibilityTests` holds it.
 5. Reference it from each host that composes it, and call `Add<Capability>Module` in that host's
-   `Program.cs`. Only a host references an infrastructure module.
+   `<Host>Composition.cs`. Only a host references an infrastructure module.
 6. Write its unit test project, `tests/<Layer>/<Initials>.<Layer>.<Capability>.UnitTests/`, from a
    sibling's, and add it to the solution; `TestProjectMirrorTests` names a project without one.
 7. Reference the project from `tests/Architecture/AT.Architecture.Tests`, as it references every
@@ -49,8 +49,9 @@ says. A new folder in an existing project is not a new project.
    name modules: `_moduleCommons`, so that `EveryModuleCommon_KnowsNoFeature` reads its `Common/`,
    and `_modulesThatMustNotReachIntoPersistence`. Nothing fails while it is missing from them, so
    this step is yours to check.
-10. Compose it in `HostComposition` of the architecture tests, in each composition whose host calls
-    it, so that `ContainerCompositionTests` resolves its ports under strict validation.
+10. Give its required settings a value in `ValidSettings` of `HostComposition`, so that
+    `ContainerCompositionTests`, which builds each host's own composition, resolves its ports under
+    strict validation.
 11. Write its words into the folder map of [the project layout](../reference/project-layout.md#the-folder-map),
     its row into [layers and projects](../architecture/layers-and-projects.md) and, for a module, into
     the modules table of [modules and boundaries](../architecture/modules-and-boundaries.md#the-modules).

@@ -53,8 +53,8 @@ expired idempotency keys.
 
 Nothing in the other two application projects names `AppTemplate.Application.Auth`, so a project that
 needs it declares it: the identity module, the in-memory doubles and the host.
-`TheApplicationLayer_KnowsNothingOfAuthentication` reads the assembly manifests to hold it, and
-`TheApiContainer_BuildsWithoutAuthentication` proves the rest composes without it.
+`TheApplicationLayer_KnowsNothingOfAuthentication` reads the assembly manifests to hold it, and a
+host composed without it is one `ContainerCompositionTests` builds under strict validation as any other.
 <!--#endif-->
 
 ## Infrastructure
@@ -145,7 +145,7 @@ database instrumentation to add.
 <!--#if (presentationBlazorServer || presentationMcp)-->
 `AppTemplate.Api` is the host of the HTTP contract. It holds the controllers, the background jobs,
 <!--#endif-->
-the composition root in `Program.cs`, and under `Common/` the HTTP mechanisms every feature shares.
+the composition root in `Program.cs`, which registers its services through `ApiComposition.cs`, and under `Common/` the HTTP mechanisms every feature shares.
 
 A wire type is the API's own: each feature declares its requests and responses under `Contracts/`
 and maps them by hand in `Contracts/Mapping/`, as [mappings](#mappings) says. No application type and no port
@@ -256,8 +256,10 @@ generator can be told to map only the members a mapping names.
 
 ## Composition
 
-Each project exposes one registration class, and each feature one line in the `Program.cs` of each
-host that composes features. There is no call that adds a whole layer, and no project that composes
+Each project exposes one registration class, and each feature one line in the `<Host>Composition.cs`
+of each host that composes features: `Program.cs` registers through that class alone, and
+`ContainerCompositionTests` builds the same class under strict validation, so a module a host forgets
+fails a test rather than the first start. There is no call that adds a whole layer, and no project that composes
 a host on another's behalf: deleting a feature's folder and its lines is the whole removal, and a
 module stays optional because nothing registers its ports on its behalf.
 

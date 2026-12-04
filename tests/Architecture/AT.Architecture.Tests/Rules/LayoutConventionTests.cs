@@ -473,7 +473,16 @@ public sealed class LayoutConventionTests
                 .Order(StringComparer.Ordinal)
                 .ToList();
 
-            if (loose.Count > 1)
+            if (ProjectReferenceGraph.IsHost(project))
+            {
+                string[] hostFiles = ["Program.cs", $"{ProjectReferenceGraph.CompositionNameOf(project)}.cs"];
+
+                offenders.AddRange(loose
+                    .Where(file => !hostFiles.Contains(file, StringComparer.Ordinal))
+                    .Select(file => $"{project.Name}: '{file}' sits at its root, which is neither of " +
+                        $"[{string.Join(", ", hostFiles)}]"));
+            }
+            else if (loose.Count > 1)
             {
                 offenders.Add(
                     $"{project.Name}: {loose.Count} .cs files sit at its root " +

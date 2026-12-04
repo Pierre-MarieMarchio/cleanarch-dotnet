@@ -180,26 +180,26 @@ the other passes are idempotent. The edits, to make by hand where the command st
   ```
 
 <!--#endif-->
-- in `src/Presentation/AT.Api/Program.cs`, remove the line:
+- in `src/Presentation/AT.Api/ApiComposition.cs`, remove the line:
 
   ```csharp
   using AppTemplate.Api.Features.BackgroundJobs.Jobs;
   ```
 
 <!--#if (anyFeature)-->
-- in `src/Presentation/AT.Api/Program.cs`, remove the lines:
+- in `src/Presentation/AT.Api/ApiComposition.cs`, remove the lines:
 
   ```csharp
 
-  builder.Services.AddOrphanedUserDataSweep();
+          services.AddOrphanedUserDataSweep();
   ```
 
 <!--#endif-->
-- in `src/Presentation/AT.Api/Program.cs`, remove the lines:
+- in `src/Presentation/AT.Api/ApiComposition.cs`, remove the lines:
 
   ```csharp
 
-  builder.Services.AddBackgroundJobs(builder.Configuration);
+          services.AddBackgroundJobs(configuration);
   ```
 
 - in `tests/Integration/AT.Api.IntegrationTests/Infrastructure/ApiFactory.cs`, remove the line:
@@ -213,6 +213,18 @@ the other passes are idempotent. The edits, to make by hand where the command st
   ```csharp
               [$"{JobsOptions.SectionName}__Enabled"] = "false",
 
+  ```
+
+- in `tests/Architecture/AT.Architecture.Tests/AppTemplate.Architecture.Tests.csproj`, after the line:
+
+  ```xml
+      <ProjectReference Include="..\..\..\src\Presentation\AT.Presentation.Core\AppTemplate.Presentation.Core.csproj" />
+  ```
+
+  add:
+
+  ```xml
+      <ProjectReference Include="..\..\..\src\Presentation\AT.Worker\AppTemplate.Worker.csproj" />
   ```
 
 - in `tests/Architecture/AT.Architecture.Tests/Rules/OutboundHttpTests.cs`, after the line:
@@ -379,7 +391,7 @@ the other passes are idempotent. The edits, to make by hand where the command st
   ## The worker
 
   `src/Presentation/<Initials>.Worker` is a generic host that runs the jobs and serves no HTTP. Its
-  `Program.cs` composes the features and the modules the passes call, as the API's does, gives every
+  `WorkerComposition.cs` composes the features and the modules the passes call, as the API's does, gives every
   scope no caller, and calls `AddBackgroundJobs` from
   `Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs`; each feature's jobs are under its own
   `Features/<Feature>/Jobs/`.
@@ -573,13 +585,13 @@ the other passes are idempotent. The edits, to make by hand where the command st
 - in `docs/guides/removing-features.md`, after the line:
 
   ```markdown
-  | `src/Presentation/AT.Api/Program.cs` | the `Add<Features>()` line |
+  | `src/Presentation/AT.Api/ApiComposition.cs` | the `Add<Features>()` line |
   ```
 
   add:
 
   ```markdown
-  | `src/Presentation/<Initials>.Worker/Program.cs` | the same line |
+  | `src/Presentation/<Initials>.Worker/WorkerComposition.cs` | the same line |
   ```
 
 <!--#endif-->

@@ -57,7 +57,7 @@ its validator and their tests from code templates, this project's copies where i
   bounds as notes, under the group named for the feature.
 - The `Configuration/Options` folder word in `LayoutConventionTests`, when the project lacks it.
 - For a required key, its value in `ValidSettings` of `HostComposition`, so the architecture tests
-  still compose a host, and its variable in `docker-compose.yml` and `.env.example`, empty: Compose
+  still compose each host, and its variable in `docker-compose.yml` and `.env.example`, empty: Compose
   refuses to start until it is set. A secret never holds a value in a tracked file.
 
 What stays yours: step 4, the sentence in each Notes cell saying what the key changes, the secret's
@@ -94,8 +94,8 @@ Where the project holds no `Add<Features>` in its `ApplicationModule`, follow th
        ServiceDescriptor.Singleton<IValidateOptions<<Section>Options>, <Section>OptionsValidator>());
    ```
 
-   The build then names every call site to pass `IConfiguration` to: `Program.cs`, each composition
-   in `HostComposition`, the feature calls in the application tests, and any test host that composes
+   The build then names every call site to pass `IConfiguration` to: each host's
+   `<Host>Composition.cs`, the feature calls in the application tests, and any test host that composes
    the feature. A call that does not take the configuration can read it from the container instead,
    with `.BindConfiguration(<Section>Options.SectionName)` in place of `.Bind(...)`, and no call site
    changes.
