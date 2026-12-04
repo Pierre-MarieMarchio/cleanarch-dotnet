@@ -117,21 +117,13 @@ public sealed class ContextScopedSavingTests
         var list = (await services.GetRequiredService<ITodoListRepository>().GetAsync(UserId.Create(_caller), listId, Token))!;
         list.CompleteItem(itemId, DateTimeOffset.UtcNow);
 
-        /*#if (tablePrefixes)
-        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"todo_TodoLists\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" + 1", Token);
-        #else*/
-        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"TodoLists\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" + 1", Token);
-        /*#endif*/
+        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"{host.Published.ListsTable}\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" + 1", Token);
 
         await Should.ThrowAsync<ConcurrencyConflictException>(
             () => services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Token));
         host.Published.OfType<TodoItemCompletedDomainEvent>().ShouldBeEmpty();
 
-        /*#if (tablePrefixes)
-        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"todo_TodoLists\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" - 1", Token);
-        #else*/
-        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"TodoLists\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" - 1", Token);
-        /*#endif*/
+        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"{host.Published.ListsTable}\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" - 1", Token);
         await services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Token);
 
         host.Published.OfType<TodoItemCompletedDomainEvent>().ShouldHaveSingleItem();

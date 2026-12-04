@@ -21,7 +21,7 @@ namespace AppTemplate.Api.Features.TodoLists.Controllers;
 public sealed class TodoItemsController(
     ISender sender) : ApiControllerBase
 {
-    /// <summary>Gets every item of a todo list.</summary>
+    /// <summary>Gets every item of a to-do list.</summary>
     [HttpGet("{todoListId:guid}/items")]
     [HttpHead("{todoListId:guid}/items")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(TodoItemsResponse))]
@@ -36,7 +36,7 @@ public sealed class TodoItemsController(
         return OkOrProblem(TodoListResponseMapping.ToItemsResponse(await sender.Send(query, cancellationToken)));
     }
 
-    /// <summary>Gets one item of a todo list.</summary>
+    /// <summary>Gets one item of a to-do list.</summary>
     [HttpGet("{todoListId:guid}/items/{todoItemId:guid}", Name = nameof(GetItemById))]
     [HttpHead("{todoListId:guid}/items/{todoItemId:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(TodoItemResponse))]
@@ -52,7 +52,7 @@ public sealed class TodoItemsController(
         return OkOrProblem(TodoListResponseMapping.ToItemResponse(await sender.Send(query, cancellationToken)));
     }
 
-    /// <summary>Adds an item to a todo list.</summary>
+    /// <summary>Adds an item to a to-do list.</summary>
     [HttpPost("{todoListId:guid}/items")]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status201Created, Type = typeof(TodoItemResponse))]
@@ -173,7 +173,7 @@ public sealed class TodoItemsController(
         return UpdatedOrProblem(TodoListResponseMapping.ToItemResponse(result));
     }
 
-    /// <summary>Removes an item from a todo list.</summary>
+    /// <summary>Removes an item from a to-do list.</summary>
     [HttpDelete("{todoListId:guid}/items/{todoItemId:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(TodoListResponse))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]

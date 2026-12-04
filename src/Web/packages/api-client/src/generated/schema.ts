@@ -6042,7 +6042,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the caller's own todo lists, sorted, filtered and paginated. */
+        /** Lists the caller's own to-do lists, sorted, filtered and paginated. */
         get: {
             parameters: {
                 query?: {
@@ -6129,7 +6129,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Creates a todo list owned by the caller. */
+        /** Creates a to-do list owned by the caller. */
         post: {
             parameters: {
                 query?: never;
@@ -6234,9 +6234,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Gets one todo list with its items, and the `ETag` needed to change it. */
+        /** Gets one to-do list with its items, and the `ETag` needed to change it. */
         get: operations["GetTodoList"];
-        /** Renames a todo list. */
+        /** Renames a to-do list. */
         put: {
             parameters: {
                 query?: never;
@@ -6358,7 +6358,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Deletes a todo list and its items. */
+        /** Deletes a to-do list and its items. */
         delete: {
             parameters: {
                 query?: never;
@@ -6470,7 +6470,7 @@ export interface paths {
             };
         };
         options?: never;
-        /** Gets one todo list with its items, and the `ETag` needed to change it. */
+        /** Gets one to-do list with its items, and the `ETag` needed to change it. */
         head: {
             parameters: {
                 query?: never;
@@ -6566,7 +6566,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Gets every item of a todo list. */
+        /** Gets every item of a to-do list. */
         get: {
             parameters: {
                 query?: never;
@@ -6653,7 +6653,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Adds an item to a todo list. */
+        /** Adds an item to a to-do list. */
         post: {
             parameters: {
                 query?: never;
@@ -6776,7 +6776,7 @@ export interface paths {
         };
         delete?: never;
         options?: never;
-        /** Gets every item of a todo list. */
+        /** Gets every item of a to-do list. */
         head: {
             parameters: {
                 query?: never;
@@ -6872,7 +6872,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Gets one item of a todo list. */
+        /** Gets one item of a to-do list. */
         get: operations["GetItemById"];
         /** Replaces an item's title and description. */
         put: {
@@ -6997,7 +6997,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Removes an item from a todo list. */
+        /** Removes an item from a to-do list. */
         delete: {
             parameters: {
                 query?: never;
@@ -7114,7 +7114,7 @@ export interface paths {
             };
         };
         options?: never;
-        /** Gets one item of a todo list. */
+        /** Gets one item of a to-do list. */
         head: {
             parameters: {
                 query?: never;
@@ -8210,7 +8210,7 @@ export interface components {
             /** @description Required, at most 200 characters once trimmed. */
             title: string;
         };
-        /** @description The name of a new todo list. */
+        /** @description The name of a new to-do list. */
         CreateTodoListRequest: {
             name: string;
         };
@@ -8647,12 +8647,12 @@ export interface components {
             /** @description Unique within its list. */
             title: string;
         };
-        /** @description The items of one todo list. */
+        /** @description The items of one to-do list. */
         TodoItemsResponse: {
             /** @description Ordered by title. */
             items: components["schemas"]["TodoItemResponse"][];
         };
-        /** @description One todo list with all its items. */
+        /** @description One to-do list with all its items. */
         TodoListResponse: {
             /** Format: date-time */
             createdAt: string;
