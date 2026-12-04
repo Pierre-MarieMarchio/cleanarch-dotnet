@@ -63,6 +63,14 @@ Retries are an allow-list of the safe verbs. `PUT` and `DELETE` are idempotent b
 that promise belongs to the server at the other end, and a default applies to servers nobody here
 controls. Relax it for one client whose server you know; never widen the default.
 
+Polly is pinned in `Directory.Packages.props` above the version the resilience package asks for:
+from 8.5.1 it validates strategy options one at a time. Earlier versions let two clients whose
+pipelines are built at the same moment race on `RangeAttribute`'s first conversion
+([Polly#2412](https://github.com/App-vNext/Polly/issues/2412),
+[dotnet/runtime#1143](https://github.com/dotnet/runtime/issues/1143)), and the factory keeps the
+exception, leaving one client broken until the process restarts.
+`PipelinesBuiltAtOnce_ValidateTheirOptionsOneAtATime` holds the pin.
+
 Two rules close the escapes: `NoType_ConstructsItsOwnHttpClient`, since a client built with `new`
 never meets the factory, and `EveryHost_InstallsTheOutboundPolicy`. The Postmark transport of the
 email module is a client of this budget.

@@ -123,7 +123,7 @@ the command stops:
 - in `Directory.Packages.props`, after the lines:
 
   ```xml
-      <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
+      <PackageVersion Include="Polly.RateLimiting" Version="8.9.1" />
     </ItemGroup>
 
   ```

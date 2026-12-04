@@ -45,9 +45,12 @@
   </ItemGroup>
   <!--#endif-->
 
-  <!-- Versioned apart from the Microsoft.* 10.0.x runtime packages; Polly comes transitively, at the version this package chose. -->
+  <!-- Versioned apart from the Microsoft.* 10.0.x runtime packages; Polly is pinned to 8.5.1 or later, which validates options serially (App-vNext/Polly#2412). -->
   <ItemGroup Label="Outbound HTTP">
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
+    <PackageVersion Include="Polly.Core" Version="8.9.1" />
+    <PackageVersion Include="Polly.Extensions" Version="8.9.1" />
+    <PackageVersion Include="Polly.RateLimiting" Version="8.9.1" />
   </ItemGroup>
 
   <!--#if (dotnetClient)-->
