@@ -19,11 +19,21 @@ internal static class TemplateMarkers
             if (_directive.Match(lines[index]) is { Success: true } directive && directive.Groups["kind"].Value is "if" or "elseif" or "elif")
             {
                 string condition = directive.Groups["condition"].Value.Trim();
-                conditions[index] = Condition.Parse(condition.EndsWith("*/", StringComparison.Ordinal) ? condition[..^2] : condition.EndsWith("-->", StringComparison.Ordinal) ? condition[..^3].TrimEnd() : condition);
+                conditions[index] = Condition.Parse(WithoutItsClosing(condition));
             }
         }
 
         return conditions;
+    }
+
+    private static string WithoutItsClosing(string condition)
+    {
+        if (condition.EndsWith("*/", StringComparison.Ordinal))
+        {
+            return condition[..^2];
+        }
+
+        return condition.EndsWith("-->", StringComparison.Ordinal) ? condition[..^3].TrimEnd() : condition;
     }
 
     internal static IEnumerable<string> Kept(string[] lines, Dictionary<int, Condition> conditions, Func<string, object> symbol)
@@ -149,6 +159,16 @@ internal sealed class TemplateForms
         return representatives;
     }
 
+    private object Computed(string name, Func<string, object> symbol)
+    {
+        if (_computed.TryGetValue(name, out var condition))
+        {
+            return condition.Evaluate(symbol);
+        }
+
+        return false;
+    }
+
     private (string[] Symbols, List<(ulong Vector, long Combination)> Vectors) Enumerate(IReadOnlyCollection<string> fileSymbols)
     {
         string[] symbols = [.. fileSymbols.Concat(_sources.SelectMany(source => source.AllNames)).Where(name => name != _refused).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
@@ -164,7 +184,7 @@ internal sealed class TemplateForms
         {
             if (!values.TryGetValue(name, out object? value))
             {
-                value = _computed.TryGetValue(name, out var condition) ? condition.Evaluate(Symbol) : false;
+                value = Computed(name, Symbol);
                 values[name] = value;
             }
 
@@ -344,9 +364,7 @@ internal sealed class Condition
                 throw new FormatException($"'{text}' is not a template condition.");
             }
 
-            tokens.Add(token.Groups["text"].Success ? ("text", token.Groups["text"].Value)
-                : token.Groups["operator"].Success ? ("operator", token.Groups["operator"].Value)
-                : ("name", token.Groups["name"].Value));
+            tokens.Add(TokenOf(token));
             position += token.Length;
         }
 
@@ -355,6 +373,16 @@ internal sealed class Condition
         var evaluate = parser.Or();
 
         return parser.AtEnd ? new Condition(evaluate, names) : throw new FormatException($"'{text}' is not a template condition.");
+    }
+
+    private static (string Kind, string Value) TokenOf(Match token)
+    {
+        if (token.Groups["text"].Success)
+        {
+            return ("text", token.Groups["text"].Value);
+        }
+
+        return token.Groups["operator"].Success ? ("operator", token.Groups["operator"].Value) : ("name", token.Groups["name"].Value);
     }
 
     private sealed class Parser(List<(string Kind, string Value)> tokens, HashSet<string> names)

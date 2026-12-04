@@ -308,13 +308,23 @@ public sealed class SilencedDiagnosticTests
             .Select(diagnostic => new Silence(diagnostic, where)));
 
     private static IEnumerable<Silence> EditorConfigSilences(EditorConfigSection section) =>
-        section.Lines.SelectMany(line =>
-            _generatedCode.IsMatch(line)
-                ? ["generated_code"]
-                : _loweredSeverity.Match(line) is { Success: true } lowered
-                    ? [lowered.Groups["id"].Success ? lowered.Groups["id"].Value : _anyDiagnostic]
-                    : Array.Empty<string>())
+        section.Lines.SelectMany(DiagnosticsSilencedBy)
             .Select(diagnostic => new Silence(diagnostic, $"{section.Holder} {section.Glob}"));
+
+    private static string[] DiagnosticsSilencedBy(string line)
+    {
+        if (_generatedCode.IsMatch(line))
+        {
+            return ["generated_code"];
+        }
+
+        if (_loweredSeverity.Match(line) is not { Success: true } lowered)
+        {
+            return [];
+        }
+
+        return [lowered.Groups["id"].Success ? lowered.Groups["id"].Value : _anyDiagnostic];
+    }
 
     private static List<EditorConfigSection> EditorConfigSections()
     {

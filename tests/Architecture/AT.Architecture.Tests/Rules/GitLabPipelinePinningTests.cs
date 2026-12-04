@@ -346,9 +346,7 @@ public sealed class GitLabPipelinePinningTests
                     yield return finished;
                 }
 
-                current = item.Groups["value"].Success
-                    ? ($"line {number}", item.Groups["key"].Success ? item.Groups["key"].Value : Kind(Unquoted(item.Groups["value"].Value)), Unquoted(item.Groups["value"].Value), [])
-                    : null;
+                current = item.Groups["value"].Success ? ItemOf(number, item) : null;
             }
             else if (current is not null && _existsKey.Match(line) is { Success: true } exists)
             {
@@ -364,6 +362,14 @@ public sealed class GitLabPipelinePinningTests
         {
             yield return last;
         }
+    }
+
+    private static (string Where, string Kind, string Value, List<string> Guards) ItemOf(int number, Match item)
+    {
+        string value = Unquoted(item.Groups["value"].Value);
+        string kind = item.Groups["key"].Success ? item.Groups["key"].Value : Kind(value);
+
+        return ($"line {number}", kind, value, []);
     }
 
     private static string Kind(string path) => path.Contains("://", StringComparison.Ordinal) ? "remote" : "local";

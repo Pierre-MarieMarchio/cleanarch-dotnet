@@ -157,6 +157,7 @@ silences nothing, and on a section that names a file the tree does not hold. Ins
 | `generated_code`, `IDE0005` | `.editorconfig` `**/Migrations/*.cs` | `dotnet ef` writes the migrations, and one a database has applied is never rewritten. |
 | `generated_code` | `.editorconfig` `**/Generated/**.cs` | Kiota writes the .NET client's `Generated/` folder, and `openapi` rewrites it whole. |
 | `CA1707` | `.editorconfig` `tests/**/*.cs` | A test's name reads as its claim, its parts separated by underscores. |
+| `S1144`, `S2094` | `.editorconfig` `tests/**/*.cs` | A test's reflection probe is an empty type, or carries members only reflection reads: the rule under test sees them, no code calls them. The code under `src/` keeps both rules. |
 | <!--#if (templateMaintenance)--> |
 | `CA1707` | `launcher/.editorconfig` `CleanArch.Create.Tests/**.cs` | A test's name reads as its claim, its parts separated by underscores. |
 | `CA1707` | `launcher/.editorconfig` `CleanArch.Tooling.Tests/**.cs` | A test's name reads as its claim, its parts separated by underscores. |

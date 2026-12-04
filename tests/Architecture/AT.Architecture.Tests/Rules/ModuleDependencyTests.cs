@@ -7,7 +7,6 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class ModuleDependencyTests
 {
-    private const string _apiProject = "AppTemplate.Api";
     private const string _domainProject = "AppTemplate.Domain";
     private const string _domainCoreProject = "AppTemplate.Domain.Core";
     private const string _applicationProject = "AppTemplate.Application";
@@ -72,13 +71,13 @@ public sealed class ModuleDependencyTests
             checkedModules++;
 
             var offenders = candidates
-                .Where(type => Types.InAssembly(assembly)
+                .Where(type => !Types.InAssembly(assembly)
                     .That()
                     .HaveName(type.Name)
                     .ShouldNot()
                     .HaveDependencyOnAny(_forbiddenInPersistenceCommon)
                     .GetResult()
-                    .IsSuccessful is false)
+                    .IsSuccessful)
                 .Select(type => $"{module}: {type.Name}")
                 .Order(StringComparer.Ordinal)
                 .ToList();

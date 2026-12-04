@@ -110,7 +110,7 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
     {
         var user = await fixture.CreateUserAsync(TestToken);
         var ended = await IssueAsync(user.Id);
-        var spared = await IssueAsync(user.Id);
+        await IssueAsync(user.Id);
 
         await using (var scope = fixture.Services.CreateAsyncScope())
         {

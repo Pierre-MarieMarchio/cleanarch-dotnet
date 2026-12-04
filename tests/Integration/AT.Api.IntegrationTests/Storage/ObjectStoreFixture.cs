@@ -206,21 +206,27 @@ public sealed class ObjectStoreFixture : IAsyncLifetime
 
     private async Task<HttpResponseMessage> Send(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        for (int attempt = 1; ; attempt++)
+        for (int attempt = 1; attempt < _transportAttempts; attempt++)
         {
-            using var client = Resolve<IHttpClientFactory>().CreateClient();
-
             try
             {
-                using var attempted = await CloneAsync(request, cancellationToken);
-
-                return await client.SendAsync(attempted, cancellationToken);
+                return await SendOnceAsync(request, cancellationToken);
             }
-            catch (HttpRequestException) when (attempt < _transportAttempts)
+            catch (HttpRequestException)
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt), cancellationToken);
             }
         }
+
+        return await SendOnceAsync(request, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> SendOnceAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        using var client = Resolve<IHttpClientFactory>().CreateClient();
+        using var attempted = await CloneAsync(request, cancellationToken);
+
+        return await client.SendAsync(attempted, cancellationToken);
     }
 
     private static async Task<HttpRequestMessage> CloneAsync(

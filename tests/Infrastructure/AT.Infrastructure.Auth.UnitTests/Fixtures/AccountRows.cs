@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Identity;
 namespace AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;
 
 internal sealed class AccountRows :
-    IUserStore<AppUser>,
     IUserEmailStore<AppUser>,
     IUserLoginStore<AppUser>,
     IUserSecurityStampStore<AppUser>

@@ -602,7 +602,7 @@ public sealed class LayoutConventionTests
 
         try
         {
-            string Write(string directory, string name, string content)
+            static string Write(string directory, string name, string content)
             {
                 string file = Path.Combine(directory, name);
                 File.WriteAllText(file, content);

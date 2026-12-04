@@ -44,9 +44,7 @@ public sealed class AccessTokenHandlerTests
         var api = new StubApi(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
         using var harness = new ClientHarness(api);
 
-        using (await harness.Http.GetAsync(_probe.TrimStart('/'), Cancellation))
-        {
-        }
+        using var unsigned = await harness.Http.GetAsync(_probe.TrimStart('/'), Cancellation);
 
         harness.AccessTokens.AccessToken = "a1";
         using var signedIn = await harness.Http.GetAsync(_probe.TrimStart('/'), Cancellation);
