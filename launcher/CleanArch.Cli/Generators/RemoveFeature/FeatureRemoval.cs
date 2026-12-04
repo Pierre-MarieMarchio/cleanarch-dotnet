@@ -351,16 +351,8 @@ internal static class FeatureRemoval
 
     private static void ManifestDependents(string root, string features, List<Dependent> dependents, List<string> blockers)
     {
-        string manifests = Path.Combine(root, FeatureManifest.Folder);
-
-        if (!Directory.Exists(manifests))
+        foreach (var (other, manifest, problem) in FeatureManifest.All(root).Where(entry => entry.Features != features))
         {
-            return;
-        }
-
-        foreach (string other in Directory.EnumerateFiles(manifests, "*.json").Order(StringComparer.Ordinal).Select(Path.GetFileNameWithoutExtension).OfType<string>().Where(other => other != features))
-        {
-            var manifest = FeatureManifest.Read(root, other, out string? problem);
             string? access = OptionOf(manifest, "access");
 
             if (access == "owner")

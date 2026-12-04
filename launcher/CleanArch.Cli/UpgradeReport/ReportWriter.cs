@@ -37,6 +37,7 @@ internal static class ReportWriter
         Section($"Added by {report.To}", Of(FindingKind.Added));
         Section($"Removed by {report.To}", Of(FindingKind.Removed));
         Section("Changed scaffold descriptors", comparison.Scaffolds);
+        Section("Generated features that carry code the generator no longer writes", report.Reducible);
         Section(
             "From bootstrap or a framework's CLI, not compared",
             [.. comparison.Bootstrap.Select(group => $"{group.Key}: {group.Value.Count} file(s), such as {group.Value[0]}")]);
@@ -97,6 +98,7 @@ internal static class ReportWriter
             ["added"] = Paths(FindingKind.Added),
             ["removed"] = Paths(FindingKind.Removed),
             ["scaffolds"] = Texts(report.Comparison.Scaffolds),
+            ["reducible"] = Texts(report.Reducible),
             ["bootstrap"] = new JsonObject(report.Comparison.Bootstrap.Select(group => KeyValuePair.Create(group.Key, (JsonNode?)Texts(group.Value)))),
             ["own"] = Texts(report.Comparison.Own),
             ["unchanged"] = report.Comparison.Unchanged,
