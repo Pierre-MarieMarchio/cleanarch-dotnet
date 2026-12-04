@@ -28,6 +28,7 @@ internal static class RemovalReport
         output.WriteLine();
         PrintHits(output, analysis);
         PrintNotes(output, analysis);
+        PrintOrphanedEvents(output, analysis);
         PrintBlockers(output, analysis);
     }
 
@@ -226,6 +227,31 @@ internal static class RemovalReport
             {
                 output.WriteLine($"  {note.Path}:{note.Line}  {note.Text}");
             }
+        }
+    }
+
+    internal static void PrintOrphanedEvents(TextWriter output, Analysis analysis)
+    {
+        if (analysis.OrphanedEvents.Count == 0)
+        {
+            return;
+        }
+
+        output.WriteLine();
+        output.WriteLine($"Events that lose their last consumer, which fails DomainEventTests until each has a way out: {analysis.OrphanedEvents.Count}");
+
+        foreach (string name in analysis.OrphanedEvents)
+        {
+            output.WriteLine($"  {name}");
+        }
+
+        output.WriteLine("  Either add a class implementing IDomainEventConsumer<TheEvent> in the application layer,");
+        output.WriteLine("  or add each to DomainEventTests._deliberatelyUnconsumed, the reason nothing listens on the line above it:");
+
+        foreach (string name in analysis.OrphanedEvents)
+        {
+            output.WriteLine("      // <the reason nothing listens>");
+            output.WriteLine($"      \"{name}\",");
         }
     }
 

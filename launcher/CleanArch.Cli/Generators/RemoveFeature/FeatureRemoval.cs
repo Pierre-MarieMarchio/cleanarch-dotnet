@@ -94,6 +94,11 @@ internal static class FeatureRemoval
             features, manifest?.Type, manifest is not null, folders, owned, modified, missing, Extra(root, folders, listed), undos, undone, hits, notes, blockers, shared, dependents, uses,
             page, page is not null && !File.Exists(Path.Combine(root, page)), manifest is null ? null : MigrationOf(root, features, manifest), manifest?.AddedFields ?? []);
 
+        if (manifest is not null)
+        {
+            analysis = analysis with { OrphanedEvents = OrphanedEvents.Of(root, analysis.Deleted.ToHashSet(StringComparer.Ordinal), lines.Read) };
+        }
+
         if (manifest is not null && blockers.Count == 0)
         {
             blockers.AddRange(GitProblems(root, [.. analysis.Deleted, .. undone.Keys], executor));
