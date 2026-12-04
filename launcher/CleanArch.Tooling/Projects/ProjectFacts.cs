@@ -14,7 +14,8 @@ public sealed record ProjectFacts(
     bool Ci,
     bool AgentFiles,
     bool HasApi,
-    bool HasHttp)
+    bool HasHttp,
+    bool Aspire)
 {
     public string WebFolder => Path.Combine(Root, "src", "Web");
 

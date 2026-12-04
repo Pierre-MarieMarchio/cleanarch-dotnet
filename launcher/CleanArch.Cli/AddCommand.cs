@@ -199,7 +199,8 @@ internal static class AddCommand
             file.Options.Ci == true,
             file.Options.AgentFiles == true,
             ProjectLayout.HoldsTheApi(project),
-            ProjectLayout.HoldsAWebHost(project));
+            ProjectLayout.HoldsAWebHost(project),
+            file.Options.Aspire == true);
     }
 
 

@@ -189,13 +189,13 @@ public sealed class GeneratedProjectTests : IDisposable
     {
         AProject();
         GeneratedProjectFacts.Sonar(GeneratedProject.Find(_root).ShouldNotBeNull()).ShouldBeFalse();
-        GeneratedProjectFacts.Aspire(GeneratedProject.Find(_root).ShouldNotBeNull()).ShouldBeFalse();
+        GeneratedProject.Find(_root).ShouldNotBeNull().Aspire.ShouldBeFalse();
 
         Write("tools/sonar-scanner.Dockerfile", string.Empty);
         Directory.CreateDirectory(Path.Combine(_root, "src", "AppHost"));
 
         GeneratedProjectFacts.Sonar(GeneratedProject.Find(_root).ShouldNotBeNull()).ShouldBeTrue();
-        GeneratedProjectFacts.Aspire(GeneratedProject.Find(_root).ShouldNotBeNull()).ShouldBeTrue();
+        GeneratedProject.Find(_root).ShouldNotBeNull().Aspire.ShouldBeTrue();
     }
 
     [Fact]

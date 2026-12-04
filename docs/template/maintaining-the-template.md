@@ -937,6 +937,7 @@ parameters.
 | Every Compose service is a resource under the same name, and the reverse; an exception is listed with its reason | `LocalStackParityTests.EveryComposeService_IsAnAppHostResourceOfTheSameName_AndEveryResourceAComposeService` |
 | Each container runs the image its service pins, which the app host reads from the Compose files | `LocalStackParityTests.EveryContainerTheAppHostPulls_RunsTheImageItsComposeServicePins` |
 | Each `Section__Key` Compose gives a host from a default holds that default in the host's `appsettings.Development.json`, unless the app host gives its own | `LocalStackParityTests.EveryValueComposeGivesAHost_IsTheOneItsDevelopmentSettingsHold_UnlessTheAppHostGivesItsOwn` |
+| Every entry of `_composeOnlyServices`, `_containerOnlySettings` and `_appHostOnlyVariables` names a service, a setting or a variable that still exists | `LocalStackParityTests.EveryExceptionListed_NamesAServiceASettingOrAVariableThatExists` |
 | No endpoint but a web app's binds a fixed port | `LocalStackParityTests.EveryEndpointTheAppHostOpens_SaveTheWebApps_TakesAPortTheMachineChooses` |
 | A host whose framework no `HostKind` lists stops the app host, and a desktop app starts no process | `LocalStackParityTests.AHostOfAFrameworkNoHostKindLists_StopsTheAppHost_WhileADesktopAppIsLeftToItsOwnStart` |
 | Every host and migration reads the database the app host creates as `ConnectionStrings:Default` | `LocalStackParityTests.EveryHostAndEveryMigration_ReadsTheDatabaseTheAppHostCreates_AsTheDefaultConnectionString` |
@@ -1591,6 +1592,7 @@ project on the thread and fails on any glyph above Latin-1 outside the WGL4 list
 | `--ci`, `--agent-files` | `.github/workflows/ci.yml` or `.gitlab-ci.yml`, `AGENTS.md` |
 | `--agent-files-example` | nothing: recorded `false`, the lines it writes being the team's to replace |
 | `--has-api` | the `src/Presentation/<Initials>.Api` folder |
+| `--sonar`, `--aspire` | `tools/sonar-scanner.Dockerfile`, the `src/AppHost` folder |
 | `--scope`, `--workspace` | the name in `src/Web/package.json`, the project's name in kebab case without one; `src/Web` |
 
 Its tests read this checkout's manifests: the options are the visible ones, each refusal fires for

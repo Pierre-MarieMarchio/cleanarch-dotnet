@@ -149,7 +149,7 @@ internal static class AdoptCommand
                 ["sonar"] = GeneratedProjectFacts.Sonar(project),
                 ["agentFiles"] = project.AgentFiles,
                 ["agentFilesExample"] = false,
-                ["aspire"] = GeneratedProjectFacts.Aspire(project),
+                ["aspire"] = project.Aspire,
             },
             ["client"] = project.HasClient,
         };

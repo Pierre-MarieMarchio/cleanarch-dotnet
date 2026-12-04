@@ -33,7 +33,9 @@ public sealed class LocalStackParityTests
 
     private static readonly Dictionary<string, string> _containerOnlySettings = new(StringComparer.Ordinal)
     {
+        //#if (presentationBlazorServer && !localAuth)
         ["DataProtection__KeysDirectory"] = "a path in the container's volume; a host the app host runs in Development keeps its key ring in the user profile",
+        //#endif
         //#if (api)
         ["ReverseProxy__KnownNetworks__0"] = "the backend network's subnet, which the web apps relay from; the app host runs the API as a process behind its own proxy, on the loopback, which it lists in KnownProxies",
         //#endif
@@ -488,6 +490,33 @@ public sealed class LocalStackParityTests
         }
     }
     //#endif
+
+    [Fact]
+    public async Task EveryExceptionListed_NamesAServiceASettingOrAVariableThatExists()
+    {
+        var services = Compose().Services;
+        var settings = services.Values.SelectMany(service => service.Environment.Keys).ToHashSet(StringComparer.Ordinal);
+        var variables = new HashSet<string>(StringComparer.Ordinal);
+        var withAWebApp = Directory.CreateTempSubdirectory("local-stack-");
+
+        try
+        {
+            foreach (var container in AppHostResources().Concat(AppHostResources(ProjectRecordingAWebAssemblyApp(withAWebApp.FullName))).OfType<ContainerResource>())
+            {
+                variables.UnionWith(await EnvironmentOf(container));
+            }
+        }
+        finally
+        {
+            withAWebApp.Delete(recursive: true);
+        }
+
+        _composeOnlyServices.Keys.Where(name => !services.ContainsKey(name))
+            .Select(name => $"_composeOnlyServices: no Compose service {name}")
+            .Concat(_containerOnlySettings.Keys.Where(key => !settings.Contains(key)).Select(key => $"_containerOnlySettings: no Compose service sets {key}"))
+            .Concat(_appHostOnlyVariables.Keys.Where(name => !variables.Contains(name)).Select(name => $"_appHostOnlyVariables: no container of the app host gets {name}"))
+            .ShouldBeEmpty("Each exception names what the two stacks still hold, so that one left behind by a removal excuses nothing: remove these entries.");
+    }
 
     [Fact]
     public void EveryAspirePackage_IsAtTheSameVersion()
