@@ -55,7 +55,7 @@ public sealed class AccountAdministrationTests(ApiFixture fixture) : Integration
         using var after = await targetClient.GetAsync(new Uri($"{AuthRoute}/me", UriKind.Relative), TestToken);
         after.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         after.Headers.GetValues(ApiFactory.AuthFailureHeader)
-            .ShouldContain("This token's security stamp is no longer valid.");
+            .ShouldContain("This token's session has ended.");
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class AccountAdministrationTests(ApiFixture fixture) : Integration
         using var after = await targetClient.GetAsync(new Uri($"{AuthRoute}/me", UriKind.Relative), TestToken);
         after.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         after.Headers.GetValues(ApiFactory.AuthFailureHeader)
-            .ShouldContain("This token's security stamp is no longer valid.");
+            .ShouldContain("This token's session has ended.");
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public sealed class AccountAdministrationTests(ApiFixture fixture) : Integration
         using var after = await loginClient.GetAsync(new Uri($"{AuthRoute}/me", UriKind.Relative), TestToken);
         after.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         after.Headers.GetValues(ApiFactory.AuthFailureHeader)
-            .ShouldContain("This token's security stamp is no longer valid.");
+            .ShouldContain("This token's session has ended.");
     }
 
     [Fact]

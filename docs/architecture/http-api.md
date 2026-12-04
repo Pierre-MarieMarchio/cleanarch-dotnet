@@ -66,7 +66,10 @@ confirm that the id exists.
 A `401` asks the client to refresh its access token and retry, with one exception: a `401` whose
 `WWW-Authenticate` carries `error="insufficient_user_authentication"` (RFC 9470) asks for a new
 sign-in, since a refresh keeps the time of the old one. Only an operation that
-[re-authenticates](../features/authentication.md#re-authentication) answers it.
+[re-authenticates](../features/authentication.md#re-authentication) answers it. An access token whose
+session has ended, by a sign-out or a credential change, answers `401` at its next request, and so
+does the refresh that follows: the client signs in again
+([sessions](../features/authentication.md#sessions)).
 
 <!--#endif-->
 [Request pipeline](request-pipeline.md#problem-details) lists the members every problem document
