@@ -1,13 +1,12 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 
 public sealed record IssuedAccessKey(Guid Id, string Key, string Prefix, DateTimeOffset CreatedAt)
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(IssuedAccessKey),
             (nameof(Id), Id),
             (nameof(Key), RedactedMembers.Mark),
             (nameof(Prefix), Prefix),

@@ -37,12 +37,12 @@ public sealed class SecretPrintingTests
         records.ShouldNotBeEmpty("No record was found in the application or presentation layers, so this rule reads nothing.");
 
         records
-            .Where(record => SecretMembersOf(record).Any() && !DeclaresItsOwnPrintMembers(record))
+            .Where(record => SecretMembersOf(record).Any() && !DeclaresItsOwnToString(record))
             .Select(record => $"{record.FullName}: {string.Join(", ", SecretMembersOf(record))}")
             .Order(StringComparer.Ordinal)
             .ShouldBeEmpty(
                 "A record's generated ToString prints every member, so the first log line that " +
-                "interpolates one of these writes its secret out. Override PrintMembers in each type " +
+                "interpolates one of these writes its secret out. Override ToString in each type " +
                 "named here, printing each secret member as its name and the redaction mark of " +
                 "AppTemplate.Application.Core.Common.Redaction.RedactedMembers.");
     }
@@ -64,20 +64,20 @@ public sealed class SecretPrintingTests
             .Order(StringComparer.Ordinal)
             .ShouldBeEmpty(
                 "Each secret member of these records held a sentinel, and ToString printed it or printed " +
-                "no redaction mark. Print each secret member as RedactedMembers.Mark in PrintMembers.");
+                "no redaction mark. Print each secret member as RedactedMembers.Mark in ToString.");
     }
 
     [Fact]
-    public void TheSecretRule_IsSensitive_AndTellsAGeneratedPrintMembersFromAWrittenOne()
+    public void TheSecretRule_IsSensitive_AndTellsAGeneratedToStringFromAWrittenOne()
     {
         SecretMembersOf(typeof(GeneratedPrinting)).ShouldBe(["Password", "RefreshToken", "TwoFactorCode", "RecoveryCodes", "Key", "Nonce"]);
         SecretMembersOf(typeof(Error)).ShouldBeEmpty();
         SecretMembersOf(typeof(VerifyTwoFactorProbe)).ShouldBe(["ChallengeToken", "Code"]);
         SecretMembersOf(typeof(InvoiceProbe)).ShouldBeEmpty();
         SecretMembersOf(typeof(IssuedProbeToken)).ShouldBe(["Value"]);
-        DeclaresItsOwnPrintMembers(typeof(GeneratedPrinting)).ShouldBeFalse();
-        DeclaresItsOwnPrintMembers(typeof(WrittenPrinting)).ShouldBeTrue();
-        DeclaresItsOwnPrintMembers(typeof(WrittenOverride)).ShouldBeTrue();
+        DeclaresItsOwnToString(typeof(GeneratedPrinting)).ShouldBeFalse();
+        DeclaresItsOwnToString(typeof(WrittenPrinting)).ShouldBeTrue();
+        DeclaresItsOwnToString(typeof(WrittenOverride)).ShouldBeTrue();
         PrintedWithSentinels(typeof(GeneratedPrinting)).ShouldContain(_sentinel);
         PrintedWithSentinels(typeof(WrittenPrinting)).ShouldNotContain(_sentinel);
     }
@@ -146,8 +146,8 @@ public sealed class SecretPrintingTests
         : type.IsAssignableFrom(typeof(string[])) ? new[] { _sentinel }
         : null;
 
-    private static bool DeclaresItsOwnPrintMembers(Type record) =>
-        PrintMembersOf(record)?.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false) == false;
+    private static bool DeclaresItsOwnToString(Type record) =>
+        record.GetMethod(nameof(ToString), _declared, Type.EmptyTypes)?.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false) == false;
 
     private static MethodInfo? PrintMembersOf(Type type) =>
         type.GetMethod("PrintMembers", _declared, [typeof(StringBuilder)]);
@@ -171,21 +171,13 @@ public sealed class SecretPrintingTests
 
     private sealed record WrittenPrinting(string Password)
     {
-        private bool PrintMembers(StringBuilder builder)
-        {
-            builder.Append(nameof(Password));
-            return true;
-        }
+        public override string ToString() => nameof(Password);
     }
 
     private abstract record GeneratedBase;
 
     private sealed record WrittenOverride(string ChallengeToken) : GeneratedBase
     {
-        protected override bool PrintMembers(StringBuilder builder)
-        {
-            builder.Append(nameof(ChallengeToken));
-            return true;
-        }
+        public override string ToString() => nameof(ChallengeToken);
     }
 }

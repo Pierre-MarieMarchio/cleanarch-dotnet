@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Auth.Common.Policies;
+﻿using AppTemplate.Application.Auth.Common.Policies;
 //#if (accessKeys)
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeys;
 //#endif
@@ -13,9 +12,9 @@ namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.Reset
 
 public sealed record ResetPasswordCommand(string Email, string Token, string NewPassword) : ICommand<Result>
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(ResetPasswordCommand),
             (nameof(Email), Email),
             (nameof(Token), RedactedMembers.Mark),
             (nameof(NewPassword), RedactedMembers.Mark));

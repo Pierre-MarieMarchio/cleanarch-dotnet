@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Api.Features.Auth.Contracts.Responses;
 
@@ -7,9 +6,9 @@ namespace AppTemplate.Api.Features.Auth.Contracts.Responses;
 /// <param name="AuthenticatorUri">The same secret as an <c>otpauth://</c> URI, for a QR code.</param>
 public sealed record SetUpTwoFactorResponse(string SharedKey, string AuthenticatorUri)
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(SetUpTwoFactorResponse),
             (nameof(SharedKey), RedactedMembers.Mark),
             (nameof(AuthenticatorUri), AuthenticatorUri));
 }

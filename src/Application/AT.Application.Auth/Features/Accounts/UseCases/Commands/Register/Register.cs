@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
@@ -14,9 +13,9 @@ namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.Regis
 
 public sealed record RegisterCommand(string Email, string Password) : ICommand<Result>
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(RegisterCommand),
             (nameof(Email), Email),
             (nameof(Password), RedactedMembers.Mark));
 }

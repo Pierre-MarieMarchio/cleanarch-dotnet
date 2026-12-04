@@ -202,7 +202,7 @@ public sealed class ControllerContractTests
         #endif*/
         //#if (localAuth)
 
-        public Task<ActionResult<ChangePasswordCommand>> LeakFromAuth(ChangePasswordCommand body) =>
+        public static Task<ActionResult<ChangePasswordCommand>> LeakFromAuth(ChangePasswordCommand body) =>
             throw new NotSupportedException(nameof(LeakFromAuth));
         //#endif
     }

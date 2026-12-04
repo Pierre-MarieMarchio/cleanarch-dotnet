@@ -1,6 +1,5 @@
 ﻿using System.Globalization;
 using System.Security.Claims;
-using System.Text;
 using AppTemplate.Presentation.Client.Common.Sessions;
 using AppTemplate.PresentationAppDesktop.Common.Hosting;
 using Duende.IdentityModel;
@@ -193,14 +192,10 @@ public sealed class DesktopSession(IOptions<SignInOptions> options, ISystemBrows
 
     private sealed record Tokens(OidcClient Client, string AccessToken, string? RefreshToken, DateTimeOffset ExpiresAt, string? SignedInAs)
     {
-        private bool PrintMembers(StringBuilder builder)
-        {
-            builder
-                .Append(CultureInfo.InvariantCulture, $"{nameof(Client)} = {Client}, ")
-                .Append(CultureInfo.InvariantCulture, $"{nameof(AccessToken)} = [redacted], {nameof(RefreshToken)} = [redacted], ")
-                .Append(CultureInfo.InvariantCulture, $"{nameof(ExpiresAt)} = {ExpiresAt}, {nameof(SignedInAs)} = {SignedInAs}");
-
-            return true;
-        }
+        public override string ToString() =>
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{nameof(Tokens)} {{ {nameof(Client)} = {Client}, {nameof(AccessToken)} = [redacted], {nameof(RefreshToken)} = [redacted], "
+                + $"{nameof(ExpiresAt)} = {ExpiresAt}, {nameof(SignedInAs)} = {SignedInAs} }}");
     }
 }
