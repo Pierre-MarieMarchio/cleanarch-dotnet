@@ -9,7 +9,7 @@ internal static class EndToEndCommand
 {
     public const string Name = "end-to-end";
 
-    public static readonly CommandRegistration Registration = new(ProjectCommand.Requiring(project => Refusals.WithoutAContainerisedHost(project, Name)), Create);
+    public static readonly CommandRegistration Registration = new(ProjectCommand.Requiring(project => Refusals.WithoutAGeneratedProject(project, Name) ?? Refusals.WithoutAContainerisedHost(project, Name)), Create);
 
     private const int _defaultWaitSeconds = 300;
 

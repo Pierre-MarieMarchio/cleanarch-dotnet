@@ -4,6 +4,9 @@ namespace CleanArch.Cli.Commands.Kernel;
 
 internal static class ProjectLayout
 {
+    public static bool IsTheTemplateCheckout(string root) =>
+        File.Exists(Path.Combine(root, ".template.config", "template.json"));
+
     public static bool HoldsTheApi(LocatedProject project) =>
         project.File.Presentation?.Any(presentation => presentation.Framework == "api") == true;
 

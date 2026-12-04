@@ -36,7 +36,10 @@ does not receive. Its `Docs and workflows` job also runs
 `dotnet run --project launcher/CleanArch.Cli -- docs-index --check`, since this repository's tool
 manifest pins no `dotnet cleanarch`. Its end-to-end job skips its steps in this repository, whose stack includes web
 apps no CLI has created yet, among them those that install the workspace and Chromium for the browser
-smoke; the acceptance matrix runs the suite and the smoke instead.
+smoke; the acceptance matrix runs the suite and the smoke instead. The launcher decides the same way:
+`end-to-end` refuses in a tree that holds `.template.config/template.json`, and starts nothing. To prove
+a change to the stack, a mail or a relay, generate a form outside this repository and run `end-to-end`
+in it, or rely on the acceptance legs.
 
 A job that runs `dotnet` sets up the SDK `global.json` pins first, with `actions/setup-dotnet` and
 `global-json-file: global.json`: the runner image's SDK changes under the workflow, and NuGet audit

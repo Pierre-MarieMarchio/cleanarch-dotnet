@@ -65,7 +65,7 @@ internal sealed class ReportBuilder(ReportProcesses processes)
 
     private static void RefuseWhatTheReportCannotCompare(string root, UpgradeRequest request)
     {
-        if (File.Exists(Path.Combine(root, ".template.config", "template.json")))
+        if (ProjectLayout.IsTheTemplateCheckout(root))
         {
             throw new LauncherException(
                 $"{root} is the checkout the package is packed from, not a project generated from it: there is no generated project to compare.");
