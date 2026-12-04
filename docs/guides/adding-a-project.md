@@ -48,17 +48,16 @@ says. A new folder in an existing project is not a new project.
    each feature, and its words under `Common/` in `_commonVocabulary`.
    `EveryProjectOnDisk_HasAVocabularyOfItsOwn` fails until both exist, and the folder rules check
    each word in both directions.
-9. For an infrastructure module, add it by hand to the two lists of `ModuleDependencyTests` that
-   name modules: `_moduleCommons`, so that `EveryModuleCommon_KnowsNoFeature` reads its `Common/`,
-   and `_modulesThatMustNotReachIntoPersistence`. Nothing fails while it is missing from them, so
-   this step is yours to check.
-10. Give its required settings a value in `ValidSettings` of `HostComposition`, so that
+9. Give its required settings a value in `ValidSettings` of `HostComposition`, so that
     `ContainerCompositionTests`, which builds each host's own composition, resolves its ports under
     strict validation.
-11. Write its words into the folder map of [the project layout](../reference/project-layout.md#the-folder-map),
+10. Write its words into the folder map of [the project layout](../reference/project-layout.md#the-folder-map),
     its row into [layers and projects](../architecture/layers-and-projects.md) and, for a module, into
     the modules table of [modules and boundaries](../architecture/modules-and-boundaries.md#the-modules).
     A setting it reads follows [adding a setting](adding-a-setting.md).
+
+`ModuleDependencyTests` reads the infrastructure modules from the tree, so a module joins its rules
+with no list to edit; `TheModuleLists_ReadTheModulesTheyAreAssertedOver` fails when it reads none.
 
 A `.Core` project, an SDK half the layer shares, also sets `IsSdkProject`, as
 [adding a project](../reference/project-layout.md#adding-a-project) in the project layout says.
