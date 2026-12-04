@@ -13,8 +13,9 @@ dashboard and a debugger able to attach to each host: `src/AppHost`, an Aspire a
 starts what `docker compose up` starts. Compose stays the reference of the deployment and the app
 host follows it: it reads each
 container's image from the Compose files when it starts, and `LocalStackParityTests` fails when a
-service or a host setting of the Compose files is missing from the app host, when the app host
-starts something Compose does not, or when a web app listens on another port than its
+service of the Compose files is missing from the app host, when the app host starts something
+Compose does not, when a value Compose gives a host differs from the one the host's
+`appsettings.Development.json` holds, or when a web app listens on another port than its
 `src/Web/apps/<App>/compose.yml` publishes.
 
 <!--#if (githubHost)-->
@@ -69,10 +70,15 @@ only once Aspire can import a Compose file as its model, or the deployment moves
 | `web-<name>` | a container built from the app's `Dockerfile`, relaying to the API, on the port `cleanarch.json` records for the app | `web-<name>` |
 
 The app host reads the hosts and the web apps from `cleanarch.json`, so a host or an app the project
-gains later starts with the others; a desktop app is left to its own start. Each host gets the
-settings `docker-compose.yml` gives it, its connection string pointed at the app host's database,
-and `OpenTelemetry:Enabled` beside the `OTEL_*` variables Aspire gives it, so its telemetry lands in the
-dashboard.
+gains later starts with the others; a desktop app is left to its own start. Each host runs in
+Development and reads its `appsettings.Development.json`, which holds the defaults `docker-compose.yml`
+gives the same settings. The app host gives a host only what it decides itself: the connection string
+`Default`, a reference to the database it creates; the addresses of the containers it starts and the
+links mailed to people, which point at the API; the secrets it generates and the parameters below; and
+`OpenTelemetry:Enabled` beside the `OTEL_*` variables Aspire gives it, so its telemetry lands in the
+dashboard. A setting Compose requires, `${VARIABLE:?}` in `docker-compose.yml`, has no value in either
+file: give it to the host with `dotnet user-secrets`, or the host refuses to start, as Compose does
+(`EveryValueComposeGivesAHost_IsTheOneItsDevelopmentSettingsHold_UnlessTheAppHostGivesItsOwn`).
 
 It differs from Compose in three ways. The hosts run on this machine in `Development`, not in their
 images. The containers keep no data between runs, so each run starts from an empty database. The

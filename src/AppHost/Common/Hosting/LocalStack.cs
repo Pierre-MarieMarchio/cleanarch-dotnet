@@ -7,8 +7,11 @@ namespace AppTemplate.AppHost.Common.Hosting;
 internal sealed partial class LocalStack
 {
     private const string _healthPath = "/health";
+    private const string _databaseName = "appdb";
+    private const string _defaultConnection = "Default";
     //#if (files)
     private const string _bucketName = "app-files";
+    private const string _storageAccessKeyId = "app-template-dev";
     //#endif
 
     private readonly IDistributedApplicationBuilder _builder;
@@ -16,7 +19,7 @@ internal sealed partial class LocalStack
     //#if (serverDatabase)
     private readonly IResourceBuilder<IResource> _database;
     //#endif
-    private readonly ReferenceExpression _connectionString;
+    private readonly IResourceBuilder<IResourceWithConnectionString> _connectionString;
     //#if (sendsEmail)
     private readonly IResourceBuilder<ContainerResource> _mailCatcher;
     private readonly IResourceBuilder<ParameterResource> _emailPassword;
@@ -48,19 +51,22 @@ internal sealed partial class LocalStack
         /*#if (sqlServer)
         var database = builder.AddSqlServer("db", port: 1433)
             .WithComposeImage(images)
-            .WithEnvironment("MSSQL_MEMORY_LIMIT_MB", "1024");
+            .WithEnvironment("MSSQL_MEMORY_LIMIT_MB", "1024")
+            .AddDatabase(_databaseName);
 
         _database = database;
-        _connectionString = ReferenceExpression.Create($"{database.Resource.ConnectionStringExpression};Database=appdb");
+        _connectionString = database;
         #else*/
         var database = builder.AddPostgres("db", builder.AddParameter("db-username", "appuser"), port: 5432)
             .WithComposeImage(images)
-            .WithEnvironment("POSTGRES_DB", "appdb")
-            .WithEnvironment("POSTGRES_INITDB_ARGS", "--encoding=UTF8 --locale=C");
+            .WithEnvironment("POSTGRES_DB", _databaseName)
+            .WithEnvironment("POSTGRES_INITDB_ARGS", "--encoding=UTF8 --locale=C")
+            .AddDatabase(_databaseName);
 
         _database = database;
-        _connectionString = ReferenceExpression.Create(
-            $"{database.Resource.ConnectionStringExpression};Database=appdb;Include Error Detail=true;Gss Encryption Mode=Disable");
+        _connectionString = builder.AddConnectionString(
+            $"{_databaseName}-connection",
+            ReferenceExpression.Create($"{database.Resource.ConnectionStringExpression};Include Error Detail=true;Gss Encryption Mode=Disable"));
         //#endif
         //#if (sendsEmail)
 
@@ -84,7 +90,7 @@ internal sealed partial class LocalStack
                 "mini", "-dir=/data", "-s3.port=9000", $"-bucket={_bucketName}",
                 "-s3.autoCreateBucket=false", "-master.telemetry=false",
                 "-admin.ui=false", "-webdav=false", "-s3.port.iceberg=0", "-s3.port.lance=0")
-            .WithEnvironment("AWS_ACCESS_KEY_ID", "app-template-dev")
+            .WithEnvironment("AWS_ACCESS_KEY_ID", _storageAccessKeyId)
             .WithEnvironment("AWS_SECRET_ACCESS_KEY", _storageSecretKey)
             .WithHttpEndpoint(port: 9000, targetPort: 9000, name: "s3")
             .WithHttpEndpoint(targetPort: 8888, name: "filer")
@@ -108,11 +114,10 @@ internal sealed partial class LocalStack
 
     internal void AddHosts()
     {
-        bool workerRunsTheJobs = _project.Presentation.Any(host => host.Framework == "worker");
         var waitForTheSchema = WaitForTheServicesAndTheMigrations(AddMigrations());
         var api = _project.Presentation
             .Where(host => host.Framework == "api")
-            .Select(host => AddApi(host, waitForTheSchema, runsTheJobs: !workerRunsTheJobs))
+            .Select(host => AddApi(host, waitForTheSchema))
             .SingleOrDefault();
         Action<IResourceBuilder<DotnetProjectResource>> waitForUpstream = api is null
             ? waitForTheSchema
@@ -147,8 +152,7 @@ internal sealed partial class LocalStack
 
     private IResourceBuilder<DotnetProjectResource> AddApi(
         PresentationProject host,
-        Action<IResourceBuilder<DotnetProjectResource>> waitForTheSchema,
-        bool runsTheJobs)
+        Action<IResourceBuilder<DotnetProjectResource>> waitForTheSchema)
     {
         var api = AddHost("api", host)
             .WithHttpEndpoint(port: 8080, name: "http")
@@ -162,7 +166,7 @@ internal sealed partial class LocalStack
         WithSessionTokens(api);
         //#endif
 
-        return runsTheJobs ? WithJobs(api) : api;
+        return api;
     }
 
     private void AddPortal(PresentationProject host, Action<IResourceBuilder<DotnetProjectResource>> waitForUpstream)
@@ -197,7 +201,7 @@ internal sealed partial class LocalStack
     }
 
     private void AddWorker(PresentationProject host, Action<IResourceBuilder<DotnetProjectResource>> waitForTheSchema) =>
-        waitForTheSchema(WithJobs(AddHost("worker", host).WithEnvironment("DOTNET_ENVIRONMENT", "Development")));
+        waitForTheSchema(AddHost("worker", host).WithEnvironment("DOTNET_ENVIRONMENT", "Development"));
 
     private Action<IResourceBuilder<DotnetProjectResource>> WaitForTheServicesAndTheMigrations(IResourceBuilder<ContainerResource> migrations) =>
         host =>
@@ -221,15 +225,20 @@ internal sealed partial class LocalStack
 
     private IResourceBuilder<ContainerResource> AddMigration(string name, string module)
     {
-        var migration = _builder.AddDockerfile(name, _project.Root, "Dockerfile", stage: "migrate")
-            .WithBuildArg("PROJECT", _project.InfrastructureFolder(module))
-            .WithEnvironment("ConnectionStrings__Default", _connectionString);
+        var migration = ReadingTheDatabase(_builder.AddDockerfile(name, _project.Root, "Dockerfile", stage: "migrate")
+            .WithBuildArg("PROJECT", _project.InfrastructureFolder(module)));
         //#if (serverDatabase)
         migration.WaitFor(_database);
         //#endif
 
         return migration;
     }
+
+    private IResourceBuilder<T> ReadingTheDatabase<T>(IResourceBuilder<T> resource)
+        where T : IResourceWithEnvironment =>
+        resource
+            .WithReferenceEnvironment(ReferenceEnvironmentInjectionFlags.ConnectionString)
+            .WithReference(_connectionString, _defaultConnection);
 
     private void WaitForTheServices(IResourceBuilder<DotnetProjectResource> host)
     {
@@ -244,41 +253,9 @@ internal sealed partial class LocalStack
         //#endif
     }
 
-    private static IResourceBuilder<DotnetProjectResource> WithJobs(IResourceBuilder<DotnetProjectResource> host)
-    {
-        host
-            .WithEnvironment("Jobs__Enabled", "true")
-            .WithEnvironment("Jobs__Maintenance__Interval", "01:00:00")
-            .WithEnvironment("Jobs__Maintenance__PurgeExpiredIdempotencyKeysEnabled", "true");
-        //#if (localAuth)
-        host.WithEnvironment("Jobs__Maintenance__PurgeExpiredRefreshTokensEnabled", "true");
-        //#endif
-        //#if (reminders)
-        host
-            .WithEnvironment("Jobs__Reminders__Interval", "00:01:00")
-            .WithEnvironment("Jobs__Reminders__Enabled", "true");
-        //#endif
-        //#if (files)
-        host
-            .WithEnvironment("Jobs__Files__InspectDepositedFilesInterval", "00:01:00")
-            .WithEnvironment("Jobs__Files__InspectDepositedFilesEnabled", "true")
-            .WithEnvironment("Jobs__Files__InspectDepositedFilesBatchSize", "20")
-            .WithEnvironment("Jobs__Files__PurgeAbandonedRegistrationsInterval", "01:00:00")
-            .WithEnvironment("Jobs__Files__PurgeAbandonedRegistrationsEnabled", "true")
-            .WithEnvironment("Jobs__Files__ReclaimOrphanedContentInterval", "12:00:00")
-            .WithEnvironment("Jobs__Files__ReclaimOrphanedContentEnabled", "true");
-        //#endif
-
-        return host;
-    }
-
     //#if (localAuth)
     private void WithSessionTokens(IResourceBuilder<DotnetProjectResource> host) =>
-        host
-            .WithEnvironment("Jwt__Key", _jwtKey)
-            .WithEnvironment("Jwt__Issuer", "AppTemplate.Api.Development")
-            .WithEnvironment("Jwt__Audience", "AppTemplate.Client.Development")
-            .WithEnvironment("Jwt__AccessTokenLifetimeInMinutes", "60");
+        host.WithEnvironment("Jwt__Key", _jwtKey);
 
     //#endif
     private void AddWebApp(WebApp app, IResourceBuilder<DotnetProjectResource> api)
@@ -319,42 +296,22 @@ internal sealed partial class LocalStack
     private IResourceBuilder<DotnetProjectResource> AddHost(string name, PresentationProject host)
     {
         var project = _builder.AddDotnetProject(name, _project.ProjectPath(host.Name), options => options.ExcludeLaunchProfile = true)
-            .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
-            .WithEnvironment("Database__MaxPoolSize", "20")
-            .WithEnvironment("Database__CommandTimeoutSeconds", "30")
-            .WithEnvironment("IdempotencyPurge__BatchSize", "1000")
-            .WithEnvironment("Localization__DefaultCulture", "en")
-            .WithEnvironment("ConnectionStrings__Default", _connectionString);
+            .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development");
+
+        ReadingTheDatabase(project);
 
         //#if (localAuth)
         project
-            .WithEnvironment("RefreshToken__LifetimeInDays", "7")
-            .WithEnvironment("Identity__PasswordRequiredLength", "8")
-            .WithEnvironment("Identity__PasswordRequiredUniqueChars", "1")
-            .WithEnvironment("Identity__PasswordRequireDigit", "false")
-            .WithEnvironment("Identity__PasswordRequireLowercase", "false")
-            .WithEnvironment("Identity__PasswordRequireUppercase", "false")
-            .WithEnvironment("Identity__PasswordRequireNonAlphanumeric", "false")
-            .WithEnvironment("Identity__LockoutEnabled", "true")
-            .WithEnvironment("Identity__LockoutMaxFailedAccessAttempts", "10")
-            .WithEnvironment("Identity__LockoutDurationInMinutes", "1")
-            .WithEnvironment("Identity__RequireConfirmedEmail", "true")
-            .WithEnvironment("Identity__RequireUniqueEmail", "true")
             .WithEnvironment("EmailConfirmation__ConfirmEmailUrl", "http://localhost:8080/confirm-email")
             .WithEnvironment("PasswordReset__ResetPasswordUrl", "http://localhost:8080/reset-password")
             .WithEnvironment("EmailChange__ConfirmEmailChangeUrl", "http://localhost:8080/confirm-email-change")
             .WithEnvironment("IdentitySeed__Enabled", _seedEnabled)
-            .WithEnvironment("IdentitySeed__AdminEmail", "administrator@localhost")
             .WithEnvironment("IdentitySeed__AdminPassword", _seedAdminPassword);
         //#endif
         /*#if (externalAuth)
         project
             .WithEnvironment("Authentication__External__Authority", _authority)
-            .WithEnvironment("Authentication__External__Audience", _audience)
-            .WithEnvironment("Authentication__External__RequireHttpsMetadata", "true")
-            .WithEnvironment("Authentication__External__Roles__Source", "Local")
-            .WithEnvironment("Authentication__External__Roles__ClaimPath", string.Empty)
-            .WithEnvironment("Authentication__External__Roles__AdministratorRole", "Admin");
+            .WithEnvironment("Authentication__External__Audience", _audience);
         #endif*/
         //#if (files)
         var storage = _objectStore.GetEndpoint("s3");
@@ -363,9 +320,7 @@ internal sealed partial class LocalStack
             .WithEnvironment("Files__Storage__S3__BucketName", _bucketName)
             .WithEnvironment("Files__Storage__S3__Endpoint", storage)
             .WithEnvironment("Files__Storage__S3__PublicEndpoint", storage)
-            .WithEnvironment("Files__Storage__S3__ForcePathStyle", "true")
-            .WithEnvironment("Files__Storage__S3__AllowInsecureTransport", "true")
-            .WithEnvironment("Files__Storage__S3__AccessKeyId", "app-template-dev")
+            .WithEnvironment("Files__Storage__S3__AccessKeyId", _storageAccessKeyId)
             .WithEnvironment("Files__Storage__S3__SecretAccessKey", _storageSecretKey);
         //#endif
         //#if (sendsEmail)
@@ -375,16 +330,7 @@ internal sealed partial class LocalStack
         project
             .WithEnvironment("Email__Smtp__Host", $"{smtp.Property(EndpointProperty.Host)}")
             .WithEnvironment("Email__Smtp__Port", $"{smtp.Property(EndpointProperty.Port)}")
-            .WithEnvironment("Email__Smtp__Security", "None")
-            .WithEnvironment("Email__Smtp__AllowInsecureTransport", "true")
-            .WithEnvironment("Email__Smtp__UserName", string.Empty)
-            .WithEnvironment("Email__Smtp__Password", _emailPassword)
-            .WithEnvironment("Email__FromAddress", "no-reply@localhost")
-            .WithEnvironment("Email__FromName", "AppTemplate (dev)");
-        //#endif
-        //#if (api)
-
-        project.WithEnvironment("Cors__AllowedOrigins__0", string.Empty);
+            .WithEnvironment("Email__Smtp__Password", _emailPassword);
         //#endif
 
         return project.WithEnvironment(ExportTelemetryToTheDashboard);

@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using AppTemplate.AppHost;
@@ -7,6 +8,7 @@ using AppTemplate.Architecture.Tests.Fixtures;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Dotnet;
+using Microsoft.Extensions.Configuration;
 using Shouldly;
 using Xunit;
 
@@ -45,10 +47,27 @@ public sealed class LocalStackParityTests
         //#endif
     };
 
+    private static readonly Regex _defaulted = new(
+        @"^\$\{[A-Za-z_][A-Za-z0-9_]*:-(?<default>[^}]*)\}$",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
     private static readonly Regex _publishedPort = new(
         @"^(?:\$\{[A-Z0-9_]+:-[^}]+\}|[0-9.]+):\$\{[A-Z0-9_]+:-(?<port>\d+)\}:\d+$",
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
+
+    private static readonly Lazy<List<(string Section, Type Type)>> _optionsTypes = new(() =>
+    [
+        .. Directory
+            .EnumerateFiles(AppContext.BaseDirectory, $"{typeof(AppHostModule).Assembly.GetName().Name![..^".AppHost".Length]}.*.dll")
+            .Select(Assembly.LoadFrom)
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => type is { IsClass: true, IsAbstract: false } && type.GetConstructor(Type.EmptyTypes) is not null)
+            .Select(type => (Field: type.GetField("SectionName", BindingFlags.Public | BindingFlags.Static), Type: type))
+            .Where(candidate => candidate.Field is { IsLiteral: true } && candidate.Field.GetRawConstantValue() is string)
+            .Select(candidate => ((string)candidate.Field!.GetRawConstantValue()!, candidate.Type)),
+    ]);
 
     [Fact]
     public void EveryComposeService_IsAnAppHostResourceOfTheSameName_AndEveryResourceAComposeService()
@@ -128,26 +147,95 @@ public sealed class LocalStackParityTests
     }
 
     [Fact]
-    public void EverySettingComposeGivesAHost_TheAppHostGivesToo()
+    public async Task EveryValueComposeGivesAHost_IsTheOneItsDevelopmentSettingsHold_UnlessTheAppHostGivesItsOwn()
     {
-        string appHost = string.Concat(Directory
-            .EnumerateFiles(AppHostDirectory, "*.cs", SearchOption.AllDirectories)
-            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Select(File.ReadAllText));
+        var services = Compose().Services;
+        var hosts = AppHostResources().OfType<DotnetProjectResource>().Where(host => services.ContainsKey(host.Name)).ToList();
+        var differences = new List<string>();
+        var unread = new List<string>();
 
-        var settings = Compose().Services.Values
-            .SelectMany(service => service.Environment.Keys)
-            .Where(key => key.Contains("__", StringComparison.Ordinal))
-            .ToHashSet(StringComparer.Ordinal);
+        hosts.ShouldNotBeEmpty("The app host starts at least one host Compose runs; a model that holds none is broken.");
 
-        settings.ShouldNotBeEmpty("docker-compose.yml gives every host its Email section; a parse that finds no setting is broken.");
+        foreach (var host in hosts)
+        {
+            var givenByTheAppHost = await EnvironmentOf(host);
+            var development = DevelopmentSettings(Path.GetDirectoryName(host.GetProjectMetadata().ProjectPath)!);
 
-        settings
-            .Where(key => !_containerOnlySettings.ContainsKey(key) && !appHost.Contains($"\"{key}\"", StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal)
-            .ShouldBeEmpty(
-                "Compose gives a host these settings and the app host does not: give each the same value in src/AppHost, "
-                + "a secret from a parameter, or list it in _containerOnlySettings with its reason.");
+            foreach ((string key, string? value) in services[host.Name].Environment)
+            {
+                if (!key.Contains("__", StringComparison.Ordinal)
+                    || _containerOnlySettings.ContainsKey(key)
+                    || givenByTheAppHost.Contains(key)
+                    || ComposeDefault(value) is not { } composeValue)
+                {
+                    continue;
+                }
+
+                string path = key.Replace("__", ":", StringComparison.Ordinal);
+                string source = "in Development";
+                string? developmentValue = development[path];
+
+                if (developmentValue is null)
+                {
+                    source = "by its options class";
+
+                    if (!OptionsDefault(path, out developmentValue))
+                    {
+                        unread.Add($"{host.Name}: {key}");
+                        continue;
+                    }
+                }
+
+                if (!SameSetting(composeValue, developmentValue ?? string.Empty))
+                {
+                    differences.Add($"{host.Name}: {key} is '{composeValue}' under Compose, '{developmentValue}' {source}");
+                }
+            }
+        }
+
+        unread.Order(StringComparer.Ordinal).ShouldBeEmpty(
+            "Compose gives these settings a default that neither appsettings file holds, and no options class whose "
+            + "SectionName heads the key gives a default to compare it with: write the value in appsettings.Development.json.");
+        differences.Order(StringComparer.Ordinal).ShouldBeEmpty(
+            "The app host runs each host in Development, so the host reads its appsettings files, or its options class "
+            + "where neither holds the key, where Compose gives a value from .env: give the file Compose's default, or let "
+            + "the app host give its own (an endpoint, a generated secret), or list the setting in _containerOnlySettings "
+            + "with its reason. A required ${VARIABLE:?} comes from dotnet user-secrets and is not compared.");
+    }
+
+    [Fact]
+    public async Task EveryHostAndEveryMigration_ReadsTheDatabaseTheAppHostCreates_AsTheDefaultConnectionString()
+    {
+        var consumers = AppHostResources()
+            .Where(resource => resource is DotnetProjectResource || resource.Annotations.OfType<DockerfileBuildAnnotation>().Any(build => build.Stage == MigrationRunnerTests.MigrateStage))
+            .ToList();
+        var problems = new List<string>();
+
+        consumers.ShouldNotBeEmpty("The app host starts at least one host and the migrations; a model that holds none is broken.");
+
+        foreach (var consumer in consumers)
+        {
+            var connections = (await EnvironmentValuesOf(consumer))
+                .Where(variable => variable.Key.StartsWith("ConnectionStrings__", StringComparison.Ordinal) || variable.Key.StartsWith("DEFAULT_", StringComparison.Ordinal))
+                .ToList();
+
+            if (connections is not [{ Key: "ConnectionStrings__Default", Value: ConnectionStringReference reference }])
+            {
+                problems.Add($"{consumer.Name}: {string.Join(", ", connections.Select(connection => connection.Key))}");
+                continue;
+            }
+            //#if (postgreSql)
+
+            reference.Resource.ConnectionStringExpression.ValueExpression.ShouldEndWith(
+                ";Include Error Detail=true;Gss Encryption Mode=Disable",
+                customMessage: $"{consumer.Name} reads PostgreSQL's errors in full and skips the GSS handshake, as under Compose.");
+            //#endif
+        }
+
+        problems.ShouldBeEmpty(
+            "Every host and every migration reads ConnectionStrings:Default alone, which the app host gives by referencing "
+            + "the database it creates under that name: a reference without the name arrives under the resource's own, "
+            + "and one that injects the database's properties adds DEFAULT_HOST and its kin, which Compose does not set.");
     }
 
     [Fact]
@@ -192,6 +280,17 @@ public sealed class LocalStackParityTests
             .Select(variable => variable.Value as string)
             .Order(StringComparer.Ordinal)];
         trusted.ShouldBe(["127.0.0.1", "::1"], "The web apps relay to the API through the app host's proxy alone.");
+    }
+
+    [Fact]
+    public async Task TheAppHost_GivesTheApiNoCorsOrigin()
+    {
+        var api = AppHostResources().OfType<DotnetProjectResource>().Single(resource => resource.Name == "api");
+
+        (await EnvironmentValuesOf(api))
+            .Where(variable => variable.Key.StartsWith("Cors__AllowedOrigins__", StringComparison.Ordinal) && variable.Value is not "")
+            .Select(variable => $"{variable.Key}={variable.Value}")
+            .ShouldBeEmpty($"The app host gives the API these origins: leave the API's Development settings to give none, because {LocalStackCorsTests.Why}");
     }
 
     //#endif
@@ -345,7 +444,7 @@ public sealed class LocalStackParityTests
             sessionTokens["api"].Select(variable => variable.Key).ShouldContain(SessionIssuingHosts.SigningKey);
             sessionTokens["presentation-portal"].ShouldBe(
                 sessionTokens["api"],
-                "The portal issues sessions as the API does, with the same signing key, issuer, audience and lifetime, as under Compose.");
+                "The portal issues sessions with the API's signing key, as under Compose.");
             sessionTokens["presentation-mcp"].ShouldBeEmpty("The MCP server issues no session, so Compose gives it no Jwt setting.");
         }
         finally
@@ -510,6 +609,83 @@ public sealed class LocalStackParityTests
 
         return image.SHA256 is null ? $"{registry}{image.Image}:{image.Tag}" : $"{registry}{image.Image}@sha256:{image.SHA256}";
     }
+
+    private static bool OptionsDefault(string path, out string? value)
+    {
+        value = null;
+        string[] segments = path.Split(':');
+
+        for (int length = segments.Length - 1; length > 0; length--)
+        {
+            string section = string.Join(':', segments[..length]);
+            var defaults = _optionsTypes.Value
+                .Where(type => type.Section == section)
+                .Select(type => (Found: PropertyPath(Activator.CreateInstance(type.Type), segments[length..], out object? found), Value: found))
+                .ToList();
+
+            if (defaults.Count > 0)
+            {
+                var found = defaults.Where(candidate => candidate.Found).Select(candidate => Text(candidate.Value)).Distinct(StringComparer.Ordinal).ToList();
+                value = found.FirstOrDefault();
+
+                return found.Count == 1;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool PropertyPath(object? instance, string[] segments, out object? value)
+    {
+        value = instance;
+
+        foreach (string segment in segments)
+        {
+            if (value is System.Collections.IList list && int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture, out int index))
+            {
+                value = index < list.Count ? list[index] : null;
+            }
+            else if (value?.GetType().GetProperty(segment, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase) is { } property)
+            {
+                value = property.GetValue(value);
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string? Text(object? value) =>
+        value switch
+        {
+            null => null,
+            TimeSpan span => span.ToString("c", CultureInfo.InvariantCulture),
+            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+            _ => value.ToString(),
+        };
+
+    private static IConfiguration DevelopmentSettings(string projectFolder) =>
+        new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(projectFolder, "appsettings.json"), optional: true, reloadOnChange: false)
+            .AddJsonFile(Path.Combine(projectFolder, "appsettings.Development.json"), optional: true, reloadOnChange: false)
+            .Build();
+
+    private static string? ComposeDefault(string? value) =>
+        value switch
+        {
+            null => null,
+            _ when _defaulted.Match(value) is { Success: true } variable => variable.Groups["default"].Value,
+            _ when value.Contains("${", StringComparison.Ordinal) => null,
+            _ => value,
+        };
+
+    private static bool SameSetting(string compose, string development) =>
+        bool.TryParse(compose, out bool composeFlag) && bool.TryParse(development, out bool developmentFlag)
+            ? composeFlag == developmentFlag
+            : compose == development;
 
     private static ComposeStack Compose() => ComposeStack.Read(ProjectReferenceGraph.RepositoryRoot);
 
