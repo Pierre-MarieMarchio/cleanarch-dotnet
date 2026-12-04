@@ -25,6 +25,10 @@ public sealed class SeveralImplementationsTests
         typeof(IDomainEventSource),
         typeof(IPipelineBehavior<,>),
     ];
+    //#if (localAuth && todoLists && reminders && files && notes)
+
+    private static readonly string[] _accountErasingFeatures = ["TodoLists", "Reminders", "Files", "Notes"];
+    //#endif
 
     [Theory]
     [MemberData(nameof(Hosts))]
@@ -45,8 +49,15 @@ public sealed class SeveralImplementationsTests
                 + "one feature and a deleted account keeps its rows in the others. Register them appended, once.");
         //#if (localAuth && todoLists && reminders && files && notes)
 
-        RegisteredUnder(services, typeof(IDomainEventConsumer<UserAccountDeleted>)).ShouldBe(
-            4,
+        string[] erasingFeatures =
+        [
+            .. services
+                .Where(descriptor => descriptor.ServiceType == typeof(IDomainEventConsumer<UserAccountDeleted>))
+                .Select(descriptor => FeatureOf(descriptor.ImplementationType!)),
+        ];
+
+        _accountErasingFeatures.ShouldBeSubsetOf(
+            erasingFeatures,
             "Each of the four features erases a deleted account's rows on its own event consumer.");
         //#endif
     }
@@ -60,6 +71,11 @@ public sealed class SeveralImplementationsTests
                 && contract.GetGenericTypeDefinition() == typeof(IDomainEventConsumer<>))
             .Distinct();
 
+    //#if (localAuth && todoLists && reminders && files && notes)
+    private static string FeatureOf(Type consumer) =>
+        consumer.Namespace!.Split(".Features.")[1].Split('.')[0];
+
+    //#endif
     private static int RegisteredUnder(IServiceCollection services, Type contract) =>
         services.Count(descriptor => !descriptor.IsKeyedService && descriptor.ServiceType == contract);
 
