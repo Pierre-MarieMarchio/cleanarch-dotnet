@@ -489,20 +489,21 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   sessions: both take the account back from whoever held it, and a key minted by a thief would
   otherwise outlive the recovery. A password change, a role change, an administrator's two-factor
   reset and a confirmed address change keep the keys, since the holder stays the same. A lockout
-  refuses them while it lasts, and deleting the account deletes them. `AccessKeyManagementTests`
-  holds the bound, the revocations and the role change that keeps a key.
+  refuses them while it lasts, and deleting the account deletes them. A key belongs to no session, so
+  ending sessions, `logout-all` included, keeps it. `AccessKeyManagementTests` holds the bound, the
+  revocations, the role change and the sign-out that keep a key.
 
   This API never accepts an access key: its bearer scheme reads JWTs only. The MCP server validates
   the key by sending `AuthenticateAccessKeyCommand` and acts as its owner. A malformed, unknown,
   revoked or expired key, and one whose account may not sign in, all answer `auth.accessKey.invalid`.
 
   A key is a credential the owner can see and end without touching the password, whose theft costs
-  less than the password's. Longer-lived access tokens would serve these clients but cannot be revoked
-  before they expire, and lengthening every token for a few clients weakens all of them. Keys accepted
-  by this API as well would give every endpoint a second credential that skips the security stamp and
-  the sessions, and a key leaked from a tool would reach the account routes. An OAuth authorisation
-  server with the device flow is the standard answer once third parties act for users, but a whole
-  server and its consent screens for what is still the owner's own credential.
+  less than the password's. Longer-lived access tokens would serve these clients, but each would carry
+  the whole account until its session ended, and lengthening every token for a few clients weakens all
+  of them. Keys accepted by this API as well would give every endpoint a second credential that skips
+  the security stamp and the sessions, and a key leaked from a tool would reach the account routes. An
+  OAuth authorisation server with the device flow is the standard answer once third parties act for
+  users, but a whole server and its consent screens for what is still the owner's own credential.
 
   ```
 

@@ -218,6 +218,21 @@ public sealed class AccessKeyManagementTests(ApiFixture fixture) : IntegrationTe
     }
 
     [Fact]
+    public async Task ACreatedKey_OutlivesTheSessionsOfItsOwner()
+    {
+        var (client, user, _) = await SignInAsync();
+        var key = await CreateKeyAsync(client, user.Password);
+
+        using (var loggedOutAll = await client.PostAsync(
+            new Uri($"{AuthRoute}/logout-all", UriKind.Relative), content: null, TestToken))
+        {
+            loggedOutAll.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        (await AuthenticateAsync(key.Key)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task AKeyStoredWithoutAnExpiry_LivesUntilItsCreationPlusTheMaximum()
     {
         var (client, user, session) = await SignInAsync();
