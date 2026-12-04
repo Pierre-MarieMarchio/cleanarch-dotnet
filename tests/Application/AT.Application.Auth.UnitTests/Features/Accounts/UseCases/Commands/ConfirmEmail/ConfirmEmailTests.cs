@@ -1,5 +1,7 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.ConfirmEmail;
+using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
 using AppTemplate.Application.Core.Common.Results;
 using NSubstitute;
@@ -10,12 +12,18 @@ namespace AppTemplate.Application.Auth.UnitTests.Features.Accounts.UseCases.Comm
 
 public sealed class ConfirmEmailTests
 {
+    private static readonly Guid _userId = Guid.CreateVersion7();
+
     private readonly IEmailTokensService _emailTokens = Substitute.For<IEmailTokensService>();
+    private readonly ISessionTokensService _sessionTokens = Substitute.For<ISessionTokensService>();
+    private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
     private readonly ValidatedHandler<ConfirmEmailCommand, Result> _useCase;
 
     public ConfirmEmailTests() =>
         _useCase = new(
-            new ConfirmEmailCommandHandler(_emailTokens).Handle,
+            new ConfirmEmailCommandHandler(
+                _emailTokens,
+                TheCredentialInvalidationPolicy.Over(_sessionTokens, _securityEventLog)).Handle,
             new ConfirmEmailCommandValidator());
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
@@ -44,6 +52,29 @@ public sealed class ConfirmEmailTests
 
         result.IsSuccess.ShouldBeTrue();
         result.Error.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task ARedeemedToken_EndsEverySessionOfTheAccount_AndRecordsTheStampRotationOnce()
+    {
+        GivenTheOutcomeIs(true);
+
+        await _useCase.Handle(AValidRequest(), TestToken);
+
+        await _sessionTokens.Received(1).RevokeAllRefreshTokensAsync(_userId, null, Arg.Any<CancellationToken>());
+        await _securityEventLog.Received(1).RecordAsync(SecurityEvent.SecurityStampRotated(_userId));
+        _securityEventLog.ReceivedCalls().Count().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ARefusedConfirmation_EndsNoSession_AndRecordsNothing()
+    {
+        GivenTheOutcomeIs(false);
+
+        await _useCase.Handle(AValidRequest(), TestToken);
+
+        _sessionTokens.ReceivedCalls().ShouldBeEmpty();
+        _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -77,5 +108,5 @@ public sealed class ConfirmEmailTests
 
     private void GivenTheOutcomeIs(bool confirmed) =>
         _emailTokens.ConfirmEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(confirmed);
+            .Returns(confirmed ? _userId : null);
 }

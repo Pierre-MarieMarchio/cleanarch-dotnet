@@ -4,7 +4,7 @@ public interface IEmailTokensService
 {
     Task<string?> IssueEmailConfirmationAsync(string email, CancellationToken cancellationToken = default);
 
-    Task<bool> ConfirmEmailAsync(string email, string token, CancellationToken cancellationToken = default);
+    Task<Guid?> ConfirmEmailAsync(string email, string token, CancellationToken cancellationToken = default);
 
     Task<string?> IssuePasswordResetAsync(string email, CancellationToken cancellationToken = default);
 
