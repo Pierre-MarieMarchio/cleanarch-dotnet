@@ -710,7 +710,7 @@ jobs:
             persistence=$(find src/Infrastructure -maxdepth 1 -type d -name '*.Infrastructure.Persistence')
             dotnet ef migrations has-pending-model-changes --project "$persistence" --startup-project "$persistence" --configuration Release --no-build || fail "the migrations add feature added for $* do not hold its model."
           }
-          # add setting writes a section with a default, so no secret, and add event an event nothing consumes: both record their files and edits in the manifest of Invoices, which remove feature then undoes with the feature.
+          # add setting writes a section with a default, so no secret and nothing in appsettings.json, and add event an event nothing consumes: both record their files and edits in the manifest of Invoices, which remove feature then undoes with the feature.
           settle() {
             local log="${{ runner.temp }}/add-setting.log"
             dotnet cleanarch add setting Invoices InvoiceLimits --keys "MaxLines:int(1..500)=100" > "$log" 2>&1 || { cat "$log"; fail "add setting Invoices failed."; }
@@ -719,7 +719,7 @@ jobs:
             dotnet cleanarch add event Invoices InvoiceApprovedDomainEvent --unconsumed "Nothing reacts to an approved invoice yet" > "$log" 2>&1 || { cat "$log"; fail "add event Invoices failed."; }
             unwarned "$log" "add event Invoices"
             jq -e '[.files[].path] | any(endswith("/InvoiceLimitsOptions.cs")) and any(endswith("/InvoiceApprovedDomainEvent.cs"))' .feature-manifest/Invoices.json > /dev/null || fail "add setting or add event did not record its files in the manifest of Invoices."
-            jq -e '[.edits[].path] | any(endswith("/appsettings.json")) and any(endswith("/DomainEventTests.cs"))' .feature-manifest/Invoices.json > /dev/null || fail "add setting or add event did not record its edits in the manifest of Invoices."
+            jq -e '[.edits[].path] | any(endswith("/ApplicationModule.cs")) and any(endswith("/configuration.md")) and any(endswith("/DomainEventTests.cs"))' .feature-manifest/Invoices.json > /dev/null || fail "add setting or add event did not record its edits in the manifest of Invoices."
           }
           # remove feature --apply takes each feature out of a committed tree, edited or not, last in first out; the tree then differs from the commit generation made by each feature's Add and Remove migrations and the migrations add field added alone, so the model snapshot, the references and every file an edit touched read as they did there.
           remove() {
