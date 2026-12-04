@@ -53,6 +53,19 @@ public sealed class EndToEndCommandTests : IDisposable
     }
 
     [Fact]
+    public void InTheTemplatesCheckout_ItIsRefusedWithTheReason_AndStartsNothing()
+    {
+        using var project = new SampleProject(Project("local", files: false));
+        File.WriteAllText(Path.Combine(project.Folder(".template.config"), "template.json"), "{}");
+
+        Run(project).ShouldBe(CleanArchCommand.Failed);
+
+        _error.ToString().ShouldContain("does not run in the template's checkout");
+        _output.ToString().ShouldBeEmpty();
+        _calls.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void ExternalAuth_WithAServerRenderedAndAWebAssemblyApp_GivesTheStackEveryClientId()
     {
         using var project = new SampleProject(Project("external", files: false, ("ssr-site", "blazor-server", "ssr"), ("wasm-site", "blazor-wasm", "spa")));

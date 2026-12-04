@@ -193,6 +193,9 @@ This repository is also the `dotnet new` template the project pages describe; pa
   `DocumentationCitationTests` holds its citations.
 - This repository runs the tool from its source: where a page says `dotnet cleanarch <command>`, run
   `dotnet run --project launcher/CleanArch.Cli -- <command>` here.
+- `end-to-end` refuses here: this tree is not a project. To prove a change to the stack, a mail or a relay,
+  generate a form outside this repository and run `end-to-end` there, or rely on the acceptance legs,
+  which run it on generated projects.
 - A shared file conditions a sentence on an option only where the option changes what is true, a
   whole sentence per branch; read it in the default form and in
   `--auth none --examples none --files false`.

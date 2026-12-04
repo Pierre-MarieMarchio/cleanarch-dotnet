@@ -11,4 +11,9 @@ internal static class Refusals
         ProjectLayout.HoldsAContainerisedHost(project)
             ? null
             : $"This project has no {command} command: its {ProjectLocator.FileName} records no presentation of framework {string.Join(", ", ProjectLayout.ContainerisedFrameworks)}, the hosts that run in a container.";
+
+    public static string? WithoutAGeneratedProject(LocatedProject project, string command) =>
+        ProjectLayout.IsTheTemplateCheckout(project.Root)
+            ? $"{command} does not run in the template's checkout, which is not a project: generate one and run it there, or let the acceptance legs run it."
+            : null;
 }
