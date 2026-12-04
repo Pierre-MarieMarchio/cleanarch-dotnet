@@ -11,7 +11,7 @@ public sealed class LayoutConventionTests
     {
         ["src/Application/AT.Application"] =
             [
-                //#if (files)
+                //#if (files || reminders)
                 "Configuration/Options",
                 //#endif
                 "Model/Dtos", "Model/Errors", "Model/Mapping", "Model/Policies",
