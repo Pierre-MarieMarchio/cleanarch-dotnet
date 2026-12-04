@@ -13,7 +13,7 @@ namespace AppTemplate.Architecture.Tests.Rules;
 public sealed partial class LocalStackCorsTests
 {
     //#if (api)
-    private const string _why =
+    internal const string Why =
         "every web app relays /api/ to the API from its own origin, through its development server, its nginx "
         + "or its Node server, so nothing the stack runs calls the API cross-origin; a default origin opens "
         + "CORS on every local stack for a caller that does not exist. A team that needs one sets it in .env.";
@@ -26,11 +26,6 @@ public sealed partial class LocalStackCorsTests
 
     [GeneratedRegex(@"^\$\{(?<variable>[A-Z][A-Z0-9_]*)", RegexOptions.CultureInvariant)]
     private static partial Regex Variable();
-    //#if (aspire)
-
-    [GeneratedRegex(@"""Cors__AllowedOrigins__\d+""\s*,\s*(?<value>[^)]*?)\s*\)", RegexOptions.CultureInvariant)]
-    private static partial Regex AppHostOrigin();
-    //#endif
 
     [Fact]
     public void Compose_GivesTheApiAnOriginOnlyFromAVariableWithoutADefault()
@@ -41,7 +36,7 @@ public sealed partial class LocalStackCorsTests
             "docker-compose.yml passes Cors__AllowedOrigins__0 from a variable of .env; a parse that finds none is broken.");
 
         values.Where(value => !VariableWithoutDefault().IsMatch(value)).ShouldBeEmpty(
-            $"Compose writes each of these origins when .env sets none: write '${{<VARIABLE>:-}}' instead, because {_why}");
+            $"Compose writes each of these origins when .env sets none: write '${{<VARIABLE>:-}}' instead, because {Why}");
     }
 
     [Fact]
@@ -59,7 +54,7 @@ public sealed partial class LocalStackCorsTests
             .Select(line => line.Split('=', 2))
             .Where(pair => pair.Length == 2 && variables.Contains(pair[0].Trim()) && pair[1].Trim().Length > 0)
             .Select(pair => $"{pair[0].Trim()}={pair[1].Trim()}")
-            .ShouldBeEmpty($".env.example, which a stack starts from, sets these origins: leave each blank, because {_why}");
+            .ShouldBeEmpty($".env.example, which a stack starts from, sets these origins: leave each blank, because {Why}");
     }
 
     [Fact]
@@ -73,30 +68,8 @@ public sealed partial class LocalStackCorsTests
             .Build();
 
         configuration.GetSection("Cors:AllowedOrigins").GetChildren().Select(origin => origin.Value).ShouldBeEmpty(
-            $"Compose and the app host run the API in Development, so these origins reach every local stack: remove them, because {_why}");
+            $"Compose and the app host run the API in Development, so these origins reach every local stack: remove them, because {Why}");
     }
-    //#if (aspire)
-
-    [Fact]
-    public void TheAppHost_GivesTheApiNoOrigin()
-    {
-        string appHost = ProjectReferenceGraph.RootOf(ProjectReferenceGraph.SourceProjects.Values
-            .Single(project => project.Name.EndsWith(".AppHost", StringComparison.Ordinal)));
-
-        var values = Directory
-            .EnumerateFiles(appHost, "*.cs", SearchOption.AllDirectories)
-            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .SelectMany(file => AppHostOrigin().Matches(File.ReadAllText(file)))
-            .Select(match => match.Groups["value"].Value)
-            .ToList();
-
-        values.ShouldNotBeEmpty(
-            "The app host gives the API every setting Compose gives it, Cors__AllowedOrigins__0 among them; a parse that finds none is broken.");
-
-        values.Where(value => value != "string.Empty").ShouldBeEmpty(
-            $"The app host gives the API these origins: give it string.Empty, as Compose does when .env sets none, because {_why}");
-    }
-    //#endif
 
     private static List<string> ComposeOriginValues() =>
         [.. Directory

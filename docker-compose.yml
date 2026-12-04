@@ -71,7 +71,7 @@ x-host-environment: &host-environment
 
   # Development only; enabling it requires SEED_ADMIN_PASSWORD.
   IdentitySeed__Enabled: ${SEED_ENABLED:-false}
-  IdentitySeed__AdminEmail: ${SEED_ADMIN_EMAIL:-}
+  IdentitySeed__AdminEmail: ${SEED_ADMIN_EMAIL:-administrator@localhost}
   IdentitySeed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
   #endif
   #if (api)

@@ -107,14 +107,20 @@ Where the project holds no `Add<Features>` in its `ApplicationModule`, follow th
 6. Give the key its deployment value in `src/Presentation/AT.Api/appsettings.json` when an
    operator is expected to change it. For the Compose stack, map `<Section>__<Key>` to a variable in
    the API's `environment` in `docker-compose.yml`, and add that variable to `.env.example` under one
-   `#` line saying what it governs. `ConfigurationSurfaceTests` also fails while a key shipped in an
+   `#` line saying what it governs.
+   A default written in `docker-compose.yml` is the value the host reads in Development, from its
+   `appsettings.json` and `appsettings.Development.json`, so that a host run alone, under Compose or
+   under the app host behaves alike. `ConfigurationSurfaceTests` also fails while a key shipped in an
    `appsettings` file or set by Compose or `.env.example` has no row in the reference.
 <!--#endif-->
 <!--#if (!api)-->
 6. Give the key its deployment value in the `appsettings.json` of each host that reads it when an
    operator is expected to change it. For the Compose stack, map `<Section>__<Key>` to a variable in
    `x-host-environment` in `docker-compose.yml`, and add that variable to `.env.example` under one
-   `#` line saying what it governs. `ConfigurationSurfaceTests` also fails while a key shipped in an
+   `#` line saying what it governs.
+   A default written in `docker-compose.yml` is the value the host reads in Development, from its
+   `appsettings.json` and `appsettings.Development.json`, so that a host run alone, under Compose or
+   under the app host behaves alike. `ConfigurationSurfaceTests` also fails while a key shipped in an
    `appsettings` file or set by Compose or `.env.example` has no row in the reference.
 <!--#endif-->
 7. Test the validator at its boundaries, each refusal beside the value that passes, and test that

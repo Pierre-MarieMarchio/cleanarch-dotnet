@@ -936,7 +936,8 @@ parameters.
 |---|---|
 | Every Compose service is a resource under the same name, and the reverse; an exception is listed with its reason | `LocalStackParityTests.EveryComposeService_IsAnAppHostResourceOfTheSameName_AndEveryResourceAComposeService` |
 | Each container runs the image its service pins, which the app host reads from the Compose files | `LocalStackParityTests.EveryContainerTheAppHostPulls_RunsTheImageItsComposeServicePins` |
-| Each `Section__Key` a Compose file sets, the app host sets | `LocalStackParityTests.EverySettingComposeGivesAHost_TheAppHostGivesToo` |
+| Each `Section__Key` Compose gives a host from a default holds that default in the host's `appsettings.Development.json`, unless the app host gives its own | `LocalStackParityTests.EveryValueComposeGivesAHost_IsTheOneItsDevelopmentSettingsHold_UnlessTheAppHostGivesItsOwn` |
+| Every host and migration reads the database the app host creates as `ConnectionStrings:Default` | `LocalStackParityTests.EveryHostAndEveryMigration_ReadsTheDatabaseTheAppHostCreates_AsTheDefaultConnectionString` |
 | Each web app listens on the port its `compose.yml` publishes, which `cleanarch.json` records | `LocalStackParityTests.EveryWebAppTheAppHostStarts_ListensOnThePortItsComposeServicePublishes` |
 | Every `Aspire.*` package is at one version | `LocalStackParityTests.EveryAspirePackage_IsAtTheSameVersion` |
 | The whole stack starts, healthy | `LocalStackTests`, Docker, in the several-hosts leg |
