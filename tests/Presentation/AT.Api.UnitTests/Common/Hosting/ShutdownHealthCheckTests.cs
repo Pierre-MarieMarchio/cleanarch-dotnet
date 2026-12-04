@@ -14,7 +14,7 @@ public sealed class ShutdownHealthCheckTests
     public async Task RegisteredViaAddCheckOfT_ResolvesItsConstructorDependencyThroughDI()
     {
         using var shutdownSignal = new CancellationTokenSource();
-        shutdownSignal.Cancel();
+        await shutdownSignal.CancelAsync();
         var lifetime = Substitute.For<IHostApplicationLifetime>();
         lifetime.ApplicationStopping.Returns(shutdownSignal.Token);
 
@@ -47,7 +47,7 @@ public sealed class ShutdownHealthCheckTests
     public async Task CheckHealthAsync_IsUnhealthy_OnceShutdownHasBegun()
     {
         using var shutdownSignal = new CancellationTokenSource();
-        shutdownSignal.Cancel();
+        await shutdownSignal.CancelAsync();
         var lifetime = Substitute.For<IHostApplicationLifetime>();
         lifetime.ApplicationStopping.Returns(shutdownSignal.Token);
         var check = new ShutdownHealthCheck(lifetime);

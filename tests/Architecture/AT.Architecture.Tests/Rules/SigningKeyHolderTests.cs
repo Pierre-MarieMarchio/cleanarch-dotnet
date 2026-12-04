@@ -60,7 +60,13 @@ public sealed partial class SigningKeyHolderTests
             if (TopLevelKey().Match(line) is { Success: true } key)
             {
                 inServices = key.Groups["key"].Value == "services";
-                anchored = key.Groups["anchor"].Success ? anchors[key.Groups["anchor"].Value] = new(StringComparer.Ordinal) : null;
+                anchored = null;
+
+                if (key.Groups["anchor"].Success)
+                {
+                    anchored = new HashSet<string>(StringComparer.Ordinal);
+                    anchors[key.Groups["anchor"].Value] = anchored;
+                }
             }
             else if (inServices && Service().Match(line) is { Success: true } name)
             {

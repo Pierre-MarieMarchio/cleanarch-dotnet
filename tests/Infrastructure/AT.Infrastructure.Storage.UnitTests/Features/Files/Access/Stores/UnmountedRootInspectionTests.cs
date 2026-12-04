@@ -1,6 +1,6 @@
-﻿using AppTemplate.Application.Core.Common.Ports;
+﻿using AppTemplate.Application.Core;
+using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Features.Files.Configuration.Options;
-using AppTemplate.Application.Core;
 using AppTemplate.Application.Features.Files.Ports.FileContentScanner;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Application.Features.Files.Services;

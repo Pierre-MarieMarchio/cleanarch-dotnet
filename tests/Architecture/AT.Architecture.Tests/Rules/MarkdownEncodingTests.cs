@@ -38,10 +38,12 @@ public sealed class MarkdownEncodingTests
         Problem([]).ShouldBeNull();
     }
 
-    private static string? Problem(byte[] content) =>
-        content is [0xEF, 0xBB, 0xBF, ..] ? "starts with a UTF-8 byte order mark"
-        : content.Contains((byte)'\r') ? "holds a CR line ending"
-        : null;
+    private static string? Problem(byte[] content) => content switch
+    {
+        [0xEF, 0xBB, 0xBF, ..] => "starts with a UTF-8 byte order mark",
+        _ when content.Contains((byte)'\r') => "holds a CR line ending",
+        _ => null,
+    };
 
     private static IEnumerable<string> MarkdownFiles(string directory) =>
         Directory.EnumerateFiles(directory, "*.md")

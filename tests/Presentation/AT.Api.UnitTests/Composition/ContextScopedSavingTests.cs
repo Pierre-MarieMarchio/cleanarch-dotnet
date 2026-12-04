@@ -209,9 +209,9 @@ public sealed class ContextScopedSavingTests
         var services = scope.ServiceProvider;
         var database = services.GetRequiredService<AppDbContext>().Database;
 
-        using (var holdingNothing = database.BeginTransaction())
+        await using (var holdingNothing = await database.BeginTransactionAsync(Token))
         {
-            holdingNothing.Commit();
+            Should.NotThrow(() => holdingNothing.Commit());
         }
 
         await using var holdingAnEvent = await database.BeginTransactionAsync(Token);

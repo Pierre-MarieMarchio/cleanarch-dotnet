@@ -141,10 +141,15 @@ public sealed class SecretPrintingTests
         return holder;
     }
 
-    private static object? TextSentinelOf(Type type) =>
-        type.IsAssignableFrom(typeof(string)) ? _sentinel
-        : type.IsAssignableFrom(typeof(string[])) ? new[] { _sentinel }
-        : null;
+    private static object? TextSentinelOf(Type type)
+    {
+        if (type.IsAssignableFrom(typeof(string)))
+        {
+            return _sentinel;
+        }
+
+        return type.IsAssignableFrom(typeof(string[])) ? new[] { _sentinel } : null;
+    }
 
     private static bool DeclaresItsOwnToString(Type record) =>
         record.GetMethod(nameof(ToString), _declared, Type.EmptyTypes)?.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false) == false;

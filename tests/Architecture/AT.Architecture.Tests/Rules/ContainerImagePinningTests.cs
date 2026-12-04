@@ -174,7 +174,7 @@ public sealed class ContainerImagePinningTests
         [.. new[] { RootComposeFile(), DatabaseComposeFile() }
             .Where(File.Exists)
             .Concat(WebAppComposeFiles())
-            .SelectMany(ComposeImages)];
+            .SelectMany(ImagesOf)];
 
     private static string RootComposeFile() => Path.Combine(ProjectReferenceGraph.RepositoryRoot, "docker-compose.yml");
 
@@ -192,7 +192,7 @@ public sealed class ContainerImagePinningTests
             : [];
     }
 
-    private static List<string> ComposeImages(string composeFile)
+    private static List<string> ImagesOf(string composeFile)
     {
         var images = new List<string>();
         string? image = null;

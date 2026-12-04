@@ -394,14 +394,14 @@ public sealed class TemplatePackagingTests
     private static IEnumerable<(string Name, string Version)> DevDependencies(string packageJson) =>
         DevDependencies(JsonNode.Parse(File.ReadAllText(packageJson)));
 
-    private static IEnumerable<(string Name, string Version)> ScaffoldDevDependencies(string scaffoldJson) =>
-        DevDependencies(JsonNode.Parse(File.ReadAllText(scaffoldJson))?["merge"]?["package.json"]);
-
     private static IEnumerable<(string Name, string Version)> DevDependencies(JsonNode? packageJson) =>
         packageJson?["devDependencies"]?.AsObject()
             .Where(pair => pair.Value is not null)
             .Select(pair => (pair.Key, pair.Value!.GetValue<string>()))
         ?? [];
+
+    private static IEnumerable<(string Name, string Version)> ScaffoldDevDependencies(string scaffoldJson) =>
+        DevDependencies(JsonNode.Parse(File.ReadAllText(scaffoldJson))?["merge"]?["package.json"]);
 
     [Theory]
     [InlineData(".config", new[] { "cleanarch.cli" })]
@@ -531,7 +531,7 @@ public sealed class TemplatePackagingTests
         JsonElement symbols = manifest.RootElement.GetProperty("symbols");
         string sourceName = manifest.RootElement.GetProperty("sourceName").GetString()!;
         string[] replaced = [.. symbols.EnumerateObject().Select(symbol => Text(symbol.Value, "replaces")).OfType<string>(), sourceName];
-        string Line(JsonNode? owner, string key) => $"\"{key}\": {owner![key]!.ToJsonString()}";
+        static string Line(JsonNode? owner, string key) => $"\"{key}\": {owner![key]!.ToJsonString()}";
         JsonNode api = withParts["presentation"]![0]!;
 
         string[] recorded =
@@ -828,17 +828,23 @@ public sealed class TemplatePackagingTests
                 continue;
             }
 
-            string command = match.Groups["command"].Value;
-            while (command.EndsWith('\\') && index + 1 < kept.Count)
-            {
-                command = command[..^1] + " " + kept[++index].Trim();
-            }
+            string command = Continued(kept, match.Groups["command"].Value, ref index);
 
             current.Add(string.Join(' ', _whitespace.Split(command.Trim())
                 .Where(word => !templateOnly.Any(name => word == $"${{{name}}}" || word == $"${name}"))));
         }
 
         return commands;
+    }
+
+    private static string Continued(List<string> kept, string command, ref int index)
+    {
+        while (command.EndsWith('\\') && index + 1 < kept.Count)
+        {
+            command = command[..^1] + " " + kept[++index].Trim();
+        }
+
+        return command;
     }
 
     private static List<string> Kept(string[] lines, out HashSet<string> templateOnly)
@@ -1046,7 +1052,7 @@ public sealed class TemplatePackagingTests
         [.. workflow.SkipWhile(line => line.TrimEnd() != "  push:")
             .Skip(1)
             .First(line => line.TrimStart().StartsWith("branches:", StringComparison.Ordinal))
-            .Split('[', ']')[1]
+            .Split(['[', ']'], StringSplitOptions.None)[1]
             .Split(',', StringSplitOptions.TrimEntries)
             .Order(StringComparer.Ordinal)];
 
@@ -1319,7 +1325,13 @@ public sealed class TemplatePackagingTests
             {
                 if (_gitLabKey.Match(line) is { Success: true } key)
                 {
-                    current = jobs.TryGetValue(key.Groups["name"].Value, out var known) ? known : jobs[key.Groups["name"].Value] = [];
+                    string name = key.Groups["name"].Value;
+
+                    if (!jobs.TryGetValue(name, out current))
+                    {
+                        current = [];
+                        jobs[name] = current;
+                    }
                 }
                 else if (line.Length > 0 && !char.IsWhiteSpace(line[0]) && !line.StartsWith('#'))
                 {
@@ -1449,6 +1461,13 @@ public sealed class TemplatePackagingTests
         return commands;
     }
 
+    private static int DepthChange(char character) => character switch
+    {
+        '(' => 1,
+        ')' => -1,
+        _ => 0,
+    };
+
     private static List<string> Substitutions(ref string text)
     {
         var found = new List<string>();
@@ -1460,7 +1479,7 @@ public sealed class TemplatePackagingTests
             int end = start + 1;
             for (; end < text.Length; end++)
             {
-                depth += text[end] == '(' ? 1 : text[end] == ')' ? -1 : 0;
+                depth += DepthChange(text[end]);
                 if (depth == 0)
                 {
                     break;
@@ -1478,9 +1497,16 @@ public sealed class TemplatePackagingTests
     {
         var segment = new System.Text.StringBuilder();
         char? quote = null;
+        bool pairedOperator = false;
 
         for (int index = 0; index < text.Length; index++)
         {
+            if (pairedOperator)
+            {
+                pairedOperator = false;
+                continue;
+            }
+
             char character = text[index];
             if (quote is not null)
             {
@@ -1496,7 +1522,7 @@ public sealed class TemplatePackagingTests
             {
                 yield return segment.ToString();
                 segment.Clear();
-                index += index + 1 < text.Length && text[index + 1] == character ? 1 : 0;
+                pairedOperator = index + 1 < text.Length && text[index + 1] == character;
             }
             else
             {
@@ -1505,6 +1531,39 @@ public sealed class TemplatePackagingTests
         }
 
         yield return segment.ToString();
+    }
+
+    private static char? NextQuote(char? quote, char character)
+    {
+        if (quote is null && character is '\'' or '"')
+        {
+            return character;
+        }
+
+        return character == quote ? null : quote;
+    }
+
+    private static string? GitHubFolderWritten(string from, string target)
+    {
+        if (target.StartsWith(_githubFolder + "/", StringComparison.Ordinal))
+        {
+            return from;
+        }
+
+        return target.Length == 0 && Directory.Exists(Path.Combine(from, _githubFolder)) ? Path.Combine(from, _githubFolder) : null;
+    }
+
+    private static string ElsewherePattern(string elsewhere) =>
+        elsewhere.StartsWith('!') ? elsewhere : $@"(?<!!\(?)\b(?:{elsewhere})\b";
+
+    private static IEnumerable<string> FilesUnder(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            return Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories);
+        }
+
+        return File.Exists(path) ? [path] : [];
     }
 
     private static List<string> Words(string segment)
@@ -1526,7 +1585,7 @@ public sealed class TemplatePackagingTests
                 continue;
             }
 
-            quote = quote is null && character is '\'' or '"' ? character : character == quote ? null : quote;
+            quote = NextQuote(quote, character);
             word.Append(character);
         }
 
@@ -1715,9 +1774,7 @@ public sealed class TemplatePackagingTests
                 string from = Path.GetFullPath(Path.Combine(templateRoot, Text(source, "source") ?? "./"));
                 string target = Text(source, "target") ?? "./";
                 target = target.StartsWith("./", StringComparison.Ordinal) ? target[2..] : target;
-                string? written = target.StartsWith(_githubFolder + "/", StringComparison.Ordinal) ? from
-                    : target.Length == 0 && Directory.Exists(Path.Combine(from, _githubFolder)) ? Path.Combine(from, _githubFolder)
-                    : null;
+                string? written = GitHubFolderWritten(from, target);
 
                 if (written is null)
                 {
@@ -2984,7 +3041,7 @@ public sealed class TemplatePackagingTests
             .Select(line => line.Trim())
             .ToHashSet(StringComparer.Ordinal);
         var starterSymbol = new Regex($@"(!?)\b(?:{symbols})\b", RegexOptions.None, TimeSpan.FromSeconds(5));
-        Regex? listedElsewhere = elsewhere is null ? null : new Regex(elsewhere.StartsWith('!') ? elsewhere : $@"(?<!!\(?)\b(?:{elsewhere})\b", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Regex? listedElsewhere = elsewhere is null ? null : new Regex(ElsewherePattern(elsewhere), RegexOptions.None, TimeSpan.FromSeconds(5));
         var written = new List<(string File, string Line)>();
 
         foreach (string file in ProjectFiles(root))
@@ -3176,7 +3233,7 @@ public sealed class TemplatePackagingTests
 
         return [.. _sharedDesktopCode
             .Select(path => Path.Combine(root, path))
-            .SelectMany(path => Directory.Exists(path) ? Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories) : File.Exists(path) ? [path] : [])
+            .SelectMany(FilesUnder)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)];
     }

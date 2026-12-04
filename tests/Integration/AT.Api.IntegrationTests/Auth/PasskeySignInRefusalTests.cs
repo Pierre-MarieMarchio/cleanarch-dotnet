@@ -134,7 +134,7 @@ public sealed class PasskeySignInRefusalTests(ApiFixture fixture) : IntegrationT
                 Tamper.Signature => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, corruptSignature: true),
                 Tamper.BackupEligibility => authenticator.GetAssertion(
                     options, PasskeyTestSupport.Origin, flags: _userPresent | _userVerified | _backupEligible),
-                _ => throw new ArgumentOutOfRangeException(nameof(tamper), tamper, null),
+                _ => throw new InvalidOperationException($"{tamper} is not a tamper this test knows."),
             },
             reason);
     }

@@ -469,6 +469,9 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     private static RsaSecurityKey PublicKey(RSA key, string keyId) =>
         new(key.ExportParameters(includePrivateParameters: false)) { KeyId = keyId };
 
+    private static ECDsaSecurityKey PublicKey(ECDsa key, string keyId) =>
+        new(ECDsa.Create(key.ExportParameters(includePrivateParameters: false))) { KeyId = keyId };
+
     private string Token(
         RSA? signedWith = null,
         string keyId = _currentKeyId,
@@ -519,9 +522,6 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
                 algorithm),
         });
     }
-
-    private static ECDsaSecurityKey PublicKey(ECDsa key, string keyId) =>
-        new(ECDsa.Create(key.ExportParameters(includePrivateParameters: false))) { KeyId = keyId };
 
     private string EcToken() =>
         Token(credentials: new SigningCredentials(

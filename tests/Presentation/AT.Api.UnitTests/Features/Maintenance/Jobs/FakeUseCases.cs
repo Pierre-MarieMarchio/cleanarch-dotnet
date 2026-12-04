@@ -74,10 +74,8 @@ internal sealed class HangingIdempotencyPurge : ICommandHandler<PurgeExpiredIdem
 
         await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
 
-        throw new UnreachableException();
+        throw new System.Diagnostics.UnreachableException();
     }
-
-    private sealed class UnreachableException : Exception;
 }
 
 //#if (localAuth)
