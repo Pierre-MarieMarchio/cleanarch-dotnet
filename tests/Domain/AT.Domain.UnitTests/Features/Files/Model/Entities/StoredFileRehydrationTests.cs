@@ -30,8 +30,7 @@ public sealed class StoredFileRehydrationTests
         StoredFileState state = StoredFileState.Pending,
         DateTimeOffset? registeredAt = null,
         DateTimeOffset? availableAt = null,
-        int inspectionAttempts = 0,
-        DateTimeOffset? nextInspectionAt = null,
+        (int Attempts, DateTimeOffset? NextAt)? inspection = null,
         IEnumerable<string>? tags = null) =>
         StoredFile.Rehydrate(new StoredFileSnapshot
         {
@@ -46,8 +45,8 @@ public sealed class StoredFileRehydrationTests
             State = state,
             RegisteredAt = registeredAt ?? _registeredAt,
             AvailableAt = availableAt,
-            InspectionAttempts = inspectionAttempts,
-            NextInspectionAt = nextInspectionAt,
+            InspectionAttempts = inspection?.Attempts ?? 0,
+            NextInspectionAt = inspection?.NextAt,
             Tags = tags ?? [],
         });
 
@@ -111,20 +110,19 @@ public sealed class StoredFileRehydrationTests
     [Fact]
     public void Rehydrate_Rejects_ANegativeNumberOfInspectionAttempts() =>
         Should.Throw<DomainException>(
-            () => Rehydrate(state: StoredFileState.Deposited, inspectionAttempts: -1));
+            () => Rehydrate(state: StoredFileState.Deposited, inspection: (-1, null)));
 
     [Fact]
     public void Rehydrate_Rejects_ANextInspectionWithoutAnyAttempt() =>
         Should.Throw<DomainException>(
-            () => Rehydrate(state: StoredFileState.Deposited, nextInspectionAt: _registeredAt.AddMinutes(1)));
+            () => Rehydrate(state: StoredFileState.Deposited, inspection: (0, _registeredAt.AddMinutes(1))));
 
     [Fact]
     public void Rehydrate_RestoresADeferredInspection()
     {
         var file = Rehydrate(
             state: StoredFileState.Deposited,
-            inspectionAttempts: 2,
-            nextInspectionAt: _registeredAt.AddMinutes(3));
+            inspection: (2, _registeredAt.AddMinutes(3)));
 
         file.InspectionAttempts.ShouldBe(2);
         file.NextInspectionAt.ShouldBe(_registeredAt.AddMinutes(3));
@@ -136,8 +134,7 @@ public sealed class StoredFileRehydrationTests
             () => Rehydrate(
                 state: StoredFileState.Available,
                 availableAt: _registeredAt.AddMinutes(5),
-                inspectionAttempts: 1,
-                nextInspectionAt: _registeredAt.AddMinutes(2)));
+                inspection: (1, _registeredAt.AddMinutes(2))));
 
     [Fact]
     public void Rehydrate_RestoresTheStoredIdentityAndValues()
