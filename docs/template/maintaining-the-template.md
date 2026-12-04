@@ -1137,11 +1137,10 @@ controller's action and the route's row, which no template writes.
 
 `add event` renders its own templates, under `launcher/CleanArch.Cli/code-templates/add-event`, at
 their paths for the event `PlaceholderNotedDomainEvent` of `Placeholders`, consumed by `Listeners`
-with the reaction `NotifyListeners`: `EventPlan` names each, `EventFlags` holds its one flag and
-`EventBlocks` its list of fields, whose `Sample` differs from a feature's. The reference names of
-every generator are one list in `Template`, a longer name before a name it starts with or holds;
-the edits of `ApplicationModule.cs` and `DomainEventTests.cs` stay code, and its report is a
-template, as [reports](#reports) says. Its draft
+with the reaction `NotifyListeners`: `EventPlan` names each, `EventFlags` holds its vocabulary,
+empty, and `EventBlocks` its list of fields, whose `Sample` differs from a feature's. The reference
+names of every generator are one list in `Template`, a longer name before a name it starts with or
+holds; the edit of `DomainEventTests.cs` stays code, and its report is a template, as [reports](#reports) says. Its draft
 reads the overrides of `code-templates/add-event` alone through `TemplateOverrides.Read`, refuses
 on their problems, and its report lists those used; it records none in the feature's manifest, whose
 `templates` are `add feature`'s, the one record `add field` compares.

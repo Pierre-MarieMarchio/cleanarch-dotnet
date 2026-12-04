@@ -81,7 +81,7 @@ public sealed partial class NewSettingTests
         (string Reference, string Text, string Message)[] broken =
         [
             (options.Replace("PlaceholderLimitsOptions", "PlaceholderLimitOptions", StringComparison.Ordinal), "namespace N;\n", "names no template of add setting; dotnet cleanarch templates copy add-setting --dry-run lists them."),
-            (tests, ToolText(tests).Replace("#if configured", "#if owner", StringComparison.Ordinal), "'owner' is not a flag of dotnet cleanarch add setting"),
+            (tests, ToolText(tests).Replace("#if required", "#if owner", StringComparison.Ordinal), "'owner' is not a flag of dotnet cleanarch add setting"),
             (options, ToolText(options).Replace("%key.Default%", "%key.Initial%", StringComparison.Ordinal), "'%key.Initial%' is not a token of a key"),
             (tests, ToolText(tests).Replace("where supplied", "where secret", StringComparison.Ordinal), "'secret' is not a trait a key has"),
             (options, ToolText(options) + "\n// %Limts%\n", "'%Limts%' is a token this generation does not set"),

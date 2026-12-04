@@ -1,7 +1,7 @@
 ﻿
 namespace CleanArch.Cli.Generators.AddSetting;
 
-internal sealed record SettingSpec(string Prefix, string Features, string Section, IReadOnlyList<SettingKey> Keys, string? Manifest, bool TakesConfiguration)
+internal sealed record SettingSpec(string Prefix, string Features, string Section, IReadOnlyList<SettingKey> Keys, string? Manifest)
 {
     internal string Options => Section + "Options";
 

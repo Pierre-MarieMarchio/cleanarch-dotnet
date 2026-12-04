@@ -69,8 +69,6 @@ public sealed partial class NewEventTests
             _module,
             """
             using Acme.Application.Core;
-            using Acme.Application.Core.Common.Events;
-            using Acme.Application.Features.Reminders.Services;
             using Microsoft.Extensions.Configuration;
             using Microsoft.Extensions.DependencyInjection;
 
@@ -78,26 +76,12 @@ public sealed partial class NewEventTests
 
             public static class ApplicationModule
             {
-                public static IServiceCollection AddReminders(this IServiceCollection services)
-                {
-                    ArgumentNullException.ThrowIfNull(services);
-
-                    services.AddFeature("Reminders");
-                    services.AddScoped<IReminderService, ReminderService>();
-
-                    services.AddDomainEventConsumer<UserAccountDeleted, DeleteRemindersOnAccountDeletedConsumer>();
-
-                    return services;
-                }
-
-                public static IServiceCollection AddFiles(this IServiceCollection services, IConfiguration configuration)
+                public static IServiceCollection AddApplicationModule(this IServiceCollection services, IConfiguration configuration)
                 {
                     ArgumentNullException.ThrowIfNull(services);
                     ArgumentNullException.ThrowIfNull(configuration);
 
-                    services.AddFeature("Files");
-
-                    return services;
+                    return services.AddFeatureServices(typeof(ApplicationModule).Assembly);
                 }
             }
 
@@ -297,21 +281,17 @@ public sealed partial class NewEventTests
         Holds(Read(root, consumer), "internal sealed class CancelRemindersOnInvoicePaidConsumer : IDomainEventConsumer<InvoicePaidDomainEvent>", "The consumer");
         Holds(Read(root, consumer), "namespace Acme.Application.Features.Reminders.Services.Consumers.InvoicePaid;", "The consumer");
         Holds(Read(root, consumer), "ArgumentNullException.ThrowIfNull(domainEvent);", "The consumer");
-        Holds(Read(root, consumerTests), "services.AddReminders();", "The consumer's tests");
+        Holds(Read(root, consumerTests), "services.AddApplicationModule(new ConfigurationBuilder().Build());", "The consumer's tests");
         Holds(Read(root, consumerTests), "public void TheReaction_IsWritten() =>\n        Assert.Fail(", "The consumer's tests");
         Holds(Read(root, consumerTests), "CancelReminders is not written:", "The consumer's tests");
         expect(!Read(root, consumerTests).Contains("ThrowAsync<NotImplementedException>", StringComparison.Ordinal), "The consumer's tests assert that the unwritten reaction throws, which keeps the gate green.");
         Holds(Read(root, consumerTests), "descriptor.ImplementationType == typeof(CancelRemindersOnInvoicePaidConsumer)", "The consumer's tests");
 
-        string module = Read(root, _module);
+        var after = Snapshot(root);
 
-        Holds(module, "using Acme.Application.Features.Reminders.Services.Consumers.InvoicePaid;\n", "The module's usings");
-        Holds(module, "using Acme.Domain.Features.Invoices.Model.Events;\n", "The module's usings");
-        Holds(
-            module,
-            "DeleteRemindersOnAccountDeletedConsumer>();\n\n        services.AddDomainEventConsumer<InvoicePaidDomainEvent, CancelRemindersOnInvoicePaidConsumer>();\n\n        return services;",
-            "The registration");
-        expect(!Read(root, _list).Contains("InvoicePaid", StringComparison.Ordinal), "A consumed event was added to the unconsumed list.");
+        expect(
+            before.Where(pair => pair.Key != ".feature-manifest/Invoices.json").All(pair => after[pair.Key] == pair.Value),
+            "A consumed event edited a file, though the convention registers its consumer from its folder and the unconsumed list does not name it.");
 
         foreach (string file in new[] { record, eventTests, consumer, consumerTests })
         {
@@ -330,27 +310,22 @@ public sealed partial class NewEventTests
 
         Holds(manifest, record, "The feature's manifest");
         Holds(manifest, consumer, "The feature's manifest");
-        RecordedEditsUndo(root, before, expect);
 
         var again = Snapshot(root);
 
         ExpectRefusal(root, ["Invoices", "InvoicePaidDomainEvent", "--consumer", "Reminders:CancelReminders"], "already exists", expect);
         expect(Same(again, Snapshot(root)), "A second run changed the tree.");
 
-        var beforeConfigured = Snapshot(root);
-        var configured = Invoke(root, "Invoices", "InvoiceVoidedDomainEvent", "--consumer", "Files:ReclaimFiles");
+        var beforeVoided = Snapshot(root);
+        var voided = Invoke(root, "Invoices", "InvoiceVoidedDomainEvent", "--consumer", "Files:ReclaimFiles");
 
-        expect(configured.Code == 0, $"A consumer in a feature taking the configuration was refused: {configured.Error}");
+        expect(voided.Code == 0, $"An event with its default field was refused: {voided.Error}");
 
-        foreach (string finding in DeclaredTypeProblems(root, beforeConfigured))
+        foreach (string finding in DeclaredTypeProblems(root, beforeVoided))
         {
             expect(false, finding);
         }
 
-        Holds(
-            Read(root, "tests/Application/A.Application.UnitTests/Features/Files/Services/Consumers/InvoiceVoided/ReclaimFilesOnInvoiceVoidedConsumerTests.cs"),
-            "services.AddFiles(new ConfigurationBuilder().Build());",
-            "The tests of a consumer in a feature that takes the configuration");
         Holds(Read(root, record.Replace("InvoicePaid", "InvoiceVoided", StringComparison.Ordinal)), "(\n    Guid InvoiceId,\n    DateTimeOffset OccurredOn)", "The event with its default field");
     }
 
@@ -448,9 +423,7 @@ public sealed partial class NewEventTests
 
         (string Name, string[] Args, string File, Func<string, string> Damage, string Fragment)[] cases =
         [
-            ("no method", consumed, _module, text => text.Replace("AddReminders", "AddAlerts", StringComparison.Ordinal), "the registration in AddReminders"),
-            ("no return", consumed, _module, text => text.Replace("        return services;\n    }\n\n    public static IServiceCollection AddFiles", "        return;\n    }\n\n    public static IServiceCollection AddFiles", StringComparison.Ordinal), "the registration in AddReminders"),
-            ("no blank before return", consumed, _module, text => text.Replace("DeleteRemindersOnAccountDeletedConsumer>();\n\n        return", "DeleteRemindersOnAccountDeletedConsumer>();\n        return", StringComparison.Ordinal), "the registration in AddReminders"),
+            ("no convention", consumed, _module, text => text.Replace("AddFeatureServices", "AddReminders", StringComparison.Ordinal), "does not call AddFeatureServices, so the consumer would never be registered"),
             ("no list", unconsumed, _list, text => text.Replace("_deliberatelyUnconsumed", "_excused", StringComparison.Ordinal), "the _deliberatelyUnconsumed list of"),
             ("no list end", unconsumed, _list, text => text.Replace("\n    ];\n", "\n    ] ;\n", StringComparison.Ordinal), "the _deliberatelyUnconsumed list of"),
             ("already listed", unconsumed, _list, text => text.Replace("InvoiceIssuedDomainEvent", "InvoicePaidDomainEvent", StringComparison.Ordinal), "the _deliberatelyUnconsumed list of"),
@@ -466,21 +439,6 @@ public sealed partial class NewEventTests
             File.WriteAllBytes(full, [.. bytes is [0xEF, 0xBB, 0xBF, ..] ? Encoding.UTF8.GetPreamble() : [], .. Encoding.UTF8.GetBytes(damage(Decode(bytes)))]);
             ExpectRefusal(root, args, fragment, expect);
         }
-
-        string unsorted = NewTree(scratch);
-        string module = Path.Combine(unsorted, _module);
-
-        File.WriteAllBytes(
-            module,
-            [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(Decode(File.ReadAllBytes(module)).Replace("using Acme.Application.Core;\nusing Acme.Application.Core.Common.Events;", "using Acme.Application.Core.Common.Events;\nusing Acme.Application.Core;", StringComparison.Ordinal))]);
-
-        var result = Invoke(unsorted, consumed);
-        string[] lines = Read(unsorted, _module).Split('\n');
-        string[] usings = ["using Acme.Application.Core;", "using Acme.Domain.Features.Invoices.Model.Events;", "using Acme.Application.Features.Reminders.Services.Consumers.InvoicePaid;"];
-
-        expect(
-            result.Code == 0 && usings.All(line => lines.Count(candidate => candidate == line) == 1),
-            $"A module whose usings are out of order did not get the consumer's usings, each once: {result.Error}");
     }
 
     private static void TreeCases(string scratch, Action<bool, string> expect)
@@ -545,7 +503,7 @@ public sealed partial class NewEventTests
                 ["Invoices", "InvoicePaidDomainEvent", "--consumer", "Reminders:CancelReminders"],
             ]),
         (
-            "configured consumer",
+            "consumers of a second feature",
             [
                 ["Invoices", "InvoiceVoidedDomainEvent", "--consumer", "Files:ReclaimFiles"],
                 ["Invoices", "InvoiceSplitDomainEvent", "--consumer", "Files:SplitFiles", "--fields", "FirstId:Guid, SecondId:Guid, Memo:string"],
@@ -568,8 +526,8 @@ public sealed partial class NewEventTests
 
     private static readonly (string Group, string Digest)[] _outputDigests =
     [
-        ("consumed", "0f036c8f0aaa9096a317c5ed0721638c916590e54734b908762e3be277cdcd4f"),
-        ("configured consumer", "8ec40facd32e4f64061cee4c43a47283db50aa7321e2271b00cb86a031b9d9ac"),
+        ("consumed", "915e60a9eacdc03ac265b9f4c18df5d0bcf8d267544af7df6dd4af4fb27d46dc"),
+        ("consumers of a second feature", "86a028f36f6e9cfa11159344ea079c8dc4be522dbe1eb00f0f18f25eb69ba6a6"),
         ("unconsumed", "ad0c86329b00a3628268a9b4bb3a4681b4e857e39dcf3b39a475d81920486fb1"),
         ("refused", "e55f63d9c3130b99653f81570b729cb6f11869f30585584273cba99f5032ba98"),
     ];

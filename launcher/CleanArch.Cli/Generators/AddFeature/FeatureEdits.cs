@@ -1,6 +1,4 @@
-﻿using System.Text.RegularExpressions;
-using CleanArch.Cli.Generators.Shared;
-using Microsoft.CodeAnalysis;
+﻿using CleanArch.Cli.Generators.Shared;
 using static CleanArch.Cli.Generators.Shared.CSharpNames;
 using static CleanArch.Cli.Generators.Shared.FeatureCode;
 
@@ -8,45 +6,13 @@ namespace CleanArch.Cli.Generators.AddFeature;
 
 internal static class FeatureEdits
 {
-    internal static string[] SweepMethod() =>
-    [
-        "public static IServiceCollection AddOrphanedUserDataSweep(this IServiceCollection services)",
-        "{",
-        "    ArgumentNullException.ThrowIfNull(services);",
-        string.Empty,
-        "    return services.AddUseCasePipeline();",
-        "}",
-    ];
-
-    internal static readonly Regex _fileNamespace = new(@"^namespace\s+([A-Za-z0-9_.]+);", RegexOptions.Multiline, TimeSpan.FromSeconds(2));
-
-    internal static string NamespaceOf(List<Emission> plan, string type) =>
-        Declaring(plan, type) is { } declaring && _fileNamespace.Match(declaring.Content) is { Success: true } match
-            ? match.Groups[1].Value
-            : throw new InvalidOperationException($"No file of the plan declares {type}, which an edit names.");
-
-    private static Emission? Declaring(List<Emission> plan, string type) =>
-        plan.FirstOrDefault(emission => emission.Path.EndsWith($"/{type}.cs", StringComparison.Ordinal));
-
-    private static bool Declares(List<Emission> plan, string type) => Declaring(plan, type) is not null;
-
-    private static string? AccountDeletedConsumer(List<Emission> plan, string type) =>
-        plan.Select(emission => System.IO.Path.GetFileNameWithoutExtension(emission.Path))
-            .FirstOrDefault(name => name.EndsWith($"{type}OnAccountDeletedConsumer", StringComparison.Ordinal));
-
     internal static TextEdits.Editor Edits(string root, FeatureSpec spec, List<Emission> plan)
     {
         var editor = new TextEdits.Editor(root);
-        string[] hosts = ComposingHosts(root, spec);
 
-        EditApplicationModule(editor, spec, plan);
-        EditPersistenceModule(editor, spec, plan);
-        EditHosts(editor, spec, hosts);
-        EditModuleTests(editor, root, spec);
-
-        if (spec.Reaction is { } adapter)
+        if (spec.Reaction is not null)
         {
-            Reaction(editor, root, spec, adapter);
+            AuthorErasureRegistration(editor, spec);
         }
 
         if (WritesTheFieldTests(spec, plan))
@@ -64,118 +30,6 @@ internal static class FeatureEdits
         return editor;
     }
 
-    private static void EditApplicationModule(TextEdits.Editor editor, FeatureSpec spec, List<Emission> plan)
-    {
-        string p = spec.Prefix;
-        string f = spec.Features;
-        string a = spec.Type;
-        string? consumer = AccountDeletedConsumer(plan, a);
-        string module = $"{ProjectOf(spec, "src/Application", "Application")}/ApplicationModule.cs";
-        bool service = Declares(plan, $"I{a}Service");
-        editor.Step = $"edit 1 ({module})";
-        editor.Place(
-            module,
-            ["private static void AddFeature("],
-            before: true,
-            [
-                $"    public static IServiceCollection Add{f}(this IServiceCollection services)",
-                "    {",
-                "        ArgumentNullException.ThrowIfNull(services);",
-                string.Empty,
-                $"        services.AddFeature(\"{f}\");",
-                .. service ? [$"        services.AddScoped<I{a}Service, {a}Service>();"] : Array.Empty<string>(),
-                .. consumer is not null
-                    ? [
-                        string.Empty,
-                        $"        services.AddDomainEventConsumer<UserAccountDeleted, {consumer}>();",
-                        $"        services.AddScoped<IUserDataErasurePolicy, {consumer}>();",
-                    ]
-                    : Array.Empty<string>(),
-                string.Empty,
-                "        return services;",
-                "    }",
-                string.Empty,
-            ],
-            $"public static IServiceCollection Add{f}(");
-
-        if (service)
-        {
-            editor.Using(module, NamespaceOf(plan, $"I{a}Service"));
-        }
-
-        if (consumer is not null)
-        {
-            editor.Using(module, NamespaceOf(plan, consumer));
-            editor.Using(module, $"{p}.Application.Core");
-            editor.Using(module, $"{p}.Application.Core.Common.Events");
-            editor.Using(module, $"{p}.Application.Core.Common.Ports");
-        }
-    }
-
-    private static void EditPersistenceModule(TextEdits.Editor editor, FeatureSpec spec, List<Emission> plan)
-    {
-        string f = spec.Features;
-        string persistenceModule = $"{PersistenceProject(spec)}/PersistenceModule.cs";
-        var adapters = Adapters(spec, plan);
-        editor.Step = $"edit 2 ({persistenceModule})";
-        editor.Place(persistenceModule, ["AddIdempotencyFeature(services, configuration);"], before: true, [$"        Add{f}Feature(services);"], $"Add{f}Feature(services);");
-        editor.Place(
-            persistenceModule,
-            ["private static void AddIdempotencyFeature("],
-            before: true,
-            [$"    private static void Add{f}Feature(IServiceCollection services)", "    {", .. adapters.Select(adapter => "        " + adapter.Line), "    }", string.Empty],
-            $"private static void Add{f}Feature(");
-
-        foreach (string space in adapters.SelectMany(adapter => adapter.Types).Select(type => NamespaceOf(plan, type)).Distinct(StringComparer.Ordinal))
-        {
-            editor.Using(persistenceModule, space);
-        }
-    }
-
-    private static List<(string Line, string[] Types)> Adapters(FeatureSpec spec, List<Emission> plan)
-    {
-        string a = spec.Type;
-        (string Line, string[] Types)[] adapters =
-        [
-            ($"services.TryAddSingleton<I{a}Mapper, {a}Mapper>();", [$"I{a}Mapper", $"{a}Mapper"]),
-            ($"AddScopedTracker<{a}Tracker, {a}, {a}Record>(services);", [$"{a}Tracker", a, $"{a}Record"]),
-            ($"services.TryAddScoped<I{a}Repository, {a}Repository>();", [$"I{a}Repository", $"{a}Repository"]),
-            ($"services.TryAddScoped<I{a}Store, {a}Store>();", [$"I{a}Store", $"{a}Store"]),
-            ($"services.TryAddScoped<I{a}Queries, {a}Queries>();", [$"I{a}Queries", $"{a}Queries"]),
-        ];
-
-        return [.. adapters.Where(adapter => adapter.Types.All(type => Declares(plan, type)))];
-    }
-
-    private static void EditHosts(TextEdits.Editor editor, FeatureSpec spec, string[] hosts)
-    {
-        string f = spec.Features;
-
-        foreach (string host in hosts)
-        {
-            string composition = HostCompositionOf(host);
-            editor.Step = $"edit 3 ({composition})";
-            editor.Place(
-                composition,
-                ["services.AddPurgeExpiredIdempotencyKeys();", "services.AddCacheStore();"],
-                before: true,
-                [$"        services.Add{f}();", string.Empty],
-                $"services.Add{f}();");
-            editor.Using(composition, $"{spec.Prefix}.Application");
-        }
-    }
-
-    private static void EditModuleTests(TextEdits.Editor editor, string root, FeatureSpec spec)
-    {
-        string moduleTests = $"{ProjectOf(spec, "tests/Application", "Application.UnitTests")}/ApplicationModuleTests.cs";
-
-        if (File.Exists(System.IO.Path.Combine(root, moduleTests)))
-        {
-            editor.Step = $"edit 4 ({moduleTests})";
-            editor.AppendToMethod(moduleTests, "ServiceCollection ComposeEveryFeature()", "services.Add", $"        services.Add{spec.Features}();");
-        }
-    }
-
     private static void EditApiReference(TextEdits.Editor editor, FeatureSpec spec)
     {
         List<string> section = RouteSection(spec);
@@ -190,38 +44,6 @@ internal static class FeatureEdits
         }
     }
 
-    internal static void Reaction(TextEdits.Editor editor, string root, FeatureSpec spec, string adapter)
-    {
-        string p = spec.Prefix;
-        string jobsHost = JobsHost(root, p);
-
-        string core = $"{ProjectOf(spec, "src/Application", "Application.Core")}/ApplicationCoreModule.cs";
-        editor.Step = $"edit 5 ({core})";
-        editor.Place(
-            core,
-            ["public static IServiceCollection AddUseCasePipeline("],
-            before: true,
-            [.. SweepMethod().Select(line => line.Length == 0 ? line : "    " + line), string.Empty],
-            "public static IServiceCollection AddOrphanedUserDataSweep(");
-
-        string composition = HostCompositionOf(jobsHost);
-        editor.Step = $"edit 6 ({composition})";
-        editor.Place(
-            composition,
-            ["services.AddPurgeExpiredIdempotencyKeys();"],
-            before: false,
-            [string.Empty, "        services.AddOrphanedUserDataSweep();"],
-            "services.AddOrphanedUserDataSweep();");
-        editor.Using(composition, $"{p}.Application.Core");
-
-        string jobs = $"src/Presentation/{jobsHost}/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs";
-        editor.Step = $"edit 7 ({jobs})";
-        editor.Place(jobs, ["services.AddMaintenanceJobs(configuration);"], before: false, ["        services.AddOrphanedUserDataSweepJobs(configuration);"], "services.AddOrphanedUserDataSweepJobs(");
-
-        DirectoryRegistration(editor, spec, adapter);
-        AuthorErasureRegistration(editor, spec);
-    }
-
     internal static string[] AuthorErasureMethod() =>
     [
         "private static void AddOrphanedUserDataFeature(IServiceCollection services) =>",
@@ -232,7 +54,7 @@ internal static class FeatureEdits
     {
         string module = $"{PersistenceProject(spec)}/PersistenceModule.cs";
 
-        editor.Step = $"edit 9 ({module})";
+        editor.Step = $"edit 1 ({module})";
         editor.Place(module, ["AddIdempotencyFeature(services, configuration);"], before: true, ["        AddOrphanedUserDataFeature(services);"], "AddOrphanedUserDataFeature(services);");
         editor.Place(
             module,
@@ -242,34 +64,6 @@ internal static class FeatureEdits
             "private static void AddOrphanedUserDataFeature(");
         editor.Using(module, $"{spec.Prefix}.Application.Core.Common.Ports");
         editor.Using(module, $"{spec.Prefix}.Infrastructure.Persistence.Features.OrphanedUserData.Adapters.Policies");
-    }
-
-    internal static (string Module, string Anchor, string Line, string[] Usings) DirectoryModule(FeatureSpec spec, string adapter)
-    {
-        string p = spec.Prefix;
-
-        return adapter == "Auth"
-            ? ($"{ProjectOf(spec, "src/Infrastructure", "Infrastructure.Auth")}/AuthModule.cs",
-                "services.AddScoped<IAppUserDirectory, AppUserDirectory>();",
-                "services.TryAddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();",
-                [$"{p}.Application.Core.Common.Ports"])
-            : ($"{ProjectOf(spec, "src/Infrastructure", "Infrastructure.Persistence")}/PersistenceModule.cs",
-                "services.TryAddScoped<IRoleAssignmentQueries, RoleAssignmentQueries>();",
-                "services.TryAddScoped<IUserAccountDirectory, ExternalIdentityUserAccountDirectory>();",
-                [$"{p}.Application.Core.Common.Ports", $"{p}.Infrastructure.Persistence.Features.ExternalIdentity.Adapters.Directories"]);
-    }
-
-    private static void DirectoryRegistration(TextEdits.Editor editor, FeatureSpec spec, string adapter)
-    {
-        var (module, anchor, line, usings) = DirectoryModule(spec, adapter);
-
-        editor.Step = $"edit 8 ({module})";
-        editor.Place(module, [anchor], before: false, [$"        {line}"], line);
-
-        foreach (string space in usings)
-        {
-            editor.Using(module, space);
-        }
     }
 
     internal static List<string> RouteSection(FeatureSpec spec)

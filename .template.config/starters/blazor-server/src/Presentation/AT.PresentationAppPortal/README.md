@@ -517,10 +517,10 @@ the command stops:
   add:
 
   ```markdown
-  Each host composes itself, so the call goes in the composition of the portal or the MCP server too
-  ([composition](../architecture/layers-and-projects.md#composition)). The account directory a first
-  owner feature brings goes into the module that owns the accounts, once, and every host that composes
-  it gets it.
+  Each host composes the application layer and the modules itself, so the portal or the MCP server
+  gets the feature too, without an edit ([composition](../architecture/layers-and-projects.md#composition)).
+  The account directory a first owner feature brings goes into the module that owns the accounts, once,
+  and every host that composes it gets it.
   ```
 
 - in `SECURITY.md`, after the line:

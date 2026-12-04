@@ -22,10 +22,6 @@ public sealed class FeatureFlagsTests
         ListsEachFlag("add use-case", UseCaseFlags.Vocabulary);
 
     [Fact]
-    public void TheGuideToCodeTemplates_ListsEachFlagOfAddEvent_WithItsMeaning_AndNoOther() =>
-        ListsEachFlag("add event", EventFlags.Vocabulary);
-
-    [Fact]
     public void TheGuideToCodeTemplates_ListsEachFlagOfAddSetting_WithItsMeaning_AndNoOther() =>
         ListsEachFlag("add setting", SettingFlags.Vocabulary);
 

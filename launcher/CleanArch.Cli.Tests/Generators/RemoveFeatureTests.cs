@@ -488,8 +488,11 @@ public sealed class RemoveFeatureTests
         Put(root, "tools/Tasks.cs", "return 0;\n");
         Put(root, "src/Infrastructure/A.Infrastructure.Persistence/Migrations/AppDbContextModelSnapshot.cs", "// the initial migration's snapshot\n");
         Put(root, "src/Infrastructure/A.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs", _appDbContext);
-        Put(root, "src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs", "        AddIdempotencyFeature(services, configuration);\n    private static void AddIdempotencyFeature(\n");
-        Put(root, "src/Application/A.Application/ApplicationModule.cs", "    private static void AddFeature(this IServiceCollection services, string vertical)\n");
+        Put(
+            root,
+            "src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs",
+            "        AddIdempotencyFeature(services, configuration);\n        return services.AddAdapters(typeof(PersistenceModule).Assembly);\n    private static void AddIdempotencyFeature(\n");
+        Put(root, "src/Application/A.Application/ApplicationModule.cs", "        return services.AddFeatureServices(assembly);\n");
         Put(root, "docs/README.md", "# Documentation\n");
         Put(root, "docs/reference/api.md", "## Routes\n\n## Error codes\n\n### Resources\n\n| `code` | Status | When |\n|---|---|---|\n");
     }
@@ -538,9 +541,9 @@ public sealed class RemoveFeatureTests
             string composition = Path.Combine(root, "src/Presentation/A.Api/ApiComposition.cs");
             string registered = File.ReadAllText(composition);
 
-            File.AppendAllText(composition, $"        services.Add{features}();\n");
+            File.AppendAllText(composition, $"        services.AddScoped<I{combination[1]}Queries, {combination[1]}Queries>();\n");
             Commit(root);
-            Refused(expect, $"{features} registered a second time by hand", root, features, "still use its types", "src/Presentation/A.Api/ApiComposition.cs:");
+            Refused(expect, $"{features} registered by hand beside the convention", root, features, "still use its types", "src/Presentation/A.Api/ApiComposition.cs:");
             File.WriteAllText(composition, registered);
 
             string edited = Directory.EnumerateFiles(Path.Combine(root, "src/Application/A.Application/Features", features), "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal).First();
@@ -760,11 +763,10 @@ public sealed class RemoveFeatureTests
 
         Projects(root);
 
-        PutHost(root, "A.Api", "        services.AddPurgeExpiredIdempotencyKeys();\n");
+        PutHost(root, "A.Api", "        services.AddApplicationModule(configuration);\n");
         Put(root, "src/Application/A.Application.Core/Common/Ports/ICurrentUser.cs", "public interface ICurrentUser;\n");
-        Put(root, "src/Application/A.Application.Core/ApplicationCoreModule.cs", "    public static IServiceCollection AddUseCasePipeline(this IServiceCollection services) => services;\n");
         Put(root, "src/Application/A.Application.Core/Common/Events/UserAccountDeleted.cs", "/// rather than trusting delivery, see <c>IUserDataErasurePolicy</c>;\npublic sealed record UserAccountDeleted;\n");
-        Put(root, "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "services.AddMaintenanceJobs(configuration);\n");
+        Put(root, "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "        foreach (IFeatureJobs jobs in FeatureJobsIn(typeof(BackgroundJobsModule).Assembly))\n");
         Put(root, _hostAdapterRule, File.ReadAllText(Path.Combine(Repository.Root, _hostAdapterRule.Replace("/A.", "/AT.", StringComparison.Ordinal))));
         Put(
             root,
@@ -775,7 +777,7 @@ public sealed class RemoveFeatureTests
 
         if (adapter == "Auth")
         {
-            Put(root, "src/Infrastructure/A.Infrastructure.Auth/AuthModule.cs", "        services.AddScoped<IAppUserDirectory, AppUserDirectory>();\n");
+            Put(root, "src/Infrastructure/A.Infrastructure.Auth/AuthModule.cs", "        return services.AddAdapters(typeof(AuthModule).Assembly);\n");
             Put(root, "src/Infrastructure/A.Infrastructure.Auth/Migrations/AuthDbContextModelSnapshot.cs", "// the initial migration's snapshot\n");
         }
         else
@@ -799,7 +801,7 @@ public sealed class RemoveFeatureTests
         "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
         "src/Infrastructure/A.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy.cs",
         "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs",
-        "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
+        "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",
         "src/Infrastructure/A.Infrastructure.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory.cs",
     ];
@@ -895,8 +897,8 @@ public sealed class RemoveFeatureTests
 
         string[] registrations =
         [
-            "src/Application/A.Application.Core/ApplicationCoreModule.cs|public static IServiceCollection AddOrphanedUserDataSweep(this IServiceCollection services, int again)",
-            "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs|services.AddOrphanedUserDataSweepJobs(configuration, again: true);",
+            "src/Application/A.Application.Core/Common/Ports/ICurrentUser.cs|internal sealed class SweepAgain(SweepOrphanedUserDataCommandHandler handler);",
+            "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs|new OrphanedUserDataSweepJobs().Add(services, configuration);",
             "src/Presentation/A.Api/ApiComposition.cs|internal sealed class SecondUserAccountDirectory : IUserAccountDirectory",
         ];
 

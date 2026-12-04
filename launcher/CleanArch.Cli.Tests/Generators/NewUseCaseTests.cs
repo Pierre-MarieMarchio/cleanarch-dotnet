@@ -315,9 +315,9 @@ public sealed partial class NewUseCaseTests
         }
     }
 
-    private const string _outputDigest = "1e8bc42791dba8f1f79efa0e28f99f36faae2086eb0f5abdf479f0f4133ea587";
+    private const string _outputDigest = "36ccbd59a36ddaec2862870b46e81efd5e842d31c7848b5c19a64cf5b3b6482c";
 
-    private const string _layoutsDigest = "190cc922b270fe69841fac52ca0b2de099ad5e8e640b275cf0d85c0e581499ff";
+    private const string _layoutsDigest = "ff3df1c19b936e9254bbf864da363ca80ce54d74ac0f2c0cf67dffafa52ea003";
 
     private static void OutputCases(string scratch, Action<bool, string> expect)
     {
@@ -375,7 +375,7 @@ public sealed partial class NewUseCaseTests
             + "Make a change to them on purpose, then record the new digest.");
     }
 
-    private const string _reportsDigest = "903aaf64f51705d27f81706d92b128fdac1919b92f28a33a204abbf6ab78f3f2";
+    private const string _reportsDigest = "67ec99c6bc5d25892dfcdcb2032e28794458688960405fe7c8d24dd78a58be0b";
 
     private static void ReportsCases(string scratch, Action<bool, string> expect)
     {

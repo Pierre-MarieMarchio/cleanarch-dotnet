@@ -182,9 +182,8 @@ public sealed partial class NewFeatureTests
     private static void ARefusedReportListsNoOverrideCases(string scratch, Action<bool, string> expect)
     {
         string root = NewTree(scratch, reaction: false);
-        string module = System.IO.Path.Combine(root, "src/Application/A.Application/ApplicationModule.cs");
 
-        File.WriteAllLines(module, File.ReadAllLines(module).Where(line => line != "    private static void AddFeature(this IServiceCollection services, string vertical)"));
+        DropLine(root, _persistenceModulePath, "        AddIdempotencyFeature(services, configuration);");
         Put(root, OverridePath(_controller), Marked(_controller));
 
         var result = Invoke(root, _overriddenFeature);

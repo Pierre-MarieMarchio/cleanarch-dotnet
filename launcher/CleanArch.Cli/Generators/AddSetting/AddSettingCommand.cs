@@ -10,7 +10,7 @@ internal static class AddSettingCommand
     internal static Command Build(LocatedProject? project, Func<ParseResult, IExecutor> executor)
     {
         var setting = new Command("setting", "Write a feature's options class and its validator, register them, write its required keys in each host's appsettings.json and its table in the configuration reference.");
-        Argument<string> features = new("Features") { Description = "The folder of an existing feature, composed by at least one host, e.g. Invoices." };
+        Argument<string> features = new("Features") { Description = "The folder of an existing feature, e.g. Invoices." };
         Argument<string> section = new("Section") { Description = "The configuration section, PascalCase, e.g. InvoiceReminders; its options class is <Section>Options." };
         Option<string> keys = GeneratorCommand.RequiredText("--keys", "One entry per key, Name:type[(min..max)][=default], of int, long, duration, bool, string and secret, e.g. \"MaxItems:int(1..100)=10\".");
         Option<bool> dryRun = GeneratorCommand.DryRun("Print what would be written, and write nothing.");

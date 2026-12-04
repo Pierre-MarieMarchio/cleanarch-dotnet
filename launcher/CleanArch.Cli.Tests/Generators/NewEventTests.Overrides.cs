@@ -99,7 +99,7 @@ public sealed partial class NewEventTests
             ("an unknown flag", _consumerReference, consumer.Replace("\nnamespace ", "\n#if nonsense\n#endif\nnamespace ", StringComparison.Ordinal), "'nonsense' is not a flag of dotnet cleanarch add event"),
             ("an unknown field token", _eventTestsReference, eventTests.Replace("%field.Name%", "%field.Colour%", StringComparison.Ordinal), "'%field.Colour%' is not a token of a field"),
             ("an unknown token", _consumerReference, consumer + "\n// %Limts%\n", "'%Limts%' is a token this generation does not set"),
-            ("an #if never closed", _consumerReference, consumer + "\n#if configured\n", "is never closed by an #endif"),
+            ("an #endif without its #if", _consumerReference, consumer + "\n#endif\n", "belongs to no #if"),
             ("a file naming no template", stray, "namespace N;\n", "names no template of add event; dotnet cleanarch templates copy add-event --dry-run lists them."),
         ];
 

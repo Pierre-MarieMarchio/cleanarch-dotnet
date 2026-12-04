@@ -150,11 +150,10 @@ public sealed partial class NewFeatureTests
         }
         else
         {
-            Put(root, "src/Application/A.Application.Core/ApplicationCoreModule.cs", _coreModule);
             Put(root, "src/Presentation/A.Api/Features/Auth/Composition/AuthComposition.cs", "        services.AddAccountsCore(configuration);\n        services.AddSessionTokens(configuration);\n");
             Put(root, _authModulePath, _authModule);
             Put(root, "src/Infrastructure/A.Infrastructure.Auth/Migrations/AuthDbContextModelSnapshot.cs", "// the initial migration's snapshot\n");
-            Put(root, "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "        services.AddMaintenanceJobs(configuration);\n");
+            Put(root, "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", _jobsModule);
         }
 
         return root;
@@ -187,22 +186,21 @@ public sealed partial class NewFeatureTests
 
     private const string _authModule =
         """
-        using Acme.Infrastructure.Auth.Features.Accounts.Adapters.Directories;
-        using Microsoft.Extensions.DependencyInjection.Extensions;
+        using Acme.Infrastructure.Core;
 
         namespace Acme.Infrastructure.Auth;
 
         public static class AuthModule
         {
-            public static IServiceCollection AddAccountsCore(this IServiceCollection services, IConfiguration configuration)
-            {
-                services.AddScoped<IAppUserDirectory, AppUserDirectory>();
-
-                return services;
-            }
+            public static IServiceCollection AddAccountsCore(this IServiceCollection services, IConfiguration configuration) =>
+                services.AddAdapters(typeof(AuthModule).Assembly);
         }
 
         """;
+
+    private const string _jobsModulePath = "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs";
+
+    private const string _jobsModule = "        foreach (IFeatureJobs jobs in FeatureJobsIn(typeof(BackgroundJobsModule).Assembly))\n";
 
     private static void Put(string root, string relative, string content)
     {
@@ -212,25 +210,27 @@ public sealed partial class NewFeatureTests
         File.WriteAllText(full, content);
     }
 
-    private const string _coreModule =
-        """
-        namespace Acme.Application.Core;
+    private static void DropLine(string root, string relative, string line)
+    {
+        string full = System.IO.Path.Combine(root, relative);
 
-        public static class ApplicationCoreModule
-        {
-            public static IServiceCollection AddPurgeExpiredIdempotencyKeys(this IServiceCollection services) =>
-                services.AddUseCasePipeline();
+        File.WriteAllLines(full, File.ReadAllLines(full).Where(candidate => candidate != line));
+    }
 
-            public static IServiceCollection AddUseCasePipeline(this IServiceCollection services) => services;
-        }
+    private const string _routeSectionMarker = "Under `/api/v1/widgets`.";
 
-        """;
+    private static void WriteTheRouteSection(string root)
+    {
+        string api = System.IO.Path.Combine(root, "docs/reference/api.md");
+
+        File.WriteAllText(api, File.ReadAllText(api).Replace("## Error codes", $"### Widgets\n\n{_routeSectionMarker}\n\n## Error codes", StringComparison.Ordinal));
+    }
 
     private const string _hostProgram = "HostComposition.AddServices(builder.Services, builder.Configuration);\n";
 
     private const string _hostComposition =
         """
-        using Acme.Application.Core;
+        using Acme.Application;
 
         namespace Acme;
 
@@ -238,7 +238,7 @@ public sealed partial class NewFeatureTests
         {
             public static void AddServices(IServiceCollection services, IConfiguration configuration)
             {
-                services.AddPurgeExpiredIdempotencyKeys();
+                services.AddApplicationModule(configuration);
 
                 services.AddCacheStore();
             }
@@ -286,7 +286,7 @@ public sealed partial class NewFeatureTests
                 {
                     AddIdempotencyFeature(services, configuration);
 
-                    return services;
+                    return services.AddAdapters(typeof(PersistenceModule).Assembly);
                 }
 
                 private static void AddIdempotencyFeature(IServiceCollection services, IConfiguration configuration)
@@ -305,47 +305,13 @@ public sealed partial class NewFeatureTests
 
             public static class ApplicationModule
             {
-                private static void AddFeature(this IServiceCollection services, string vertical)
-                {
-                }
+                public static IServiceCollection AddApplicationModule(this IServiceCollection services, IConfiguration configuration) =>
+                    services.AddFeatureServices(typeof(ApplicationModule).Assembly);
             }
 
             """),
         ("src/Presentation/A.Api/Program.cs", _hostProgram),
         ("src/Presentation/A.Api/ApiComposition.cs", _hostComposition),
-        (
-            "tests/Application/A.Application.UnitTests/ApplicationModuleTests.cs",
-            """
-            namespace Acme.Application.UnitTests;
-
-            public sealed class ApplicationModuleTests
-            {
-                [Fact]
-                public void EveryValidator_IsRegisteredOnce()
-                {
-                    var services = ComposeEveryFeature();
-                }
-
-                [Fact]
-                public void AFeatureCall_RegistersItsOwnVerticalAndNoOther()
-                {
-                    var services = new ServiceCollection();
-                    services.AddTodoLists();
-
-                    services.ShouldNotBeEmpty();
-                }
-
-                private static ServiceCollection ComposeEveryFeature()
-                {
-                    var services = new ServiceCollection();
-
-                    services.AddTodoLists();
-
-                    return services;
-                }
-            }
-
-            """),
         (
             "docs/README.md",
             """
@@ -563,17 +529,6 @@ public sealed partial class NewFeatureTests
         (string Path, string Line)[] wiring =
         [
             ("src/Infrastructure/A.Infrastructure.Persistence/Features/Widgets/Rows/Configurations/WidgetRecordConfiguration.cs", "internal const string Schema = \"widgets\";"),
-            ("src/Application/A.Application/ApplicationModule.cs", "public static IServiceCollection AddWidgets(this IServiceCollection services)"),
-            ("src/Application/A.Application/ApplicationModule.cs", "services.AddFeature(\"Widgets\");"),
-            ("src/Application/A.Application/ApplicationModule.cs", "services.AddScoped<IWidgetService, WidgetService>();"),
-            ("src/Application/A.Application/ApplicationModule.cs", "services.AddScoped<IUserDataErasurePolicy, DeleteWidgetOnAccountDeletedConsumer>();"),
-            ("src/Application/A.Application/ApplicationModule.cs", "using Acme.Application.Features.Widgets.Services.Consumers;"),
-            ("src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs", "AddWidgetsFeature(services);"),
-            ("src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs", "AddScopedTracker<WidgetTracker, Widget, WidgetRecord>(services);"),
-            ("src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs", "services.TryAddScoped<IWidgetRepository, WidgetRepository>();"),
-            ("src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs", "using Acme.Domain.Features.Widgets.Repositories;"),
-            ("src/Presentation/A.Api/ApiComposition.cs", "services.AddWidgets();"),
-            ("src/Presentation/A.Api/ApiComposition.cs", "using Acme.Application;"),
             ("docs/reference/api.md", "Under `/api/v1/widgets`."),
             ("docs/reference/api.md", "| `widget.notFound` | 404 | Missing, or another caller's |"),
         ];
@@ -583,25 +538,10 @@ public sealed partial class NewFeatureTests
             expect(Occurrences(root, path, line) == 1, $"The applied run did not leave '{line}' once in {path}.");
         }
 
-        expect(
-            after["src/Infrastructure/A.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs"] == before["src/Infrastructure/A.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs"],
-            "The applied run edited AppDbContext, which applies the feature's configuration by scanning its assembly.");
-
-        string[] moduleTests = File.ReadAllLines(System.IO.Path.Combine(root, "tests/Application/A.Application.UnitTests/ApplicationModuleTests.cs"));
-        int composed = Array.FindIndex(moduleTests, line => line.Trim() == "services.AddWidgets();");
-
-        expect(
-            moduleTests.Count(line => line.Trim() == "services.AddWidgets();") == 1
-                && composed > Array.FindIndex(moduleTests, line => line.Contains("ServiceCollection ComposeEveryFeature()", StringComparison.Ordinal))
-                && moduleTests[composed - 1].Trim() == "services.AddTodoLists();",
-            "The feature was not composed in ComposeEveryFeature alone, after the features it composes.");
-
-        string[] usings = [.. File.ReadAllLines(System.IO.Path.Combine(root, "src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs"))
-            .Where(line => line.StartsWith("using ", StringComparison.Ordinal))];
-
-        expect(
-            usings.SequenceEqual(usings.Order(StringComparer.OrdinalIgnoreCase)),
-            $"The usings added are out of order: {string.Join(" ", usings)}");
+        foreach (string composing in _composingFiles)
+        {
+            expect(after[composing] == before[composing], $"The applied run edited {composing}, which registers the feature by convention or applies its configuration by scanning.");
+        }
 
         string api = File.ReadAllText(System.IO.Path.Combine(root, "docs/reference/api.md"));
 
@@ -672,23 +612,15 @@ public sealed partial class NewFeatureTests
     {
         (string Path, string Line, string Edit)[] anchors =
         [
-            ("src/Application/A.Application/ApplicationModule.cs", "    private static void AddFeature(this IServiceCollection services, string vertical)", "edit 1"),
-            ("src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs", "        AddIdempotencyFeature(services, configuration);", "edit 2"),
-            ("src/Presentation/A.Api/ApiComposition.cs", "        services.AddCacheStore();", "edit 3"),
-            ("src/Application/A.Application.Core/ApplicationCoreModule.cs", "    public static IServiceCollection AddUseCasePipeline(this IServiceCollection services) => services;", "edit 5"),
-            ("src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "        services.AddMaintenanceJobs(configuration);", "edit 7"),
-            (_authModulePath, "        services.AddScoped<IAppUserDirectory, AppUserDirectory>();", "edit 8"),
+            (_persistenceModulePath, "        AddIdempotencyFeature(services, configuration);", "edit 1"),
             ("docs/reference/api.md", "## Error codes", "the route section"),
         ];
 
         foreach (var (path, line, edit) in anchors)
         {
             string root = WithPageTemplate(NewTree(scratch, reaction: false));
-            string full = System.IO.Path.Combine(root, path);
 
-            File.WriteAllLines(
-                full,
-                File.ReadAllLines(full).Where(candidate => candidate != line && !(edit == "edit 3" && candidate == "        services.AddPurgeExpiredIdempotencyKeys();")));
+            DropLine(root, path, line);
 
             var before = Snapshot(root);
             var ran = new List<TextEdits.Command>();
@@ -702,8 +634,8 @@ public sealed partial class NewFeatureTests
                 $"[{edit}] the refusal does not name the edit that failed: {result.Error.Split('\n')[0]}");
             expect(result.Error.Contains("Nothing was written", StringComparison.Ordinal), $"[{edit}] the refusal does not say nothing was written.");
             expect(
-                result.Output.Contains("Nine edits", StringComparison.Ordinal) && result.Output.Contains(" 9. ", StringComparison.Ordinal),
-                $"[{edit}] the refusal does not print the edits to make by hand.");
+                result.Output.Contains("The one edit was not made", StringComparison.Ordinal) && result.Output.Contains("  1. ", StringComparison.Ordinal),
+                $"[{edit}] the refusal does not print the edit to make by hand.");
         }
 
         string gone = NewTree(scratch);
@@ -714,27 +646,23 @@ public sealed partial class NewFeatureTests
         var missing = Invoke(gone, "Widgets", "Widget", "--access", "shared");
 
         expect(
-            missing.Code == 1 && Same(goneBefore, Snapshot(gone)) && missing.Error.Contains("PersistenceModule.cs does not exist", StringComparison.Ordinal),
+            missing.Code == 1 && Same(goneBefore, Snapshot(gone)) && missing.Error.Contains("PersistenceModule.cs' does not exist", StringComparison.Ordinal),
             "A shared file that is gone was not refused cleanly, naming it.");
     }
 
     private static void IdempotenceCases(string scratch, Action<bool, string> expect)
     {
         string root = NewTree(scratch);
-        string composition = System.IO.Path.Combine(root, "src/Presentation/A.Api/ApiComposition.cs");
 
-        File.WriteAllText(composition, File.ReadAllText(composition).Replace(
-            "        services.AddPurgeExpiredIdempotencyKeys();",
-            "        services.AddWidgets();\n\n        services.AddPurgeExpiredIdempotencyKeys();",
-            StringComparison.Ordinal));
+        WriteTheRouteSection(root);
 
         var first = Invoke(root, "Widgets", "Widget", "--access", "shared");
 
-        expect(first.Code == 0, $"A feature whose registration a person had written was refused: {first.Error}");
-        expect(Occurrences(root, "src/Presentation/A.Api/ApiComposition.cs", "services.AddWidgets();") == 1, "An edit already in place was made a second time.");
+        expect(first.Code == 0, $"A feature whose route section a person had written was refused: {first.Error}");
+        expect(Occurrences(root, "docs/reference/api.md", _routeSectionMarker) == 1, "An edit already in place was made a second time.");
         expect(first.Output.Contains("Already in place", StringComparison.Ordinal), "An edit already in place was not reported as left alone.");
         expect(
-            !RecordedLines(root, "Widgets", "src/Presentation/A.Api/ApiComposition.cs").Contains("        services.AddWidgets();"),
+            !RecordedLines(root, "Widgets", "docs/reference/api.md").Contains(_routeSectionMarker),
             "An edit this run did not make is recorded in the manifest, so undoing the feature would remove a person's line.");
 
         var afterFirst = Snapshot(root);
@@ -753,9 +681,9 @@ public sealed partial class NewFeatureTests
             Launched(ran).SequenceEqual(["dotnet cleanarch docs-index", "dotnet cleanarch build", "dotnet cleanarch openapi --no-build"]),
             $"Running the same command again did not resume with the index, the build and the OpenAPI reference from it alone: {string.Join(" | ", Launched(ran))}");
 
-        foreach (string line in new[] { "services.AddWidgets();", "using Acme.Application;" })
+        foreach (string line in new[] { _routeSectionMarker, "| `widget.notFound` | 404 | Missing, or another caller's |" })
         {
-            expect(Occurrences(root, "src/Presentation/A.Api/ApiComposition.cs", line) == 1, $"'{line}' is in ApiComposition.cs other than once after two runs.");
+            expect(Occurrences(root, "docs/reference/api.md", line) == 1, $"'{line}' is in docs/reference/api.md other than once after two runs.");
         }
 
         ran = [];
@@ -775,8 +703,8 @@ public sealed partial class NewFeatureTests
         expect(Same(before, Snapshot(root)), "A dry run wrote or edited a file.");
         expect(ran.Count == 0, $"A dry run ran {string.Join(", ", ran.Select(command => command.Display))}.");
         expect(
-            result.Output.Contains("Nine edits", StringComparison.Ordinal)
-                && result.Output.Contains("  1. src/Application/A.Application/ApplicationModule.cs", StringComparison.Ordinal)
+            result.Output.Contains("One edit, which a run without --dry-run places", StringComparison.Ordinal)
+                && result.Output.Contains("  1. src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs", StringComparison.Ordinal)
                 && result.Output.Contains("dotnet cleanarch migrations add AddWidgets --no-build", StringComparison.Ordinal)
                 && result.Output.Contains("nothing was written and nothing was run", StringComparison.Ordinal),
             "A dry run did not print the edits and the steps a run makes.");
@@ -902,8 +830,8 @@ public sealed partial class NewFeatureTests
                 string[] created = [.. after.Keys.Except(before.Keys, StringComparer.Ordinal).Where(path => path.EndsWith(".cs", StringComparison.Ordinal))];
 
                 expect(
-                    before.All(pair => after[pair.Key] == pair.Value || _composingFiles.Contains(pair.Key, StringComparer.Ordinal)),
-                    $"[{label}] edited a file that already existed and composes no feature: {string.Join(", ", before.Where(pair => after[pair.Key] != pair.Value && !_composingFiles.Contains(pair.Key, StringComparer.Ordinal)).Select(pair => pair.Key))}");
+                    before.All(pair => after[pair.Key] == pair.Value || pair.Key == "docs/reference/api.md"),
+                    $"[{label}] edited a file other than the API reference: {string.Join(", ", before.Where(pair => after[pair.Key] != pair.Value && pair.Key != "docs/reference/api.md").Select(pair => pair.Key))}");
 
                 SubsetExpectations(root, label, features, type, model, access, concurrency, deletion, operations, created, expect);
             }
@@ -912,11 +840,10 @@ public sealed partial class NewFeatureTests
 
     private static readonly string[] _composingFiles =
     [
+        "src/Infrastructure/A.Infrastructure.Persistence/Common/Contexts/AppDbContext.cs",
         "src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs",
         "src/Application/A.Application/ApplicationModule.cs",
         "src/Presentation/A.Api/ApiComposition.cs",
-        "tests/Application/A.Application.UnitTests/ApplicationModuleTests.cs",
-        "docs/reference/api.md",
     ];
 
     private static void SubsetExpectations(
@@ -993,18 +920,6 @@ public sealed partial class NewFeatureTests
             expect(text.Contains(needle, StringComparison.Ordinal) == should, $"[{label}] {where} should {(should ? "contain" : "not contain")} '{needle}'.");
         }
 
-        string applicationModule = File.ReadAllText(System.IO.Path.Combine(root, "src/Application/A.Application/ApplicationModule.cs"));
-        string persistenceModule = File.ReadAllText(System.IO.Path.Combine(root, "src/Infrastructure/A.Infrastructure.Persistence/PersistenceModule.cs"));
-
-        Contains(applicationModule, $"services.AddScoped<I{type}Service, {type}Service>();", Wrote($"Services/I{type}Service.cs"), "the application module, as the service written");
-        Contains(applicationModule, $"services.AddScoped<IUserDataErasurePolicy, {verb}{type}OnAccountDeletedConsumer>();", Wrote($"Services/Consumers/{verb}{type}OnAccountDeletedConsumer.cs"), "the application module, as the consumer written");
-
-        foreach (string adapter in new[] { "Mapper", "Repository", "Store", "Queries" })
-        {
-            Contains(persistenceModule, $"<I{type}{adapter}, {type}{adapter}>();", Wrote($"{type}{adapter}.cs"), $"the persistence module, as the {adapter.ToLowerInvariant()} written");
-        }
-
-        Contains(persistenceModule, $"AddScopedTracker<{type}Tracker, {type}, {type}Record>(services);", Wrote($"Tracking/{type}Tracker.cs"), "the persistence module, as the tracker written");
         Contains(Text($"Tracking/{type}Tracker.cs"), "FlushTo", false, "the tracker, which AggregateTracker flushes");
 
         Contains(controller, "[HttpGet]", Has("list"), "the controller");
@@ -1148,6 +1063,21 @@ public sealed partial class NewFeatureTests
             refused.Code == 1 && refused.Error.Contains("does not scan its assembly for configurations", StringComparison.Ordinal),
             "A context that names each configuration it applies was accepted, so the feature's would never reach the model.");
         expect(Same(unscanned, Snapshot(listed)), "A refusal over a context that does not scan changed the tree.");
+
+        foreach (var (module, call) in new[] { ("src/Application/A.Application/ApplicationModule.cs", "AddFeatureServices"), (_persistenceModulePath, "AddAdapters") })
+        {
+            string older = NewTree(scratch);
+            string full = System.IO.Path.Combine(older, module);
+
+            File.WriteAllText(full, File.ReadAllText(full).Replace($"{call}(", "AddEverything(", StringComparison.Ordinal));
+
+            var olderTree = Snapshot(older);
+            var unregistered = Invoke(older, "Widgets", "Widget", "--access", "owner", "--deletion", "delete");
+
+            expect(
+                unregistered.Code == 1 && unregistered.Error.Contains($"does not call {call}, so", StringComparison.Ordinal) && Same(olderTree, Snapshot(older)),
+                $"A {module} that does not register by convention was accepted, so the feature it writes would never be registered.");
+        }
     }
 
     private static void ManifestCases(string scratch, Action<bool, string> expect)
@@ -1258,6 +1188,7 @@ public sealed partial class NewFeatureTests
     private static void ReactionCases(string scratch, Action<bool, string> expect)
     {
         string shipped = NewTree(scratch);
+        var shippedTree = Snapshot(shipped);
 
         var present = Invoke(shipped, "Widgets", "Widget", "--access", "owner", "--deletion", "delete");
 
@@ -1265,11 +1196,14 @@ public sealed partial class NewFeatureTests
         expect(
             !File.Exists(System.IO.Path.Combine(shipped, "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs")),
             "A tree that ships the reaction had its account directory re-emitted.");
-        expect(present.Output.Contains("Four edits", StringComparison.Ordinal), "A tree that ships the reaction was told to edit more than four places.");
-        expect(!present.Output.Contains("AddOrphanedUserDataSweep", StringComparison.Ordinal), "A tree that ships the reaction was told to register its sweep again.");
         expect(
-            !File.ReadAllText(System.IO.Path.Combine(shipped, "src/Presentation/A.Api/ApiComposition.cs")).Contains("AddOrphanedUserDataSweep", StringComparison.Ordinal),
-            "A tree that ships the reaction had its sweep registered again.");
+            !present.Output.Contains("  1. ", StringComparison.Ordinal) && !present.Output.Contains("OrphanedUserData", StringComparison.Ordinal),
+            "A tree that ships the reaction was told to register it again.");
+        var afterShipped = Snapshot(shipped);
+
+        expect(
+            shippedTree.Where(pair => pair.Key != "docs/reference/api.md").All(pair => afterShipped[pair.Key] == pair.Value),
+            "A tree that ships the reaction had a module or a host edited.");
 
         string bare = NewTree(scratch, reaction: false);
         var bareTree = Snapshot(bare);
@@ -1285,7 +1219,7 @@ public sealed partial class NewFeatureTests
             "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
             "src/Infrastructure/A.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy.cs",
             "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs",
-            "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs",
+            "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs",
             "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",
             "src/Infrastructure/A.Infrastructure.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory.cs",
         ];
@@ -1300,33 +1234,37 @@ public sealed partial class NewFeatureTests
             }
         }
 
-        expect(first.Output.Contains("Nine edits", StringComparison.Ordinal), "The reaction's registrations were not printed as edits.");
-        expect(first.Output.Contains("AddOrphanedUserDataSweep", StringComparison.Ordinal), "The sweep registration was not printed.");
+        expect(
+            File.ReadAllText(System.IO.Path.Combine(bare, "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs"))
+                .Contains("internal sealed class OrphanedUserDataSweepJobs : IFeatureJobs", StringComparison.Ordinal),
+            "The sweep's jobs are not a class the jobs host finds.");
+        expect(
+            first.Output.Contains("One edit, placed beside a line it found", StringComparison.Ordinal)
+                && first.Output.Contains("OrphanedUserDataSweepJobs class A.Api finds", StringComparison.Ordinal),
+            "The reaction's one edit, and what the convention registers of the rest, were not printed.");
 
-        (string Path, string Line, int Count)[] wiring =
+        (string Path, string Line)[] wiring =
         [
-            ("src/Application/A.Application.Core/ApplicationCoreModule.cs", "public static IServiceCollection AddOrphanedUserDataSweep(this IServiceCollection services)", 1),
-            ("src/Presentation/A.Api/ApiComposition.cs", "services.AddOrphanedUserDataSweep();", 1),
-            ("src/Presentation/A.Api/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "services.AddOrphanedUserDataSweepJobs(configuration);", 1),
-            (_authModulePath, "services.TryAddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();", 1),
-            (_authModulePath, "using Acme.Application.Core.Common.Ports;", 1),
-            ("src/Presentation/A.Api/Features/Auth/Composition/AuthComposition.cs", "services.AddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();", 0),
-            ("src/Application/A.Application/ApplicationModule.cs", "services.AddDomainEventConsumer<UserAccountDeleted, DeleteWidgetOnAccountDeletedConsumer>();", 1),
-            ("src/Application/A.Application/ApplicationModule.cs", "using Acme.Application.Core.Common.Events;", 1),
-            (_persistenceModulePath, "AddOrphanedUserDataFeature(services);", 1),
-            (_persistenceModulePath, "services.AddScoped<IUserDataErasurePolicy, SharedAuthorErasurePolicy<AppDbContext>>();", 1),
-            (_persistenceModulePath, "using Acme.Infrastructure.Persistence.Features.OrphanedUserData.Adapters.Policies;", 1),
+            (_persistenceModulePath, "AddOrphanedUserDataFeature(services);"),
+            (_persistenceModulePath, "services.AddScoped<IUserDataErasurePolicy, SharedAuthorErasurePolicy<AppDbContext>>();"),
+            (_persistenceModulePath, "using Acme.Infrastructure.Persistence.Features.OrphanedUserData.Adapters.Policies;"),
         ];
 
-        foreach (var (path, line, count) in wiring)
+        foreach (var (path, line) in wiring)
         {
-            expect(Occurrences(bare, path, line) == count, $"The first owner feature did not leave '{line}' {count} time(s) in {path}.");
+            expect(Occurrences(bare, path, line) == 1, $"The first owner feature did not leave '{line}' once in {path}.");
         }
 
-        expect(
-            File.ReadAllText(System.IO.Path.Combine(bare, _authModulePath))
-                .Contains("services.AddScoped<IAppUserDirectory, AppUserDirectory>();\n        services.TryAddScoped<IUserAccountDirectory, AccountUserAccountDirectory>();", StringComparison.Ordinal),
-            "The directory's registration was not placed in the accounts module, beside the module's own directory.");
+        string[] usings = [.. File.ReadAllLines(System.IO.Path.Combine(bare, _persistenceModulePath)).Where(line => line.StartsWith("using ", StringComparison.Ordinal))];
+
+        expect(usings.SequenceEqual(usings.Order(StringComparer.OrdinalIgnoreCase)), $"The usings added are out of order: {string.Join(" ", usings)}");
+
+        var afterFirst = Snapshot(bare);
+
+        foreach (string untouched in new[] { _authModulePath, _jobsModulePath, "src/Application/A.Application/ApplicationModule.cs", "src/Presentation/A.Api/ApiComposition.cs" })
+        {
+            expect(afterFirst[untouched] == bareTree[untouched], $"The reaction edited {untouched}, whose convention registers the rest of it.");
+        }
 
         expect(first.Output.Contains(_removalRefusal, StringComparison.Ordinal), "The first owner feature did not say that remove-feature holds it back while another one uses the shared files.");
         ExpectRemovable(bare, bareTree, "Widgets", 8, expect);
@@ -1338,7 +1276,7 @@ public sealed partial class NewFeatureTests
             !File.ReadAllText(System.IO.Path.Combine(bare, "src/Application/A.Application.Core/Common/Ports/IUserDataErasurePolicy.cs"))
                 .Contains("Sprockets", StringComparison.Ordinal),
             "The second owner feature rewrote a file the first one had created.");
-        expect(second.Output.Contains("Four edits", StringComparison.Ordinal), "The second owner feature was told to edit more than four places.");
+        expect(!second.Output.Contains("  1. ", StringComparison.Ordinal), "The second owner feature was told to edit a module.");
         expect(!second.Output.Contains(_removalRefusal, StringComparison.Ordinal), "A feature that brought no shared file was told that remove-feature holds it back.");
 
         string other = NewTree(scratch, reaction: false);
@@ -1347,7 +1285,7 @@ public sealed partial class NewFeatureTests
 
         expect(shared.Code == 0, $"A shared feature into a bare tree was refused: {shared.Error.Split('\n')[0]}");
         expect(!File.Exists(System.IO.Path.Combine(other, "src/Application/A.Application.Core/Common/Ports/IUserDataErasurePolicy.cs")), "A shared feature brought the reaction with it.");
-        expect(shared.Output.Contains("Four edits", StringComparison.Ordinal), "A shared feature was told to edit more than four places.");
+        expect(!shared.Output.Contains("  1. ", StringComparison.Ordinal), "A shared feature was told to edit a module.");
 
         string authored = NewTree(scratch, reaction: false);
         var authoredTree = Snapshot(authored);
@@ -1355,12 +1293,12 @@ public sealed partial class NewFeatureTests
 
         expect(aggregate.Code == 0, $"A shared aggregate into a bare tree was refused: {aggregate.Error.Split('\n')[0]}");
         expect(
-            aggregate.Output.Contains("Nine edits", StringComparison.Ordinal)
+            aggregate.Output.Contains("One edit", StringComparison.Ordinal)
                 && Occurrences(authored, _persistenceModulePath, "AddOrphanedUserDataFeature(services);") == 1
-                && Occurrences(authored, "src/Presentation/A.Api/ApiComposition.cs", "services.AddOrphanedUserDataSweep();") == 1,
+                && File.Exists(System.IO.Path.Combine(authored, "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs")),
             "A shared aggregate, whose rows keep their authors' ids, did not bring the sweep that erases a deleted one.");
         expect(
-            !File.ReadAllText(System.IO.Path.Combine(authored, "src/Application/A.Application/ApplicationModule.cs")).Contains("UserAccountDeleted", StringComparison.Ordinal),
+            !Directory.Exists(System.IO.Path.Combine(authored, "src/Application/A.Application/Features/Widgets/Services/Consumers")),
             "A shared aggregate, which no account owns, was given a consumer of the account's deletion.");
         expect(aggregate.Output.Contains(_removalRefusal, StringComparison.Ordinal), "A shared aggregate that brought the shared files did not say that remove-feature holds it back.");
         string authorIndexes = File.ReadAllText(System.IO.Path.Combine(authored, "src/Infrastructure/A.Infrastructure.Persistence/Features/Widgets/Rows/Configurations/WidgetRecordConfiguration.cs"));
@@ -1379,16 +1317,15 @@ public sealed partial class NewFeatureTests
         expect(
             File.Exists(System.IO.Path.Combine(external, "src/Infrastructure/A.Infrastructure.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory.cs"))
                 && !File.Exists(System.IO.Path.Combine(external, "src/Presentation/A.Api/Features/ExternalIdentity/Composition/ExternalIdentityUserAccountDirectory.cs")),
-            "The external-identity account directory was not written into Persistence alone.");
+            "The external-identity account directory was not written into Persistence alone, where the convention registers it.");
         expect(
-            Occurrences(external, _persistenceModulePath, "services.TryAddScoped<IUserAccountDirectory, ExternalIdentityUserAccountDirectory>();") == 1
-                && Occurrences(external, _persistenceModulePath, "using Acme.Infrastructure.Persistence.Features.ExternalIdentity.Adapters.Directories;") == 1,
-            "The external-identity account directory was not registered by the persistence module.");
+            !File.ReadAllText(System.IO.Path.Combine(external, _persistenceModulePath)).Contains("ExternalIdentityUserAccountDirectory", StringComparison.Ordinal),
+            "The external-identity account directory was named in the persistence module, whose convention registers it.");
 
         string presented = NewTree(scratch, reaction: false);
         string portal = System.IO.Path.Combine(presented, "src/Presentation/A.Portal");
 
-        PutHost(presented, "A.Portal", "        services.AddCookieSessions(configuration);\n\n        services.AddCacheStore();\n");
+        PutHost(presented, "A.Portal");
         Put(presented, "src/Presentation/A.Portal/Features/Auth/Composition/CookieSessionComposition.cs", "        services.AddAccountsCore(configuration);\n        services.AddSessionTokens(configuration);\n");
 
         var presentedTree = Snapshot(presented);
@@ -1397,14 +1334,11 @@ public sealed partial class NewFeatureTests
         expect(hosted.Code == 0, $"An owner feature into a tree with a presentation host was refused: {hosted.Error.Split('\n')[0]}");
         expect(
             !File.Exists(System.IO.Path.Combine(portal, "Features/Auth/Composition/AccountUserAccountDirectory.cs"))
-                && !hosted.Output.Contains("CookieSessionComposition", StringComparison.Ordinal),
-            "The presentation host was given a copy of the account directory, which the accounts module it composes already supplies.");
+                && !hosted.Output.Contains("A.Portal", StringComparison.Ordinal),
+            "The presentation host was given a registration or a copy of the account directory, which the modules it composes already supply.");
         expect(
-            hosted.Output.Contains("src/Presentation/A.Portal/PortalComposition.cs the same", StringComparison.Ordinal),
-            "The feature's registration was not printed for the presentation host, which composes the features itself.");
-        expect(
-            Occurrences(presented, "src/Presentation/A.Portal/PortalComposition.cs", "services.AddWidgets();") == 1,
-            "The presentation host, which composes the features itself, was not given the feature's registration.");
+            Snapshot(presented)["src/Presentation/A.Portal/PortalComposition.cs"] == presentedTree["src/Presentation/A.Portal/PortalComposition.cs"],
+            "The presentation host, which composes the modules that register the feature, was edited.");
         ExpectRemovable(presented, presentedTree, "Widgets", 8, expect);
 
         string desktop = System.IO.Path.Combine(presented, "src/Presentation/A.Desk");
@@ -1428,31 +1362,47 @@ public sealed partial class NewFeatureTests
 
         Directory.Delete(System.IO.Path.Combine(working, "src/Presentation/A.Api/Features/BackgroundJobs"), recursive: true);
         PutHost(working, "A.Worker");
-        Put(working, "src/Presentation/A.Worker/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "        services.AddMaintenanceJobs(configuration);\n");
+        Put(working, "src/Presentation/A.Worker/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", _jobsModule);
         Put(working, "src/Presentation/A.Worker/Features/Auth/Composition/WorkerAuthComposition.cs", "        services.AddAccountsCore(configuration);\n");
 
         var workingTree = Snapshot(working);
         var swept = Invoke(working, "Widgets", "Widget", "--access", "owner", "--deletion", "delete");
-        string sweepJobs = System.IO.Path.Combine(worker, "Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs");
+        string sweepJobs = System.IO.Path.Combine(worker, "Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs");
 
         expect(swept.Code == 0, $"An owner feature into a tree whose jobs run in a worker was refused: {swept.Error.Split('\n')[0]}");
         expect(
             File.Exists(sweepJobs)
                 && File.ReadAllText(sweepJobs).Contains("namespace Acme.Worker.Features.BackgroundJobs.Jobs;", StringComparison.Ordinal)
+                && File.ReadAllText(sweepJobs).Contains("using Acme.Worker.Common.Jobs;", StringComparison.Ordinal)
                 && File.ReadAllText(sweepJobs).Contains("using Acme.Worker.Features.Maintenance.Jobs;", StringComparison.Ordinal),
             "The orphaned user data sweep's jobs were not written into the host that runs the jobs, in its namespace.");
         expect(
             !Directory.Exists(System.IO.Path.Combine(working, "src/Presentation/A.Api/Features/BackgroundJobs")),
             "The orphaned user data sweep's jobs were written into the API, which runs no job in this tree.");
         expect(
-            swept.Output.Contains("  6. src/Presentation/A.Worker/WorkerComposition.cs: services.AddOrphanedUserDataSweep();", StringComparison.Ordinal)
-                && swept.Output.Contains("  7. src/Presentation/A.Worker/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs:", StringComparison.Ordinal),
-            "The sweep's registrations were not printed for the host that runs the jobs.");
-        expect(
-            swept.Output.Contains("src/Presentation/A.Worker/WorkerComposition.cs the same", StringComparison.Ordinal)
-                && !swept.Output.Contains("WorkerAuthComposition", StringComparison.Ordinal),
-            "The worker, which composes the features its passes call, was not given the feature's registration, or was given a copy of the directory.");
+            swept.Output.Contains("OrphanedUserDataSweepJobs class A.Worker finds", StringComparison.Ordinal)
+                && !swept.Output.Contains("WorkerAuthComposition", StringComparison.Ordinal)
+                && !swept.Output.Contains("WorkerComposition.cs", StringComparison.Ordinal),
+            "The report did not name the host that finds the sweep's jobs, or told the worker to register something.");
         ExpectRemovable(working, workingTree, "Widgets", 8, expect);
+
+        foreach (var (module, line, registered) in new[]
+        {
+            (_authModulePath, "        services.AddAdapters(typeof(AuthModule).Assembly);", "the account directory"),
+            (_jobsModulePath, _jobsModule.TrimEnd('\n'), "the sweep job"),
+        })
+        {
+            string older = NewTree(scratch, reaction: false);
+
+            DropLine(older, module, line);
+
+            var olderTree = Snapshot(older);
+            var unregistered = Invoke(older, "Widgets", "Widget", "--access", "owner", "--deletion", "delete");
+
+            expect(
+                unregistered.Code == 1 && unregistered.Error.Contains($"{registered} would never be registered", StringComparison.Ordinal) && Same(olderTree, Snapshot(older)),
+                $"A tree whose {module} does not register by convention was not refused before anything was written, so {registered} would never be registered.");
+        }
 
         string publicApi = NewTree(scratch, reaction: false);
 
@@ -1532,14 +1482,8 @@ public sealed partial class NewFeatureTests
                 $"[{label}] without the API wrote an HTTP layer: {string.Join(", ", written.Where(path => path.Contains("/A.Api/", StringComparison.Ordinal)))}");
             expect(!apiWords.IsMatch(result.Output), $"[{label}] without the API printed an edit or a row about it: {apiWords.Match(result.Output).Value}");
             expect(
-                result.Output.Contains($"  3. src/Presentation/A.Portal/PortalComposition.cs: services.Add{combination[0]}();", StringComparison.Ordinal)
-                    && result.Output.Contains("     and src/Presentation/A.Worker/WorkerComposition.cs the same", StringComparison.Ordinal),
-                $"[{label}] without the API did not send the composition to the hosts that hold the feature.");
-            expect(
-                Occurrences(root, "src/Presentation/A.Portal/PortalComposition.cs", $"services.Add{combination[0]}();") == 1
-                    && Occurrences(root, "src/Presentation/A.Worker/WorkerComposition.cs", $"services.Add{combination[0]}();") == 1
-                    && Occurrences(root, "src/Presentation/A.Portal/PortalComposition.cs", $"using Acme.Application;") == 1,
-                $"[{label}] without the API did not compose the feature in each host's composition.");
+                before.All(pair => after[pair.Key] == pair.Value) && !result.Output.Contains("Composition.cs", StringComparison.Ordinal),
+                $"[{label}] without the API edited a file, or sent a registration to a host, though each host composes the modules that register the feature.");
 
             string page = System.IO.Path.Combine(root, PagePath(combination[0]));
 
@@ -1552,21 +1496,19 @@ public sealed partial class NewFeatureTests
         string composition = "src/Presentation/A.Portal/Features/ExternalIdentity/Composition/ExternalSignInComposition.cs";
 
         Put(bare, composition, "        services.AddExternalIdentityPersistence(configuration);\n");
-        Put(bare, "src/Presentation/A.Worker/Features/ExternalIdentity/Composition/WorkerExternalIdentityComposition.cs", "        services.AddExternalIdentityPersistence(configuration);\n");
-        Put(bare, "src/Presentation/A.Worker/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", "        services.AddMaintenanceJobs(configuration);\n");
+        Put(bare, "src/Presentation/A.Worker/Features/BackgroundJobs/Jobs/BackgroundJobsModule.cs", _jobsModule);
 
         var reacted = Invoke(bare, "Widgets", "Widget", "--access", "owner", "--deletion", "delete");
 
         expect(reacted.Code == 0, $"A first owner feature without the API was refused: {reacted.Error.Split('\n')[0]}");
         expect(
             File.Exists(System.IO.Path.Combine(bare, "src/Infrastructure/A.Infrastructure.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory.cs"))
-                && File.Exists(System.IO.Path.Combine(bare, "src/Presentation/A.Worker/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobsExtensions.cs"))
+                && File.Exists(System.IO.Path.Combine(bare, "src/Presentation/A.Worker/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs"))
                 && !Directory.Exists(System.IO.Path.Combine(bare, "src/Presentation/A.Api")),
             "A first owner feature without the API did not read the identity from the hosts, or wrote into the API.");
         expect(
-            reacted.Output.Contains($"  8. {_persistenceModulePath}: services.TryAddScoped<IUserAccountDirectory, ExternalIdentityUserAccountDirectory>();", StringComparison.Ordinal)
-                && !apiWords.IsMatch(reacted.Output),
-            $"A first owner feature without the API did not name the host composition, or named the API: {apiWords.Match(reacted.Output).Value}");
+            reacted.Output.Contains("OrphanedUserDataSweepJobs class A.Worker finds", StringComparison.Ordinal) && !apiWords.IsMatch(reacted.Output),
+            $"A first owner feature without the API did not name the host that runs its jobs, or named the API: {apiWords.Match(reacted.Output).Value}");
 
         string hostless = WithoutTheApi(NewTree(scratch));
         var hostlessBefore = Snapshot(hostless);
@@ -1684,7 +1626,7 @@ public sealed partial class NewFeatureTests
     [
         new(@"^src/Application/[^/]+\.Application\.Core/Common/Ports/(IUserDataErasurePolicy|IUserAccountDirectory|UserContact)\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
-        new(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/OrphanedUserDataSweep(JobsExtensions|Options)\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
+        new(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/OrphanedUserDataSweep(Jobs|Options)\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
@@ -1988,16 +1930,16 @@ public sealed partial class NewFeatureTests
 
     private static readonly (string Group, string Digest)[] _withoutFieldsDigests =
     [
-        ("record, owner, delete", "ac95d1442b6ad081b2e62187ed8e40d0339edfc85688611dd6eda12e5620fbdd"),
-        ("record, owner, anonymise", "f9e0d94f55a4b14dec80192e0797b2be2dfb63e2b479d9786c27cb9983975090"),
-        ("record, shared", "4a67d922e817340a7745f39c94193277c7326f333d2f4a2e4133259509267b3c"),
-        ("aggregate, owner, delete", "0a41aeb064cc655430f20f4d0fd81e71330cbe58c27147ed214e0effca131ba5"),
-        ("aggregate, owner, anonymise", "acb416b5ca93b1fc738ab8efb4d0555e0dc7e94b76c306347df4625a9f26f70d"),
-        ("aggregate, shared", "754cea5f8a72bf9b9ca18b9088840a404f53e8185a8f5e87d087a4536669191c"),
-        ("record, owner, delete, the project's first owner feature", "0a4e69c91e86f34d85556d2c7694b753a9733b59051caba3cfac49435ef0d0a0"),
-        ("record, owner, delete, on SQL Server", "ac95d1442b6ad081b2e62187ed8e40d0339edfc85688611dd6eda12e5620fbdd"),
-        ("record, owner, delete, on SQLite", "98478a9397d0c6aaed41a34fd467a2b93c8fedefc42eaa697452de98475ee653"),
-        ("record, owner, delete, without the API", "8aa5c892f33e55cc7062bf37b4bd02bd4bc532ea4a2ef9b3a2c4b0ee0e8c81ae"),
+        ("record, owner, delete", "b65e58bb33985956c399f2658cdd73c76ea1876e10e104537323e7f6b76e0b92"),
+        ("record, owner, anonymise", "8cdf1294e7fe8e5f6ef7fc1ac4875d351b28ddcc7f9d7fde54e27cb763a74abe"),
+        ("record, shared", "62a9492df8e48d00236e480e56105c97ea24003d760985fb4776bc8ae86fddf9"),
+        ("aggregate, owner, delete", "2bb413aefb976a78f0642b789e0c841a426150135dedc0873e7c92e123ebb73b"),
+        ("aggregate, owner, anonymise", "c75a8a1af5a3c33bc6a6268ad68c8ad4bd38135ec7701cbc72d179de3be309f4"),
+        ("aggregate, shared", "c01b86376f7746d1dc7482d2beac7bd2a8de38fe9f3ac625a65f8f6a8e138835"),
+        ("record, owner, delete, the project's first owner feature", "8b34029ff0d258f11ab52c834b2fdfa5ed59f1ef7338e0f93cb9879ea72cdb65"),
+        ("record, owner, delete, on SQL Server", "b65e58bb33985956c399f2658cdd73c76ea1876e10e104537323e7f6b76e0b92"),
+        ("record, owner, delete, on SQLite", "f4238d0377c8af9f6cbbdd4b2820521b6146d31c5db68239d434b3bc3afa861f"),
+        ("record, owner, delete, without the API", "d3811eb9a2e7cd33764dc592c9d414e9c87159e2a8b119831a09610bfdfab61b"),
     ];
 
     private static void InstantCases(string scratch, Action<bool, string> expect)
