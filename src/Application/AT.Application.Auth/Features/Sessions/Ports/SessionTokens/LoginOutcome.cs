@@ -1,5 +1,4 @@
-﻿using System.Text;
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
@@ -21,9 +20,9 @@ public abstract record LoginOutcome
         string RefreshToken,
         DateTimeOffset RefreshTokenExpiresAt) : LoginOutcome
     {
-        protected override bool PrintMembers(StringBuilder builder) =>
-            RedactedMembers.Print(
-                builder,
+        public override string ToString() =>
+            RedactedMembers.Describe(
+                nameof(Authenticated),
                 (nameof(UserId), UserId),
                 (nameof(Email), Email),
                 (nameof(AccessToken), RedactedMembers.Mark),
@@ -34,9 +33,9 @@ public abstract record LoginOutcome
 
     public sealed record TwoFactorRequired(string ChallengeToken) : LoginOutcome
     {
-        protected override bool PrintMembers(StringBuilder builder) =>
-            RedactedMembers.Print(
-                builder,
+        public override string ToString() =>
+            RedactedMembers.Describe(
+                nameof(TwoFactorRequired),
                 (nameof(ChallengeToken), RedactedMembers.Mark));
     }
 }

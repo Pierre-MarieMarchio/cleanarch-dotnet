@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Reflection;
 using System.Web;
 using AppTemplate.Presentation.Client.Common.Sessions;
 using AppTemplate.PresentationAppDesktop.Common.Sessions;
@@ -150,6 +151,23 @@ public sealed class DesktopSessionTests
         (await session.AccessTokenAsync(Cancellation)).ShouldBeNull();
 
         session.IsSignedIn.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task TheHeldTokens_PrintTheRedactionMarkInsteadOfEitherToken()
+    {
+        var provider = new StubProvider(StubProvider.Tokens("access-secret", "refresh-secret"));
+        using var host = PresentationHost.Build(Stub(provider), browser: new ScriptedBrowser());
+        var session = host.Services.GetRequiredService<DesktopSession>();
+        await session.SignInAsync(Cancellation);
+
+        string printed = typeof(DesktopSession).GetField("_tokens", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(session)!.ToString()!;
+
+        printed.ShouldStartWith("Tokens { Client = ");
+        printed.ShouldContain("AccessToken = [redacted], RefreshToken = [redacted], ExpiresAt = ");
+        printed.ShouldEndWith("SignedInAs = Ada Lovelace }");
+        printed.ShouldNotContain("access-secret");
+        printed.ShouldNotContain("refresh-secret");
     }
 
     [Fact]

@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 
@@ -9,9 +8,9 @@ namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 /// </summary>
 public sealed record ConfirmEmailChangeRequest(string NewEmail, string Token)
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(ConfirmEmailChangeRequest),
             (nameof(NewEmail), NewEmail),
             (nameof(Token), RedactedMembers.Mark));
 }

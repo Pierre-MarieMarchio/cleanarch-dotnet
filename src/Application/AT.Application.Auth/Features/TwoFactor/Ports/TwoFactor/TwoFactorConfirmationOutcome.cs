@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 
@@ -18,9 +17,9 @@ public sealed record TwoFactorConfirmationOutcome(
     public static TwoFactorConfirmationOutcome Confirmed(IReadOnlyList<string> recoveryCodes) =>
         new(TwoFactorConfirmationStatus.Confirmed, recoveryCodes);
 
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(TwoFactorConfirmationOutcome),
             (nameof(Status), Status),
             (nameof(RecoveryCodes), RedactedMembers.Mark));
 }

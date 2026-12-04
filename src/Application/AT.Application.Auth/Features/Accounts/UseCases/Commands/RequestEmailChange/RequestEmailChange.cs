@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Auth.Common.Policies;
+﻿using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Core.Common.Ports;
@@ -15,9 +14,9 @@ public sealed record RequestEmailChangeCommand(
     string NewEmail,
     string? TwoFactorCode) : ICommand<Result>
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(RequestEmailChangeCommand),
             (nameof(CurrentPassword), RedactedMembers.Mark),
             (nameof(NewEmail), NewEmail),
             (nameof(TwoFactorCode), RedactedMembers.Mark));
