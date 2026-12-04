@@ -8,7 +8,7 @@ internal sealed class SortTable<TRecord, TRow>(
     Expression<Func<TRecord, Guid>> recordId,
     Func<TRow, Guid> rowId)
 {
-    private readonly Dictionary<string, SortColumn> _columns = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ISortColumn> _columns = new(StringComparer.Ordinal);
 
     public SortTable<TRecord, TRow> OffsetOnly<TKey>(string field, Expression<Func<TRecord, TKey>> key) =>
         Add(field, new OrderedColumn<TKey>(key));
@@ -59,14 +59,14 @@ internal sealed class SortTable<TRecord, TRow>(
         return Cursor.After(term, KeysetColumnOf(term.Field).KeyOf(row), rowId(row));
     }
 
-    private SortTable<TRecord, TRow> Add(string field, SortColumn column)
+    private SortTable<TRecord, TRow> Add(string field, ISortColumn column)
     {
         _columns.Add(field, column);
 
         return this;
     }
 
-    private SortColumn ColumnOf(SortTerm term) =>
+    private ISortColumn ColumnOf(SortTerm term) =>
         _columns.TryGetValue(term.Field, out var column)
             ? column
             : throw new InvalidOperationException(
@@ -86,11 +86,11 @@ internal sealed class SortTable<TRecord, TRow>(
 
     private static string FormatInstant(DateTimeOffset instant) => instant.ToString("O", CultureInfo.InvariantCulture);
 
-    private abstract class SortColumn
+    private interface ISortColumn
     {
-        public abstract IOrderedQueryable<TRecord> OrderBy(IQueryable<TRecord> source, SortDirection direction);
+        IOrderedQueryable<TRecord> OrderBy(IQueryable<TRecord> source, SortDirection direction);
 
-        public abstract IOrderedQueryable<TRecord> ThenBy(IOrderedQueryable<TRecord> source, SortDirection direction);
+        IOrderedQueryable<TRecord> ThenBy(IOrderedQueryable<TRecord> source, SortDirection direction);
     }
 
     private interface IKeysetColumn
@@ -100,12 +100,12 @@ internal sealed class SortTable<TRecord, TRow>(
         string KeyOf(TRow row);
     }
 
-    private class OrderedColumn<TKey>(Expression<Func<TRecord, TKey>> key) : SortColumn
+    private class OrderedColumn<TKey>(Expression<Func<TRecord, TKey>> key) : ISortColumn
     {
-        public override IOrderedQueryable<TRecord> OrderBy(IQueryable<TRecord> source, SortDirection direction) =>
+        public IOrderedQueryable<TRecord> OrderBy(IQueryable<TRecord> source, SortDirection direction) =>
             direction == SortDirection.Ascending ? source.OrderBy(key) : source.OrderByDescending(key);
 
-        public override IOrderedQueryable<TRecord> ThenBy(IOrderedQueryable<TRecord> source, SortDirection direction) =>
+        public IOrderedQueryable<TRecord> ThenBy(IOrderedQueryable<TRecord> source, SortDirection direction) =>
             direction == SortDirection.Ascending ? source.ThenBy(key) : source.ThenByDescending(key);
     }
 
