@@ -162,6 +162,7 @@ silences nothing, and on a section that names a file the tree does not hold. Ins
 | `CA1707` | `launcher/.editorconfig` `CleanArch.Create.Tests/**.cs` | A test's name reads as its claim, its parts separated by underscores. |
 | `CA1707` | `launcher/.editorconfig` `CleanArch.Tooling.Tests/**.cs` | A test's name reads as its claim, its parts separated by underscores. |
 | `CA1707` | `launcher/.editorconfig` `CleanArch.Cli.Tests/**.cs` | A test's name reads as its claim, its parts separated by underscores. |
+| `S125` | `.editorconfig` `*.cs` | The template keeps the branch an option removes inside a `/*#if … #endif*/` comment, which generation unwraps or drops: the commented code is the template's own, and a generated project holds none. |
 <!--#endif-->
 
 The build holds the code style: `EnforceCodeStyleInBuild` runs the `.editorconfig` rules during
@@ -330,7 +331,21 @@ and how to run it against your own stack.
 
 ## Sonar
 
-Sonar is not one of the gates: it needs a server and a token, which a clone does not have.
+The build references the Sonar analyzer, `SonarAnalyzer.CSharp`, versioned in `Directory.Packages.props`,
+so its rules fail `dotnet build` like any other warning and the gate above runs them.
+It covers the projects of the solution, as the scanner CI runs does: a file-based program, which `dotnet run <file>.cs`
+builds on its own, is not one. Locally every rule runs on the tests too; CI applies to a test project only the rules written for tests, so the local run is
+the stricter one. `.editorconfig` raises nine rules the default profile leaves off to warnings: S107 (seven
+parameters at most), S110, S1192, S1479, S2342, S2436, S3776 (a cognitive complexity of 15 at most), S6664 and
+S6669. A rule that is wrong for one file is silenced where [the gate](#the-gate) lists it, never by a
+`#pragma` or a lowered severity.
+
+In CI the scanner replaces the analyzers of the build with the ones the server's quality profile holds, so
+the version of the NuGet package and the version of the server's plugin can differ; an `.editorconfig`
+severity applies to both, the compiler reading it before either analyzer.
+
+SonarCloud's quality gate is the one part that stays outside the gate: it needs a server and a token, which a
+clone does not have.
 <!--#endif-->
 <!--#if (sonarWorkflow)-->
 In CI it can still fail a pull request: the quality gate judges new code only, so the code already
