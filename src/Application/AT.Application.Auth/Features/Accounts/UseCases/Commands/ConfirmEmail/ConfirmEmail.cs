@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 using AppTemplate.Application.Core.Common.Redaction;
@@ -17,16 +18,20 @@ public sealed record ConfirmEmailCommand(string Email, string Token) : ICommand<
 }
 
 public sealed class ConfirmEmailCommandHandler(
-    IEmailTokensService emailTokens) : ICommandHandler<ConfirmEmailCommand, Result>
+    IEmailTokensService emailTokens,
+    CredentialInvalidationPolicy credentialInvalidation) : ICommandHandler<ConfirmEmailCommand, Result>
 {
     public async ValueTask<Result> Handle(ConfirmEmailCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        bool confirmed = await emailTokens.ConfirmEmailAsync(request.Email, request.Token, cancellationToken);
+        if (await emailTokens.ConfirmEmailAsync(request.Email, request.Token, cancellationToken) is not { } userId)
+        {
+            return Result.Failure(AccountsErrors.InvalidEmailConfirmation);
+        }
 
-        return confirmed
-            ? Result.Success()
-            : Result.Failure(AccountsErrors.InvalidEmailConfirmation);
+        await credentialInvalidation.InvalidateAsync(userId, cancellationToken);
+
+        return Result.Success();
     }
 }

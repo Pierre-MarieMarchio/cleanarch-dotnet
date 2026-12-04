@@ -25,7 +25,7 @@ internal sealed class EmailTokensService(
         return await userManager.GenerateEmailConfirmationTokenAsync(user);
     }
 
-    public async Task<bool> ConfirmEmailAsync(
+    public async Task<Guid?> ConfirmEmailAsync(
         string email,
         string token,
         CancellationToken cancellationToken = default)
@@ -38,19 +38,12 @@ internal sealed class EmailTokensService(
 
         if (user is null)
         {
-            return false;
+            return null;
         }
 
         var result = await userManager.ConfirmEmailAsync(user, token);
 
-        if (!result.Succeeded)
-        {
-            return false;
-        }
-
-        await userManager.UpdateSecurityStampAsync(user);
-
-        return true;
+        return result.Succeeded ? user.Id : null;
     }
 
     public async Task<string?> IssuePasswordResetAsync(

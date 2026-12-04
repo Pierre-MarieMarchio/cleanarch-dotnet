@@ -5,6 +5,8 @@ using AppTemplate.Api.Features.Auth.Contracts.Requests;
 using AppTemplate.Api.Features.Auth.Contracts.Responses;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -173,6 +175,38 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
     }
 
     [Fact]
+    public async Task AConfirmationLink_IsRedeemedOnce()
+    {
+        var client = CreateClient();
+        var user = await RegisterUserAsync(client, "once");
+        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
+
+        using var confirmed = await client.PostAsJsonAsync(
+            $"{AuthRoute}/confirm-email", new ConfirmEmailRequest(email, token), TestToken);
+        confirmed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        using var replayed = await client.PostAsJsonAsync(
+            $"{AuthRoute}/confirm-email", new ConfirmEmailRequest(email, token), TestToken);
+        replayed.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ApiJson.ReadProblemAsync(replayed, TestToken)).Code.ShouldBe("auth.confirmEmail.invalid");
+    }
+
+    [Fact]
+    public async Task ConfirmingAnAddress_EndsEverySessionOfTheAccount()
+    {
+        var (client, user, session) = await SignInAsync("sessions");
+        string token = await IssueConfirmationTokenAsync(user.Email);
+
+        using var confirmed = await CreateClient().PostAsJsonAsync(
+            $"{AuthRoute}/confirm-email", new ConfirmEmailRequest(user.Email, token), TestToken);
+        confirmed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        using var refreshed = await client.PostAsJsonAsync(
+            $"{AuthRoute}/refresh", new RefreshAccessTokenRequest(session.Tokens.RefreshToken), TestToken);
+        refreshed.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task EveryStateOfTheAddress_GetsAByteIdenticalAnswer_AndItsOwnMail()
     {
         var client = CreateClient();
@@ -241,6 +275,15 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
     }
 
     private sealed record RegistrationAnswer(HttpStatusCode Status, string? ContentType, Uri? Location, string Body);
+
+    private async Task<string> IssueConfirmationTokenAsync(string email)
+    {
+        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var user = await userManager.FindByEmailAsync(email) ?? throw new InvalidOperationException($"No account for {email}.");
+
+        return await userManager.GenerateEmailConfirmationTokenAsync(user);
+    }
 
     private async Task<bool> EmailConfirmedAsync(string email)
     {

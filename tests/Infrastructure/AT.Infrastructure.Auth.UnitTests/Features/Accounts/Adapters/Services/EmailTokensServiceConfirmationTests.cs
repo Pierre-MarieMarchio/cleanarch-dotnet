@@ -16,22 +16,7 @@ public sealed class EmailTokensServiceConfirmationTests
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ARedeemedToken_CannotBeReplayed()
-    {
-        var (store, user) = GivenAnUnconfirmedAccount();
-        var tokens = CreateTokens(store, out var userManager);
-
-        string token = await userManager.GenerateEmailConfirmationTokenAsync(user);
-
-        bool first = await tokens.ConfirmEmailAsync(_knownEmail, token, TestToken);
-        first.ShouldBeTrue();
-
-        bool replay = await tokens.ConfirmEmailAsync(_knownEmail, token, TestToken);
-        replay.ShouldBeFalse();
-    }
-
-    [Fact]
-    public async Task ARedeemedToken_RotatesTheSecurityStamp()
+    public async Task ARedeemedToken_NamesTheConfirmedAccount_AndLeavesItsStampToThePolicy()
     {
         var (store, user) = GivenAnUnconfirmedAccount();
         var tokens = CreateTokens(store, out var userManager);
@@ -39,9 +24,10 @@ public sealed class EmailTokensServiceConfirmationTests
         string stampBeforeConfirmation = user.SecurityStamp!;
         string token = await userManager.GenerateEmailConfirmationTokenAsync(user);
 
-        await tokens.ConfirmEmailAsync(_knownEmail, token, TestToken);
+        Guid? confirmed = await tokens.ConfirmEmailAsync(_knownEmail, token, TestToken);
 
-        user.SecurityStamp.ShouldNotBe(stampBeforeConfirmation);
+        confirmed.ShouldBe(user.Id);
+        user.SecurityStamp.ShouldBe(stampBeforeConfirmation);
     }
 
     [Fact]
@@ -51,9 +37,9 @@ public sealed class EmailTokensServiceConfirmationTests
         var tokens = CreateTokens(store, out _);
         string stampBeforeConfirmation = user.SecurityStamp!;
 
-        bool confirmed = await tokens.ConfirmEmailAsync(_knownEmail, "not-the-real-token", TestToken);
+        Guid? confirmed = await tokens.ConfirmEmailAsync(_knownEmail, "not-the-real-token", TestToken);
 
-        confirmed.ShouldBeFalse();
+        confirmed.ShouldBeNull();
         user.SecurityStamp.ShouldBe(stampBeforeConfirmation);
     }
 
@@ -63,9 +49,9 @@ public sealed class EmailTokensServiceConfirmationTests
         var store = Substitute.For<IUserEmailStore<AppUser>, IUserSecurityStampStore<AppUser>>();
         store.FindByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((AppUser?)null);
 
-        bool confirmed = await CreateTokens(store, out _).ConfirmEmailAsync(_knownEmail, "any-token", TestToken);
+        Guid? confirmed = await CreateTokens(store, out _).ConfirmEmailAsync(_knownEmail, "any-token", TestToken);
 
-        confirmed.ShouldBeFalse();
+        confirmed.ShouldBeNull();
     }
 
     private static (IUserEmailStore<AppUser> Store, AppUser User) GivenAnUnconfirmedAccount()

@@ -114,23 +114,26 @@ issued before `auth_time` existed carries none and counts as an old sign-in.
 `RecentSignInTests` refreshes a session past five minutes and is asked to sign in again.
 
 A credential change (password, second factor, passkey removal) ends every other session; a
-password reset through the mailed link ends them all.
+password reset or an address confirmation through the mailed link ends them all.
 
 Which sessions end depends on where the change came from. Made from a session, a password change,
 arming or dropping the second factor, or removing a passkey spares that session, which has just
-proved the new posture; a reset through a mailed link comes from no session and spares none, nor
-does an administrator's lock or role change, nor a token that names no session. The security stamp
-fails every access token at its next validation, but refresh tokens are this project's own and
-outlive a stamp rotation, so every credential change goes through `CredentialInvalidationPolicy`,
-which revokes the grants, rotates the stamp through `ISecurityStampService` and records the rotation,
-in that order, as `CredentialInvalidationPolicyTests` shows. Revoking first means a rotation that
-fails still leaves no grant behind: it retries once when another request wrote the account in
-between, then throws, and nothing is recorded; an account already gone has no stamp to turn and is
+proved the new posture; a reset or a confirmation through a mailed link comes from no session and
+spares none, nor does an administrator's lock or role change, nor a token that names no session.
+The security stamp fails every access token at its next validation, but refresh tokens are this
+project's own and outlive a stamp rotation, so every credential change goes through
+`CredentialInvalidationPolicy`, which revokes the grants, rotates the stamp through
+`ISecurityStampService` and records the rotation, in that order, as
+`CredentialInvalidationPolicyTests` shows. Revoking first means a rotation that fails still leaves
+no grant behind: it retries once when another request wrote the account in between, then throws,
+and nothing is recorded; an account already gone has no stamp to turn and is
 not recorded either, as `SecurityStampServiceTests` shows. A use case that revokes another
 credential as well does so before calling the policy, for the same reason. Identity rotates the
 stamp on its own for some of these changes, so the stamp turns twice there; no use case issues a
 token between the two. A new operation that takes access away calls the policy rather than rotating
-the stamp itself.
+the stamp itself. Confirming an address does too: the rotation is what makes its link work once,
+since Identity binds the confirmation token to the stamp, as `ConfirmEmailTests` and
+`RegistrationFlowTests` show.
 `logout-all` revokes every grant and rotates nothing: the access token that asked ends with its
 session all the same.
 
