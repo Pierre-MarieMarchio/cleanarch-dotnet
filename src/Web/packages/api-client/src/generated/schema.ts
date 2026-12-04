@@ -4809,7 +4809,7 @@ export interface paths {
                 content: {
                     "multipart/form-data": {
                         Category?: string;
-                        File?: components["schemas"]["IFormFile"];
+                        file?: components["schemas"]["IFormFileCollection"];
                         Name?: string;
                     };
                 };
@@ -8259,6 +8259,7 @@ export interface components {
         };
         /** Format: binary */
         IFormFile: string;
+        IFormFileCollection: components["schemas"]["IFormFile"][];
         LoginRequest: {
             email: string;
             password: string;

@@ -60,9 +60,11 @@ A category's `UploadModes` allows one way or both.
    to `deposited` only if that matches the declaration.
 
 **Through the API** (`Api`): one `multipart/form-data` request to `POST /api/v1/files/uploads`
-with `category`, one `file` part and an optional `name`, up to `Files:ApiUploadMaxBytes` (10 MiB
+with `category`, exactly one part named `file` and an optional `name`, up to `Files:ApiUploadMaxBytes` (10 MiB
 by default). The API computes the digest, registers, stores and confirms, and answers `201` with
-the file `deposited`. This route is not idempotent: a retried upload creates a second file.
+the file `deposited`. A request with no part named `file`, or with two, answers `400` on the field
+`file`; a file part sent under another name is ignored, so it counts as none. This route is not
+idempotent: a retried upload creates a second file.
 
 A name is a label, never a path: separators, control and format characters (such as the
 right-to-left override that disguises an extension, or the tag characters beyond the basic plane),

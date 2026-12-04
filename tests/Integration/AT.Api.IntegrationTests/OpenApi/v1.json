@@ -5090,8 +5090,8 @@
                   "Category": {
                     "type": "string"
                   },
-                  "File": {
-                    "$ref": "#/components/schemas/IFormFile"
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFileCollection"
                   },
                   "Name": {
                     "type": "string"
@@ -10751,6 +10751,12 @@
       "IFormFile": {
         "type": "string",
         "format": "binary"
+      },
+      "IFormFileCollection": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/IFormFile"
+        }
       },
       "LoginRequest": {
         "required": [
