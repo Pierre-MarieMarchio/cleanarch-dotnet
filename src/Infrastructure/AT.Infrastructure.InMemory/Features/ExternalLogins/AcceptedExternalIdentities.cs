@@ -4,7 +4,7 @@ namespace AppTemplate.Infrastructure.InMemory.Features.ExternalLogins;
 
 public sealed class AcceptedExternalIdentities
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
 
     private readonly Dictionary<PresentedToken, VerifiedExternalIdentity> _arranged = [];
 

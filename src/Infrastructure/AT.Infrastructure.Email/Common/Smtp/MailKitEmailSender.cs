@@ -37,7 +37,7 @@ internal sealed class MailKitEmailSender(IOptions<EmailOptions> email, IOptions<
     public async ValueTask DisposeAsync()
     {
         await _client.DisconnectAsync(quit: true, CancellationToken.None);
-        _client.Dispose();
+        await _client.DisposeAsync();
     }
 
     public void Dispose()
