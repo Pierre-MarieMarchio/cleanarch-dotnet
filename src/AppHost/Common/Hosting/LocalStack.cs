@@ -273,7 +273,11 @@ internal sealed partial class LocalStack
         string context = PublishesTheDotNetClient(app) ? _project.Root : workspace;
         string dockerfile = Path.Combine(workspace, "apps", app.Name, "Dockerfile");
 
+        /*#if (externalAuth)
         var web = _builder
+        #else*/
+        _builder
+        /*#endif*/
             .AddDockerfile($"web-{Kebab(app.Name)}", context, Path.GetRelativePath(context, dockerfile))
             .WithHttpEndpoint(port: app.Port, targetPort: 8080, name: "http")
             .WithHttpHealthCheck("/")
