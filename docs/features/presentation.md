@@ -67,7 +67,10 @@ image, and the wiring under `Common/` and `Features/`. The pages come from Micro
 template: the step runs `dotnet new blazor` from the template package and version the project's
 descriptor pins, in a template hive of its own, and keeps what it writes under `Components` and
 `wwwroot`. A file this project already holds is kept, which is why `Components/App.razor` and, under
-local accounts, `Components/Pages/SignIn.razor` are the portal's own. It needs the network once.
+local accounts, `Components/Pages/SignIn.razor` are the portal's own. It needs the network once. It also
+seals the `WeatherForecast` class of `Components/Pages/Weather.razor` where the template wrote it open,
+so that the Sonar rule S3260 does not fail a project's first build, and stops with the portal's folder
+unchanged when the page declares that class neither private, open or sealed, nor public.
 
 <!--#endif-->
 <!--#if (presentationAvalonia)-->

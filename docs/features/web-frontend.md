@@ -66,7 +66,10 @@ and version its folder's descriptor pins, in a template hive of its own. `bootst
 once, as does `dotnet cleanarch add web-app`, and needs the network to fetch the package. It
 keeps the template's pages, layout and `wwwroot`, beside the project file and the `Program.cs` this
 project owns, and adds the project to the solution: it builds, formats and is tested with the rest,
-under the same analyzers and central package versions.
+under the same analyzers and central package versions. The template's `Weather.razor` declares its
+`WeatherForecast` class public, which Sonar's S3260 leaves alone; the step seals it where a template
+writes it private and open, as [the portal's](presentation.md) is, and stops with the folder unchanged
+when the page declares that class in none of these forms.
 
 It calls the API through the .NET client of `src/Presentation/AT.Presentation.Client`, generated from the same document
 ([the .NET client](../architecture/layers-and-projects.md#the-net-client)), at the page's own address, so
