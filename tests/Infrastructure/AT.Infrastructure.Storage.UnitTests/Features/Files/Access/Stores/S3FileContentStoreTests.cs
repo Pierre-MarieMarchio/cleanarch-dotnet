@@ -42,7 +42,7 @@ public sealed class S3FileContentStoreTests
         outcome.ShouldBe(ContentWriteOutcome.Written);
         await client.Received(1).PutObjectAsync(
             Arg.Is<PutObjectRequest>(request =>
-                request!.BucketName == StorageFixture.Bucket
+                request.BucketName == StorageFixture.Bucket
                 && request.Key == StorageFixture.ObjectKey
                 && request.ContentType == _mediaType
                 && request.Headers.ContentLength == _bytes.Length
@@ -146,7 +146,7 @@ public sealed class S3FileContentStoreTests
         stream.ShouldBeSameAs(body);
         await client.Received(1).GetObjectAsync(
             Arg.Is<GetObjectRequest>(request =>
-                request!.BucketName == StorageFixture.Bucket && request.Key == StorageFixture.ObjectKey),
+                request.BucketName == StorageFixture.Bucket && request.Key == StorageFixture.ObjectKey),
             Arg.Any<CancellationToken>());
     }
 
@@ -224,7 +224,7 @@ public sealed class S3FileContentStoreTests
 
         await client.Received(1).GetObjectMetadataAsync(
             Arg.Is<GetObjectMetadataRequest>(request =>
-                request!.BucketName == StorageFixture.Bucket
+                request.BucketName == StorageFixture.Bucket
                 && request.Key == StorageFixture.ObjectKey
                 && request.ChecksumMode == ChecksumMode.ENABLED),
             Arg.Any<CancellationToken>());
@@ -267,7 +267,7 @@ public sealed class S3FileContentStoreTests
 
         await client.Received(1).DeleteObjectAsync(
             Arg.Is<DeleteObjectRequest>(request =>
-                request!.BucketName == StorageFixture.Bucket && request.Key == StorageFixture.ObjectKey),
+                request.BucketName == StorageFixture.Bucket && request.Key == StorageFixture.ObjectKey),
             Arg.Any<CancellationToken>());
     }
 

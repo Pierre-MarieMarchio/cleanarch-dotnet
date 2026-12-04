@@ -43,7 +43,7 @@ public sealed class SessionTokensServiceTests
     [Fact]
     public async Task TheFirstAccessToken_AndTheSession_ShareTheirIdAndSignInInstant()
     {
-        Guid tokenSession = default;
+        Guid tokenSession = Guid.Empty;
         DateTimeOffset tokenSignedInAt = default;
         var issuer = Substitute.For<IFirstAccessTokenIssuer>();
         issuer.IssueFirstAsync(

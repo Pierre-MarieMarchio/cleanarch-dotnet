@@ -138,6 +138,6 @@ public sealed class AuthenticationExternalOptionsValidatorTests
         var result = _validator.Validate(null, options);
         result.Failed.ShouldBeTrue();
 
-        return [.. result.Failures!];
+        return [.. result.Failures];
     }
 }

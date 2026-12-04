@@ -27,7 +27,7 @@ public sealed class ResetPasswordTests
 
     public ResetPasswordTests()
     {
-        _securityStamps.RotateAsync(default, default).ReturnsForAnyArgs(true);
+        _securityStamps.RotateAsync(Guid.Empty, TestToken).ReturnsForAnyArgs(true);
         _useCase = new(
             new ResetPasswordCommandHandler(
                 _emailTokens,
@@ -118,7 +118,7 @@ public sealed class ResetPasswordTests
 
         await _useCase.Handle(ARequest(), TestToken);
 
-        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(default, cancellationToken: Arg.Any<CancellationToken>());
+        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(Guid.Empty, cancellationToken: Arg.Any<CancellationToken>());
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 

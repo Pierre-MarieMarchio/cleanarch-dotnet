@@ -34,7 +34,7 @@ public sealed class IfMatchPreconditionTests
 
         precondition.State.ShouldBe(IfMatchState.Tags);
         precondition.Required.ShouldNotBeNull();
-        precondition.Required!.IsSatisfiedBy(7).ShouldBeTrue();
+        precondition.Required.IsSatisfiedBy(7).ShouldBeTrue();
     }
 
     [Fact]
@@ -46,8 +46,8 @@ public sealed class IfMatchPreconditionTests
         var precondition = IfMatchPrecondition.Read(ARequestWithIfMatch($"{first}, {second}"));
 
         precondition.Required!.IsSatisfiedBy(1).ShouldBeTrue();
-        precondition.Required!.IsSatisfiedBy(2).ShouldBeTrue();
-        precondition.Required!.IsSatisfiedBy(3).ShouldBeFalse();
+        precondition.Required.IsSatisfiedBy(2).ShouldBeTrue();
+        precondition.Required.IsSatisfiedBy(3).ShouldBeFalse();
     }
 
     [Theory]

@@ -797,10 +797,10 @@ public sealed class TemplatePackagingTests
             line => _topLevelKey.Match(line) is { Success: true } key ? key.Groups["name"].Value : null);
 
         github.TryGetValue(_gateJob, out var expected).ShouldBeTrue($"ci.yml has no {_gateJob} job, which this rule pairs with the GitLab pipeline's.");
-        expected!.Count.ShouldBeGreaterThan(1, $"Far fewer dotnet commands were read from ci.yml's {_gateJob} job than it runs.");
+        expected.Count.ShouldBeGreaterThan(1, $"Far fewer dotnet commands were read from ci.yml's {_gateJob} job than it runs.");
         gitlab.TryGetValue(_gateJob, out var actual).ShouldBeTrue($"The GitLab pipeline has no {_gateJob} job, which pairs with ci.yml's.");
         expected
-            .Where(command => !actual!.Any(candidate => RunsTheSameCommand(candidate, command)))
+            .Where(command => !actual.Any(candidate => RunsTheSameCommand(candidate, command)))
             .ShouldBeEmpty($"The GitLab pipeline's {_gateJob} job does not run these commands of ci.yml's: a step added to one host's gate is added to the other's.");
     }
 
@@ -3334,7 +3334,7 @@ public sealed class TemplatePackagingTests
         int[] starts = [.. Enumerable.Range(0, lines.Length).Where(index => lines[index].StartsWith(bullet, StringComparison.Ordinal))];
         starts.ShouldNotBeEmpty($"src/Web/README.md has no bullet starting '{bullet}'.");
 
-        return [.. starts.Select(start => FencedBlocksUnder(lines, start).Last())];
+        return [.. starts.Select(start => FencedBlocksUnder(lines, start)[^1])];
     }
 
     private static List<string> FencedBlocksUnder(string[] lines, int start)
