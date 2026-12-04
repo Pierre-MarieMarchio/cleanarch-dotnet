@@ -276,7 +276,7 @@ public sealed class TemplatePackagingTests
         var declared = DeclaredGuids();
         var secrets = UserSecretsGuids();
 
-        secrets.ShouldNotBeEmpty("Directory.Build.props declares the hosts' UserSecretsId; a search that finds none is broken.");
+        secrets.ShouldNotBeEmpty("src/Presentation/Directory.Build.targets declares the hosts' UserSecretsId; a search that finds none is broken.");
 
         secrets
             .Where(secret => !declared.Contains(secret.Guid, StringComparer.OrdinalIgnoreCase))
@@ -3398,7 +3398,7 @@ public sealed class TemplatePackagingTests
             .Where(Directory.Exists)
             .SelectMany(folder => Directory.EnumerateFiles(folder, "*.csproj", SearchOption.AllDirectories))
             .Where(project => !project.Contains($"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Append(Path.Combine(root, "Directory.Build.props"))
+            .Append(Path.Combine(root, "src", "Presentation", "Directory.Build.targets"))
             .SelectMany(project => XDocument.Load(project)
                 .Descendants("UserSecretsId")
                 .Select(id => (Path.GetRelativePath(root, project).Replace('\\', '/'), id.Value.Trim())))
