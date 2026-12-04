@@ -137,7 +137,7 @@ documents. The codes are tabled in [the API reference](../reference/api.md#error
 
 ## Request logging
 
-Each request but the health probes writes one entry, from ASP.NET Core's HTTP logging with
+Each request but those the two health endpoints serve writes one entry, from ASP.NET Core's HTTP logging with
 `CombineLogs`: method, path, status and duration in milliseconds, under the category
 `Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware`, which `appsettings.json` raises to
 `Information` above the `Warning` of `Microsoft.AspNetCore`. `AddApiRequestLog` names those four
@@ -145,7 +145,8 @@ fields one by one, since the framework's default adds the headers: the entry nev
 the `Authorization` header and the cookies among them, the query string or the body, so a credential
 cannot reach a log by accident. The trace identifiers come from the logging scope: `RequestId` is the
 request's trace identifier, `TraceId` and `SpanId` the trace's. The health endpoints turn the entry
-off with `WithHttpLogging(HttpLoggingFields.None)`. `RequestLogRedactionTests` holds the fields, the
+off with `WithHttpLogging(HttpLoggingFields.None)`, endpoint by endpoint, so a request under
+`/health` that neither serves, a `404`, is logged like any other. `RequestLogRedactionTests` holds the fields, the
 single entry, the trace identifier and the probes' silence. The API alone writes this entry; the
 other hosts have no request log. Logs are JSON from `AddJsonConsole`, which escapes
 the line breaks of a path or a header value, so a caller cannot forge a log line (`LogFormatTests` holds it);
