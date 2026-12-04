@@ -35,9 +35,10 @@ without its rule:
 | `string` | `Label:string(1..20)=main`, or `Owner:string(3..40)` | a length outside the range; with no default the key is required and its minimum is 1 |
 | `secret` | `ApiKey:secret` | a blank value: the key is required and has no default |
 
-A number, a duration or a bool carries its default, which the class and the shipped file both
-hold: an absent number cannot be told from `0`. Only a required key stops the host when its value is
-missing, and it is the one that has no value in `appsettings.json`.
+A number, a duration or a bool carries its default, which the class holds: an absent number cannot
+be told from `0`. Only a required key stops the host when its value is missing, and it is the only
+one `appsettings.json` holds, empty; a key with a default stays out of the file, as
+`AppsettingsDefaultsTests` requires.
 
 It writes steps 1 to 3, 5, 6 and 7 below, or nothing: every file is computed in memory and every
 anchor checked before the first write, and a missing anchor names the edit and stops with a
@@ -50,7 +51,8 @@ its validator and their tests from code templates, this project's copies where i
   of each key's bounds and of the start-up refusal beside the other feature tests.
 - The registration in `Add<Features>`, read from the container with `BindConfiguration` where the
   call does not take the configuration yet, so no call site changes.
-- The section in `appsettings.json` of each host that composes the feature.
+- For a required key, the section in `appsettings.json` of each host that composes the feature, with
+  that key empty.
 - The section's table in [the configuration reference](../reference/configuration.md), with the
   bounds as notes, under the group named for the feature.
 - The `Configuration/Options` folder word in `LayoutConventionTests`, when the project lacks it.
@@ -104,23 +106,25 @@ Where the project holds no `Add<Features>` in its `ApplicationModule`, follow th
    what the key changes. `ConfigurationSurfaceTests` fails until every bound key has its row, and
    while a row names a key no options class binds.
 <!--#if (api)-->
-6. Give the key its deployment value in `src/Presentation/AT.Api/appsettings.json` when an
-   operator is expected to change it. For the Compose stack, map `<Section>__<Key>` to a variable in
+6. Write a required key in `src/Presentation/AT.Api/appsettings.json`, empty, for a deployment to
+   supply; leave a key with a default out of it, since `AppsettingsDefaultsTests` refuses a value the
+   options class already gives. For the Compose stack, map `<Section>__<Key>` to a variable in
    the API's `environment` in `docker-compose.yml`, and add that variable to `.env.example` under one
    `#` line saying what it governs.
    A default written in `docker-compose.yml` is the value the host reads in Development, from its
-   `appsettings.json` and `appsettings.Development.json`, so that a host run alone, under Compose or
-   under the app host behaves alike. `ConfigurationSurfaceTests` also fails while a key shipped in an
+   `appsettings.Development.json` or else its options class, so that a host run alone, under Compose
+   or under the app host behaves alike. `ConfigurationSurfaceTests` also fails while a key shipped in an
    `appsettings` file or set by Compose or `.env.example` has no row in the reference.
 <!--#endif-->
 <!--#if (!api)-->
-6. Give the key its deployment value in the `appsettings.json` of each host that reads it when an
-   operator is expected to change it. For the Compose stack, map `<Section>__<Key>` to a variable in
+6. Write a required key in the `appsettings.json` of each host that reads it, empty, for a
+   deployment to supply; leave a key with a default out of it, since `AppsettingsDefaultsTests`
+   refuses a value the options class already gives. For the Compose stack, map `<Section>__<Key>` to a variable in
    `x-host-environment` in `docker-compose.yml`, and add that variable to `.env.example` under one
    `#` line saying what it governs.
    A default written in `docker-compose.yml` is the value the host reads in Development, from its
-   `appsettings.json` and `appsettings.Development.json`, so that a host run alone, under Compose or
-   under the app host behaves alike. `ConfigurationSurfaceTests` also fails while a key shipped in an
+   `appsettings.Development.json` or else its options class, so that a host run alone, under Compose
+   or under the app host behaves alike. `ConfigurationSurfaceTests` also fails while a key shipped in an
    `appsettings` file or set by Compose or `.env.example` has no row in the reference.
 <!--#endif-->
 7. Test the validator at its boundaries, each refusal beside the value that passes, and test that
@@ -147,5 +151,5 @@ running, stops before serving and names `<Section>:<Key>`.
 ## Undo
 
 Delete the options class and its validator, their tests, the registration and the `IConfiguration`
-parameter it brought, the section in the configuration reference, and the key in `appsettings.json`,
+parameter it brought, the section in the configuration reference, and any key in `appsettings.json`,
 `docker-compose.yml`, `.env.example` and `ValidSettings` of `HostComposition`.

@@ -66,15 +66,19 @@ internal static class SettingEdits
 
         foreach (string host in ComposingHosts(root, spec.Features))
         {
-            string relative = Path.GetRelativePath(root, Path.Combine(host, "appsettings.json")).Replace('\\', '/');
-
             hosts.Add(Path.GetFileName(host));
-            Edit(editor, documents, relative, $"the {spec.Section} section of {relative}", text => AddSection(text, spec));
+
+            if (spec.Keys.Any(key => key.IsRequired))
+            {
+                string relative = Path.GetRelativePath(root, Path.Combine(host, "appsettings.json")).Replace('\\', '/');
+
+                Edit(editor, documents, relative, $"the {spec.Section} section of {relative}", text => AddSection(text, spec));
+            }
         }
 
         if (hosts.Count == 0)
         {
-            problems.Add($"No host composes {spec.Features}: none of src/Presentation/* calls Add{spec.Features}(), so no appsettings.json would carry the section. Register the feature in its host first, as docs/guides/adding-a-feature.md says.");
+            problems.Add($"No host composes {spec.Features}: none of src/Presentation/* calls Add{spec.Features}(), so no host would read the section. Register the feature in its host first, as docs/guides/adding-a-feature.md says.");
         }
 
         return hosts;
@@ -241,7 +245,7 @@ internal static class SettingEdits
         var block = new StringBuilder();
 
         block.Append($"  \"{spec.Section}\": {{\n");
-        block.Append(string.Join(",\n", spec.Keys.Select(key => $"    \"{key.Name}\": {key.JsonValue}")));
+        block.Append(string.Join(",\n", spec.Keys.Where(key => key.IsRequired).Select(key => $"    \"{key.Name}\": \"\"")));
         block.Append("\n  }");
 
         string separator = before.EndsWith('{') || before.EndsWith(',') ? "\n" : ",\n";

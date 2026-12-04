@@ -2064,7 +2064,7 @@ public sealed partial class NewFeatureTests
         ("aggregate, owner, delete", "f37d5155ca64ef612d4c352284d3c1d6eb62bacca7d80e48c0e1a303fbf564f4"),
         ("aggregate, owner, anonymise", "be20e8dc9d5cea8d0d910ee6c978742d97a55c1de94ac39cd121a512b738b98e"),
         ("aggregate, shared", "944264378f6ae3ceaad396754e79dee3cb1aaaba013ad70f5027a5915c36d9eb"),
-        ("record, owner, delete, the project's first owner feature", "25b5db32b19b142ca8e3debf031e7e04cb1d6bf73496ce7dcaf1f8aca0e97c22"),
+        ("record, owner, delete, the project's first owner feature", "ac4161ebe05fcfacb5fd1fae054b952b63a39c67b32c959e0440aa0c04a057f9"),
         ("record, owner, delete, on SQL Server", "b7aa29f162fff0ad341a591a6e30dec5a8b965ba664a61625524da36f6671203"),
         ("record, owner, delete, on SQLite", "91d70dd1d926790ba537a1472060a55e1808402f63abcb391be76f1e3bbe6251"),
         ("record, owner, delete, without the API", "0fa4b0695f31c0272a1c8a6a853753b7190a6300634e5022878bdf40c39a52a5"),

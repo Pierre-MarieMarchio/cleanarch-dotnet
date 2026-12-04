@@ -37,7 +37,7 @@ internal static class ReminderJobsExtensions
         });
 
         services.AddOptions<ReminderPurgeOptions>()
-            .Bind(configuration.GetSection(JobsMaintenanceOptions.SectionName));
+            .Bind(configuration.GetSection(ReminderPurgeOptions.SectionName));
 
         services.AddMaintenanceTask<PurgeSettledRemindersCommand>(
             "settled reminders",

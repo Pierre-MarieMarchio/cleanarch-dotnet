@@ -339,7 +339,7 @@ its local.
 class with its validator, whose template ends in `PlaceholderLimitsOptions.cs.txt`, and their
 tests, whose template ends in `PlaceholderLimitsOptionsTests.cs.txt` and which it writes only where
 the application's unit test project exists. Its edits stay the tool's: the registration, each
-host's `appsettings.json`, the configuration reference, Compose and `.env.example`.
+host's `appsettings.json` for a required key, the configuration reference, Compose and `.env.example`.
 
 The reference names are the section `PlaceholderLimits` and the feature's folder `Placeholders`.
 Keep `SectionName` set to the section's name: `add setting` and `remove feature` find a section by
@@ -490,7 +490,7 @@ Its tokens: `%Count%` and `%Files%`, the files written; `%Edited%`, the files ed
 It takes the flags of add setting and those of every report, and no other.
 
 Its tokens: `%Count%` and `%Files%`, the files written; `%Edited%`, the files edited; `%Hosts%`, the
-hosts whose `appsettings.json` carries the section; `%Unset%`, what to do for each key the file
+hosts that compose the feature and read the section; `%Unset%`, what to do for each key the file
 gives no value.
 
 ## Refusals

@@ -18,7 +18,7 @@ Edited:
 #endif
 %Edited%
 
-Hosts whose appsettings.json carries the section: %Hosts%.
+Hosts that read the section: %Hosts%.
 
 What is left to you:
   - docs/reference/configuration.md: say, in each Notes cell of the PlaceholderLimits table, what the key changes; the bounds are written.

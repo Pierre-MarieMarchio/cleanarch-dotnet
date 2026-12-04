@@ -42,14 +42,6 @@ internal sealed record SettingKey(string Name, KeyKind Kind, long Min, long Max,
         _ => Literal(long.Parse(Default!, CultureInfo.InvariantCulture)),
     };
 
-    internal string JsonValue => Kind switch
-    {
-        KeyKind.Secret => "\"\"",
-        KeyKind.Text => $"\"{Default}\"",
-        KeyKind.Duration => "\"" + Span(long.Parse(Default!, CultureInfo.InvariantCulture)).ToString("c", CultureInfo.InvariantCulture) + "\"",
-        _ => Default!,
-    };
-
     internal string DocumentedDefault => Kind switch
     {
         KeyKind.Secret => "`\"\"`",

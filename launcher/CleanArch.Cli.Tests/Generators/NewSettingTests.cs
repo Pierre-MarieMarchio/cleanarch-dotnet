@@ -279,21 +279,26 @@ public sealed partial class NewSettingTests
             ExpectRefusal(root, ["Invoices", "Limits", "--keys", keys], fragment, expect);
         }
 
-        (string Keys, string Json)[] accepted =
+        (string Keys, string? Json)[] accepted =
         [
-            ("Max:int(-5..5)=-1", "\"Max\": -1"),
-            ("Span:duration(1.00:00:00..2.00:00:00)=1.12:00:00, Flag:bool=false", "\"Span\": \"1.12:00:00\""),
-            ("Name:string(1..20)=a b.c-d/e@f:g", "\"Name\": \"a b.c-d/e@f:g\""),
-            ("Name:string(1..9)", "\"Name\": \"\""),
+            ("Max:int(-5..5)=-1", null),
+            ("Span:duration(1.00:00:00..2.00:00:00)=1.12:00:00, Flag:bool=false", null),
+            ("Name:string(1..20)=a b.c-d/e@f:g", null),
+            ("Name:string(1..9)", "\"Limits\": {\n    \"Name\": \"\"\n  }"),
         ];
 
         foreach (var (keys, json) in accepted)
         {
             string tree = NewTree(scratch);
+            string before = Read(tree, _api);
             var result = Invoke(tree, "Invoices", "Limits", "--keys", keys);
 
             expect(result.Code == 0, $"[--keys {keys}] was refused: {result.Error}");
-            expect(Read(tree, _api).Contains(json, StringComparison.Ordinal), $"[--keys {keys}] left no {json} in the API's appsettings.json.");
+            expect(
+                json is null ? Read(tree, _api) == before : Read(tree, _api).Contains(json, StringComparison.Ordinal),
+                json is null
+                    ? $"[--keys {keys}] wrote a default in the API's appsettings.json, which its options class already gives."
+                    : $"[--keys {keys}] left no {json} in the API's appsettings.json.");
         }
     }
 
@@ -343,7 +348,7 @@ public sealed partial class NewSettingTests
         {
             string json = Read(root, appsettings);
 
-            Holds(json, "\"InvoiceLimits\": {\n    \"MaxItems\": 10,\n    \"Interval\": \"00:05:00\",\n    \"Label\": \"main\",\n    \"Owner\": \"\",\n    \"ApiKey\": \"\",\n    \"Strict\": true,\n    \"Cap\": 1000\n  }", appsettings);
+            Holds(json, "\"InvoiceLimits\": {\n    \"Owner\": \"\",\n    \"ApiKey\": \"\"\n  }", appsettings);
 
             try
             {
@@ -504,7 +509,7 @@ public sealed partial class NewSettingTests
     {
         string root = NewTree(scratch);
         var before = Snapshot(root);
-        var result = Invoke(root, "Notes", "NoteRetention", "--keys", "Days:int(1..30)=7");
+        var result = Invoke(root, "Notes", "NoteRetention", "--keys", "Days:int(1..30)=7, Token:secret");
 
         expect(result.Code == 0, $"A feature taking the configuration was refused: {result.Error}");
 
@@ -533,15 +538,15 @@ public sealed partial class NewSettingTests
         [
             ("no method", args, _module, text => text.Replace("AddInvoices", "AddBills", StringComparison.Ordinal), "the registration in AddInvoices"),
             ("no guard", args, _module, text => text.Replace("ArgumentNullException.ThrowIfNull(services);\n\n        services.AddFeature(\"Invoices\")", "services.AddFeature(\"Invoices\")", StringComparison.Ordinal), "the registration in AddInvoices"),
-            ("not an object", args, _api, _ => "[]\n", "the Limits section of"),
+            ("not an object", secret, _api, _ => "[]\n", "the Limits section of"),
             ("no guide end", args, _guide, text => text.Replace("## Beyond the sections", "## Elsewhere", StringComparison.Ordinal), "the Limits section of"),
             ("no vocabulary list", args, _vocabulary, text => text.Replace("[\"src/Application/A.Application\"]", "[\"src/Application/A.Elsewhere\"]", StringComparison.Ordinal), "the Configuration/Options folder word of"),
             ("no compose anchor", secret, _compose, text => text.Replace("x-host-environment: &host-environment", "x-other: &other", StringComparison.Ordinal), "the x-host-environment of"),
             ("empty compose block", secret, _compose, text => text.Replace("  ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}\n\n  Jwt__Key: ${JWT_KEY:?set JWT_KEY in .env}\n", string.Empty, StringComparison.Ordinal), "the x-host-environment of"),
             ("empty environment example", secret, _environment, _ => string.Empty, "the variables of"),
             ("no valid settings", secret, _composition, text => text.Replace("ValidSettings", "Settings", StringComparison.Ordinal), "the ValidSettings of"),
-            ("crlf", args, _api, text => text.ReplaceLineEndings("\r\n"), "CRLF line endings"),
-            ("missing appsettings", args, _worker, _ => string.Empty, "is not there"),
+            ("crlf", secret, _api, text => text.ReplaceLineEndings("\r\n"), "CRLF line endings"),
+            ("missing appsettings", secret, _worker, _ => string.Empty, "is not there"),
         ];
 
         foreach (var (name, caseArgs, file, damage, fragment) in cases)
@@ -719,11 +724,11 @@ public sealed partial class NewSettingTests
 
     private static readonly (string Group, string Digest)[] _outputDigests =
     [
-        ("every kind", "6f86ae586735d500f5817b2d0811036ea59e4a78cfaa0b2d92e005970bc87a54"),
-        ("defaults only", "a5b051b7c31617bd66ab041a9342593f1e8a80ca6b1b53891ce64ecb18976be1"),
-        ("feature taking the configuration", "ad3013fc2d37b290edc47a6aa4d3756faba5c8d049a6c72360084e3fa9e9190a"),
-        ("edge values", "c8e4d946c739bddca1a79389e41cf61aea0fe23bed62adb2d89000052966343a"),
-        ("lengths and a lone secret", "2a3a5d56410d99809c43892c269d9e9f159abd13163e05b88a784450d4c93772"),
+        ("every kind", "9867612d271abed67ddd42c1c51682b0b9e65da52e4739da588af4a371c65b8c"),
+        ("defaults only", "4a7d06b34c9c4c55c2e1ffd4e04a6d26d651beef3a7c3207e031ea298bbff5c5"),
+        ("feature taking the configuration", "327699354abc2f2ec8c281264ef42a48dc34c368a82b5d62d2e1a2fff2e44c92"),
+        ("edge values", "2e184374eaaa44b0a25efaac4224b17eb5fe104f12f1f2e2a21bcfb09351563d"),
+        ("lengths and a lone secret", "11297f22611b8a5562048518c99fea5364bbbb828434785de2eebf5939425c2a"),
         ("refused", "ae5a9117df15478aa393083cc5b677a2f74c6dc5a81003a9a63b811457fd123b"),
     ];
 

@@ -323,6 +323,22 @@ public sealed class UpgradeReportTests : IDisposable
         ]);
     }
 
+    [Fact]
+    public void ASettingTheTargetsFileDropsButItsReferenceStillDocuments_IsNotRetired()
+    {
+        const string settings = "src/Presentation/SS.Api/appsettings.json";
+        var trees = new Trees(Path.Combine(_scratch, "older"), Path.Combine(_scratch, "newer"), Path.Combine(_scratch, "project"));
+        Write(trees.Older, settings, "{ \"Email\": { \"Host\": \"\", \"Smtp\": { \"Port\": 587 } } }\n");
+        Write(trees.Newer, settings, "{ \"Email\": { } }\n");
+        Write(trees.Newer, "docs/reference/configuration.md", "### `Email:Smtp`\n\n| Key | Type | Default | Notes |\n|---|---|---|---|\n| `Port` | int | `587` | 1–65535. |\n\n### Beyond\n\n| `Host` | x |\n");
+        Write(trees.Project, settings, "{ \"Email\": { \"Host\": \"relay.example\", \"Smtp\": { \"port\": 2525 } } }\n");
+
+        RetiredSettingKeys.Between(trees, [.. ProjectTree.Files(trees.Project)], "3.0.0").ShouldBe(
+        [
+            $"{settings} sets Email:Host, which version 3.0.0 no longer has: the changelog this report closes with says what replaces it.",
+        ]);
+    }
+
     private Comparison Classified()
     {
         string older = Path.Combine(_scratch, "older");
