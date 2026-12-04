@@ -78,25 +78,25 @@ internal sealed class SoftwareAuthenticator : IDisposable
         }.ToJsonString();
     }
 
-    public string GetAssertion(
-        string requestOptionsJson,
-        string origin,
-        string? clientDataOrigin = null,
-        string? challenge = null,
-        string? rpId = null,
-        byte? flags = null,
-        uint? signCount = null,
-        string? userHandle = null,
-        bool corruptSignature = false,
-        string clientDataType = "webauthn.get")
+    public sealed record AssertionFlaws(
+        string? ClientDataOrigin = null,
+        string? Challenge = null,
+        string? RpId = null,
+        byte? Flags = null,
+        uint? SignCount = null,
+        string? UserHandle = null,
+        bool CorruptSignature = false);
+
+    public string GetAssertion(string requestOptionsJson, string origin, AssertionFlaws? flaws = null)
     {
+        var (clientDataOrigin, challenge, rpId, flags, signCount, userHandle, corruptSignature) = flaws ?? new AssertionFlaws();
         var options = JsonNode.Parse(requestOptionsJson)
             ?? throw new InvalidOperationException("The request options are empty.");
 
         SignCount = signCount ?? (KeepsNoCounter ? 0 : SignCount + 1);
 
         byte[] clientData = ClientData(
-            clientDataType,
+            "webauthn.get",
             challenge ?? (string)options["challenge"]!,
             clientDataOrigin ?? origin);
 

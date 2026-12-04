@@ -33,7 +33,7 @@ public sealed class PasskeySignInRefusalTests(ApiFixture fixture) : IntegrationT
         await RegisterAsync(authenticator);
 
         await ShouldBeRefusedByIdentityAsync(
-            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, clientDataOrigin: "https://attacker.example"),
+            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, new(ClientDataOrigin: "https://attacker.example")),
             "invalid origin");
 
         await PasskeyTestSupport.SignInAsync(CreateClient(), authenticator, TestToken);
@@ -58,7 +58,7 @@ public sealed class PasskeySignInRefusalTests(ApiFixture fixture) : IntegrationT
         await RegisterAsync(authenticator);
 
         await ShouldBeRefusedByIdentityAsync(
-            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, challenge: "b3RoZXItY2hhbGxlbmdl"),
+            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, new(Challenge: "b3RoZXItY2hhbGxlbmdl")),
             "challenge does not match");
     }
 
@@ -110,7 +110,7 @@ public sealed class PasskeySignInRefusalTests(ApiFixture fixture) : IntegrationT
         await PasskeyTestSupport.SignInAsync(CreateClient(), authenticator, TestToken);
 
         await ShouldBeRefusedByIdentityAsync(
-            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, signCount: presented),
+            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, new(SignCount: presented)),
             "signature counter");
 
         (await PasskeyTestSupport.SignCountAsync(Database, userId, TestToken)).ShouldBe(1u);
@@ -129,11 +129,11 @@ public sealed class PasskeySignInRefusalTests(ApiFixture fixture) : IntegrationT
         await ShouldBeRefusedByIdentityAsync(
             options => tamper switch
             {
-                Tamper.RelyingParty => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, rpId: "localhost"),
-                Tamper.NoUserVerification => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, flags: _userPresent),
-                Tamper.Signature => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, corruptSignature: true),
+                Tamper.RelyingParty => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, new(RpId: "localhost")),
+                Tamper.NoUserVerification => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, new(Flags: _userPresent)),
+                Tamper.Signature => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, new(CorruptSignature: true)),
                 Tamper.BackupEligibility => authenticator.GetAssertion(
-                    options, PasskeyTestSupport.Origin, flags: _userPresent | _userVerified | _backupEligible),
+                    options, PasskeyTestSupport.Origin, new(Flags: _userPresent | _userVerified | _backupEligible)),
                 _ => throw new InvalidOperationException($"{tamper} is not a tamper this test knows."),
             },
             reason);
@@ -148,7 +148,7 @@ public sealed class PasskeySignInRefusalTests(ApiFixture fixture) : IntegrationT
         string otherHandle = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(other.UserId.ToString()));
 
         await ShouldBeRefusedByIdentityAsync(
-            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, userHandle: otherHandle),
+            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, new(UserHandle: otherHandle)),
             "does not belong to the specified user");
     }
 
@@ -168,11 +168,11 @@ public sealed class PasskeySignInRefusalTests(ApiFixture fixture) : IntegrationT
             PasskeyTestSupport.Origin);
 
         var badSignature = await RefusedSignInAsync(
-            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, corruptSignature: true));
+            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, new(CorruptSignature: true)));
         var unknownCredential = await RefusedSignInAsync(
             options => stranger.GetAssertion(options, PasskeyTestSupport.Origin));
         var otherChallenge = await RefusedSignInAsync(
-            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, challenge: "b3RoZXItY2hhbGxlbmdl"));
+            options => authenticator.GetAssertion(options, PasskeyTestSupport.Origin, new(Challenge: "b3RoZXItY2hhbGxlbmdl")));
 
         var client = CreateClient();
         var spentOptions = await PasskeyTestSupport.BeginSignInAsync(client, TestToken);

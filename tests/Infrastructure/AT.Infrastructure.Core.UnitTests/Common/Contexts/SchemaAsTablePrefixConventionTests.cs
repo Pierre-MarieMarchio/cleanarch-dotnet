@@ -54,7 +54,7 @@ public sealed class SchemaAsTablePrefixConventionTests
 
     private sealed class RowInASchema
     {
-        public Guid Id { get; }
+        public Guid Id { get; } = Guid.NewGuid();
 
         public OwnedPart Part { get; set; } = new(null);
     }
