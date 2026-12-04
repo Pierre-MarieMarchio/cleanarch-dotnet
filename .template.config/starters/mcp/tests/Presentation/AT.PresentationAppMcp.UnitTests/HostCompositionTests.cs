@@ -8,9 +8,8 @@ using AppTemplate.Infrastructure.Auth;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 //#endif
 using AppTemplate.PresentationAppMcp.UnitTests.TestSupport;
-//#if (localAuth)
 using Microsoft.Extensions.Configuration;
-//#endif
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 //#if (localAuth)
@@ -53,6 +52,17 @@ public sealed class HostCompositionTests
     }
 
     //#endif
+    [Fact]
+    public async Task TheHostUnderTest_ReadsNoUserSecrets()
+    {
+        await using var host = new McpHost();
+
+        ((IConfigurationRoot)host.Services.GetRequiredService<IConfiguration>()).Providers
+            .OfType<JsonConfigurationProvider>()
+            .Where(provider => provider.Source.Path == "secrets.json")
+            .ShouldBeEmpty("Under test, the host reads the settings its test gives, never the developer's own dotnet user-secrets, which would make the outcome depend on the machine.");
+    }
+
     [Fact]
     public async Task EveryUseCaseTheHostComposes_ResolvesInARequestScope()
     {

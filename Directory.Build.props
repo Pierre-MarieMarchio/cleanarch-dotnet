@@ -27,4 +27,9 @@
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
+  <!-- Every host reads the one store of secrets `dotnet user-secrets` writes for this project. -->
+  <PropertyGroup Condition="$([MSBuild]::NormalizeDirectory($(MSBuildProjectDirectory)).StartsWith($([MSBuild]::NormalizeDirectory($(MSBuildThisFileDirectory), 'src', 'Presentation'))))">
+    <UserSecretsId>31e7f540-0654-40db-a23e-4ea43d88972b</UserSecretsId>
+  </PropertyGroup>
+
 </Project>

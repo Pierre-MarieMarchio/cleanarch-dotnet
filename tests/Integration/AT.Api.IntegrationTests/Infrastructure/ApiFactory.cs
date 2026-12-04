@@ -28,6 +28,8 @@ using Microsoft.AspNetCore.Identity;
 //#endif
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -58,6 +60,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         ArgumentNullException.ThrowIfNull(builder);
 
+        builder.ConfigureAppConfiguration((_, configuration) => ForgetTheDevelopersUserSecrets(configuration));
         builder.ConfigureTestServices(services =>
         {
             services.AddInMemoryModule();
@@ -121,6 +124,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             });
 
     #endif*/
+    private static void ForgetTheDevelopersUserSecrets(IConfigurationBuilder configuration)
+    {
+        foreach (var secrets in configuration.Sources.OfType<JsonConfigurationSource>().Where(source => source.Path == "secrets.json").ToList())
+        {
+            configuration.Sources.Remove(secrets);
+        }
+    }
+
     private static void ApplyConfiguration(string connectionString)
     {
         var settings = new Dictionary<string, string>(StringComparer.Ordinal)

@@ -9,6 +9,8 @@ using AppTemplate.PresentationAppPortal.Common.Security;
 //#if (!publicApi)
 using Microsoft.AspNetCore.Authentication;
 //#endif
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Shouldly;
@@ -27,6 +29,17 @@ public sealed class HostCompositionTests
         using var circuit = host.Services.CreateScope();
 
         circuit.ServiceProvider.GetRequiredService<OperationScope>().ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void TheHostUnderTest_ReadsNoUserSecrets()
+    {
+        using var host = new PresentationHost();
+
+        ((IConfigurationRoot)host.Services.GetRequiredService<IConfiguration>()).Providers
+            .OfType<JsonConfigurationProvider>()
+            .Where(provider => provider.Source.Path == "secrets.json")
+            .ShouldBeEmpty("Under test, the host reads the settings its test gives, never the developer's own dotnet user-secrets, which would make the outcome depend on the machine.");
     }
 
     [Fact]
