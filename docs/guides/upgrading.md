@@ -130,8 +130,9 @@ shortens it, as `add feature` now writes it:
   argument, `(record => record.Version, mapper.WriteTo)`, and delete its `FlushTo`. This change is
   required once the newer `AggregateTracker.cs` is in.
 - `Rows/Tracking/I<Feature>Tracker.cs`: delete it, and name
-  `IAggregateTracker<<Feature>, <Feature>Record>` in its place in the repository and in
-  `AddScopedTracker<<Feature>Tracker, <Feature>, <Feature>Record>(services)` in `PersistenceModule.cs`.
+  `IAggregateTracker<<Feature>, <Feature>Record>` in its place in the repository, and in
+  `PersistenceModule.cs` while the module still registers the tracker by name rather than
+  [by convention](#a-project-that-registers-each-feature-by-name).
 - `Access/Repositories/<Feature>Repository.cs`: derive from `AggregateRepository<<Feature>,
   <Feature>Record>`, passing it the tracker, `mapper.ToAggregate` and `record => record.Id`, and
   delete its `LoadOrTrack`.
@@ -169,6 +170,41 @@ still there, and reads the feature's schema from them. The newer `add feature` r
 that does not scan, since the feature it writes would never reach the model.
 
 <!--#endif-->
+## A project that registers each feature by name
+
+A project generated before
+[registration by convention](../architecture/layers-and-projects.md#registration-by-convention)
+names each feature in its modules and in each host, and keeps working as long as it keeps those
+files. Taking the newer `ApplicationModule.cs`, a newer infrastructure module or a host's newer
+composition takes the convention with it, and these lines then go:
+
+| File | Lines to delete | What registers them now |
+|---|---|---|
+| `ApplicationModule.cs` | each `Add<Feature>()` method, the `AddFeature` helper, each `AddDomainEventConsumer` line | `AddApplicationModule(configuration)`, which ends with `AddFeatureServices` and keeps the settings it binds |
+| each host's `<Host>Composition.cs` | each `services.Add<Feature>()` line, `AddPurgeExpiredIdempotencyKeys`, `AddOrphanedUserDataSweep`, `AddExternalIdentity` | one `services.AddApplicationModule(configuration)` |
+| each infrastructure module | each `TryAddScoped` or `AddScoped` of a class in an adapter folder, each `AddScopedTracker` line, a method they leave empty such as `AddExternalIdentityPersistence` | `return services.AddAdapters(typeof(<Capability>Module).Assembly);`, the module's last line |
+| `BackgroundJobsModule.cs` | each `Add<Feature>Jobs(configuration)` call | `AddBackgroundJobs`, which finds each `IFeatureJobs` class of its host |
+
+Each `Add<Feature>Jobs` method of a host becomes a `<Feature>Jobs.cs` file holding an
+`internal sealed` class that implements `IFeatureJobs`, whose `Add` takes the method's body, as
+`MaintenanceJobs.cs` shows; the extension file goes once it holds nothing else. A line left behind
+costs nothing for an adapter, whose port the convention then skips, and registers a consumer or an
+erasure policy twice, which `SeveralImplementationsTests` counts: delete those first. An adapter the
+project keeps in a folder outside the convention's table stays registered by its own line.
+
+<!--#if (canAddFeature)-->
+A feature that `add feature` wrote before has its registrations recorded in its manifest. Delete
+each recorded block whole: `remove feature` reads a block that is gone as undone, and refuses one
+left in part. The newer `add feature` and `add event` refuse a module that does not register by
+convention, since what they write would never be registered. A copy of
+`OrphanedUserDataSweepJobsExtensions.cs.txt` under `code-templates/add-feature` names no template
+any more: copy `OrphanedUserDataSweepJobs.cs.txt` again and carry the copy's changes into it.
+
+<!--#endif-->
+The code templates of `add event` and `add setting` take no `configured` flag any more, since every
+test they write composes the application layer through `AddApplicationModule`: a copy that names
+the flag is refused, so copy the template again and carry the copy's changes into it.
+
 ## A project that sets the old mail keys
 
 A project generated before the SMTP keys moved under `Email:Smtp`, and the Postmark section under
