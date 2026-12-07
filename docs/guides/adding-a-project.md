@@ -43,11 +43,11 @@ says. A new folder in an existing project is not a new project.
 7. Reference the project from `tests/Architecture/AT.Architecture.Tests`, as it references every
    module: the rules load each project of a layer by name, and refuse to run over one the project
    does not reference itself, even when another reference brings it along.
-8. Give it its two entries in `LayoutConventionTests`: its words under `Features/` in `_vocabulary`,
-   `null` when it has no `Features/` folder and an empty list when its files sit side by side under
-   each feature, and its words under `Common/` in `_commonVocabulary`.
-   `EveryProjectOnDisk_HasAVocabularyOfItsOwn` fails until both exist, and the folder rules check
-   each word in both directions.
+8. Give it an entry in `LayoutConventionTests` for each folder it has: its words under `Common/` in
+   `_commonVocabulary`, and its words under `Features/` in `_vocabulary`, or, when its features hold
+   their files side by side, its path in `_flatFeatureProjects`.
+   `EveryProjectFolder_IsEitherListedOrFlat` fails until they exist, and the folder rules check each
+   word in both directions and refuse an entry whose folder is gone.
 9. Give its required settings a value in `ValidSettings` of `HostComposition`, so that
     `ContainerCompositionTests`, which builds each host's own composition, resolves its ports under
     strict validation.
