@@ -383,8 +383,19 @@ internal static class FieldCode
         return $"/// <param name=\"{field.Name}\">{text}{bounds}.</param>";
     }
 
-    internal static string WireParameter(Field field) =>
-        (IsRequiredOnTheWire(field) ? "[property: JsonRequired] " : string.Empty) + $"{Type(field)} {field.Name}";
+    internal static string WireParameter(Field field) => OnTheWire(IsRequiredOnTheWire(field), body: true, $"{Type(field)} {field.Name}");
+
+    internal static string OnTheWire(bool required, bool body, string declaration)
+    {
+        if (!required)
+        {
+            return declaration;
+        }
+
+        string attribute = body ? "JsonRequired" : "BindRequired";
+
+        return $"[property: {attribute}] {declaration}";
+    }
 
     internal static string Stored(Field field)
     {

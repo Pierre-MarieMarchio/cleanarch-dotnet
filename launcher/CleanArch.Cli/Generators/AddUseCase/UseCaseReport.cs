@@ -45,7 +45,6 @@ internal sealed class UseCaseReport
             ["handlerTests"] = "The handler's test is written: the application's tests hold the `ValidatedHandler` double.",
             ["skipped"] = "The application's test project is not in the tree, so no test is written.",
             ["unknown"] = "An input is of a type the command knows no rule and no test value for.",
-            ["dtoDeclared"] = "The query answers a DTO the feature declares already.",
             ["manifest"] = "A feature manifest names the feature, and records the files and the edits.",
             ["page"] = "The feature has its page under `docs/features`.",
             ["fullRoute"] = "The route's row is written in full, from `/api`, not relative to its table's prefix.",
@@ -81,7 +80,6 @@ internal sealed class UseCaseReport
         _tokens["Skipped"] = skipped ?? string.Empty;
         _tokens["Page"] = _page;
         Hold("command", _spec.IsCommand);
-        Hold("dtoDeclared", _spec.DtoExists);
         Hold("manifest", _spec.Manifest is not null);
         Hold("skipped", skipped is not null);
         Hold("validatorTests", Writes($"{_spec.Input}ValidatorTests.cs"));

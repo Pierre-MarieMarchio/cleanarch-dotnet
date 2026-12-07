@@ -1,4 +1,10 @@
 namespace AppTemplate.Api.Features.Placeholders.Contracts.Responses;
 
 /// <summary>The wire shape of %SpokenAnswer%.</summary>
-public sealed record PlaceholderTotalsResponse;
+#if dtoDeclared
+/// <param name="Count">A placeholder: rewrite it with the members of %Answer%Dto.</param>
+public sealed record PlaceholderTotalsResponse(int Count);
+#else
+/// <param name="Id">The id the answer is about, the first member of %Answer%Dto.</param>
+public sealed record PlaceholderTotalsResponse(Guid Id);
+#endif

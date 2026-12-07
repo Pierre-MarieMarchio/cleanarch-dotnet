@@ -407,8 +407,9 @@ The command writes in the application layer:
 
 - the use case's folder: `<UseCase>.cs`, holding its command or query and that message's handler,
   and, when an input has a rule, the message's validator;
-- for a query, its DTO under `Model/Dtos/`, holding the aggregate's `Guid Id` when the input holds
-  `id` and nothing otherwise, unless the feature already declares one of that name;
+- for a query, its DTO under `Model/Dtos/`, unless the feature already declares one of that name.
+  It holds a placeholder, `Guid Id`, the record the answer is about, to rewrite with the members
+  the query answers;
 - with the validator, its tests, where `AWellFormed<Command|Query>()` builds the one valid message
   and each rule has its refusal; and the handler's test, which proves a malformed message never
   reaches the handler.
@@ -439,7 +440,12 @@ the load, the call and the commit, each decision with its test. Until a host sen
 Where the API serves the feature, the command also adds the action that sends the message over HTTP
 to the feature's controller, with its usings and the `ISender` the controller lacks: the id travels in
 the route, the other inputs in a request contract it writes, read from the query string for a query
-and from the body for a command; and for a query it writes the response contract. It adds the
+and from the body for a command. A value-type input is required on the wire: `[property:
+JsonRequired]` in a body, `[property: BindRequired]` in a query string, so a missing one answers
+`400` rather than its default. For a query it writes the response contract, which repeats the
+members of the DTO it writes, `Guid Id`, mapped by the action; over a DTO the feature declares
+already, it holds a placeholder, `int Count`, which the action fills with `0`, to rewrite with
+that DTO's members. It adds the
 route's row to the feature's table in `docs/reference/api.md`, every edit or none as `add feature`
 does, then runs `openapi`, which builds the API, writes the reference, the .NET client where the
 project holds one and the web schema from it. `--dry-run` prints them
