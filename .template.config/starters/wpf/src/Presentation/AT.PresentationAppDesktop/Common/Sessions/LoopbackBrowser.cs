@@ -28,7 +28,7 @@ internal sealed class LoopbackBrowser : IBrowser, IDisposable
         _listener.Start();
         RedirectUri = new Uri(string.Create(
             CultureInfo.InvariantCulture,
-            $"http://{IPAddress.Loopback}:{((IPEndPoint)_listener.LocalEndpoint).Port}/"));
+            $"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}/"));
     }
 
     public Uri RedirectUri { get; }
