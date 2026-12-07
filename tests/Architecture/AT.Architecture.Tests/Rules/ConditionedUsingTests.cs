@@ -206,7 +206,7 @@ public sealed class ConditionedUsingTests
     {
         private const string _generated = "Generated";
 
-        private static readonly string[] _skipped = ["bin", "obj", "node_modules", ".git", ".claude", "Migrations", "launcher", "tools", "docs"];
+        private static readonly string[] _alsoSkipped = ["Migrations", "launcher", "tools", "docs"];
 
         private static readonly Regex _dotnetScaffold = new(@"""kind""\s*:\s*""dotnet""", RegexOptions.None, TimeSpan.FromSeconds(1));
 
@@ -249,7 +249,7 @@ public sealed class ConditionedUsingTests
                     read[Relative(root, file)] = File.ReadAllText(file);
                 }
 
-                foreach (string child in Directory.EnumerateDirectories(directory).Where(child => !_skipped.Contains(Path.GetFileName(child), StringComparer.Ordinal)))
+                foreach (string child in Directory.EnumerateDirectories(directory).Where(child => !RepositoryTree.Skips(Path.GetFileName(child), _alsoSkipped)))
                 {
                     pending.Push(child);
                 }

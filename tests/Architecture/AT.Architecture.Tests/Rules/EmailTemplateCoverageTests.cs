@@ -11,8 +11,6 @@ public sealed class EmailTemplateCoverageTests
 
     private const string _mailFiles = "*EmailTemplate.*.html";
 
-    private static readonly string[] _skippedDirectories = ["bin", "obj", "node_modules"];
-
     private static readonly Regex _templateName = new(
         @"^(?<mail>[A-Za-z]+EmailTemplate)\.(?<culture>[A-Za-z]{2}(?:-[A-Za-z]{2})?)\.html$",
         RegexOptions.None,
@@ -120,7 +118,7 @@ public sealed class EmailTemplateCoverageTests
     {
         List<string> folders =
         [
-            .. RepositoryTree.SourceFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src"), _mailFiles, _skippedDirectories)
+            .. RepositoryTree.SourceFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src"), _mailFiles)
                 .Select(file => Path.GetDirectoryName(file)!)
                 .Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal),

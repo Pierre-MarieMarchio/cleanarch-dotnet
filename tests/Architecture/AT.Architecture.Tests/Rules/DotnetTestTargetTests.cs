@@ -11,7 +11,7 @@ public sealed class DotnetTestTargetTests
 
     private static readonly string[] _extensions = [".cs", ".md", ".yml", ".yaml", ".sh", ".ps1"];
 
-    private static readonly string[] _skippedFolders = ["bin", "obj", "node_modules", ".git", ".claude", "tests", "plans", "artifacts", "code-templates", ".nuget"];
+    private static readonly string[] _alsoSkipped = ["tests", "plans", "code-templates"];
 
     private static readonly Regex _shellCommand = new(
         @"dotnet\s+test(?:[ \t]*\\\r?\n)?[ \t]+(?<target>[^\s`]+)", RegexOptions.None, _budget);
@@ -79,7 +79,7 @@ public sealed class DotnetTestTargetTests
         !target.TrimStart('"').StartsWith("--", StringComparison.Ordinal);
 
     private static IEnumerable<string> Sources() =>
-        RepositoryTree.SourceFiles(ProjectReferenceGraph.RepositoryRoot, "*", _skippedFolders)
+        RepositoryTree.SourceFiles(ProjectReferenceGraph.RepositoryRoot, "*", _alsoSkipped)
             .Where(file => _extensions.Contains(Path.GetExtension(file)))
             .Where(file => Path.GetFileName(file) != "CHANGELOG.md")
             .Order(StringComparer.Ordinal);

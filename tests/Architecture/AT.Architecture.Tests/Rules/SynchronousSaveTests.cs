@@ -49,5 +49,5 @@ public sealed class SynchronousSaveTests
     }
 
     private static List<string> ProductionSources() =>
-        [.. RepositoryTree.SourceFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src"), "*.cs", ["bin", "obj", "node_modules"])];
+        [.. RepositoryTree.SourceFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src"), "*.cs")];
 }

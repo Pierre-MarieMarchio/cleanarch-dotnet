@@ -14,11 +14,6 @@ public sealed class ProjectFolderTests
     //#endif
     private static readonly string[] _trees = ["src", "tests"];
 
-    private static readonly HashSet<string> _skippedFolders = new(StringComparer.Ordinal)
-    {
-        "bin", "obj", "node_modules", "TestResults",
-    };
-
     [Fact]
     public void EveryProject_SitsInTheFolderItsNameGives()
     {
@@ -64,7 +59,7 @@ public sealed class ProjectFolderTests
         _trees
             .Select(tree => Path.Combine(ProjectReferenceGraph.RepositoryRoot, tree))
             .Where(Directory.Exists)
-            .SelectMany(tree => RepositoryTree.SourceFiles(tree, "*.csproj", _skippedFolders))
+            .SelectMany(tree => RepositoryTree.SourceFiles(tree, "*.csproj"))
             .Select(path => RepositoryTree.Relative(path))
             .Where(relative => !relative.StartsWith(_webWorkspace, StringComparison.Ordinal))
             .Order(StringComparer.Ordinal);

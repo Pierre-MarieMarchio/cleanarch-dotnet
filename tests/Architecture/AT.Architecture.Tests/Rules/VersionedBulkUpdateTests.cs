@@ -70,8 +70,7 @@ public sealed class VersionedBulkUpdateTests
     private static HashSet<string> VersionedRecords() =>
         RepositoryTree.SourceFiles(
                 Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src", "Infrastructure"),
-                "*.cs",
-                ["bin", "obj"])
+                "*.cs")
             .SelectMany(file => SourceSyntax.EntitiesWhoseConfigurationCalls(File.ReadAllText(file), _versionConfiguration))
             .ToHashSet(StringComparer.Ordinal);
 

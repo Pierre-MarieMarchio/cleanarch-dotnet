@@ -6,7 +6,7 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class MarkdownEncodingTests
 {
-    private static readonly string[] _skippedDirectories = ["bin", "obj", "node_modules", "plans", "code-templates"];
+    private static readonly string[] _alsoSkipped = ["plans", "code-templates"];
 
     /*#if (gitlabHost)*/
     private static readonly string[] _keptDotDirectories = [".github", ".gitlab", ".template.config"];
@@ -49,7 +49,7 @@ public sealed class MarkdownEncodingTests
         Directory.EnumerateFiles(directory, "*.md")
             .Concat(Directory.EnumerateDirectories(directory)
                 .Where(child => Path.GetFileName(child) is var name
-                    && !_skippedDirectories.Contains(name, StringComparer.Ordinal)
+                    && !RepositoryTree.Skips(name, _alsoSkipped)
                     && (!name.StartsWith('.') || _keptDotDirectories.Contains(name, StringComparer.Ordinal)))
                 .SelectMany(MarkdownFiles));
 }

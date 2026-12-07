@@ -15,9 +15,6 @@ public sealed class SilencedDiagnosticTests
 
     private static readonly string _page = Path.Combine("docs", "guides", "build-and-ci.md");
 
-    private static readonly HashSet<string> _skippedDirectories =
-        new(["bin", "obj", "node_modules", ".git", ".nuget", ".claude", ".vs", ".idea", "artifacts", "TestResults"], StringComparer.Ordinal);
-
     private static readonly string[] _projectExtensions = [".csproj", ".props", ".targets"];
 
     private static readonly string[] _scriptExtensions = [".yml", ".yaml", ".sh", ".ps1"];
@@ -430,5 +427,5 @@ public sealed class SilencedDiagnosticTests
         return index + 1;
     }
 
-    private static List<string> RepositoryFiles() => [.. RepositoryTree.SourceFiles(_root, "*", _skippedDirectories)];
+    private static List<string> RepositoryFiles() => [.. RepositoryTree.SourceFiles(_root, "*")];
 }

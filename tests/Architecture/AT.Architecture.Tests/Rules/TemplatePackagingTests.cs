@@ -82,7 +82,7 @@ public sealed class TemplatePackagingTests
 
     private static readonly Regex _fence = new("^\\s*(?:```|~~~)", RegexOptions.None, TimeSpan.FromSeconds(5));
 
-    private static readonly string[] _markdownSkippedFolders = [".git", ".claude", "bin", "obj", "node_modules", "TestResults", "artifacts", "plans"];
+    private static readonly string[] _markdownAlsoSkipped = ["plans"];
 
     [Fact]
     public void NoMarkerOnALineOfItsOwn_EndsAMarkdownTable()
@@ -174,7 +174,7 @@ public sealed class TemplatePackagingTests
         return new DirectoryInfo(root)
             .EnumerateFiles("*.md", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
             .Select(file => Path.GetRelativePath(root, file.FullName))
-            .Where(file => !file.Split(Path.DirectorySeparatorChar).SkipLast(1).Any(_markdownSkippedFolders.Contains))
+            .Where(file => !file.Split(Path.DirectorySeparatorChar).SkipLast(1).Any(folder => RepositoryTree.Skips(folder, _markdownAlsoSkipped)))
             .SelectMany(file => offendingLines(File.ReadAllLines(Path.Combine(root, file)))
                 .Select(line => (File: file.Replace('\\', '/'), Line: line)))
             .Order();
@@ -2170,11 +2170,11 @@ public sealed class TemplatePackagingTests
 
     private static IEnumerable<string> RepositoryTextFiles(string root)
     {
-        string[] skipped = [".git", ".claude", ".vs", ".idea", ".sonarqube", "bin", "obj", "node_modules", "TestResults", "artifacts", "plans"];
+        string[] alsoSkipped = ["plans"];
         string[] textExtensions = [".md", ".cs", ".csproj", ".props", ".targets", ".json", ".yml", ".yaml", ".xml", ".txt", ".http", ".sh", ".ps1", ".ts", ".js", ".html"];
 
         return new DirectoryInfo(root).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
-            .Where(file => !Path.GetRelativePath(root, file.FullName).Split(Path.DirectorySeparatorChar).SkipLast(1).Any(skipped.Contains))
+            .Where(file => !Path.GetRelativePath(root, file.FullName).Split(Path.DirectorySeparatorChar).SkipLast(1).Any(folder => RepositoryTree.Skips(folder, alsoSkipped)))
             .Where(file => textExtensions.Contains(file.Extension, StringComparer.OrdinalIgnoreCase) || file.Name is ".env.example" or "Dockerfile")
             .Where(file => Path.GetRelativePath(root, file.FullName) != "CHANGELOG.md")
             .Select(file => file.FullName);
@@ -2184,10 +2184,8 @@ public sealed class TemplatePackagingTests
     public void NoShippedFile_StartsWithTwoByteOrderMarks()
     {
         string root = ProjectReferenceGraph.RepositoryRoot;
-        string[] skipped = [".git", ".claude", "bin", "obj", "node_modules", "TestResults"];
-
         IEnumerable<string> shipped = new DirectoryInfo(root).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
-            .Where(file => !Path.GetRelativePath(root, file.FullName).Split(Path.DirectorySeparatorChar).SkipLast(1).Any(skipped.Contains))
+            .Where(file => !Path.GetRelativePath(root, file.FullName).Split(Path.DirectorySeparatorChar).SkipLast(1).Any(RepositoryTree.ScratchFolders.Contains))
             .Select(file => file.FullName);
 
         DoubledByteOrderMarks(shipped).Select(file => Path.GetRelativePath(root, file)).ShouldBeEmpty(
@@ -3178,7 +3176,7 @@ public sealed class TemplatePackagingTests
     private static readonly Regex _identifier = new(@"\b[A-Za-z_]\w*\b", RegexOptions.None, TimeSpan.FromSeconds(5));
 
     private static readonly string[] _outsideTheProject =
-        [".git", ".nuget", ".template.config", "launcher", "artifacts", "bin", "obj", "node_modules", "TestResults", ".sonarqube", ".vs", ".claude", ".idea", "template"];
+        [.. RepositoryTree.ScratchFolders, ".template.config", "launcher", "template"];
 
     private static string StartersFolder => Path.Combine(ProjectReferenceGraph.RepositoryRoot, ".template.config", "starters");
 
@@ -3270,8 +3268,6 @@ public sealed class TemplatePackagingTests
     private const int _longestEntryBudget = 207;
 
     private const int _nugetPathWarning = 167;
-
-    private static readonly string[] _scratchFolders = [".git", "bin", "obj", "node_modules", "TestResults", "artifacts", ".claude", ".vs", ".idea", ".vscode"];
 
     private const string _folderPrefixSymbol = "projectFolderPrefix";
 
@@ -3424,7 +3420,7 @@ public sealed class TemplatePackagingTests
             yield return Path.Combine(relative, Path.GetFileName(file)).Replace('\\', '/');
         }
 
-        foreach (string folder in Directory.EnumerateDirectories(directory).Where(folder => !_scratchFolders.Contains(Path.GetFileName(folder), StringComparer.Ordinal)))
+        foreach (string folder in Directory.EnumerateDirectories(directory).Where(folder => !RepositoryTree.ScratchFolders.Contains(Path.GetFileName(folder))))
         {
             foreach (string file in PackedFiles(root, Path.Combine(relative, Path.GetFileName(folder))))
             {

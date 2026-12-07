@@ -7,7 +7,7 @@ namespace AppTemplate.Architecture.Tests.Rules;
 public sealed class RepositoryTreeTests
 {
     [Fact]
-    public void TheSharedWalk_IsSensitive_AndSkipsOnlyTheFoldersItIsGiven()
+    public void TheSharedWalk_IsSensitive_AndSkipsTheScratchFoldersAndWhatTheCallerAdds()
     {
         string root = Path.Combine(Path.GetTempPath(), $"{nameof(RepositoryTreeTests)}.{Guid.NewGuid():N}");
 
@@ -18,7 +18,11 @@ public sealed class RepositoryTreeTests
             Path.Combine(root, "src", "Kept.md"),
             Path.Combine(root, "src", "obj", "Skipped.cs"),
             Path.Combine(root, "src", "web", "node_modules", "Skipped.cs"),
+            Path.Combine(root, "src", "web", "dist", "Skipped.cs"),
             Path.Combine(root, "src", "bin", "Deep", "Skipped.cs"),
+            Path.Combine(root, "TestResults", "Skipped.cs"),
+            Path.Combine(root, ".git", "Skipped.cs"),
+            Path.Combine(root, "plans", "Draft.cs"),
         ];
 
         try
@@ -29,13 +33,16 @@ public sealed class RepositoryTreeTests
                 File.WriteAllText(file, string.Empty);
             }
 
-            RepositoryTree.SourceFiles(root, "*.cs", ["bin", "obj", "node_modules"])
+            RepositoryTree.SourceFiles(root, "*.cs")
                 .Select(file => RepositoryTree.Relative(root, file))
-                .ShouldBe(["Top.cs", "src/Kept.cs"], ignoreOrder: true);
+                .ShouldBe(["Top.cs", "src/Kept.cs", "plans/Draft.cs"], ignoreOrder: true);
 
-            RepositoryTree.SourceFiles(root, "*.cs", ["obj"])
+            RepositoryTree.SourceFiles(root, "*.cs", "plans")
                 .Select(file => RepositoryTree.Relative(root, file))
-                .ShouldContain("src/bin/Deep/Skipped.cs");
+                .ShouldBe(
+                    ["Top.cs", "src/Kept.cs"],
+                    ignoreOrder: true,
+                    "What a caller adds joins the scratch folders, and does not replace them.");
         }
         finally
         {
