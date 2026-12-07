@@ -25,6 +25,50 @@ internal static class SourceSyntax
             .Where(invocation => string.Equals(InvokedName(invocation.Expression), member, StringComparison.Ordinal))
             .Select(ChainRoot);
 
+    internal static IEnumerable<string> ErrorsDeclaredIn(string source)
+    {
+        var declarations = Parse(source).DescendantNodes().Where(DeclaresAnError).ToList();
+
+        return declarations
+            .Where(node => !node.Ancestors().Any(declarations.Contains))
+            .Select(DescribeErrorDeclaration);
+    }
+
+    private static bool DeclaresAnError(SyntaxNode node) => node switch
+    {
+        InvocationExpressionSyntax
+        {
+            Expression: MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "Error" } },
+        } => true,
+        InvocationExpressionSyntax
+        {
+            Expression: MemberAccessExpressionSyntax
+            {
+                Expression: IdentifierNameSyntax { Identifier.ValueText: "ProblemResponse" },
+                Name.Identifier.ValueText: "WriteAsync",
+            },
+        } => true,
+        ObjectCreationExpressionSyntax { Type: IdentifierNameSyntax { Identifier.ValueText: "Error" } } => true,
+        MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "ErrorType" } } => true,
+        AssignmentExpressionSyntax
+        {
+            Left: ElementAccessExpressionSyntax
+            {
+                Expression: var extensions,
+                ArgumentList.Arguments: [{ Expression: LiteralExpressionSyntax { Token.ValueText: "code" } }],
+            },
+        } => extensions.ToString().EndsWith("Extensions", StringComparison.Ordinal),
+        _ => false,
+    };
+
+    private static string DescribeErrorDeclaration(SyntaxNode node) => node switch
+    {
+        InvocationExpressionSyntax invocation => $"{invocation.Expression}(...)",
+        ObjectCreationExpressionSyntax creation => $"new {creation.Type}(...)",
+        AssignmentExpressionSyntax assignment => $"{assignment.Left}",
+        _ => $"{node}",
+    };
+
     internal static IEnumerable<string> EntitiesWhoseConfigurationCalls(string source, string member) =>
         Parse(source)
             .DescendantNodes()
