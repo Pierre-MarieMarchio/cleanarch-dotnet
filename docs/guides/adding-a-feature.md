@@ -522,6 +522,7 @@ Some lists change only on purpose, and a test fails until they name what you add
 | A new folder word under `Common/` or `Features/<F>/` | the vocabularies in `LayoutConventionTests` |
 | A domain event | a consumer, or its name and reason in `DomainEventTests._deliberatelyUnconsumed`; `add event` writes either |
 | A public interface under `Common/` that is not a port | `ApplicationPorts.NotPorts`, with its reason |
+| The first class that takes a port nothing took | the port's name out of `PortConventionTests._awaitingTheirFirstConsumer`, which `EveryAwaitedPort_IsStillUnconsumed` asks for; `add feature`, `add use-case` and `add event` remove the name of each port the code they write takes, and `remove feature` puts it back |
 | <!--#if (api)--> |
 | A use case | a host or a job that sends its message, checked by `MessageRoutingTests` |
 | An anonymous endpoint | its action's name in `Names` of `tests/Architecture/AT.Architecture.Tests/Fixtures/AnonymousActions.cs`, or, for a minimal endpoint opted out with `.AllowAnonymous()`, its file and call in `FluentEndpoints`; checked by `HttpSurfaceTests` and, for the actions, against the bearer requirement of the OpenAPI document, by `OpenApiDocumentTests` |

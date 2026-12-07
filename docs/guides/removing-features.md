@@ -171,7 +171,8 @@ registers what its folders hold, so deleting them takes its registrations with t
 <!--#if (todoLists || notes)-->
 
 Then build: each unused `using` is an error the build names. Lower the floors the architecture tests
-report, and drop a removed event from `DomainEventTests._deliberatelyUnconsumed`.
+report, drop a removed event from `DomainEventTests._deliberatelyUnconsumed`, and name in
+`PortConventionTests._awaitingTheirFirstConsumer` each port no class takes any more.
 
 ### Configuration and samples
 

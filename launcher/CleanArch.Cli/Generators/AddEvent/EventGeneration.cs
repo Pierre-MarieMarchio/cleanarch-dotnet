@@ -10,7 +10,7 @@ internal sealed class EventGeneration(EventSpec spec, GenerationContext context)
 
     protected override IReadOnlyList<Emission> Plan() => EventPlan.Emissions(spec, Root, Templates);
 
-    protected override TextEdits.Editor Edit(List<string> problems) => EventEdits.Edits(spec, Root, problems);
+    protected override TextEdits.Editor Edit(List<string> problems) => EventEdits.Edits(spec, Root, Emissions, problems);
 
     protected override void Report(ReportMode mode)
     {
