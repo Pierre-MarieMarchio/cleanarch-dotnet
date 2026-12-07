@@ -720,10 +720,11 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   ```
 
 - in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the
-  line:
+  lines:
 
   ```csharp
-          ["src/Infrastructure/AT.Infrastructure.Core"] = null,
+                  "Rows/Configurations", "Rows/Mapping", "Rows/Models", "Rows/Tracking",
+              ],
   ```
 
   add:

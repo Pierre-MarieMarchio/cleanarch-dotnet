@@ -283,10 +283,11 @@ the command stops:
 
 <!--#endif-->
 - in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the
-  line:
+  lines:
 
   ```csharp
-          ["src/Infrastructure/AT.Infrastructure.Core"] = null,
+                  "Rows/Configurations", "Rows/Mapping", "Rows/Models", "Rows/Tracking",
+              ],
   ```
 
   add:
@@ -297,9 +298,6 @@ the command stops:
   <!--#endif-->
   <!--#if (externalAuth)-->
           ["src/Presentation/AT.PresentationAppPortal"] = ["Composition", "Configuration/Options"],
-  <!--#endif-->
-  <!--#if (publicApi)-->
-          ["src/Presentation/AT.PresentationAppPortal"] = null,
   <!--#endif-->
   ```
 

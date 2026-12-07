@@ -316,22 +316,6 @@ It then creates the app as above; commit it. The edits, to make by hand where th
 
 <!--#endif-->
 - in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the
-  line:
-
-  ```csharp
-          ["src/Infrastructure/AT.Infrastructure.Core"] = null,
-  ```
-
-  add:
-
-  ```csharp
-          ["src/Web/apps/FrameworkSite"] = null,
-  <!--#if (!hasClient)-->
-          ["src/Presentation/AT.Presentation.Client"] = null,
-  <!--#endif-->
-  ```
-
-- in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the
   lines:
 
   ```csharp
@@ -344,8 +328,6 @@ It then creates the app as above; commit it. The edits, to make by hand where th
   ```csharp
   <!--#if (externalAuth)-->
           ["src/Web/apps/FrameworkSite"] = ["Hosting", "Sessions"],
-  <!--#else-->
-          ["src/Web/apps/FrameworkSite"] = null,
   <!--#endif-->
   <!--#if (!hasClient)-->
           ["src/Presentation/AT.Presentation.Client"] = ["Composition", "Errors", "Sessions"],

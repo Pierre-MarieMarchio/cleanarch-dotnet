@@ -164,22 +164,6 @@ the command stops:
   ```
 
 - in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the
-  line:
-
-  ```csharp
-          ["src/Infrastructure/AT.Infrastructure.Core"] = null,
-  ```
-
-  add:
-
-  ```csharp
-          ["src/Presentation/AT.PresentationAppDesktop"] = null,
-  <!--#if (!hasClient)-->
-          ["src/Presentation/AT.Presentation.Client"] = null,
-  <!--#endif-->
-  ```
-
-- in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the
   lines:
 
   ```csharp
