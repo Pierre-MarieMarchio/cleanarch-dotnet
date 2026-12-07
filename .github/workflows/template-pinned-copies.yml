@@ -1,0 +1,81 @@
+name: Template pinned copies
+
+# Template repository only: a version Dependabot moves in a Dockerfile or a workflow has copies in files no Dependabot ecosystem reads, which tools/PinnedCopies.cs writes from it.
+on:
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+# One run per ref: a new push to a pull request cancels the previous one.
+concurrency:
+  group: template-pinned-copies-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege; this run writes nothing, and template-pinned-copies-commit.yml pushes to a Dependabot branch what it uploads.
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+
+jobs:
+  copies:
+    name: Pinned copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # The pull request's head, not the merge commit: what this run uploads is committed onto that head, so nothing else of the base may ride along.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up .NET SDK (from global.json)
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # Written rather than checked, so the copies a bump leaves behind exist to be uploaded; a moved Node.js reads its archive's SHA-256 from nodejs.org.
+      - name: Write each pinned copy from its source
+        run: dotnet run tools/PinnedCopies.cs
+
+      # The paths match the closed list template-pinned-copies-commit.yml accepts.
+      - name: Collect the copies the script changed
+        id: changed
+        run: |
+          set -euo pipefail
+          mapfile -t changed < <(git status --porcelain --untracked-files=all | cut -c4-)
+          if [ "${#changed[@]}" -eq 0 ]; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+            echo "Every pinned copy is in step with its source."
+            exit 0
+          fi
+          for file in "${changed[@]}"; do
+            if [[ ! "$file" =~ ^(\.template\.config/variants/code-host-gitlab/(\.gitlab-ci\.yml|\.gitlab/ci/[A-Za-z0-9_-]+\.yml)|src/Web/\.node-version|src/Web/README\.md)$ ]]; then
+              echo "::error title=Pinned copies::tools/PinnedCopies.cs changed '$file', which is not a copy it writes."
+              exit 1
+            fi
+            install -D -m 0644 "$file" "${{ runner.temp }}/pinned-copies/$file"
+          done
+          echo "stale=true" >> "$GITHUB_OUTPUT"
+          git status --short
+
+      # The GitLab variant sits under a dot folder, which the action leaves out unless told.
+      - name: Upload the copies the script wrote
+        if: steps.changed.outputs.stale == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pinned-copies
+          path: ${{ runner.temp }}/pinned-copies/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Fail on a copy out of step
+        if: steps.changed.outputs.stale == 'true'
+        run: |
+          echo "::error title=Pinned copy out of step::A copy of a pinned version differs from its source. Run dotnet run tools/PinnedCopies.cs and commit what it writes; on a Dependabot pull request, template-pinned-copies-commit.yml commits it."
+          exit 1

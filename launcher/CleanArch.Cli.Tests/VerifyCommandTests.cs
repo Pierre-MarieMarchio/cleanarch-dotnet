@@ -264,7 +264,7 @@ public sealed class VerifyCommandTests : IDisposable
     }
 
     [Fact]
-    public void Verify_InTheTemplateCheckout_RunsTheOptionalGatesTheLockfilesAndTheLauncherGate()
+    public void Verify_InTheTemplateCheckout_RunsTheOptionalGatesTheTemplateChecksAndTheLauncherGate()
     {
         using var project = new SampleProject(SampleProject.WithOptions("local", sonar: false));
         AsBootstrapped(project, withAuth: true);
@@ -285,6 +285,7 @@ public sealed class VerifyCommandTests : IDisposable
             lines.ShouldContain($"dotnet run {Path.Combine("tools", gate)} {project.Root}");
         }
 
+        lines.ShouldContain($"dotnet run {Path.Combine("tools", "PinnedCopies.cs")} --check");
         lines.ShouldContain($"dotnet run {Path.Combine("tools", "WebLockfiles.cs")} --check");
         string launcher = Path.Combine("launcher", "CleanArch.Create.slnx");
         lines.ShouldContain($"dotnet restore {launcher}");
