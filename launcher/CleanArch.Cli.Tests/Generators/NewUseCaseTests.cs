@@ -59,6 +59,26 @@ public sealed partial class NewUseCaseTests
     [Fact]
     public void Reports() => Expectations.Hold(ReportsCases);
 
+    [Fact]
+    public void ACommand_ReleasesThePortsItsHandlerTakes() => Expectations.Hold(AwaitedPortCases);
+
+    private static void AwaitedPortCases(string scratch, Action<bool, string> expect)
+    {
+        string query = NewTree(scratch);
+
+        AwaitedPortList.Put(query, "IUnitOfWork", "IEmailSender");
+        expect(Invoke(query, "Invoices", "FindTotals", "--kind", "query").Code == 0, "The query was refused.");
+        expect(AwaitedPortList.In(query).SequenceEqual(["IUnitOfWork", "IEmailSender"]), "A query, which takes no unit of work, released one.");
+
+        string command = NewTree(scratch);
+
+        AwaitedPortList.Put(command, "IUnitOfWork", "IEmailSender");
+        expect(Invoke(command, "Invoices", "ApproveInvoice", "--kind", "command").Code == 0, "The command was refused.");
+        expect(
+            AwaitedPortList.In(command).SequenceEqual(["IEmailSender"]),
+            $"A command, whose handler takes the unit of work, left the awaited list as {string.Join(", ", AwaitedPortList.In(command))}.");
+    }
+
     internal static string NewTree(string scratch, params string[] repositories)
     {
         string root = Path.Combine(scratch, Guid.CreateVersion7().ToString("N"));

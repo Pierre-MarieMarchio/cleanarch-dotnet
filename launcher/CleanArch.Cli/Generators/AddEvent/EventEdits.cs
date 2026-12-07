@@ -5,7 +5,7 @@ namespace CleanArch.Cli.Generators.AddEvent;
 
 internal static class EventEdits
 {
-    internal static TextEdits.Editor Edits(EventSpec spec, string root, List<string> problems)
+    internal static TextEdits.Editor Edits(EventSpec spec, string root, IReadOnlyList<Emission> emissions, List<string> problems)
     {
         var editor = new TextEdits.Editor(root);
         var documents = new ProjectDocuments(root, "the event", problems);
@@ -17,6 +17,7 @@ internal static class EventEdits
         else
         {
             RequireTheConvention(documents, spec, problems);
+            AwaitedPorts.Release(editor, root, spec.Prefix, emissions);
         }
 
         return editor;

@@ -24,6 +24,29 @@ public sealed partial class NewEventTests
     public void Unconsumed() => Expectations.Hold(UnconsumedCases);
 
     [Fact]
+    public void AConsumer_ReleasesThePortsItTakes() => Expectations.Hold(AwaitedPortCases);
+
+    private static void AwaitedPortCases(string scratch, Action<bool, string> expect)
+    {
+        string unconsumed = NewTree(scratch);
+
+        AwaitedPortList.Put(unconsumed, "IUnitOfWork", "IEmailSender");
+        expect(Invoke(unconsumed, "Invoices", "InvoiceVoidedDomainEvent", "--unconsumed", "Nothing reacts yet").Code == 0, "The unconsumed event was refused.");
+        expect(AwaitedPortList.In(unconsumed).SequenceEqual(["IUnitOfWork", "IEmailSender"]), "An event nobody consumes released a port.");
+
+        string consumed = NewTree(scratch);
+
+        AwaitedPortList.Put(consumed, "IUnitOfWork", "IEmailSender");
+        expect(Invoke(consumed, "Invoices", "InvoicePaidDomainEvent", "--consumer", "Reminders:CancelReminders").Code == 0, "The consumed event was refused.");
+        expect(
+            AwaitedPortList.In(consumed).SequenceEqual(["IEmailSender"]),
+            $"A consumer that takes the unit of work left the awaited list as {string.Join(", ", AwaitedPortList.In(consumed))}.");
+        expect(
+            File.ReadAllText(Path.Combine(consumed, ".feature-manifest/Invoices.json")).Contains(AwaitedPortList.Rules, StringComparison.Ordinal),
+            "The manifest of Invoices does not record the edit of the awaited list, so remove feature could not undo it.");
+    }
+
+    [Fact]
     public void Anchor() => Expectations.Hold(AnchorCases);
 
     [Fact]
