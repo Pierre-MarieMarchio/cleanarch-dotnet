@@ -26,7 +26,7 @@ public sealed class TestProjectMirrorTests
     public void EverySourceProject_HasItsUnitTestProject_ExceptTheOnesNamedHere()
     {
         var sources = ProjectReferenceGraph.SourceProjects.Values
-            .Where(project => !project.RelativePath.Contains("node_modules", StringComparison.Ordinal))
+            .Where(project => !project.RelativePath.Replace('\\', '/').Split('/').Any(RepositoryTree.ScratchFolders.Contains))
             .ToList();
 
         sources.ShouldNotBeEmpty("No source project was read, so this rule would hold by reading nothing.");

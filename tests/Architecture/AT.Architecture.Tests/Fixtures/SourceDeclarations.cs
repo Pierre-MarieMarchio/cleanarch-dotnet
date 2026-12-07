@@ -203,13 +203,7 @@ internal static class SourceDeclarations
             : $"{rootNamespace}.{relative.Replace(Path.DirectorySeparatorChar, '.').Replace('/', '.')}";
     }
 
-    private static IEnumerable<string> SourceFilesUnder(string root) =>
-        Directory
-            .EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
-            .Where(file => !file.Contains(
-                $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(file => !file.Contains(
-                $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+    private static IEnumerable<string> SourceFilesUnder(string root) => RepositoryTree.SourceFiles(root, "*.cs");
 
     private static List<string> SubfolderNamesOf(string root) =>
         Directory.Exists(root)
