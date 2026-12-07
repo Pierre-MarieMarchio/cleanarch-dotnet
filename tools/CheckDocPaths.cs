@@ -31,8 +31,12 @@ internal static class CheckDocPaths
     private static readonly SearchValues<char> _notPathCharacters =
         SearchValues.Create("*$<>|(){}\"'");
 
-    private static readonly HashSet<string> _skippedDirectoryNames =
-        new(["bin", "obj", ".git", ".vs", "code-templates"], StringComparer.Ordinal);
+    private static readonly HashSet<string> _scratchFolders = new(
+        ["bin", "obj", "node_modules", "dist", "TestResults", "artifacts",
+         ".git", ".claude", ".vs", ".idea", ".vscode", ".nuget", ".sonarqube"],
+        StringComparer.Ordinal);
+
+    private static readonly HashSet<string> _templateText = new(["code-templates"], StringComparer.Ordinal);
 
     private sealed record Scan(
         IReadOnlyList<string> Problems,
@@ -86,7 +90,7 @@ internal static class CheckDocPaths
         Segments(Relative(repo, fullPath)).Any(_exemptDirectoryNames.Contains);
 
     private static bool UnderSkippedDirectory(string repo, string fullPath) =>
-        Segments(Relative(repo, fullPath)).Any(_skippedDirectoryNames.Contains);
+        Segments(Relative(repo, fullPath)).Any(folder => _scratchFolders.Contains(folder) || _templateText.Contains(folder));
 
     private static string[] Segments(string relativePath) =>
         relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);

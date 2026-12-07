@@ -14,8 +14,8 @@ internal static class CheckComments
                dotnet run tools/CheckComments.cs -- --help
 
         Fails on any comment outside the allowlist below, in every file under <root> (default: the
-        current directory) that git does not ignore; bin/, obj/, .git/, .vs/, node_modules/ and
-        TestResults/ are not read.
+        current directory) that git does not ignore; the folders tools write (bin/, obj/,
+        node_modules/, dist/, TestResults/, .git/ and the like) and code-templates/ are not read.
 
         C# (*.cs)
           allowed  //#... and /*#...*/ template markers. The lines between a /*#else (or a
@@ -119,8 +119,12 @@ internal static class CheckComments
     private static readonly HashSet<string> _documentationElements =
         new(["summary", "param", "response", "c", "see", "paramref", "typeparamref"], StringComparer.Ordinal);
 
-    private static readonly HashSet<string> _skippedDirectoryNames =
-        new(["bin", "obj", ".git", ".vs", "node_modules", "TestResults", "code-templates"], StringComparer.Ordinal);
+    private static readonly HashSet<string> _scratchFolders = new(
+        ["bin", "obj", "node_modules", "dist", "TestResults", "artifacts",
+         ".git", ".claude", ".vs", ".idea", ".vscode", ".nuget", ".sonarqube"],
+        StringComparer.Ordinal);
+
+    private static readonly HashSet<string> _templateText = new(["code-templates"], StringComparer.Ordinal);
 
     private enum Kind
     {
@@ -1112,7 +1116,7 @@ internal static class CheckComments
         {
             if (entry is DirectoryInfo subdirectory)
             {
-                if (entry.LinkTarget is null && !_skippedDirectoryNames.Contains(entry.Name))
+                if (entry.LinkTarget is null && !_scratchFolders.Contains(entry.Name) && !_templateText.Contains(entry.Name))
                 {
                     Walk(subdirectory, collected);
                 }
