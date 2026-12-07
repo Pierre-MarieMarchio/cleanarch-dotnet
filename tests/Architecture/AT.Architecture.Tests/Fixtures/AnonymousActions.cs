@@ -19,4 +19,24 @@ internal static class AnonymousActions
         "ResetPassword",
         //#endif
     ];
+
+    internal static readonly string[] FluentEndpoints =
+    [
+        "AT.Api/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(PathPrefix)",
+        "AT.Api/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(_readyPath)",
+        "AT.Api/Program.cs: MapOpenApi()",
+        "AT.Api/Program.cs: MapScalarApiReference(...)",
+        /*#if (presentationBlazorServer)
+        "AT.PresentationAppPortal/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(\"/health\")",
+        "AT.PresentationAppPortal/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(\"/health/ready\")",
+        "AT.PresentationAppPortal/Program.cs: MapStaticAssets()",
+        #endif*/
+        /*#if (presentationBlazorServer && externalAuth)
+        "AT.PresentationAppPortal/Features/ExternalIdentity/Composition/ExternalSignInComposition.cs: MapGet(SignInPath)",
+        #endif*/
+        /*#if (presentationMcp)
+        "AT.PresentationAppMcp/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(\"/health\")",
+        "AT.PresentationAppMcp/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(\"/health/ready\")",
+        #endif*/
+    ];
 }

@@ -385,20 +385,20 @@ the command stops:
 
 <!--#endif-->
 <!--#if (api)-->
-- in `tests/Architecture/AT.Architecture.Tests/Rules/HttpSurfaceTests.cs`, replace the line:
+- in `tests/Architecture/AT.Architecture.Tests/Fixtures/AnonymousActions.cs`, after the line:
 
   ```csharp
-      private const int _fluentlyAnonymousEndpoints = 4;
+          "AT.Api/Program.cs: MapScalarApiReference(...)",
   ```
 
-  with:
+  add:
 
   ```csharp
+          "AT.PresentationAppPortal/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(\"/health\")",
+          "AT.PresentationAppPortal/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(\"/health/ready\")",
+          "AT.PresentationAppPortal/Program.cs: MapStaticAssets()",
   <!--#if (externalAuth)-->
-      private const int _fluentlyAnonymousEndpoints = 8;
-  <!--#endif-->
-  <!--#if (!externalAuth)-->
-      private const int _fluentlyAnonymousEndpoints = 7;
+          "AT.PresentationAppPortal/Features/ExternalIdentity/Composition/ExternalSignInComposition.cs: MapGet(SignInPath)",
   <!--#endif-->
   ```
 

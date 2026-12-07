@@ -239,7 +239,8 @@ and the sign-in page, with `[AllowAnonymous]`, and the pages `/Error` and `/not-
 and the sign-in route, with `.AllowAnonymous()`, and the pages `/Error` and `/not-found`, by `AnonymousPages`.
 <!--#endif-->
 <!--#if (api)-->
-`HttpSurfaceTests` counts the opt-outs written with `.AllowAnonymous()`, so a new one is counted there.
+`HttpSurfaceTests` names each opt-out written with `.AllowAnonymous()` against
+`AnonymousActions.FluentEndpoints`, so a new one is a line added there.
 <!--#endif-->
 An interactive page for a caller who is not signed in is not supported: the circuit's own connection is
 behind the policy too.

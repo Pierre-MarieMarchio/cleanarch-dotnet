@@ -18,11 +18,12 @@ internal static class SourceSyntax
             .Select(DeclaredName)
             .OfType<string>();
 
-    internal static int InvocationsOf(string source, string member) =>
+    internal static IEnumerable<string> ChainRootsOfCallsTo(string source, string member) =>
         Parse(source)
             .DescendantNodes()
             .OfType<InvocationExpressionSyntax>()
-            .Count(invocation => string.Equals(InvokedName(invocation.Expression), member, StringComparison.Ordinal));
+            .Where(invocation => string.Equals(InvokedName(invocation.Expression), member, StringComparison.Ordinal))
+            .Select(ChainRoot);
 
     internal static IEnumerable<string> EntitiesWhoseConfigurationCalls(string source, string member) =>
         Parse(source)
@@ -81,6 +82,35 @@ internal static class SourceSyntax
         SimpleNameSyntax simple => simple.Identifier.ValueText,
         _ => null,
     };
+
+    private static string ChainRoot(InvocationExpressionSyntax call)
+    {
+        ExpressionSyntax? receiver = ReceiverOf(call);
+        InvocationExpressionSyntax? root = null;
+
+        while (receiver is InvocationExpressionSyntax inner)
+        {
+            root = inner;
+            receiver = ReceiverOf(inner);
+        }
+
+        return root is null
+            ? receiver?.ToString() ?? "(...)"
+            : $"{InvokedName(root.Expression) ?? root.Expression.ToString()}({FirstArgumentOf(root)})";
+    }
+
+    private static ExpressionSyntax? ReceiverOf(InvocationExpressionSyntax invocation) =>
+        invocation.Expression is MemberAccessExpressionSyntax access ? access.Expression : null;
+
+    private static string FirstArgumentOf(InvocationExpressionSyntax invocation) =>
+        invocation.ArgumentList.Arguments.FirstOrDefault()?.Expression switch
+        {
+            null => "",
+            LiteralExpressionSyntax literal => literal.Token.Text,
+            IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
+            MemberAccessExpressionSyntax access => access.ToString(),
+            _ => "...",
+        };
 
     private static IEnumerable<string> ConfiguredEntities(ClassDeclarationSyntax configuration) =>
         (configuration.BaseList?.Types ?? default)
