@@ -21,7 +21,7 @@ Run every command from the repository root.
 
 | Tool | Version | Needed for |
 |---|---|---|
-| .NET SDK | 10.0.100 or any later .NET 10 SDK, as `global.json` allows | building, running, every command |
+| .NET SDK | any .NET 10 SDK, from 10.0.100 on and in every band, your distribution's package included | building, running, every command |
 | Docker with Compose v2 | any recent | the local stack and the integration tests |
 | <!--#if (anyWeb)--> |
 | Node.js | the version in `src/Web/.node-version` | the web workspace |

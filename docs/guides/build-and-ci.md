@@ -443,9 +443,10 @@ weekly, in bands. It ignores the majors of what follows .NET's own: the runtime 
 whose major is the target framework's, `dotnet-ef`, `CleanArch.Cli` and the .NET images. A project
 stays on its .NET line, and moving to another is a migration, not a bot's pull request. It also
 ignores every update of `Microsoft.CodeAnalysis.CSharp`, which `Microsoft.EntityFrameworkCore.Design`
-pins exactly: alone it fails to restore, so it moves by hand with that package. The SDK is a floor: `global.json` names the lowest version and
-lets a later feature band of the same major version run, and each Dockerfile pins the SDK image it
-builds with.
+pins exactly: alone it fails to restore, so it moves by hand with that package. The SDK is a floor, and every band of its major version is
+supported: `global.json` names `<major>.0.100` and lets any later feature band run, so a machine on its
+distribution's package builds the project (Ubuntu ships the 1xx band alone). Each Dockerfile pins the
+SDK image it builds with, and Dependabot's `docker` ecosystem moves that pin. `SdkBandTests` holds the floor.
 The toolchain, the pinning and Dependabot are rows of [the stack](../architecture/README.md#the-stack).
 <!--#endif-->
 <!--#if (gitlabHost)-->
@@ -456,14 +457,17 @@ what follows .NET's own: the runtime packages whose major is the target framewor
 line, and moving to another is a migration, not a bot's merge request. It also disables every update
 of `Microsoft.CodeAnalysis.CSharp`, which `Microsoft.EntityFrameworkCore.Design` pins exactly: alone
 it fails to restore, so it moves by hand with that package. The SDK is a
-floor: `global.json` names the lowest version and lets a later feature band of the same major version
-run, and each Dockerfile pins the SDK image it builds with.
+floor, and every band of its major version is supported: `global.json` names `<major>.0.100` and lets
+any later feature band run, so a machine on its distribution's package builds the project (Ubuntu
+ships the 1xx band alone). Each Dockerfile and the pipeline pin the SDK image they build with, and
+Renovate moves that pin. `SdkBandTests` holds the floor.
 The toolchain, the pinning and Renovate are rows of [the stack](../architecture/README.md#the-stack).
 <!--#endif-->
 <!--#if (!githubHost && !gitlabHost)-->
-Every dependency but the SDK is at an exact version. The SDK is a floor: `global.json` names the
-lowest version and lets a later feature band of the same major version run, and each Dockerfile pins
-the SDK image it builds with.
+Every dependency but the SDK is at an exact version. The SDK is a floor: `global.json` names
+`<major>.0.100` and lets any later feature band run, so every band of the major version is supported,
+a distribution's package included, and each Dockerfile pins the SDK image it builds with.
+`SdkBandTests` holds the floor.
 No dependency update is proposed: this project was generated without a code host's files, so its CI
 and its updates are its team's to add.
 The toolchain and the pinning are rows of [the stack](../architecture/README.md#the-stack).
@@ -548,8 +552,8 @@ reaches no job of its own.
 Renovate opens merge requests on Monday from 06:00 to 10:00, Paris time, a window wide enough for a
 run that starts late, within Dependabot's limits added up, since it counts every open merge request
 against one limit. It keeps a digest written beside a tag and moves the two together, groups what
-Dependabot groups, shows no dashboard and merges nothing by itself. The SDK band of `global.json` is
-raised by hand, as on GitHub.
+Dependabot groups, shows no dashboard and merges nothing by itself. `global.json` stays on its first
+band, as on GitHub.
 <!--#endif-->
 <!--#if (gitlabCi)-->
 The .NET SDK image moves in every Dockerfile and the pipeline in one merge request, which
