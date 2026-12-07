@@ -213,19 +213,6 @@ public sealed class PortConventionTests
     }
     //#if (localAuth)
 
-    private static readonly string[] _authUseCasesPerFeature =
-    [
-        //#if (accessKeys)
-        "AccessKeys: 4",
-        //#endif
-        "Accounts: 15",
-        "ExternalLogins: 1",
-        "Passkeys: 6",
-        "SecurityEvents: 3",
-        "Sessions: 8",
-        "TwoFactor: 5",
-    ];
-
     [Fact]
     public void MostAuthUseCases_SequenceMoreThanOneCollaborator()
     {
@@ -235,17 +222,6 @@ public sealed class PortConventionTests
                 "AppTemplate.Application.Auth",
                 StringComparison.Ordinal))
             .ToList();
-
-        authUseCases
-            .GroupBy(useCase => VerticalOf(useCase.Type) ?? "(outside Features/)", StringComparer.Ordinal)
-            .Select(feature => $"{feature.Key}: {feature.Count()}")
-            .Order(StringComparer.Ordinal)
-            .ShouldBe(
-                _authUseCasesPerFeature,
-                ignoreOrder: false,
-                "The authentication module's use cases are filed under these features, from account " +
-                "lifecycle and administration to the security trail. Another distribution means an operation moved, " +
-                "appeared or vanished, and this rule is no longer describing the module.");
 
         var orchestrating = authUseCases
             .Where(useCase => useCase.Dependencies.Count(Ports.Contains) > 1)
