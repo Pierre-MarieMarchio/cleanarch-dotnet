@@ -1,38 +1,16 @@
 ﻿#:property UseAppHost=false
 #:property PublishAot=false
 #:property ManagePackageVersionsCentrally=false
+#:package SonarAnalyzer.CSharp@10.36.0.15337
 
 using System.ComponentModel;
 using System.Diagnostics;
 
-if (args is ["--help"] or ["-h"])
-{
-    Console.WriteLine(WebLockfiles.Help);
-    return 0;
-}
-
-bool check = args.Contains("--check");
-string[] roots = [.. args.Where(argument => argument != "--check")];
-if (roots.Length > 1)
-{
-    Console.Error.WriteLine(WebLockfiles.Help);
-    return 2;
-}
-
-try
-{
-    WebLockfiles.Run(Path.GetFullPath(roots.Length > 0 ? roots[0] : "."), check);
-    return 0;
-}
-catch (InvalidOperationException error)
-{
-    Console.Error.WriteLine(error.Message);
-    return 1;
-}
+namespace CleanArch.Tools;
 
 internal static class WebLockfiles
 {
-    internal const string Help =
+    private const string _help =
         """
         Usage: dotnet run tools/WebLockfiles.cs [<root>]
                dotnet run tools/WebLockfiles.cs --check [<root>]
@@ -47,6 +25,34 @@ internal static class WebLockfiles
         """;
 
     private static readonly string[] _outputs = ["node_modules", "dist", "coverage", ".angular"];
+
+    private static async Task<int> Main(string[] args)
+    {
+        if (args is ["--help"] or ["-h"])
+        {
+            Console.WriteLine(_help);
+            return 0;
+        }
+
+        bool check = args.Contains("--check");
+        string[] roots = [.. args.Where(argument => argument != "--check")];
+        if (roots.Length > 1)
+        {
+            await Console.Error.WriteLineAsync(_help);
+            return 2;
+        }
+
+        try
+        {
+            Run(Path.GetFullPath(roots.Length > 0 ? roots[0] : "."), check);
+            return 0;
+        }
+        catch (InvalidOperationException error)
+        {
+            await Console.Error.WriteLineAsync(error.Message);
+            return 1;
+        }
+    }
 
     public static void Run(string root, bool check)
     {
