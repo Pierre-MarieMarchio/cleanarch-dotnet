@@ -41,6 +41,12 @@ fails, and a `cleanarch.json` it cannot read is named with the reason.
 - A command that creates files takes `--dry-run`, which prints what it would write and writes and
   runs nothing: each `add` command, `templates copy`, `eject` and `adopt`. A command that deletes
   reports by default and writes only with `--apply`: `remove feature`.
+- A command that walks the project's tree skips the same folders, the ones tools write and nothing
+  reads as the project's: `bin`, `obj`, `node_modules`, `dist`, `TestResults`, `artifacts` and the
+  state folders of git, the IDEs, NuGet, SonarQube and the coding agents; it follows no link. A
+  command that skips more says so: `format` leaves the plans, `code-templates` and every folder
+  whose name starts with a dot but `.github`, `.gitlab` and `.template.config`; `remove feature`
+  leaves generated code, migrations, the feature manifests and the root `tools` folder.
 - `help` lists only what `cleanarch.json` makes true. A command that does not apply to this project
   is hidden from it, and running it prints the reason and fails.
 
