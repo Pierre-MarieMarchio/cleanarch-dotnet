@@ -5,6 +5,7 @@ using Amazon.S3.Model;
 using AppTemplate.Application.Features.Files.Ports.FileContentInventory;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
 using AppTemplate.Application.Features.Files.Ports.FileDirectTransfer;
+using AppTemplate.Architecture.Tests.Fixtures;
 using AppTemplate.Infrastructure.Storage;
 using AppTemplate.Infrastructure.Storage.Features.Files.Configuration.Options;
 using DotNet.Testcontainers.Builders;
@@ -19,8 +20,7 @@ namespace AppTemplate.Api.IntegrationTests.Storage;
 
 public sealed class ObjectStoreFixture : IAsyncLifetime
 {
-    private const string _storeImage =
-        "chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9";
+    private static readonly string _storeImage = ComposeImages.Of("objectstore");
 
     private const ushort _s3Port = 9000;
 

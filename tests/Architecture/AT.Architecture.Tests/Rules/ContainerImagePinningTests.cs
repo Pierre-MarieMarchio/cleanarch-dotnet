@@ -38,14 +38,19 @@ public sealed class ContainerImagePinningTests
         TimeSpan.FromSeconds(1));
 
     private static readonly Regex _fixtureImage = new(
-        @"(?:Builder\(\s*""(?<ref>[^""]+)""|const\s+string\s+\w*Image\w*\s*=\s*""(?<ref>[^""]+)"")",
+        @"(?:Builder\(\s*""(?<ref>[^""]+)""|(?:const|static\s+readonly)\s+string\s+\w*Image\w*\s*=\s*""(?<ref>[^""]+)""|""(?<ref>[^""\s]+@sha256:[0-9a-f]{64})"")",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex _fixtureService = new(
+        @"ComposeImages\.Of\(\s*""(?<service>[^""]+)""\s*\)",
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
     [Fact]
     public void EveryComposeImage_IsPinnedByDigest()
     {
-        var images = ComposeImages();
+        var images = ImagesOfEveryComposeFile();
 
         images.ShouldNotBeEmpty("docker-compose.yml runs at least the mail catcher; a parse that finds none is broken.");
 
@@ -129,21 +134,26 @@ public sealed class ContainerImagePinningTests
     }
 
     [Fact]
-    public void EveryFixtureImage_IsPinned_AndIsOneTheDevelopmentStackRuns()
+    public void EveryFixture_RunsAnImageTheDevelopmentStackPins_AndCopiesNone()
     {
-        var compose = ComposeImages().ToHashSet(StringComparer.Ordinal);
-        var fixtures = FixtureImages();
+        FixtureMatches(_fixtureImage, "ref")
+            .Select(fixture => $"{fixture.File}: {fixture.Value}")
+            .ShouldBeEmpty(
+                "A fixture copies an image, which a Dependabot bump of the compose file leaves behind. Read it "
+                + "with ComposeImages.Of(\"<service>\"), so the store a test exercises is the one a developer has.");
+
+        var services = FixtureMatches(_fixtureService, "service");
 
         //#if ((api && (serverDatabase || files)) || (localAuth && serverDatabase))
-        fixtures.ShouldNotBeEmpty("the integration suites start a container; a search that finds none is broken.");
+        services.ShouldNotBeEmpty("the integration suites start a container; a search that finds none is broken.");
         //#endif
 
-        fixtures
-            .Where(fixture => !_pinned.IsMatch(fixture.Image) || !compose.Contains(fixture.Image))
-            .Select(fixture => $"{fixture.File}: {fixture.Image}")
+        services
+            .Where(fixture => ComposeImages.Find(fixture.Value) is not { } image || !_pinned.IsMatch(image))
+            .Select(fixture => $"{fixture.File}: {fixture.Value}")
             .ShouldBeEmpty(
-                "A fixture runs exactly an image docker-compose.yml runs, tag and digest alike, so the "
-                + "store a test exercises is the one a developer has. Copy the image line from there.");
+                $"A fixture names a service to which neither {ComposeImages.MainFile} nor {ComposeImages.DatabaseFile} "
+                + "gives a pinned image.");
     }
 
     [Fact]
@@ -163,12 +173,18 @@ public sealed class ContainerImagePinningTests
         UnpinnedFrontend(["FROM sdk:1"]).ShouldBeEmpty();
         _fixtureImage.IsMatch("new ContainerBuilder(\"store:17-alpine\")").ShouldBeTrue();
         _fixtureImage.IsMatch("private const string _storeImage =\n        \"a:b\";").ShouldBeTrue();
+        _fixtureImage.IsMatch("private static readonly string _image = \"a:b\";").ShouldBeTrue();
+        _fixtureImage.IsMatch($"Run(\"postgres:18@{digest}\")").ShouldBeTrue();
+        _fixtureImage.IsMatch("private static readonly string _image = ComposeImages.Of(\"db\");").ShouldBeFalse();
+        _fixtureService.Match("ComposeImages.Of(\"objectstore\")").Groups["service"].Value.ShouldBe("objectstore");
+        ComposeImages.In(["services:", "  db:", "    image: a:1", "  web:", "    image: b:2"], "web").ShouldBe("b:2");
+        ComposeImages.In(["x-db:", "  db:", "    image: a:1", "services:", "  db:", "    extends: {}"], "db").ShouldBeNull();
         _composeInclude.Match("  - path: src/Web/apps/Site/compose.yml").Groups["path"].Value.ShouldBe("src/Web/apps/Site/compose.yml");
         _composeInclude.IsMatch("  - src/Web/apps/Site/compose.yaml").ShouldBeTrue();
         _composeInclude.IsMatch("  - db").ShouldBeFalse();
     }
 
-    private static List<string> ComposeImages() =>
+    private static List<string> ImagesOfEveryComposeFile() =>
         [.. new[] { RootComposeFile(), DatabaseComposeFile() }
             .Where(File.Exists)
             .Concat(WebAppComposeFiles())
@@ -246,9 +262,9 @@ public sealed class ContainerImagePinningTests
 
     private static string IntegrationTests => Path.Combine(ProjectReferenceGraph.RepositoryRoot, "tests", "Integration");
 
-    private static List<(string File, string Image)> FixtureImages() =>
+    private static List<(string File, string Value)> FixtureMatches(Regex pattern, string group) =>
         [.. (Directory.Exists(IntegrationTests) ? RepositoryTree.SourceFiles(IntegrationTests, "*.cs") : [])
-            .SelectMany(file => _fixtureImage
+            .SelectMany(file => pattern
                 .Matches(File.ReadAllText(file))
-                .Select(match => (RepositoryTree.Relative(file), match.Groups["ref"].Value)))];
+                .Select(match => (RepositoryTree.Relative(file), match.Groups[group].Value)))];
 }
