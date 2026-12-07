@@ -46,12 +46,13 @@ internal static class VerifyCommand
         return
         [
             .. Running(shell, TemplateGateCalls(project)),
+            .. Running(shell, TemplateCheck(project, "PinnedCopies.cs")),
             () => DocumentationIndex.Checked(project, shell),
             .. Running(shell, web ? [Pnpm.Call(root, "--version")] : []),
             .. project.File.Client ? [() => ApiClientCheck(project, shell)] : Array.Empty<Func<int>>(),
             .. web ? [() => WebSchemaCheck(project, shell)] : Array.Empty<Func<int>>(),
             .. Running(shell, web ? _webChecks.Select(arguments => Pnpm.In(project, ProjectLayout.Web, arguments)) : []),
-            .. Running(shell, TemplateMaintenance(project) ? [Dotnet.RunFile(root, ProjectLayout.Tool("WebLockfiles.cs"), "--check")] : []),
+            .. Running(shell, TemplateCheck(project, "WebLockfiles.cs")),
             .. Running(
                 shell,
                 [
@@ -77,6 +78,9 @@ internal static class VerifyCommand
                 Dotnet.RunFile(project.Root, ProjectLayout.Tool(gate), project.Root),
             })
             : [];
+
+    private static IEnumerable<ExternalCall> TemplateCheck(LocatedProject project, string tool) =>
+        TemplateMaintenance(project) ? [Dotnet.RunFile(project.Root, ProjectLayout.Tool(tool), "--check")] : [];
 
     private static IEnumerable<ExternalCall> LauncherCalls(LocatedProject project, BuildSettings settings)
     {
