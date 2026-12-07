@@ -31,6 +31,13 @@ them comes with the fixture that fails without it. These four files and `tools/W
 excluded from generation, and `verify` runs them only
 where `.template.config/template.json` exists, so one command serves both.
 
+`tools/CheckComments.cs` and `tools/CheckDocPaths.cs` walk the tree, and each states the folders it
+skips as two sets: `_scratchFolders`, the folders tools write, and `_templateText`, what it adds.
+A single-file app shares no source, so
+`launcher/CleanArch.Cli.Tests/Architecture/ScratchFolderParityTests.cs` holds each `_scratchFolders`,
+and `RepositoryTree.ScratchFolders` of the architecture tests, equal to the launcher's
+`TreeWalk.ScratchFolders`, which every walk of the launcher skips.
+
 CI runs them in `.github/workflows/ci.yml`, under `templateMaintenance` blocks a generated project
 does not receive. Its `Docs and workflows` job also runs
 `dotnet run --project launcher/CleanArch.Cli -- docs-index --check`, since this repository's tool
