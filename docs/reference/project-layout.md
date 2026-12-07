@@ -384,7 +384,7 @@ A type's suffix names its nature, and the nature names its folder:
 | `…Repository` | `Repositories/` in the domain, `Access/Repositories/` for the adapter |
 | `…Event` | `Model/Events/` |
 | `…Dto`, an input DTO's `…Validator` | `Model/Dtos/` |
-| `…Mapping` (to a DTO), `…Policy`, `…Errors` | `Model/Mapping/`, `Model/Policies/`, `Model/Errors/` |
+| `…Mapping` (to a DTO), `…Policy` and the `…Decision` it returns, `…Errors` | `Model/Mapping/`, `Model/Policies/`, `Model/Errors/` |
 | `…Service` (application), `…Consumer` | `Services/`, `Services/Consumers/` |
 | `…Helpers`, `…Extensions` | `Helpers/` |
 | `…Store`, `…Queries` with its `…Map`, `…Table` with its `…Grant` | `Access/Stores/`, `Access/Queries/`, `Access/Tables/` |
@@ -450,7 +450,7 @@ So does the app host, which `LocalStackTests` starts from its integration test p
 | The `Common/` and `Features/` words are closed per project | `LayoutConventionTests.EveryCommonFolder_IsNamedFromItsProjectsVocabulary`, `EveryFeatureFolder_IsNamedFromItsLayersVocabulary` |
 | Every project folder a rule reads has a vocabulary, or names a flat project | `LayoutConventionTests.EveryProjectFolder_IsEitherListedOrFlat` |
 | A project sits in its layer's folder, in `<Initials>.<rest of its name>` | `ProjectFolderTests.EveryProject_SitsInTheFolderItsNameGives` |
-| A file carries its folder's suffix; every exemption names a file | `FeatureFolderVocabularyTests.EveryFileUnderAFeature_CarriesItsFoldersNatureWord`, `EveryExemption_StillNamesAFile` |
+| A file carries its folder's suffix, without exemption | `FeatureFolderVocabularyTests.EveryFileUnderAFeature_CarriesItsFoldersNatureWord` |
 | Every type under `Helpers/` is a static class | `FeatureFolderVocabularyTests.EveryTypeUnderAHelpersFolder_IsAStaticClass` |
 | One use case per operation folder, named for it | `UseCaseConventionTests.EveryUseCaseFolder_HoldsOneUseCase_AndIsNamedForIt` |
 | Every message has one handler | `MessageRoutingTests.EveryMessage_HasExactlyOneHandler` |

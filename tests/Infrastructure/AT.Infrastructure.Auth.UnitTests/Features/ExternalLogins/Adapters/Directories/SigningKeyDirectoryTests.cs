@@ -22,7 +22,7 @@ public sealed class SigningKeyDirectoryTests : IDisposable
     private readonly RSA _rotatedKey = RSA.Create(2048);
     private readonly CountingKeySetEndpoint _endpoint = new();
     private readonly FakeTimeProvider _clock = TheClock.Start();
-    private readonly CachedSigningKeys _cache = new();
+    private readonly SigningKeyDirectory.CachedSigningKeys _cache = new();
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 

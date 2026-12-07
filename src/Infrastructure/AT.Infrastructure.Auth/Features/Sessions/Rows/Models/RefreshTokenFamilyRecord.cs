@@ -18,5 +18,5 @@ internal sealed class RefreshTokenFamilyRecord
 
     public AppUser? User { get; set; }
 
-    public ICollection<RefreshToken> Tokens { get; } = [];
+    public ICollection<RefreshTokenRecord> Tokens { get; } = [];
 }

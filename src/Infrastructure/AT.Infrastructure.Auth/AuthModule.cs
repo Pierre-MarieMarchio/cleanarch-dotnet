@@ -181,7 +181,7 @@ public static class AuthModule
 
     private static void AddExternalIdentityKeys(IServiceCollection services)
     {
-        services.AddSingleton<CachedSigningKeys>();
+        services.AddSingleton<SigningKeyDirectory.CachedSigningKeys>();
         services.AddHttpClient<ISigningKeyDirectory, SigningKeyDirectory>();
     }
 
