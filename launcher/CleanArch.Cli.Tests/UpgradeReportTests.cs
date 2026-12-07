@@ -383,6 +383,57 @@ public sealed class UpgradeReportTests : IDisposable
         JsonNode.Parse(File.ReadAllText(json))!["reducible"]!.AsArray().Select(line => line!.GetValue<string>()).ShouldBe(report.Reducible);
     }
 
+    [Fact]
+    public void TheReport_HoldsEverySection_FromTheTreesTheGenerationYields()
+    {
+        string work = Path.Combine(_scratch, "work");
+        string older = Path.Combine(_scratch, "older");
+        string newer = Path.Combine(_scratch, "newer");
+        string project = Path.Combine(_scratch, "generated");
+        foreach (string tree in new[] { older, newer, project })
+        {
+            Write(tree, "Sample.Shop.slnx", "a\n");
+            Write(tree, "src/A/A.csproj", "<Project />\n");
+        }
+
+        Write(older, "merge.md", "a\n");
+        Write(newer, "merge.md", "b\n");
+        Write(project, "merge.md", "c\n");
+        Write(older, "appsettings.json", "{ \"Gone\": { \"Key\": 1 }, \"Kept\": 1 }");
+        Write(newer, "appsettings.json", "{ \"Kept\": 1 }");
+        Write(project, "appsettings.json", "{ \"Gone\": { \"Key\": 2 }, \"Kept\": 1 }");
+        Write(newer, $"{_persistence}/Common/Queries/Pages.cs", "static class Pages { static void ToOwnerIdPageAsync() { } }\n");
+        Manifested(project, "Widgets", [(_ownerIdPage, "internal static class OwnerIdPage;\n")]);
+        TemplatePackage olderContent = Package(new JsonObject { ["auth"] = Choice("local", "local", "external") });
+        TemplatePackage newerContent = Package(new JsonObject { ["auth"] = Choice("external", "local", "external") }) with { Changelog = "## 2.1.0\n\n* entry\n" };
+        Generation Generated(Release release) => release.Version == "2.0.0"
+            ? new Generation(older, olderContent, ["generation note"])
+            : new Generation(newer, newerContent, []);
+        var processes = new ReportProcesses(
+            new FakeProcesses((call, output, _) =>
+            {
+                if (call.Arguments.Contains("diff"))
+                {
+                    output.Write("diff body");
+                    return 1;
+                }
+
+                return CleanArchCommand.Failed;
+            }),
+            TextWriter.Null);
+
+        Report report = new ReportBuilder(processes).Compare(
+            project, Project(), new UpgradeRequest(null, [], null, null), (new Release("2.0.0", null), new Release("2.1.0", null)), work, Generated);
+
+        report.Decisions.ShouldContain(line => line.Contains("changes the default of --auth", StringComparison.Ordinal));
+        report.Decisions.ShouldContain(line => line.Contains("appsettings.json sets Gone:Key", StringComparison.Ordinal));
+        report.Decisions.ShouldContain("generation note");
+        report.Comparison.Findings.ShouldContain(finding => finding.Path == "merge.md" && finding.Kind == FindingKind.Merge);
+        report.Reducible.ShouldContain(line => line.Contains("OwnerIdPage", StringComparison.Ordinal));
+        report.Diffs.ShouldContain("merge.md:\ndiff body");
+        report.Changelog.ShouldContain("* entry");
+    }
+
     private const string _persistence = "src/Infrastructure/SS.Infrastructure.Persistence";
 
     private const string _widgets = $"{_persistence}/Features/Widgets";
