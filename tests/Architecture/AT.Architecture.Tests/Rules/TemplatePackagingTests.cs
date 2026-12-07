@@ -361,6 +361,30 @@ public sealed class TemplatePackagingTests
     }
 
     [Fact]
+    public void EveryTemplateTool_RunsTheAnalyzer_AtTheCentralVersion()
+    {
+        const string analyzer = "SonarAnalyzer.CSharp";
+        var central = XDocument.Load(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "Directory.Packages.props"))
+            .Descendants("PackageVersion")
+            .Single(package => package.Attribute("Include")!.Value == analyzer)
+            .Attribute("Version")!.Value;
+        var tools = Directory.GetFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "tools"), "*.cs");
+
+        tools.ShouldNotBeEmpty("tools/ holds no single-file tool, so this rule reads the wrong folder.");
+
+        tools
+            .Select(tool => (Tool: RepositoryTree.Relative(tool), Lines: File.ReadAllLines(tool)))
+            .Select(tool => (tool.Tool, Expected: tool.Lines.Contains("#:property ManagePackageVersionsCentrally=false")
+                ? $"#:package {analyzer}@{central}"
+                : $"#:package {analyzer}", tool.Lines))
+            .Where(tool => !tool.Lines.Contains(tool.Expected))
+            .Select(tool => $"{tool.Tool}: no '{tool.Expected}' line")
+            .ShouldBeEmpty(
+                "Each tool runs the analyzer the solution runs, at the version Directory.Packages.props pins: a tool that opts out of "
+                + "central versions writes it in its header, which an update of Directory.Packages.props alone leaves behind.");
+    }
+
+    [Fact]
     public void EachScaffoldsTools_AreAtTheWorkspacesVersions()
     {
         var pinned = WorkspacePackagesPinnedTools();

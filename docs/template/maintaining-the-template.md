@@ -27,7 +27,12 @@ The launcher's own build is a gate too: its analysis row under [the launcher](#t
 
 Each of the four `Check*.cs` gates runs its `--self-test` first, against fixtures that must make it
 fire and fixtures that must leave it silent, and fails when it examined nothing. A rule added to one of
-them comes with the fixture that fails without it. These four files and `tools/WebLockfiles.cs` are
+them comes with the fixture that fails without it. The five tools build with the Sonar analyzer the
+solution runs, named in their header as [the Sonar section](../guides/build-and-ci.md#sonar) says, so
+a warning stops their `dotnet run`. Dependabot raises `SonarAnalyzer.CSharp` in
+`Directory.Packages.props` alone, so its pull request also rewrites the `#:package` line of the three
+tools that opt out of central versions; `EveryTemplateTool_RunsTheAnalyzer_AtTheCentralVersion` fails
+until it does. These four files and `tools/WebLockfiles.cs` are
 excluded from generation, and `verify` runs them only
 where `.template.config/template.json` exists, so one command serves both.
 
