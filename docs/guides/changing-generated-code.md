@@ -208,12 +208,12 @@ says what the feature does:
 ### Blocks over fields
 
 A block of `add feature` repeats over `field`, the fields of the feature in the order `--fields`
-gives them. This block writes a constructor's parameters, one per line:
+gives them. This block writes the parameters of the aggregate's content record, one per line:
 
 ```text
 //#each field separator ",\n"
-        %field.Type% %field.Parameter%
-//#end ") : base(id)"
+    %field.Type% %field.Name%
+//#end ");"
 ```
 
 | Token | Writes |
@@ -225,8 +225,7 @@ gives them. This block writes a constructor's parameters, one per line:
 | `Configuration` | its EF configuration: column, length, precision, index |
 | `Stored` | the value the store writes into the record |
 | `Trimmed` | the content's value, trimmed |
-| `Required` | the call that checks it in the aggregate, or its parameter when it has no rule |
-| `Validated` | the local that holds it once checked, or its parameter |
+| `Required` | the call that checks its value in the aggregate's content, or that value when it has no rule |
 | `Require` | the aggregate's method that checks it |
 | `Constants` | its limits, as constants |
 | `Ceiling`, `IntegerDigits` | a decimal's ceiling constant and its digits before the point |

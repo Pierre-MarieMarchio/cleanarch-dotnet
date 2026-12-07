@@ -609,7 +609,7 @@ internal static class FieldCode
 
     private sealed class AggregateTestWriter(IReadOnlyList<Field> fields)
     {
-        private readonly string _ones = Arguments(fields, field => Sample(field, 1));
+        private readonly string _ones = Content(Arguments(fields, field => Sample(field, 1)));
 
         private readonly List<Field> _refusable = [.. fields.Where(field => Invalid(field, "%A%").Count > 0)];
 
@@ -620,7 +620,7 @@ internal static class FieldCode
                 _fact,
                 "    public void Create_KeepsEveryField_WithItsStringsTrimmed()",
                 _open,
-                $"        var %L% = %A%.Create(%OwnerIdArg%{Arguments(fields, Padded)});",
+                $"        var %L% = %A%.Create(%OwnerIdArg%{Content(Arguments(fields, Padded))});",
                 string.Empty,
                 "        %L%.Id.ShouldNotBe(Guid.Empty);",
                 Asserted(1),
@@ -639,7 +639,7 @@ internal static class FieldCode
                 _open,
                 $"        var %L% = %A%.Rehydrate(Guid.CreateVersion7(), %OwnerIdArg%{_ones});",
                 string.Empty,
-                $"        %L%.Update({Arguments(fields, field => Sample(field, 2))});",
+                $"        %L%.Update({Content(Arguments(fields, field => Sample(field, 2)))});",
                 string.Empty,
                 Asserted(2),
                 _close,
@@ -662,7 +662,7 @@ internal static class FieldCode
                     _open,
                     $"        string stored = new('a', %A%.{text.Name}MaxLength + 1);",
                     string.Empty,
-                    $"        var %L% = %A%.Rehydrate(Guid.CreateVersion7(), %OwnerIdArg%{WithOne(fields, text, "stored")});",
+                    $"        var %L% = %A%.Rehydrate(Guid.CreateVersion7(), %OwnerIdArg%{Content(WithOne(fields, text, "stored"))});",
                     string.Empty,
                     $"        %L%.{text.Name}.ShouldBe(stored);",
                     _close,
@@ -677,6 +677,8 @@ internal static class FieldCode
             ]);
         }
 
+        private static string Content(string arguments) => $"new %A%Content({arguments})";
+
         private static string Padded(Field field) => field.Kind == FieldKind.String ? $"\"  {Sample(field, 1)[1..^1]}  \"" : Sample(field, 1);
 
         private string Asserted(int which) => Joined(fields.Select(field => $"        %L%.{field.Name}.ShouldBe({Sample(field, which)});"));
@@ -688,7 +690,7 @@ internal static class FieldCode
                 {
                     var sent = new DateTimeOffset(2026, 3, 4, 7, 6, 7, TimeSpan.FromHours(2));
 
-                    var %L% = %A%.Create(%OwnerIdArg%{{WithOne(fields, field, "sent")}});
+                    var %L% = %A%.Create(%OwnerIdArg%{{Content(WithOne(fields, field, "sent"))}});
 
                     %L%.{{field.Name}}.ShouldBe(sent);
                     %L%.{{field.Name}}{{(field.Nullable ? "!.Value" : string.Empty)}}.Offset.ShouldBe(TimeSpan.Zero);
@@ -699,7 +701,7 @@ internal static class FieldCode
             $$"""
                 [Fact]
                 public void Create_Refuses{{field.Name}}{{name}}() =>
-                    Should.Throw<DomainException>(() => %A%.Create(%OwnerIdArg%{{WithOne(fields, field, value)}}));
+                    Should.Throw<DomainException>(() => %A%.Create(%OwnerIdArg%{{Content(WithOne(fields, field, value))}}));
             """;
 
         private string UpdateRefuses(Field first)
@@ -713,7 +715,7 @@ internal static class FieldCode
                 _open,
                 $"        var %L% = %A%.Rehydrate(Guid.CreateVersion7(), %OwnerIdArg%{_ones});",
                 string.Empty,
-                $"        Should.Throw<DomainException>(() => %L%.Update({Arguments(fields, field => ReferenceEquals(field, first) ? value : Sample(field, 2))}));",
+                $"        Should.Throw<DomainException>(() => %L%.Update({Content(Arguments(fields, field => ReferenceEquals(field, first) ? value : Sample(field, 2)))}));",
                 string.Empty,
                 Asserted(1),
                 _close,

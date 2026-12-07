@@ -481,6 +481,7 @@ internal static class FeatureCode
         internal void Domain()
         {
             Add($"{_domain}/Model/Entities/Placeholder.cs", _aggregate);
+            Add($"{_domain}/Model/Entities/PlaceholderContent.cs", _aggregate);
             Add($"{_domain}/Repositories/IPlaceholderRepository.cs", "aggregate && writes");
         }
 

@@ -148,6 +148,26 @@ feature, as `add feature` now writes it. The report rewrites none of them:
   once the newer `Common/Queries/Pages.cs` is in, whose `ToOwnerIdPageAsync` has the same signature
   in the same namespace, so the build would find the call ambiguous.
 
+## An aggregate generated with a parameter per field
+
+An aggregate that `add feature` wrote before takes one parameter per field in its constructor,
+`Create`, `Rehydrate` and `Update`. From eight parameters on, the Sonar analyzer the newer
+`Directory.Build.props` brings fails the build on S107, so the report names each such aggregate under
+**Generated features that carry code the generator no longer writes**, as a change required once
+that file is in. `add feature` now writes the fields as one record; rewrite the feature the same way:
+
+- `Model/Entities/<Feature>Content.cs`, beside the aggregate: a positional record of the fields, in
+  their order and with their types.
+- `Model/Entities/<Feature>.cs`: the constructor, `Create`, `Rehydrate` and `Update` take a
+  `<Feature>Content content` in place of the fields. `Create` and `Update` pass it through a private
+  `Checked`, which returns a new content of each field's `Require<Field>` result, or of its value
+  when it has no rule; `Rehydrate` hands it to the constructor unchecked.
+- The create and update handlers build the record from the command, the mapper's `ToAggregate` from
+  the row, and the aggregate's and the mapper's tests from their samples.
+
+An aggregate with fewer fields builds as it is, but `add field` compares each member with what
+`add feature` writes today and refuses, as changed by hand, each one still written the old way.
+
 ## A feature generated before the context scanned its assembly
 
 `AppDbContext` now applies every configuration of its assembly by a scan and declares no set and no

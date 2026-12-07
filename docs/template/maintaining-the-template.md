@@ -1326,8 +1326,8 @@ per generation, not once per field. A field token may write a `%Token%` of the f
 
 ```text
 //#each field separator ",\n"
-        %field.Type% %field.Parameter%
-//#end ") : base(id)"
+    %field.Type% %field.Name%
+//#end ");"
 ```
 
 | Guarantee | Test |
