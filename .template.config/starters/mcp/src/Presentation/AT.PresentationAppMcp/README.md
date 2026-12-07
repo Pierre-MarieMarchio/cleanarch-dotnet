@@ -1145,16 +1145,17 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   ```
 
 <!--#if (api)-->
-- in `tests/Architecture/AT.Architecture.Tests/Rules/HttpSurfaceTests.cs`, replace the line:
+- in `tests/Architecture/AT.Architecture.Tests/Fixtures/AnonymousActions.cs`, after the line:
 
   ```csharp
-      private const int _mcpFluentlyAnonymousEndpoints = 0;
+          "AT.Api/Program.cs: MapScalarApiReference(...)",
   ```
 
-  with:
+  add:
 
   ```csharp
-      private const int _mcpFluentlyAnonymousEndpoints = 2;
+          "AT.PresentationAppMcp/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(\"/health\")",
+          "AT.PresentationAppMcp/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(\"/health/ready\")",
   ```
 
 <!--#endif-->
