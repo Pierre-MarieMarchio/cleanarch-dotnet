@@ -201,7 +201,7 @@ Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY
 `Referrer-Policy: no-referrer` and a `Content-Security-Policy`, and no `X-Powered-By`: the headers every
 HTTP host of the project sends. Their values, the `SecurityHeaders` options with the validator that refuses a blank policy or
 one without `frame-ancestors`, and the middleware that writes them are `Presentation.Core`'s, in its
-`Http/Security` (`AddSecurityHeaderOptions`, `UseSecurityHeaders`), which each host calls with its
+`Http/Security` (`AddSecurityHeadersOptions`, `UseSecurityHeaders`), which each host calls with its
 own default policy.
 
 The portal's default policy is its own, since a Blazor page needs what the API's `default-src 'none'`
@@ -303,7 +303,7 @@ address for the provider to send the browser back to.
 `SignInPageTests` holds that a caller who is not signed in receives the form, and that a wrong password
 sets no cookie.
 <!--#endif-->
-`SecurityHeaderTests` holds the headers and the policy's script, framing and circuit directives.
+`SecurityHeadersTests` holds the headers and the policy's script, framing and circuit directives.
 <!--#if (!publicApi)-->
 `DefaultDenyTests` holds the fallback policy, and that every endpoint that does not opt out
 challenges a caller who is not signed in.

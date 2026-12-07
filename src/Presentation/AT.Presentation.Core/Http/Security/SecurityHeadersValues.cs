@@ -1,6 +1,6 @@
 ﻿namespace AppTemplate.Presentation.Core.Http.Security;
 
-public static class SecurityHeaderValues
+public static class SecurityHeadersValues
 {
     public const string ContentSecurityPolicyHeader = "Content-Security-Policy";
 

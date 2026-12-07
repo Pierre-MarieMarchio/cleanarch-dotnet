@@ -152,7 +152,7 @@ silences nothing, and on a section that names a file the tree does not hold. Ins
 | `S2139` | `.editorconfig` `src/Presentation/AT.Api/Common/Hosting/DevelopmentDatabaseExtensions.cs` | The development database bootstrap logs critically once, then fails the start. |
 | <!--#endif--> |
 | <!--#if (webHost)--> |
-| `S1075` | `.editorconfig` `src/Presentation/AT.Presentation.Core/Http/Errors/ProblemTypes.cs` | The default problem-type base, on the reserved `.example` domain; `ProblemTypeOptions.BaseUri` replaces it. |
+| `S1075` | `.editorconfig` `src/Presentation/AT.Presentation.Core/Http/Errors/ProblemTypes.cs` | The default problem-type base, on the reserved `.example` domain; `ProblemTypesOptions.BaseUri` replaces it. |
 | <!--#endif--> |
 | `generated_code`, `IDE0005` | `.editorconfig` `**/Migrations/*.cs` | `dotnet ef` writes the migrations, and one a database has applied is never rewritten. |
 | `generated_code` | `.editorconfig` `**/Generated/**.cs` | Kiota writes the .NET client's `Generated/` folder, and `openapi` rewrites it whole. |

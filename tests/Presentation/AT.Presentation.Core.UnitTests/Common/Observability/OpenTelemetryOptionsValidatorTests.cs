@@ -6,12 +6,12 @@ using Xunit;
 
 namespace AppTemplate.Presentation.Core.UnitTests.Common.Observability;
 
-public sealed class TelemetryOptionsValidatorTests
+public sealed class OpenTelemetryOptionsValidatorTests
 {
     [Fact]
     public void Validate_Succeeds_WithTheSwitchAlone()
     {
-        var options = new TelemetryOptions { Enabled = true };
+        var options = new OpenTelemetryOptions { Enabled = true };
 
         ValidatorOver(new() { ["Enabled"] = "true" }).Validate(name: null, options).Succeeded.ShouldBeTrue();
     }
@@ -30,7 +30,7 @@ public sealed class TelemetryOptionsValidatorTests
             ["TracesSamplingRatio"] = "0.5",
         });
 
-        var result = validator.Validate(name: null, new TelemetryOptions { Enabled = enabled });
+        var result = validator.Validate(name: null, new OpenTelemetryOptions { Enabled = enabled });
 
         result.Failed.ShouldBeTrue();
         result.Failures.ShouldNotBeNull();
@@ -42,14 +42,14 @@ public sealed class TelemetryOptionsValidatorTests
     }
 
     private static Expression<Func<string, bool>> Naming(string key, string variable) =>
-        failure => failure.Contains($"'{TelemetryOptions.SectionName}:{key}'", StringComparison.Ordinal)
+        failure => failure.Contains($"'{OpenTelemetryOptions.SectionName}:{key}'", StringComparison.Ordinal)
             && failure.Contains($"'{variable}'", StringComparison.Ordinal);
 
-    private static TelemetryOptionsValidator ValidatorOver(Dictionary<string, string?> section) =>
+    private static OpenTelemetryOptionsValidator ValidatorOver(Dictionary<string, string?> section) =>
         new(new ConfigurationBuilder()
             .AddInMemoryCollection(section.ToDictionary(
-                pair => $"{TelemetryOptions.SectionName}:{pair.Key}",
+                pair => $"{OpenTelemetryOptions.SectionName}:{pair.Key}",
                 pair => pair.Value))
             .Build()
-            .GetSection(TelemetryOptions.SectionName));
+            .GetSection(OpenTelemetryOptions.SectionName));
 }

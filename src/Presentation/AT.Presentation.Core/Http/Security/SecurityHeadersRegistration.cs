@@ -6,23 +6,23 @@ using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Presentation.Core.Http.Security;
 
-public static class SecurityHeaderRegistration
+public static class SecurityHeadersRegistration
 {
-    public static IServiceCollection AddSecurityHeaderOptions(
+    public static IServiceCollection AddSecurityHeadersOptions(
         this IServiceCollection services,
         IConfiguration configuration,
-        string defaultContentSecurityPolicy = SecurityHeaderOptions.DefaultContentSecurityPolicy)
+        string defaultContentSecurityPolicy = SecurityHeadersOptions.DefaultContentSecurityPolicy)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentException.ThrowIfNullOrWhiteSpace(defaultContentSecurityPolicy);
 
-        services.AddOptions<SecurityHeaderOptions>()
+        services.AddOptions<SecurityHeadersOptions>()
             .Configure(options => options.ContentSecurityPolicy = defaultContentSecurityPolicy)
-            .Bind(configuration.GetSection(SecurityHeaderOptions.SectionName))
+            .Bind(configuration.GetSection(SecurityHeadersOptions.SectionName))
             .ValidateOnStart();
 
-        services.AddSingleton<IValidateOptions<SecurityHeaderOptions>, SecurityHeaderOptionsValidator>();
+        services.AddSingleton<IValidateOptions<SecurityHeadersOptions>, SecurityHeadersOptionsValidator>();
 
         return services;
     }
@@ -33,7 +33,7 @@ public static class SecurityHeaderRegistration
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        string policy = app.ApplicationServices.GetRequiredService<IOptions<SecurityHeaderOptions>>()
+        string policy = app.ApplicationServices.GetRequiredService<IOptions<SecurityHeadersOptions>>()
             .Value.ContentSecurityPolicy;
 
         return app.Use((context, next) =>
@@ -61,14 +61,14 @@ public static class SecurityHeaderRegistration
     {
         var headers = httpContext.Response.Headers;
 
-        foreach ((string name, string value) in SecurityHeaderValues.Fixed)
+        foreach ((string name, string value) in SecurityHeadersValues.Fixed)
         {
             headers[name] = value;
         }
 
-        headers.Remove(SecurityHeaderValues.PoweredByHeader);
+        headers.Remove(SecurityHeadersValues.PoweredByHeader);
 
-        headers[SecurityHeaderValues.ContentSecurityPolicyHeader] =
+        headers[SecurityHeadersValues.ContentSecurityPolicyHeader] =
             policyOverride?.Invoke(httpContext) ?? contentSecurityPolicy;
     }
 }

@@ -70,7 +70,7 @@ public sealed class BackgroundJobsTelemetryTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                [$"{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.Enabled)}"] =
+                [$"{OpenTelemetryOptions.SectionName}:{nameof(OpenTelemetryOptions.Enabled)}"] =
                     telemetryEnabled ? "true" : "false",
                 [$"{JobsOptions.SectionName}:{nameof(JobsOptions.Enabled)}"] =
                     jobsEnabled ? "true" : "false",

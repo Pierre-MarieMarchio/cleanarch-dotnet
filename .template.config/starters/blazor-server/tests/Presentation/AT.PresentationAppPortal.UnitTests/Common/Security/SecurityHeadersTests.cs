@@ -4,7 +4,7 @@ using Xunit;
 
 namespace AppTemplate.PresentationAppPortal.UnitTests.Common.Security;
 
-public sealed class SecurityHeaderTests
+public sealed class SecurityHeadersTests
 {
     [Fact]
     public async Task EveryResponse_CarriesTheFixedSecurityHeaders()

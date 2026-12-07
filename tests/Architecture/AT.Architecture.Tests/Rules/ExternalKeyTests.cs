@@ -13,9 +13,6 @@ public sealed class ExternalKeyTests
         ["IdentityPolicyOptions"] = "Identity",
         ["IdentityTokenOptions"] = "IdentityTokens",
         //#endif
-        ["ProblemTypeOptions"] = "ProblemTypes",
-        ["SecurityHeaderOptions"] = "SecurityHeaders",
-        ["TelemetryOptions"] = "OpenTelemetry",
     };
 
     private static readonly Regex _sectionName = new(
@@ -44,7 +41,7 @@ public sealed class ExternalKeyTests
             "Far fewer options classes were found than this template holds, so this rule is reading " +
             "the wrong tree and passing for the wrong reason.");
 
-        MisnamedSections(declared).ShouldBeEmpty(
+        MisnamedSections(declared, _sectionExceptions).ShouldBeEmpty(
             "A configuration section name is a key in an operator's file. Anchoring it to the type " +
             "name is what makes a rename of the type fail here instead of at the next deployment. " +
             "Set each SectionName named here to the value shown as expected, or, for a name that has " +
@@ -75,11 +72,28 @@ public sealed class ExternalKeyTests
     }
     //#endif
 
-    private static List<string> MisnamedSections(Dictionary<string, string> declared) =>
+    [Fact]
+    public void EveryException_NamesAnOptionsTypeThatStillBindsItsSection()
+    {
+        StaleExceptions(ConstantsIn("*Options.cs", _sectionName), _sectionExceptions).ShouldBeEmpty(
+            "This exception excuses nothing any more: its type is gone, binds another section, or " +
+            "binds the section its name already gives. Delete each type listed here from " +
+            $"{nameof(_sectionExceptions)} in this file, or correct the section it names.");
+    }
+
+    private static List<string> MisnamedSections(Dictionary<string, string> declared, Dictionary<string, string> exceptions) =>
         [.. declared
-            .Where(entry => Expected(entry.Key) != entry.Value.Replace(":", "", StringComparison.Ordinal))
+            .Where(entry => Expected(entry.Key, exceptions) != entry.Value.Replace(":", "", StringComparison.Ordinal))
             .Select(entry => $"{entry.Key}.SectionName is \"{entry.Value}\", expected " +
-                $"\"{Expected(entry.Key)}\"")
+                $"\"{Expected(entry.Key, exceptions)}\"")
+            .Order(StringComparer.Ordinal)];
+
+    private static List<string> StaleExceptions(Dictionary<string, string> declared, Dictionary<string, string> exceptions) =>
+        [.. exceptions
+            .Where(exception => !declared.TryGetValue(exception.Key, out string? section)
+                || section != exception.Value
+                || NameOf(exception.Key) == exception.Value)
+            .Select(exception => exception.Key)
             .Order(StringComparer.Ordinal)];
 
     [Fact]
@@ -92,17 +106,42 @@ public sealed class ExternalKeyTests
             ["NestedPartOptions"] = "Nested:Part",
             ["TelemetryOptions"] = "OpenTelemetry",
         };
+        var exceptions = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["TelemetryOptions"] = "OpenTelemetry",
+        };
 
-        MisnamedSections(declared).ShouldBe(["GadgetOptions.SectionName is \"Gadgets\", expected \"Gadget\""]);
+        MisnamedSections(declared, exceptions).ShouldBe(["GadgetOptions.SectionName is \"Gadgets\", expected \"Gadget\""]);
 
         _sectionName.Match("public const string SectionName = \"Widget\";").Groups[1].Value.ShouldBe("Widget");
         _sectionName.IsMatch("private const string SectionName = \"Widget\";").ShouldBeFalse();
     }
 
-    private static string Expected(string typeName) =>
-        _sectionExceptions.TryGetValue(typeName, out string? section)
-            ? section
-            : typeName.Replace("Options", "", StringComparison.Ordinal);
+    [Fact]
+    public void TheExceptionCheck_IsSensitive_AndSeesAGoneMovedOrNeedlessException()
+    {
+        var declared = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["TelemetryOptions"] = "OpenTelemetry",
+            ["GadgetOptions"] = "Gadgets",
+            ["WidgetOptions"] = "Widget",
+        };
+        var exceptions = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["TelemetryOptions"] = "OpenTelemetry",
+            ["GadgetOptions"] = "Gizmos",
+            ["WidgetOptions"] = "Widget",
+            ["VanishedOptions"] = "Vanished",
+        };
+
+        StaleExceptions(declared, exceptions).ShouldBe(["GadgetOptions", "VanishedOptions", "WidgetOptions"]);
+    }
+
+    private static string Expected(string typeName, Dictionary<string, string> exceptions) =>
+        exceptions.TryGetValue(typeName, out string? section) ? section : NameOf(typeName);
+
+    private static string NameOf(string typeName) =>
+        typeName.Replace("Options", "", StringComparison.Ordinal);
 
     private static Dictionary<string, string> ConstantsIn(string filePattern, Regex constant)
     {

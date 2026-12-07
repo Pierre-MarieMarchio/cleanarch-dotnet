@@ -361,7 +361,7 @@ public sealed class FilesControllerTests
         var services = new ServiceCollection();
 
         services.AddLogging();
-        services.AddSingleton(Options.Create(new ProblemTypeOptions()));
+        services.AddSingleton(Options.Create(new ProblemTypesOptions()));
         services.AddSingleton(Options.Create(new ConcurrencyOptions { IfMatch = ifMatch }));
         services.AddSingleton<IUrlHelperFactory, UrlHelperFactory>();
         services.AddSingleton<IActionResultExecutor<RedirectResult>, RedirectResultExecutor>();

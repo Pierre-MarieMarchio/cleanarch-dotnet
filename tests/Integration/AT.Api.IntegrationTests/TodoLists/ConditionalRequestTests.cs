@@ -288,7 +288,7 @@ public sealed class ConditionalRequestTests(ApiFixture fixture) : IntegrationTes
         problem.Title.ShouldBe("Precondition failed", problem.Body);
         problem.Detail.ShouldNotBeNullOrWhiteSpace(problem.Body);
 
-        SecurityHeaderAssertions.AssertSecurityHeaders(response);
+        SecurityHeadersAssertions.AssertSecurityHeaders(response);
     }
 
     [Fact]

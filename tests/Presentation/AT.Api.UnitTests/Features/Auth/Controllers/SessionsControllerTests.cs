@@ -220,7 +220,7 @@ public sealed class SessionsControllerTests
 
         services.AddLogging();
         services.AddControllers();
-        services.AddSingleton(Options.Create(new ProblemTypeOptions()));
+        services.AddSingleton(Options.Create(new ProblemTypesOptions()));
 
         return new DefaultHttpContext
         {

@@ -2,7 +2,7 @@
 
 namespace AppTemplate.Presentation.Core.Http.Security;
 
-public sealed class SecurityHeaderOptions
+public sealed class SecurityHeadersOptions
 {
     public const string SectionName = "SecurityHeaders";
 
@@ -12,9 +12,9 @@ public sealed class SecurityHeaderOptions
     public string ContentSecurityPolicy { get; set; } = DefaultContentSecurityPolicy;
 }
 
-internal sealed class SecurityHeaderOptionsValidator : IValidateOptions<SecurityHeaderOptions>
+internal sealed class SecurityHeadersOptionsValidator : IValidateOptions<SecurityHeadersOptions>
 {
-    public ValidateOptionsResult Validate(string? name, SecurityHeaderOptions options)
+    public ValidateOptionsResult Validate(string? name, SecurityHeadersOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -23,7 +23,7 @@ internal sealed class SecurityHeaderOptionsValidator : IValidateOptions<Security
         if (string.IsNullOrWhiteSpace(options.ContentSecurityPolicy))
         {
             failures.Add(
-                $"'{SecurityHeaderOptions.SectionName}:{nameof(SecurityHeaderOptions.ContentSecurityPolicy)}' " +
+                $"'{SecurityHeadersOptions.SectionName}:{nameof(SecurityHeadersOptions.ContentSecurityPolicy)}' " +
                 "must not be blank. A blank policy sends an empty header, which browsers treat as " +
                 "'deny everything' on some directives and 'no policy' on others.");
         }
@@ -32,14 +32,14 @@ internal sealed class SecurityHeaderOptionsValidator : IValidateOptions<Security
             if (options.ContentSecurityPolicy.Any(char.IsControl))
             {
                 failures.Add(
-                    $"'{SecurityHeaderOptions.SectionName}:{nameof(SecurityHeaderOptions.ContentSecurityPolicy)}' " +
+                    $"'{SecurityHeadersOptions.SectionName}:{nameof(SecurityHeadersOptions.ContentSecurityPolicy)}' " +
                     "contains a control character.");
             }
 
             if (!options.ContentSecurityPolicy.Contains("frame-ancestors", StringComparison.OrdinalIgnoreCase))
             {
                 failures.Add(
-                    $"'{SecurityHeaderOptions.SectionName}:{nameof(SecurityHeaderOptions.ContentSecurityPolicy)}' " +
+                    $"'{SecurityHeadersOptions.SectionName}:{nameof(SecurityHeadersOptions.ContentSecurityPolicy)}' " +
                     "declares no 'frame-ancestors' directive.");
             }
         }

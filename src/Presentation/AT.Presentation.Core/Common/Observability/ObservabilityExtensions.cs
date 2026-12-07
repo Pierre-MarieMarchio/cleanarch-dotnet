@@ -24,15 +24,15 @@ public static class ObservabilityExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(host);
 
-        IConfigurationSection section = configuration.GetSection(TelemetryOptions.SectionName);
+        IConfigurationSection section = configuration.GetSection(OpenTelemetryOptions.SectionName);
 
-        services.AddOptions<TelemetryOptions>()
+        services.AddOptions<OpenTelemetryOptions>()
             .Bind(section)
             .ValidateOnStart();
 
-        services.AddSingleton<IValidateOptions<TelemetryOptions>>(new TelemetryOptionsValidator(section));
+        services.AddSingleton<IValidateOptions<OpenTelemetryOptions>>(new OpenTelemetryOptionsValidator(section));
 
-        var telemetry = section.Get<TelemetryOptions>() ?? new TelemetryOptions();
+        var telemetry = section.Get<OpenTelemetryOptions>() ?? new OpenTelemetryOptions();
 
         if (!telemetry.Enabled)
         {

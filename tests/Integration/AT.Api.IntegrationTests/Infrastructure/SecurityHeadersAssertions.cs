@@ -2,7 +2,7 @@
 
 namespace AppTemplate.Api.IntegrationTests.Infrastructure;
 
-public static class SecurityHeaderAssertions
+public static class SecurityHeadersAssertions
 {
     public static void AssertSecurityHeaders(HttpResponseMessage response)
     {
