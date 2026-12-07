@@ -357,8 +357,8 @@ public sealed partial class NewFeatureTests
 
         (string Label, Action<string> Edit, string Fragment)[] edits =
         [
-            ("a statement added to a member the field changes", root => Rewrite(root, aggregate, "        Title = validTitle;", "        Title = validTitle;\n        Size = validSize;"),
-                "Thing.Update(string, int) differs from what add feature wrote, so add field leaves it to you. Make this change in it by hand:"),
+            ("a statement added to a member the field changes", root => Rewrite(root, aggregate, "            RequireTitle(content.Title),", "            RequireTitle(content.Title.Trim()),"),
+                "Thing.Checked(ThingContent) differs from what add feature wrote, so add field leaves it to you. Make this change in it by hand:"),
             ("a member the field changes, removed", root => Rewrite(root, validator, "    public UpdateThingCommandValidator()", "    private void Unused()"),
                 "the constructor of UpdateThingCommandValidator, which add feature wrote, is not in the file"),
             ("a member the field declares, declared already", root => Rewrite(root, record, "    public int Size { get; set; }", "    public int Size { get; set; }\n\n    public decimal Budget { get; set; }"),
@@ -387,13 +387,13 @@ public sealed partial class NewFeatureTests
         string hinted = FieldTree(scratch);
 
         Invoke(hinted, "Things", "Thing", "--access", "owner", "--deletion", "delete", "--model", "aggregate", "--concurrency", "etag", "--fields", _existingFields);
-        Rewrite(hinted, aggregate, "        Title = validTitle;", "        Title = validTitle;\n        Size = validSize;");
+        Rewrite(hinted, aggregate, "            RequireTitle(content.Title),", "            RequireTitle(content.Title.Trim()),");
 
         var hint = InvokeField(hinted, Recording([]), "Things", "Budget:decimal(12,2)>=0=0");
 
         expect(
-            hint.Error.Contains("  + " + "        decimal validBudget = RequireBudget(budget);", StringComparison.Ordinal)
-                && hint.Error.Contains("  - " + "    public void Update(string title, int size)", StringComparison.Ordinal),
+            hint.Error.Contains("  + " + "            RequireBudget(content.Budget));", StringComparison.Ordinal)
+                && hint.Error.Contains("  - " + "            RequireSize(content.Size));", StringComparison.Ordinal),
             $"The refusal of a member changed by hand does not show the lines to add and to remove: {hint.Error}");
 
         static void Rewrite(string root, string path, string from, string to)
@@ -605,9 +605,9 @@ public sealed partial class NewFeatureTests
         ("record, owner, delete", "14ad6c15e03f5f7706971271b3aa2e269a0c6ddbef3fbd5f841c704d8452308b"),
         ("record, owner, anonymise", "6d5fc6064b5c05aea5e64e52b2c423e8f279c3a12ad1dd1b3fc9bad790419e5a"),
         ("record, shared", "7feceec2d4b85d7cc337d2d6cf57be55641401ad0daecc15d0b6beb9b05260b4"),
-        ("aggregate, owner, delete", "3d1b9a2c51e4d27625513e34b64572d45e33d861b3824742dde43cfc3c1af5f3"),
-        ("aggregate, owner, anonymise", "6625ed14c36d56959d622504bed2c87baf738e64d9ee65696595505efc0993e9"),
-        ("aggregate, shared", "b79a6378dbb44ea6e7baa0cdd27f6e9e9fc032742a7c3b0293c3ed0495766984"),
+        ("aggregate, owner, delete", "9f792f24436bd4ffb6acfe634071b08278ae9137689147f96c56615f4b12953f"),
+        ("aggregate, owner, anonymise", "ab86235c483d0098749dc56d50ca1ac99206fb4e6be127a9a7670e7876440102"),
+        ("aggregate, shared", "a3f4676a091a09c8632ac931c3e0621a7bc00702d7832b0f4fdfb01737491368"),
         ("record, owner, delete, the project's first owner feature", "daf5a1c14b8ce63956d3a99d469c75d3153c4f8808479de4550e8849916bc0a0"),
         ("record, owner, delete, without the API", "78ad1b39c7adb8075d0e4605fbee0e998602ffa1e078273994f33c810465c5b2"),
         ("record, owner, delete, on SQL Server", "14ad6c15e03f5f7706971271b3aa2e269a0c6ddbef3fbd5f841c704d8452308b"),
@@ -690,10 +690,10 @@ public sealed partial class NewFeatureTests
     [
         ("record, owner, delete", "1581f93f4657b35fa37646b456db7486e021efaccb4e4cfde3f9b9d84484a08d"),
         ("record, shared, etag, get,list,update", "8512b1ffc4793a5a291f4b73a1af9e12860859e11ce5d1859dbdef2773d9603b"),
-        ("aggregate, owner, anonymise", "5ed09f956de427100b4caed710778f0d1cae2a10b4f92fb6c13d59633181aee6"),
-        ("aggregate, shared, get,list,create", "c9aed4ce00ca55bbfc0aa746c07738bc8cc4970dab346dce21019f7e13e69351"),
+        ("aggregate, owner, anonymise", "eb4c7c826e52dbc2fd2fccd78facda41d38b9008b4e270928b055da5557e9efd"),
+        ("aggregate, shared, get,list,create", "705f5a159aa6e433f730737880aeefa3c936159c7960e7412e770d560904f2fb"),
         ("record, owner, anonymise", "78729f1727d3887f11b305d563420834c1a3de67f90d98986c26579cdb409a26"),
-        ("aggregate, owner, delete", "7ed75d0b13c967b1d23b56129c50635f0a0c0c0f0c80c6f3b45d93c67c7fb938"),
+        ("aggregate, owner, delete", "3219124fe18dede8b2229a548425d2cb2273c5305208cdb6a4ca12b4861a3a45"),
         ("record, owner, delete, without the API", "d6c6b1ba7798a8e902b3e47de2c58ffe06cf0dc13af036b605afeb55105e0a42"),
         ("record, shared, on SQLite", "4cc6d43a3aa938beabdd3bb2438064b7fd14f45d11fcce78c7cb2d3273cbf737"),
     ];

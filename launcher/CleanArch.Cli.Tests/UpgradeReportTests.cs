@@ -346,6 +346,7 @@ public sealed class UpgradeReportTests : IDisposable
 
         ReducibleFeatures.In(trees).ShouldBe(
         [
+            $"Widgets: {_widget}: its constructor, Create, Rehydrate and Update, a parameter per field, over the seven S107 allows; a <Aggregate>Content record of the fields, beside the aggregate, which each of them takes as add feature writes it; required once the newer Directory.Build.props is taken",
             $"Widgets: {_ownerIdPage}: OwnerIdPage; delete it: Pages.ToOwnerIdPageAsync, which the persistence project's Common/Queries holds, has the same signature; required once the newer Common/Queries/Pages.cs is taken",
             $"Widgets: {_widgets}/Access/Queries/WidgetQueries.cs: the offset and keyset page methods; ToPageAsync, with the sort table; optional, it only shortens the file",
             $"Widgets: {_widgets}/Access/Queries/WidgetSortMap.cs: its own cursor keys and ordering; a SortTable, one line per sortable field; optional, it only shortens the file",
@@ -363,7 +364,7 @@ public sealed class UpgradeReportTests : IDisposable
         File.Delete(Path.Combine(trees.Newer, $"{_persistence}/Common/Queries/Pages.cs"));
 
         ReducibleFeatures.In(trees).ShouldNotContain(line => line.Contains("Queries.cs:", StringComparison.Ordinal) || line.Contains("OwnerIdPage.cs:", StringComparison.Ordinal));
-        ReducibleFeatures.In(trees).Count.ShouldBe(4);
+        ReducibleFeatures.In(trees).Count.ShouldBe(5);
     }
 
     [Fact]
@@ -378,7 +379,7 @@ public sealed class UpgradeReportTests : IDisposable
         ReportWriter.WriteJson(report, json);
 
         output.ToString().ShouldContain(
-            $"Generated features that carry code the generator no longer writes (6){Environment.NewLine}  Widgets: {_ownerIdPage}: OwnerIdPage;");
+            $"Generated features that carry code the generator no longer writes (7){Environment.NewLine}  Widgets: {_widget}: its constructor,");
         JsonNode.Parse(File.ReadAllText(json))!["reducible"]!.AsArray().Select(line => line!.GetValue<string>()).ShouldBe(report.Reducible);
     }
 
@@ -387,6 +388,8 @@ public sealed class UpgradeReportTests : IDisposable
     private const string _widgets = $"{_persistence}/Features/Widgets";
 
     private const string _ownerIdPage = $"{_persistence}/Common/Queries/OwnerIdPage.cs";
+
+    private const string _widget = "src/Domain/SS.Domain/Features/Widgets/Model/Entities/Widget.cs";
 
     private Trees Reducible()
     {
@@ -401,6 +404,7 @@ public sealed class UpgradeReportTests : IDisposable
             ($"{_widgets}/Access/Queries/WidgetSortMap.cs", "internal static class WidgetSortMap { public static string KeyOf() => \"\"; }\n"),
             ($"{_widgets}/Access/Queries/WidgetQueries.cs", "internal sealed class WidgetQueries { Task GetKeysetPageAsync() => null; }\n"),
             (_ownerIdPage, "internal static class OwnerIdPage;\n"),
+            (_widget, "public sealed class Widget { public static Widget Rehydrate(Guid id, UserId ownerId, string a, string b, int c, int d, bool e, bool f) => null; }\n"),
         ]);
         Manifested(project, "Placeholders", AsTheGeneratorWritesIt());
 
@@ -419,6 +423,7 @@ public sealed class UpgradeReportTests : IDisposable
         "src/Infrastructure/AT.Infrastructure.Core/Common/Saving/Tracking/AggregateRepository.cs",
         "src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/Pages.cs",
         "src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/SortTable.cs",
+        "Directory.Build.props",
     ];
 
     private static (string Path, string Text)[] AsTheGeneratorWritesIt()

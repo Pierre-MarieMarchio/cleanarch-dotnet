@@ -211,6 +211,14 @@ value objects, and the domain events the feature raises. The rehydration path ch
 such as ids and children that belong to the root: a rule that guards input never runs on load, so
 tightening it never makes stored rows unloadable. [Domain and results](../architecture/domain-and-results.md)
 says how a rule fails.
+<!--#if (canAddFeature)-->
+
+The aggregate `add feature` writes takes its fields as one record, `<Feature>Content`, beside it in
+`Model/Entities`: its constructor, `Create`, `Update` and `Rehydrate` each take that record, however
+many fields there are, so no signature outgrows the seven parameters Sonar's S107 allows. The record
+carries the values and the aggregate keeps the rules: `Create` and `Update` pass the record through
+`Checked`, which runs each field's `Require<Field>`, and `Rehydrate` assigns it as stored.
+<!--#endif-->
 
 ### Application
 
@@ -352,8 +360,8 @@ by hand, in each place below:
 <!--#endif-->
 
 - the aggregate: its property, its constants, its invariant in the factory and the update, with its
-  message, and the stored value assigned as is in the rehydration; or, for a record feature, the
-  input policy's constants;
+  message, and the stored value assigned as is in the rehydration, and its value in the aggregate's
+  content record when it has one; or, for a record feature, the input policy's constants;
 - the commands or the content DTO, the DTOs, the summary when it holds the field, the validator's
   rule with the same message, and the mapping from the aggregate or the record;
 - the record's property, its column in the EF configuration with its length or precision, and the

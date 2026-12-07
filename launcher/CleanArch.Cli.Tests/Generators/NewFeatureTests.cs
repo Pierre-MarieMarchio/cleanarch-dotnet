@@ -1019,8 +1019,8 @@ public sealed partial class NewFeatureTests
             Contains(Text($"Services/{type}Service.cs"), "repository.GetAsync(userId.Value, ", _owner && Changes, "the access service");
 
             string aggregateText = Text($"Model/Entities/{type}.cs");
-            int firstAssignment = aggregateText.IndexOf("Name = valid", StringComparison.Ordinal);
-            int lastValidation = aggregateText.IndexOf("string validDescription = RequireDescription(", StringComparison.Ordinal);
+            int firstAssignment = aggregateText.IndexOf("Name = valid.Name;", StringComparison.Ordinal);
+            int lastValidation = aggregateText.IndexOf("var valid = Checked(content);", StringComparison.Ordinal);
 
             run.Expect(
                 !Has("update") || (lastValidation >= 0 && firstAssignment > lastValidation),
@@ -1863,7 +1863,7 @@ public sealed partial class NewFeatureTests
                 SimpleNameSyntax name => name.Identifier.ValueText,
                 _ => string.Empty,
             })
-            .Where(name => name.StartsWith("Require", StringComparison.Ordinal))];
+            .Where(name => name.StartsWith("Require", StringComparison.Ordinal) || name == "Checked")];
 
     private static void FieldEmissionCases(string scratch, Action<bool, string> expect)
     {
@@ -1886,12 +1886,15 @@ public sealed partial class NewFeatureTests
                 [
                     "public const int TitleMaxLength = 120;", "public const int NotesMaxLength = 2_000;", "public const int CountMaximum = 1000;",
                     "public const long TotalExclusiveMinimum = -5;", "public const decimal BudgetMinimum = 0m;", "public const int RatioScale = 4;",
-                    "private const decimal _budgetCeiling = 1e10m;", "public string? Nickname { get; private set; }", "RequireStartsAt(startsAt),",
+                    "private const decimal _budgetCeiling = 1e10m;", "public string? Nickname { get; private set; }", "RequireStartsAt(content.StartsAt),",
                     "return value.ToUniversalTime();", "private static DateTimeOffset RequireStartsAt(DateTimeOffset value)", "Nickname = null;", "Title = AnonymisedText;",
                     "Summary = string.Empty;", "if (decimal.Round(value, BudgetScale) != value || Math.Abs(value) >= _budgetCeiling)",
                     "throw new DomainException(\"An invoice title is required.\");", "if (value == default)", "if (present <= TotalExclusiveMinimum)",
-                    "            paid,", "public static Invoice Rehydrate(",
+                    "            content.Paid,", "public static Invoice Rehydrate(", "public void Update(InvoiceContent content)",
                 ],
+                ["Name", "Description"]),
+            (aggregateRoot, "src/Domain/A.Domain/Features/Invoices/Model/Entities/InvoiceContent.cs",
+                ["public sealed record InvoiceContent(", "    decimal Budget,", "    Guid? Reference);"],
                 ["Name", "Description"]),
             (aggregateRoot, "src/Application/A.Application/Features/Invoices/UseCases/Commands/Create%A%/CreateInvoiceCommandValidator.cs".Replace("%A%", "Invoice", StringComparison.Ordinal),
                 [
@@ -1995,9 +1998,9 @@ public sealed partial class NewFeatureTests
         ("record, owner, delete", "b65e58bb33985956c399f2658cdd73c76ea1876e10e104537323e7f6b76e0b92"),
         ("record, owner, anonymise", "8cdf1294e7fe8e5f6ef7fc1ac4875d351b28ddcc7f9d7fde54e27cb763a74abe"),
         ("record, shared", "62a9492df8e48d00236e480e56105c97ea24003d760985fb4776bc8ae86fddf9"),
-        ("aggregate, owner, delete", "2bb413aefb976a78f0642b789e0c841a426150135dedc0873e7c92e123ebb73b"),
-        ("aggregate, owner, anonymise", "c75a8a1af5a3c33bc6a6268ad68c8ad4bd38135ec7701cbc72d179de3be309f4"),
-        ("aggregate, shared", "c01b86376f7746d1dc7482d2beac7bd2a8de38fe9f3ac625a65f8f6a8e138835"),
+        ("aggregate, owner, delete", "7a1d7be8c83c6649af3334a4746cde2b22b1e64bf2e50de201facd7c02eb3d0c"),
+        ("aggregate, owner, anonymise", "c33ee3f1d45334119850b1aefbbfaa0c69fe9cf102d9a0e4caa96aeb86c1a141"),
+        ("aggregate, shared", "bbd947d59bb12f22f8aec947bc38b16baf081e93fe3d299a3638934e4f18a750"),
         ("record, owner, delete, the project's first owner feature", "71e1cafe178b8ca1088b130a1b43e3642d115d02f5954932d36b4bd7031d3f41"),
         ("record, owner, delete, on SQL Server", "b65e58bb33985956c399f2658cdd73c76ea1876e10e104537323e7f6b76e0b92"),
         ("record, owner, delete, on SQLite", "f4238d0377c8af9f6cbbdd4b2820521b6146d31c5db68239d434b3bc3afa861f"),

@@ -38,6 +38,11 @@ internal static class ReducibleFeatures
             "/Common/Queries/OwnerIdPage\\.cs$", @"\bOwnerIdPage\b",
             "OwnerIdPage", "delete it: Pages.ToOwnerIdPageAsync, which the persistence project's Common/Queries holds, has the same signature",
             $"{_queries}Pages.cs", @"\bToOwnerIdPageAsync\(", Required: true),
+        new(
+            "/Model/Entities/[A-Z]\\w*\\.cs$", @"\bstatic\s+\w+\s+Rehydrate\((?:[^,()]*,){7}",
+            "its constructor, Create, Rehydrate and Update, a parameter per field, over the seven S107 allows",
+            "a <Aggregate>Content record of the fields, beside the aggregate, which each of them takes as add feature writes it",
+            "Directory.Build.props", @"\bSonarAnalyzer\.CSharp\b", Required: true),
     ];
 
     public static IReadOnlyList<string> In(Trees trees)

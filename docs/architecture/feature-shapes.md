@@ -84,6 +84,8 @@ folder per operation such as `CreateTodoList` and `CompleteTodoItem`.
 
 The generator writes either shape: `add feature --model record` the simple one, and
 `--model aggregate` the rich one, which needs `--concurrency etag` and at least one write operation.
+The aggregate it writes takes its fields as one record, `<Feature>Content`, in its constructor and
+its factories, as the simple shape's service takes `<Feature>ContentDto`.
 [Adding a feature](../guides/adding-a-feature.md) walks through both.
 <!--#endif-->
 
