@@ -1046,7 +1046,7 @@ pull request's branch:
 |---|---|
 | Trigger | `workflow_run` on the failed run, kept only for a `pull_request` run Dependabot started on a `dependabot/npm_and_yarn/` branch of this repository |
 | What runs with the write token | nothing from the pull request: no checkout, only `gh api` over the uploaded files, each a regular file at a lockfile path the branch already holds |
-| Commit | made through the API on the commit the lockfiles were written for; the branch moves only if it still points there, so a newer push wins and its own run writes them |
+| Commit | made through the API on the commit the lockfiles were written for, the pull request's head, which the writing run checks out rather than its merge with the base, so no change of `develop` rides along; the branch moves only if it still points there, so a newer push wins and its own run writes them |
 | Checks | a commit made with `GITHUB_TOKEN` starts no workflow, so the checks run on the next event: update the branch with `develop`, which a merge requires anyway, or close and reopen the pull request |
 
 The run that writes the lockfiles has a read-only token and runs the pull request's code, as any pull
