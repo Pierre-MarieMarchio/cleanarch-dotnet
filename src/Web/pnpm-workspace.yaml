@@ -8,7 +8,7 @@ peerDependencyRules:
 
 # GHSA-g3hv-75wg-m249: minimatch below 11.0.1. Drop the override and the patch once @redocly/openapi-core depends on a release at 11.0.1 or above.
 overrides:
-  minimatch@5: 11.0.8
+  minimatch@5: 11.0.10
 
 # Install scripts the Angular CLI's build tools ship, refused: each package has a prebuilt binary to fall back on.
 allowBuilds:
