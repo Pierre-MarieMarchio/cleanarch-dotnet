@@ -589,6 +589,21 @@ public sealed class LocalStackParityTests
             + string.Join(", ", versions.Select(package => $"{package.Name} {package.Version}")));
     }
 
+    //#if (templateMaintenance)
+    [Fact]
+    public void EveryPackageTheAppHostReferences_IsAnElementDependabotReads_NotAMarkersComment()
+    {
+        string project = Directory.GetFiles(AppHostDirectory, "*.csproj").Single();
+
+        XDocument.Load(project).DescendantNodes().OfType<XComment>()
+            .Where(comment => comment.Value.Contains("PackageReference", StringComparison.Ordinal))
+            .Select(comment => comment.Value.Trim())
+            .ShouldBeEmpty(
+                $"{RepositoryTree.Relative(project)} references a package inside a comment, which Dependabot reads as no reference: "
+                + "its aspire group then moves every Aspire package but that one. Give each its own element under its own marker.");
+    }
+    //#endif
+
     private static string AppHostDirectory =>
         ProjectReferenceGraph.RootOf(ProjectReferenceGraph.SourceProjects.Values
             .Single(project => project.Name.EndsWith(".AppHost", StringComparison.Ordinal)));

@@ -967,6 +967,7 @@ parameters.
 | Every host and migration reads the database the app host creates as `ConnectionStrings:Default` | `LocalStackParityTests.EveryHostAndEveryMigration_ReadsTheDatabaseTheAppHostCreates_AsTheDefaultConnectionString` |
 | Each web app listens on the port its `compose.yml` publishes, which `cleanarch.json` records | `LocalStackParityTests.EveryWebAppTheAppHostStarts_ListensOnThePortItsComposeServicePublishes` |
 | Every `Aspire.*` package is at one version | `LocalStackParityTests.EveryAspirePackage_IsAtTheSameVersion` |
+| In this checkout, every package the app host references is an element Dependabot reads, never inside a marker's comment | `LocalStackParityTests.EveryPackageTheAppHostReferences_IsAnElementDependabotReads_NotAMarkersComment` |
 | The whole stack starts, healthy | `LocalStackTests`, Docker, in the several-hosts leg |
 
 In this checkout the parity test reads the Compose services of the shapes the defaults leave out as
