@@ -11,7 +11,7 @@ internal static class FormatCommand
 
     public static readonly CommandRegistration Registration = new(ProjectCommand.Refusal, Create);
 
-    private static readonly string[] _skippedDirectories = ["bin", "obj", "node_modules", "plans", "code-templates"];
+    private static readonly string[] _draftsAndTemplateText = ["plans", "code-templates"];
 
     private static readonly string[] _keptDotDirectories = [".github", ".gitlab", ".template.config"];
 
@@ -108,13 +108,12 @@ internal static class FormatCommand
             .Where(file => File.ReadAllBytes(file) is var content && !NormalisedMarkdown(content).AsSpan().SequenceEqual(content))
             .Order(StringComparer.Ordinal);
 
-    private static IEnumerable<string> MarkdownFiles(string directory) =>
-        Directory.EnumerateFiles(directory, "*.md")
-            .Concat(Directory.EnumerateDirectories(directory)
-                .Where(child => Path.GetFileName(child) is var name
-                    && !_skippedDirectories.Contains(name, StringComparer.Ordinal)
-                    && (!name.StartsWith('.') || _keptDotDirectories.Contains(name, StringComparer.Ordinal)))
-                .SelectMany(MarkdownFiles));
+    private static IEnumerable<string> MarkdownFiles(string root) =>
+        TreeWalk.Files(root, "*.md", folder => Path.GetFileName(folder) is var name
+            && (_draftsAndTemplateText.Contains(name, StringComparer.Ordinal) || IsToolState(name)));
+
+    private static bool IsToolState(string folder) =>
+        folder.StartsWith('.') && !_keptDotDirectories.Contains(folder, StringComparer.Ordinal);
 
     private static byte[] NormalisedMarkdown(byte[] content)
     {
