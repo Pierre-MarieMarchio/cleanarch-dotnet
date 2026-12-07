@@ -27,8 +27,11 @@ jobs:
     timeout-minutes: 15
 
     steps:
+      # The pull request's head, not the merge commit: what this run uploads is committed onto that head, so nothing else of the base may ride along.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
 
       # The version and its hash come from packageManager in src/Web/package.json, which writes every lockfile.
       - name: Set up pnpm (from package.json)
