@@ -2,7 +2,7 @@
 
 namespace AppTemplate.Infrastructure.Auth.Features.Sessions.Rows.Models;
 
-internal sealed class RefreshToken
+internal sealed class RefreshTokenRecord
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
 
