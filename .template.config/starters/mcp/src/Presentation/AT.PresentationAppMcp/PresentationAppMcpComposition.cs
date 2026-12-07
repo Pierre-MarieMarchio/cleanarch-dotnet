@@ -63,7 +63,7 @@ public static class PresentationAppMcpComposition
         //#endif
 
         services.AddTrustedForwardedHeaders(configuration);
-        services.AddSecurityHeaderOptions(configuration);
+        services.AddSecurityHeadersOptions(configuration);
         services.AddProblemDocuments();
         services.AddPerAddressRateLimiting(configuration);
 

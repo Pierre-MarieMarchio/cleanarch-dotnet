@@ -8,7 +8,7 @@ using Xunit;
 
 namespace AppTemplate.Api.IntegrationTests.Security;
 
-public sealed class SecurityHeaderTests(ApiFixture fixture) : IntegrationTestBase(fixture)
+public sealed class SecurityHeadersTests(ApiFixture fixture) : IntegrationTestBase(fixture)
 {
     //#if (signedInRoute)
     [Fact]
@@ -57,7 +57,7 @@ public sealed class SecurityHeaderTests(ApiFixture fixture) : IntegrationTestBas
 
         using var response = await client.GetAsync(new Uri(ProtectedRoute, UriKind.Relative), TestToken);
 
-        Policy(response).ShouldBe(SecurityHeaderOptions.DefaultContentSecurityPolicy);
+        Policy(response).ShouldBe(SecurityHeadersOptions.DefaultContentSecurityPolicy);
         Policy(response).ShouldBe("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     }
     //#endif
@@ -69,7 +69,7 @@ public sealed class SecurityHeaderTests(ApiFixture fixture) : IntegrationTestBas
 
         using var response = await client.GetAsync(new Uri("/health", UriKind.Relative), TestToken);
 
-        SecurityHeaderAssertions.Header(response, "X-Frame-Options").ShouldBe("DENY");
+        SecurityHeadersAssertions.Header(response, "X-Frame-Options").ShouldBe("DENY");
         Policy(response).ShouldContain("frame-ancestors 'none'");
     }
 
@@ -85,8 +85,8 @@ public sealed class SecurityHeaderTests(ApiFixture fixture) : IntegrationTestBas
     }
 
     private static void AssertSecurityHeaders(HttpResponseMessage response) =>
-        SecurityHeaderAssertions.AssertSecurityHeaders(response);
+        SecurityHeadersAssertions.AssertSecurityHeaders(response);
 
     private static string Policy(HttpResponseMessage response) =>
-        SecurityHeaderAssertions.Policy(response);
+        SecurityHeadersAssertions.Policy(response);
 }

@@ -100,7 +100,7 @@ Its `Http/` folder holds the mechanisms the hosts serving HTTP share, which no o
 | The forwarded headers, believed only from the proxies `ReverseProxy` names, applied first | `ReverseProxyOptions`, `AddTrustedForwardedHeaders`, `UseTrustedForwardedHeaders` |
 | Problem documents: one writer, one funnel that gives each its `code`, `traceId` and `type`, the exception handler and what each exception answers | `AddProblemDocuments`, `ProblemResponse`, `ExceptionProblems` |
 | The global limit per client address and its `429`, which a host's own policies join | `RateLimitingOptions`, `AddPerAddressRateLimiting` |
-| The security headers every response carries, from a default policy each host chooses | `SecurityHeaderOptions`, `AddSecurityHeaderOptions`, `UseSecurityHeaders` |
+| The security headers every response carries, from a default policy each host chooses | `SecurityHeadersOptions`, `AddSecurityHeadersOptions`, `UseSecurityHeaders` |
 
 `Http/` is why the project declares a `FrameworkReference` to `Microsoft.AspNetCore.App`: the folder
 and the reference come with the first host that serves HTTP, and a project without one has neither.

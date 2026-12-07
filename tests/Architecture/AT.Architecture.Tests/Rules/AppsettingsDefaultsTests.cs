@@ -21,8 +21,8 @@ public sealed class AppsettingsDefaultsTests
             .ToList();
 
         leaves.ShouldNotBeEmpty("Every host ships an appsettings.json that sets its logging; a scan that reads no value is broken.");
-        OptionsDefaults.TryFind($"{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.Enabled)}", out _).ShouldBeTrue(
-            "The options classes are found by reflection over this project's assemblies; a search that misses TelemetryOptions is broken.");
+        OptionsDefaults.TryFind($"{OpenTelemetryOptions.SectionName}:{nameof(OpenTelemetryOptions.Enabled)}", out _).ShouldBeTrue(
+            "The options classes are found by reflection over this project's assemblies; a search that misses OpenTelemetryOptions is broken.");
         classDefaults
             .Where(leaf => leaf.Value == OptionsDefaults.Text(leaf.Default))
             .Select(leaf => $"{leaf.Origin}: {leaf.Path} = {leaf.Value}")
