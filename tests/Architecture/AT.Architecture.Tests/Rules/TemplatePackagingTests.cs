@@ -380,8 +380,7 @@ public sealed class TemplatePackagingTests
     }
 
     private static ILookup<string, string> WorkspacePackagesPinnedTools() =>
-        Directory.EnumerateFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src", "Web", "packages"), "package.json", SearchOption.AllDirectories)
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+        RepositoryTree.SourceFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src", "Web", "packages"), "package.json")
             .SelectMany(path => DevDependencies(path))
             .Where(dependency => dependency.Version.Length > 0 && char.IsDigit(dependency.Version[0]))
             .ToLookup(dependency => dependency.Name, dependency => dependency.Version, StringComparer.Ordinal);
@@ -2697,8 +2696,7 @@ public sealed class TemplatePackagingTests
         const string prefix = "AppTemplate.";
 
         string[] projects = [.. _projectRoots
-            .SelectMany(root => Directory.EnumerateFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, root), "*.csproj", SearchOption.AllDirectories))
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .SelectMany(root => RepositoryTree.SourceFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, root), "*.csproj"))
             .Select(Path.GetFileNameWithoutExtension)
             .OfType<string>()
             .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))

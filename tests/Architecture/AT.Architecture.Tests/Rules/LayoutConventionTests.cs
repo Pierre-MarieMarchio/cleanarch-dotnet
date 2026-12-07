@@ -487,8 +487,8 @@ public sealed class LayoutConventionTests
 
             offenders.AddRange(Directory
                 .EnumerateDirectories(root)
-                .Select(Path.GetFileName)
-                .Where(folder => folder is not "bin" and not "obj")
+                .Select(folder => Path.GetFileName(folder))
+                .Where(folder => !RepositoryTree.ScratchFolders.Contains(folder))
                 .Where(folder => !_projectRootFolders.Contains(folder, StringComparer.Ordinal))
                 .Where(folder => !_generatorRootFolders.GetValueOrDefault(project.Name, []).Contains(folder, StringComparer.Ordinal))
                 .Where(folder => !_halfRootFolders.GetValueOrDefault(project.Name, []).Contains(folder, StringComparer.Ordinal))
@@ -528,9 +528,9 @@ public sealed class LayoutConventionTests
         {
             string root = ProjectReferenceGraph.RootOf(project);
 
-            foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in RepositoryTree.SourceFiles(root, "*.cs"))
             {
-                if (IsBuildOutput(file) || IsGenerated(file))
+                if (IsGenerated(file))
                 {
                     continue;
                 }
@@ -623,7 +623,7 @@ public sealed class LayoutConventionTests
 
         var walked = Directory
             .EnumerateDirectories(source, "*", SearchOption.AllDirectories)
-            .Where(folder => !IsBuildOutput(folder))
+            .Where(folder => !InScratchFolder(folder))
             .ToList();
 
         walked.Count.ShouldBeGreaterThanOrEqualTo(
@@ -649,9 +649,7 @@ public sealed class LayoutConventionTests
     {
         string source = Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src");
 
-        var files = Directory
-            .EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
-            .Where(file => !IsBuildOutput(file))
+        var files = RepositoryTree.SourceFiles(source, "*.cs")
             .Where(file => !IsGenerated(file))
             .ToList();
 
@@ -808,10 +806,8 @@ public sealed class LayoutConventionTests
             .Matches(File.ReadAllText(file))
             .Select(match => match.Groups[1].Value)];
 
-    private static bool IsBuildOutput(string path) =>
-        path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-        || path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-        || path.Contains($"{Path.DirectorySeparatorChar}node_modules", StringComparison.Ordinal);
+    private static bool InScratchFolder(string folder) =>
+        RepositoryTree.Relative(folder).Split('/').Any(RepositoryTree.ScratchFolders.Contains);
 
     private static string TypeNameOf(string file) =>
         Path.GetFileName(file) is var name

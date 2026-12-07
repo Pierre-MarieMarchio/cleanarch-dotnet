@@ -76,12 +76,7 @@ public sealed class PersistenceModelTests
         Directory.Exists(module).ShouldBeTrue(
             $"'{module}' was not found, so this rule cannot count the files it compares against.");
 
-        var files = Directory
-            .EnumerateFiles(module, "*Configuration.cs", SearchOption.AllDirectories)
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .ToList();
+        var files = RepositoryTree.SourceFiles(module, "*Configuration.cs", "Migrations").ToList();
 
         files.ShouldNotBeEmpty(
             $"No file named '*Configuration.cs' was found under '{module}'. This walk is the floor "

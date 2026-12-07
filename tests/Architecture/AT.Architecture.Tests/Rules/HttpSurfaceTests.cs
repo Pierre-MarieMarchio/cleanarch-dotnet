@@ -211,12 +211,7 @@ public sealed class HttpSurfaceTests
         string presentation = Path.Combine(
             ProjectReferenceGraph.RepositoryRoot, "src", "Presentation");
 
-        var files = Directory
-            .EnumerateFiles(presentation, "*.cs", SearchOption.AllDirectories)
-            .Where(file =>
-                !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .ToList();
+        var files = RepositoryTree.SourceFiles(presentation, "*.cs").ToList();
 
         files.Count.ShouldBeGreaterThanOrEqualTo(
             69,

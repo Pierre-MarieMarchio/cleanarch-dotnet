@@ -149,14 +149,8 @@ public sealed class ExternalKeyTests
 
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        foreach (string file in Directory.EnumerateFiles(source, filePattern, SearchOption.AllDirectories))
+        foreach (string file in RepositoryTree.SourceFiles(source, filePattern))
         {
-            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
             var match = constant.Match(File.ReadAllText(file));
 
             if (match.Success)
