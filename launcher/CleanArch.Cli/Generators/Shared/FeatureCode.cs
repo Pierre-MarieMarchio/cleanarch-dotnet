@@ -468,6 +468,8 @@ internal static class FeatureCode
             Add($"{_core}/Common/Ports/IUserAccountDirectory.cs");
             Add($"{_core}/Common/Ports/UserContact.cs");
             Add("src/Infrastructure/AT.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy.cs");
+            Add("src/Infrastructure/AT.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/IRecordAuthorErasurePolicy.cs");
+            Add("src/Infrastructure/AT.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/RecordAuthorErasurePolicy.cs");
             Add($"{_core}/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs");
             Add($"{_host}/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs", extra: jobs, host: jobsHost);
             Add($"{_host}/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs", extra: jobs, host: jobsHost);

@@ -28,14 +28,14 @@ internal static class FeatureRemoval
         Rx(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/OrphanedUserDataSweep(Jobs|Options)\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory\.cs$"),
-        Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy\.cs$"),
+        Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData/Adapters/Policies/(Shared|IRecord|Record)AuthorErasurePolicy\.cs$"),
     ];
 
     internal static readonly Regex _sharedFolder = Rx(
         @"^(src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData|src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData)/");
 
     internal static readonly Regex _sharedUse = Rx(
-        @"\b(IUserDataErasurePolicy|IUserAccountDirectory|UserContact|SweepOrphanedUserDataCommand(Handler)?|OrphanedUserDataSweep(Jobs|Options)|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory|SharedAuthorErasurePolicy|AddOrphanedUserDataFeature)\b|\.Features\.OrphanedUserData\b");
+        @"\b(IUserDataErasurePolicy|IUserAccountDirectory|UserContact|SweepOrphanedUserDataCommand(Handler)?|OrphanedUserDataSweep(Jobs|Options)|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory|(Shared|IRecord|Record)AuthorErasurePolicy|AddOrphanedUserDataFeature)\b|\.Features\.OrphanedUserData\b");
 
     internal static readonly Regex _consumer = Rx(
         @"^(src|tests)/[^/]+/[^/]+/Features/[A-Z][A-Za-z0-9]*/Services/Consumers/(?<base>[A-Z][A-Za-z0-9]*)/[A-Z][A-Za-z0-9]*On\k<base>Consumer(Tests)?\.cs$");
