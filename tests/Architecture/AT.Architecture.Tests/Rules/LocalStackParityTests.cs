@@ -245,13 +245,14 @@ public sealed class LocalStackParityTests
                 .Where(variable => variable.Key.StartsWith("ConnectionStrings__", StringComparison.Ordinal) || variable.Key.StartsWith("DEFAULT_", StringComparison.Ordinal))
                 .ToList();
 
-            if (connections is not [{ Key: "ConnectionStrings__Default", Value: ConnectionStringReference reference }])
+            if (connections is not [{ Key: "ConnectionStrings__Default", Value: ConnectionStringReference }])
             {
                 problems.Add($"{consumer.Name}: {string.Join(", ", connections.Select(connection => connection.Key))}");
                 continue;
             }
             //#if (postgreSql)
 
+            var reference = (ConnectionStringReference)connections[0].Value;
             reference.Resource.ConnectionStringExpression.ValueExpression.ShouldEndWith(
                 ";Include Error Detail=true;Gss Encryption Mode=Disable",
                 customMessage: $"{consumer.Name} reads PostgreSQL's errors in full and skips the GSS handshake, as under Compose.");
