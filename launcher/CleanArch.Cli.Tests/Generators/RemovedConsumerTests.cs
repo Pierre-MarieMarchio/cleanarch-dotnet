@@ -68,7 +68,7 @@ public sealed class RemovedConsumerTests
         expect(!report.Contains("  InvoicePaidDomainEvent", StringComparison.Ordinal), $"{who} names an event another feature still consumes: {report}");
         expect(report.Contains("IDomainEventConsumer<TheEvent>", StringComparison.Ordinal), $"{who} does not offer a new consumer: {report}");
         expect(report.Contains("_deliberatelyUnconsumed", StringComparison.Ordinal), $"{who} does not offer the unconsumed list: {report}");
-        expect(report.Contains("      \"InvoiceVoidedDomainEvent\",", StringComparison.Ordinal), $"{who} does not give the entry to add to the unconsumed list: {report}");
+        expect(report.Contains("      [\"InvoiceVoidedDomainEvent\"] = \"<the reason nothing listens>\",", StringComparison.Ordinal), $"{who} does not give the entry to add to the unconsumed list: {report}");
         expect(!report.Contains("  UserAccountDeleted", StringComparison.Ordinal), $"{who} names an application event, which DomainEventTests does not check: {report}");
     }
 

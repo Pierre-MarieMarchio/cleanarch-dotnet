@@ -30,5 +30,5 @@ What is left to you:
     It re-derives its precondition when it runs, so running twice is running once (ADR 0002); a fact whose loss would matter has a sweep.
     Listeners reaches Placeholders only through its events: use AppTemplate.Domain.Features.Placeholders.Model.Events and nothing else of it.
 #else
-  - The reason nothing listens is in DomainEventTests beside the name; when a consumer is written later, delete that entry (NoEventIsListedAsUnconsumed_WhileSomethingConsumesIt fails until you do).
+  - The reason nothing listens is the name's entry in DomainEventTests; when a consumer is written later, delete that entry (NoEventIsListedAsUnconsumed_WhileSomethingConsumesIt fails until you do).
 #endif

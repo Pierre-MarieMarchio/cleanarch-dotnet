@@ -86,7 +86,7 @@ public sealed partial class NewEventTests
             }
 
             """);
-        Put(_list, "public sealed class DomainEventTests\n{\n    private static readonly string[] _deliberatelyUnconsumed =\n    [\n        \"InvoiceIssuedDomainEvent\",\n    ];\n\n    [Fact]\n    public void Something()\n    {\n    }\n}\n");
+        Put(_list, "public sealed class DomainEventTests\n{\n    private static readonly Dictionary<string, string> _deliberatelyUnconsumed = new(StringComparer.Ordinal)\n    {\n        [\"InvoiceIssuedDomainEvent\"] = \"Issuing has no reaction\",\n    };\n\n    [Fact]\n    public void Something()\n    {\n    }\n}\n");
         Put(".feature-manifest/Invoices.json", "{\n  \"feature\": \"Invoices\",\n  \"files\": []\n}\n", bom: false);
 
         return root;
@@ -196,7 +196,8 @@ public sealed partial class NewEventTests
             (["Invoices", "InvoicePaidDomainEvent", "--consumer", "Reminders:CancelConsumer"], "without 'Consumer'"),
             (["Invoices", "InvoicePaidDomainEvent", "--consumer", "Gadgets:Cancel"], "No feature called Gadgets"),
             (["Invoices", "InvoicePaidDomainEvent", "--unconsumed", "no"], "one line of 8 to 120"),
-            (["Invoices", "InvoicePaidDomainEvent", "--unconsumed", "no one reacts // yet"], "no '//' in it"),
+            (["Invoices", "InvoicePaidDomainEvent", "--unconsumed", "no one \"reacts\" yet"], "nor '\\' in it"),
+            (["Invoices", "InvoicePaidDomainEvent", "--unconsumed", "no one reacts \\ yet"], "nor '\\' in it"),
             (["Invoices", "InvoicePaidDomainEvent", "--unconsumed", "no one reacts\nyet"], "one line of 8 to 120"),
             (["Invoices", "InvoiceIssuedDomainEvent", .. consumed], "already exists"),
             (["Memos", "MemoPinnedDomainEvent", .. consumed, "--fields", "MemoId:Guid"], "service over a store"),
@@ -354,7 +355,7 @@ public sealed partial class NewEventTests
         string list = Read(root, _list);
 
         expect(
-            list.Contains("        \"InvoiceIssuedDomainEvent\",\n        // Nothing reacts to a note\n        \"InvoiceNotedDomainEvent\",\n    ];", StringComparison.Ordinal),
+            list.Contains("        [\"InvoiceIssuedDomainEvent\"] = \"Issuing has no reaction\",\n        [\"InvoiceNotedDomainEvent\"] = \"Nothing reacts to a note\",\n    };", StringComparison.Ordinal),
             "The event and its reason did not join the closed list.");
         expect(!Directory.Exists(Path.Combine(root, "src/Application/A.Application/Features/Reminders/Services/Consumers")), "An unconsumed event wrote a consumer.");
         expect(!Read(root, _module).Contains("InvoiceNoted", StringComparison.Ordinal), "An unconsumed event was registered.");
@@ -433,7 +434,7 @@ public sealed partial class NewEventTests
         [
             ("no convention", consumed, _module, text => text.Replace("AddFeatureServices", "AddReminders", StringComparison.Ordinal), "does not call AddFeatureServices, so the consumer would never be registered"),
             ("no list", unconsumed, _list, text => text.Replace("_deliberatelyUnconsumed", "_excused", StringComparison.Ordinal), "the _deliberatelyUnconsumed list of"),
-            ("no list end", unconsumed, _list, text => text.Replace("\n    ];\n", "\n    ] ;\n", StringComparison.Ordinal), "the _deliberatelyUnconsumed list of"),
+            ("no list end", unconsumed, _list, text => text.Replace("\n    };\n", "\n    } ;\n", StringComparison.Ordinal), "the _deliberatelyUnconsumed list of"),
             ("already listed", unconsumed, _list, text => text.Replace("InvoiceIssuedDomainEvent", "InvoicePaidDomainEvent", StringComparison.Ordinal), "the _deliberatelyUnconsumed list of"),
             ("crlf", consumed, _module, text => text.ReplaceLineEndings("\r\n"), "CRLF line endings"),
         ];
@@ -534,10 +535,10 @@ public sealed partial class NewEventTests
 
     private static readonly (string Group, string Digest)[] _outputDigests =
     [
-        ("consumed", "915e60a9eacdc03ac265b9f4c18df5d0bcf8d267544af7df6dd4af4fb27d46dc"),
+        ("consumed", "3f8c577a62fff2dbe6a85a56a7c7a273d4eac15a21b0ac0b25286df2574a4c13"),
         ("consumers of a second feature", "86a028f36f6e9cfa11159344ea079c8dc4be522dbe1eb00f0f18f25eb69ba6a6"),
-        ("unconsumed", "ad0c86329b00a3628268a9b4bb3a4681b4e857e39dcf3b39a475d81920486fb1"),
-        ("refused", "e55f63d9c3130b99653f81570b729cb6f11869f30585584273cba99f5032ba98"),
+        ("unconsumed", "7f9bf209295916933a8d43af8f077a62a2c0bbdae97228b79da9e9196a1870c2"),
+        ("refused", "155ac565692fc0913fbc2a1e784891558aaf6582783862aa07358303cef4a3a3"),
     ];
 
     private static void OutputCases(string scratch, Action<bool, string> expect)

@@ -246,12 +246,11 @@ internal static class RemovalReport
         }
 
         output.WriteLine("  Either add a class implementing IDomainEventConsumer<TheEvent> in the application layer,");
-        output.WriteLine("  or add each to DomainEventTests._deliberatelyUnconsumed, the reason nothing listens on the line above it:");
+        output.WriteLine($"  or add each to DomainEventTests.{UnconsumedEvents.List} with the reason nothing listens:");
 
         foreach (string name in analysis.OrphanedEvents)
         {
-            output.WriteLine("      // <the reason nothing listens>");
-            output.WriteLine($"      \"{name}\",");
+            output.WriteLine($"      {UnconsumedEvents.Entry(name, "<the reason nothing listens>")}");
         }
     }
 
