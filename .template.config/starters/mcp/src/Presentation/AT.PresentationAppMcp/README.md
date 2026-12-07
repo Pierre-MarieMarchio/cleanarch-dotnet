@@ -263,18 +263,6 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
           await accessKeys.RevokeAllAsync(request.UserId, cancellationToken);
   ```
 
-- in `tests/Architecture/AT.Architecture.Tests/Rules/PortConventionTests.cs`, before the line:
-
-  ```csharp
-          "Accounts: 15",
-  ```
-
-  add:
-
-  ```csharp
-          "AccessKeys: 4",
-  ```
-
 - in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, before the line:
 
   ```csharp
