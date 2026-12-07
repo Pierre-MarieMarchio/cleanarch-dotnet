@@ -1,14 +1,14 @@
-﻿using Npgsql;
+﻿using AppTemplate.Architecture.Tests.Fixtures;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace AppTemplate.Api.IntegrationTests.Infrastructure;
 
 public sealed class DatabaseServer(string database) : IAsyncDisposable
 {
-    internal const string Image =
-        "postgres:19.0-alpine3.24@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f";
+    private static readonly string _image = ComposeImages.Of("db");
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(Image)
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(_image)
         .WithDatabase(database)
         .WithUsername("apptemplate_tests")
         .WithPassword("apptemplate_tests")
