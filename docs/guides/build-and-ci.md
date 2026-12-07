@@ -339,6 +339,12 @@ the stricter one. `.editorconfig` raises nine rules the default profile leaves o
 parameters at most), S110, S1192, S1479, S2342, S2436, S3776 (a cognitive complexity of 15 at most), S6664 and
 S6669. A rule that is wrong for one file is silenced where [the gate](#the-gate) lists it, never by a
 `#pragma` or a lowered severity.
+<!--#if (templateMaintenance)-->
+In this repository the template's own tools name the analyzer in their header, so `dotnet run` builds
+each of them under the same rules and fails on any of its warnings: `tools/CheckComments.cs` and
+`tools/CheckDocPaths.cs` take its version from `Directory.Packages.props`, and the three that opt out
+of central versions write it, which `TemplatePackagingTests` holds equal to the central one.
+<!--#endif-->
 
 In CI the scanner replaces the analyzers of the build with the ones the server's quality profile holds, so
 the version of the NuGet package and the version of the server's plugin can differ; an `.editorconfig`
