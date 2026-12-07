@@ -39,8 +39,6 @@ public sealed class RenovateParityTests
 
     private static readonly string[] _imageManagers = ["dockerfile", "docker-compose", "gitlabci"];
 
-    private static readonly string[] _skippedFolders = [".git", "node_modules", "bin", "obj", "dist"];
-
     private static readonly Dictionary<string, string> _gitHubNames = new(StringComparer.Ordinal)
     {
         ["github-actions"] = "gitlab-ci",
@@ -456,7 +454,7 @@ public sealed class RenovateParityTests
     {
         string root = ProjectReferenceGraph.RepositoryRoot;
         int major = int.Parse(_targetFramework.Match(File.ReadAllText(Path.Combine(root, "Directory.Build.props"))).Groups["major"].Value, System.Globalization.CultureInfo.InvariantCulture);
-        var files = RepositoryTree.SourceFiles(root, "*", _skippedFolders).ToList();
+        var files = RepositoryTree.SourceFiles(root, "*").ToList();
 
         var packages = Directory.EnumerateFiles(root, "Directory.Packages*.props")
             .SelectMany(file => _packageVersion.Matches(_analysisGroup.Replace(File.ReadAllText(file), ""))

@@ -115,7 +115,7 @@ public sealed class TestProjectMirrorTests
 
         return
         [
-            .. RepositoryTree.SourceFiles(Path.Combine(root, "tests"), "*.csproj", ["node_modules"])
+            .. RepositoryTree.SourceFiles(Path.Combine(root, "tests"), "*.csproj")
                 .Select(path => RepositoryTree.Relative(root, path)),
         ];
     }

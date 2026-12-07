@@ -7,8 +7,6 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class BackgroundWorkTests
 {
-    private static readonly string[] _buildOutput = ["bin", "obj"];
-
     private static readonly Regex _plainScope = new(
         @"\.Create(?:Async)?Scope\(",
         RegexOptions.None,
@@ -107,7 +105,7 @@ public sealed class BackgroundWorkTests
             .ProjectsInLayer("Application")
             .Select(project => Path.Combine(ProjectReferenceGraph.RootOf(project), "Features"))
             .Where(Directory.Exists)
-            .SelectMany(features => RepositoryTree.SourceFiles(features, "*.cs", _buildOutput))
+            .SelectMany(features => RepositoryTree.SourceFiles(features, "*.cs"))
             .Where(file => file.Contains($"{Path.DirectorySeparatorChar}UseCases{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(useCase => _leaseDependency.IsMatch(CodeOf(useCase)))
             .Select(RepositoryTree.Relative)
@@ -217,7 +215,7 @@ public sealed class BackgroundWorkTests
     }
 
     private static IEnumerable<string> SourcesOf(ProjectNode project) =>
-        RepositoryTree.SourceFiles(ProjectReferenceGraph.RootOf(project), "*.cs", _buildOutput);
+        RepositoryTree.SourceFiles(ProjectReferenceGraph.RootOf(project), "*.cs");
 
     private static List<string> BackgroundCompositionFiles()
     {
@@ -234,7 +232,7 @@ public sealed class BackgroundWorkTests
         return
         [
             .. folders
-                .SelectMany(folder => RepositoryTree.SourceFiles(folder, "*.cs", _buildOutput))
+                .SelectMany(folder => RepositoryTree.SourceFiles(folder, "*.cs"))
                 .Order(StringComparer.Ordinal),
         ];
     }
@@ -242,7 +240,6 @@ public sealed class BackgroundWorkTests
     private static List<string> BackgroundServices() =>
         [.. RepositoryTree.SourceFiles(
                 Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src", "Presentation"),
-                "*.cs",
-                _buildOutput)
+                "*.cs")
             .Where(file => _hostedService.IsMatch(CodeOf(file)))];
 }

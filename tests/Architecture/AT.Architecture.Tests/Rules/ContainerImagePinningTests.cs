@@ -17,8 +17,6 @@ public sealed class ContainerImagePinningTests
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
-    private static readonly string[] _skippedFolders = ["node_modules", "bin", "obj"];
-
     private static readonly Regex _composeService = new(
         @"^  (?<name>[a-z0-9][a-z0-9_-]*):\s*$",
         RegexOptions.CultureInvariant,
@@ -249,7 +247,7 @@ public sealed class ContainerImagePinningTests
     private static string IntegrationTests => Path.Combine(ProjectReferenceGraph.RepositoryRoot, "tests", "Integration");
 
     private static List<(string File, string Image)> FixtureImages() =>
-        [.. (Directory.Exists(IntegrationTests) ? RepositoryTree.SourceFiles(IntegrationTests, "*.cs", _skippedFolders) : [])
+        [.. (Directory.Exists(IntegrationTests) ? RepositoryTree.SourceFiles(IntegrationTests, "*.cs") : [])
             .SelectMany(file => _fixtureImage
                 .Matches(File.ReadAllText(file))
                 .Select(match => (RepositoryTree.Relative(file), match.Groups["ref"].Value)))];

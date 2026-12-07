@@ -47,6 +47,5 @@ public sealed class HostAdapterTests
     private static List<string> PresentationSources() =>
         [.. RepositoryTree.SourceFiles(
             Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src", "Presentation"),
-            "*.cs",
-            ["bin", "obj", "node_modules"])];
+            "*.cs")];
 }

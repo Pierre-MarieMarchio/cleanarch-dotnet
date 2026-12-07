@@ -16,7 +16,7 @@ public sealed class HostBuilderQualificationTests
     public void NoSourceFile_CallsTheHostBuildersThroughABareHost()
     {
         var sources = RepositoryTree.SourceFiles(
-                ProjectReferenceGraph.RepositoryRoot, "*.cs", ["bin", "obj", "node_modules", ".git"])
+                ProjectReferenceGraph.RepositoryRoot, "*.cs")
             .ToList();
 
         sources.Count.ShouldBeGreaterThanOrEqualTo(

@@ -6,7 +6,7 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class ConditionedMarkdownTests
 {
-    private static readonly string[] _skipped = ["bin", "obj", "node_modules", ".git", ".claude", "artifacts", "plans"];
+    private static readonly string[] _alsoSkipped = ["plans"];
 
     [Fact]
     public void NoMarkdownPage_KeepsTwoBlankLinesInARow_InAnyFormItIsGeneratedIn()
@@ -93,7 +93,7 @@ public sealed class ConditionedMarkdownTests
     {
         string root = ProjectReferenceGraph.RepositoryRoot;
 
-        return RepositoryTree.SourceFiles(root, "*.md", _skipped)
+        return RepositoryTree.SourceFiles(root, "*.md", _alsoSkipped)
             .Select(file => (Path: RepositoryTree.Relative(root, file), File: file))
             .Select(page => (page.Path, Text: File.ReadAllText(page.File)))
             .Where(page => page.Text.Contains("<!--#", StringComparison.Ordinal));

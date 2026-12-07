@@ -690,5 +690,5 @@ public sealed class ConfigurationSurfaceTests
         _sourceRoots
             .Select(root => Path.Combine(ProjectReferenceGraph.RepositoryRoot, root))
             .Where(Directory.Exists)
-            .SelectMany(root => RepositoryTree.SourceFiles(root, "*.cs", ["bin", "obj"]));
+            .SelectMany(root => RepositoryTree.SourceFiles(root, "*.cs"));
 }

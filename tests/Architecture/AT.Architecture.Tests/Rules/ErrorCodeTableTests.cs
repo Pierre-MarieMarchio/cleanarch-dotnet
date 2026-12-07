@@ -35,7 +35,7 @@ public sealed class ErrorCodeTableTests
         var excused = Directory
             .EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
             .Where(file => Path.GetRelativePath(source, file).Split(Path.DirectorySeparatorChar) is var folders
-                && !folders.Any(folder => folder is "bin" or "obj")
+                && !folders.Any(RepositoryTree.ScratchFolders.Contains)
                 && folders.Any(_foldersThatAnswerNoRequest.Contains))
             .ToList();
 
@@ -118,7 +118,7 @@ public sealed class ErrorCodeTableTests
         [.. cited.Where(code => !declared.ContainsKey(code)).Order(StringComparer.Ordinal)];
 
     private static bool IsExcused(string[] folders) =>
-        folders.Any(folder => folder is "bin" or "obj" or "Migrations" || _foldersThatAnswerNoRequest.Contains(folder));
+        folders.Any(folder => folder is "Migrations" || RepositoryTree.ScratchFolders.Contains(folder) || _foldersThatAnswerNoRequest.Contains(folder));
 
     [Theory]
     [InlineData("Error.NotFound(\"todoList.notFound\", message)", "todoList.notFound")]

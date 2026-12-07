@@ -16,9 +16,9 @@ public sealed class CodeTemplatesFolderTests
         ("tools/CheckDocPaths.cs", "_skippedDirectoryNames"),
         ("launcher/CleanArch.Cli.Commands/Format/FormatCommand.cs", "_skippedDirectories"),
         /*#endif*/
-        ("tests/Architecture/AT.Architecture.Tests/Rules/DocumentationCitationTests.cs", "_skippedDirectories"),
-        ("tests/Architecture/AT.Architecture.Tests/Rules/MarkdownEncodingTests.cs", "_skippedDirectories"),
-        ("tests/Architecture/AT.Architecture.Tests/Rules/DotnetTestTargetTests.cs", "_skippedFolders"),
+        ("tests/Architecture/AT.Architecture.Tests/Rules/DocumentationCitationTests.cs", "_alsoSkipped"),
+        ("tests/Architecture/AT.Architecture.Tests/Rules/MarkdownEncodingTests.cs", "_alsoSkipped"),
+        ("tests/Architecture/AT.Architecture.Tests/Rules/DotnetTestTargetTests.cs", "_alsoSkipped"),
     ];
 
     [Fact]
