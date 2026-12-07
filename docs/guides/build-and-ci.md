@@ -505,6 +505,11 @@ A patch or a minor arrives in Dependabot's pull request on the images; write its
 A new major arrives from Dependabot too, and stays red, held by `NodeVersionTests`, until it is done
 by hand: `src/Web/.node-version`, `engines.node`, `@types/node` and every `FROM node:` move together.
 <!--#endif-->
+<!--#if (templateMaintenance)-->
+In this repository a Dependabot pull request on the images or the actions receives, as a commit of
+its own, the copies of the versions it moves that no ecosystem reads, `src/Web/.node-version` among
+them: [pinned copies](../template/maintaining-the-template.md#pinned-copies).
+<!--#endif-->
 <!--#if (anyWeb && gitlabHost)-->
 Renovate's `node` group moves the web images' `node`, `src/Web/.node-version` and `@types/node` in
 one merge request within the major, and in another across it, which stays red, held by

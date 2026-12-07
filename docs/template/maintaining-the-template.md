@@ -20,6 +20,7 @@ still holds.
 | `tools/CheckWorkflows.cs` | what a YAML parse misses: a dangling `needs:`, an action on a mutable tag, an image without a digest, a missing `permissions:`, an undeclared `$VAR`, a path absent from disk, a trigger filtered by `paths:` or `paths-ignore:`, a job-level `if:` on a pull request's matrix job, a job that runs `dotnet` on the runner image's SDK |
 | `tools/CheckGitLabCi.cs` | what a YAML parse misses in a GitLab pipeline, the overlay's here and a generated project's at its root: a stage `stages:` does not declare, a dangling `needs:`, `dependencies:` or `extends:`, an image or a service without a digest, an include that is neither local nor GitLab's SAST or Secret Detection template, a job without `timeout:`, a job that runs `dotnet` on another image than the .NET SDK's, a path absent from disk |
 | `tools/CheckComments.cs` | no comment outside the allowlist, which admits one `//` line as the whole of a `catch` block to give the reason it ignores the exception, one guidance line at a time in configuration files, no Markdown narrating the repository's history |
+| `tools/PinnedCopies.cs --check` | each copy of a pinned version that no Dependabot ecosystem reads equals its source, as [pinned copies](#pinned-copies) lists them |
 | `tools/WebLockfiles.cs --check` | each generated web shape's lockfile equals what the pinned pnpm writes for it; needs pnpm (`npm install --global corepack`, then `corepack enable`) |
 | `openapi --check` | `src/Presentation/AT.Presentation.Client/Generated` equals what the pinned Kiota writes from the OpenAPI reference; needs the tools `dotnet tool restore` restores |
 
@@ -27,12 +28,12 @@ The launcher's own build is a gate too: its analysis row under [the launcher](#t
 
 Each of the four `Check*.cs` gates runs its `--self-test` first, against fixtures that must make it
 fire and fixtures that must leave it silent, and fails when it examined nothing. A rule added to one of
-them comes with the fixture that fails without it. The five tools build with the Sonar analyzer the
+them comes with the fixture that fails without it. The six tools build with the Sonar analyzer the
 solution runs, named in their header as [the Sonar section](../guides/build-and-ci.md#sonar) says, so
 a warning stops their `dotnet run`. Dependabot raises `SonarAnalyzer.CSharp` in
-`Directory.Packages.props` alone, so its pull request also rewrites the `#:package` line of the three
+`Directory.Packages.props` alone, so its pull request also rewrites the `#:package` line of the
 tools that opt out of central versions; `EveryTemplateTool_RunsTheAnalyzer_AtTheCentralVersion` fails
-until it does. These four files and `tools/WebLockfiles.cs` are
+until it does. These four files, `tools/PinnedCopies.cs` and `tools/WebLockfiles.cs` are
 excluded from generation, and `verify` runs them only
 where `.template.config/template.json` exists, so one command serves both.
 
@@ -980,7 +981,12 @@ starts each host with `AddDotnetProject` on the path `cleanarch.json` gives, so 
 reference. Every `Aspire.*` package sits at one version in `Directory.Packages.props`, which the `aspire`
 group of Dependabot and Renovate raises in one pull request, with `YamlDotNet`: `Aspire.Hosting` depends
 on it, and the app host and `LocalStackParityTests` read the Compose files through it, anchors, merge
-keys, `extends` and `include` resolved as Compose resolves them.
+keys, `extends` and `include` resolved as Compose resolves them. The app host's project file gives each
+database's Aspire package a `PackageReference` of its own, under its own marker, rather than one inside
+a marker's comment: Dependabot reads no marker, so this checkout uses both packages in its eyes and the
+group moves both, and a generated project keeps the one its provider needs.
+`LocalStackParityTests.EveryPackageTheAppHostReferences_IsAnElementDependabotReads_NotAMarkersComment`
+refuses a reference put back inside a comment.
 `aspireNeedsServerDatabase`
 refuses SQLite, whose file the app host's processes cannot share with Compose's volume.
 
@@ -1053,6 +1059,38 @@ The run that writes the lockfiles has a read-only token and runs the pull reques
 request's checks do; the run that writes to the repository runs none of it, which `pull_request_target`
 checking out the branch would. A personal token or an app would start the checks at once, at the cost
 of a secret that can push, which this repository does not hold.
+
+## Pinned copies
+
+Dependabot moves a version in the file its ecosystem reads, and nowhere else: listing more folders
+under `directories:` changes nothing, since it reads only its ecosystem's manifests there. A version
+the template needs twice therefore has one source where a copy can go, and a written copy where it
+must stay.
+
+| Version | Moved by Dependabot in | Reaches the other places by | Held by |
+|---|---|---|---|
+| A Compose image an integration fixture runs | `docker-compose.yml`, `docker-compose.database.yml` | the fixture reading it with `ComposeImages.Of("<service>")`, linked from `tests/Architecture/AT.Architecture.Tests/Fixtures/ComposeImages.cs` | `ContainerImagePinningTests`, which refuses an image literal in the integration sources |
+| Each database's Aspire package | `Directory.Packages.props` | its own `PackageReference` in `src/AppHost/AppTemplate.AppHost.csproj`, as [the app host](#the-app-host) says | `LocalStackParityTests.EveryAspirePackage_IsAtTheSameVersion`, `LocalStackParityTests.EveryPackageTheAppHostReferences_IsAnElementDependabotReads_NotAMarkersComment` |
+| The .NET SDK image | every `Dockerfile` and `*.Dockerfile` under `src/` and `tools/`, and the root `Dockerfile`, which name one image | `tools/PinnedCopies.cs`, into every `image:` of the GitLab variant's pipeline | `GitLabPipelinePinningTests` |
+| Node.js | the `FROM node:` of each `Dockerfile` and `*.Dockerfile` under `src/Web/apps/`, which name one version | `tools/PinnedCopies.cs`, into `src/Web/.node-version` and the `node` and `node_sha256` of the GitLab web job, the checksum read from the release's `SHASUMS256.txt` | `NodeVersionTests`, `GitLabPipelinePinningTests` |
+| An action's pin | `.github/workflows/*.yml` | `tools/PinnedCopies.cs`, into the workflow lines `src/Web/README.md` gives a joined web workspace | `TemplatePackagingTests` |
+
+`dotnet run tools/PinnedCopies.cs` writes every copy from its source, reading the Node.js checksum
+from nodejs.org each time so a stale one is corrected, and writes nothing when a source names two
+versions; `--check` writes nothing, reaches no network and fails on a copy out of step. A new copy joins the tool, the closed list of
+paths in both workflows below, and this table.
+
+On every pull request, the `Pinned copies` job of `.github/workflows/template-pinned-copies.yml`
+runs the tool, uploads the copies it changed and fails, naming the command. On a Dependabot pull
+request of the images or the actions, `.github/workflows/template-pinned-copies-commit.yml` then
+commits them to the pull request's branch, as [the web lockfiles](#web-lockfiles) are:
+
+| Facet | How |
+|---|---|
+| Trigger | `workflow_run` on the failed run, kept only for a `pull_request` run Dependabot started on a `dependabot/docker/` or `dependabot/github_actions/` branch of this repository, the two ecosystems the copies read from |
+| What runs with the write token | nothing from the pull request: no checkout, only `gh api` over the uploaded files, each a regular file the branch already holds at one of the copy paths, resolved inside the download folder |
+| Commit | made through the API on the commit the copies were written for; the branch moves only if it still points there, so a newer push wins and its own run writes them |
+| Checks | a commit made with `GITHUB_TOKEN` starts no workflow, so the checks run on the next event: update the branch with `develop`, which a merge requires anyway, or close and reopen the pull request |
 
 ## The .NET client
 
