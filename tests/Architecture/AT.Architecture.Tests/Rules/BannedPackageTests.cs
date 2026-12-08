@@ -35,8 +35,7 @@ public sealed class BannedPackageTests
             .. _sourceFolders
                 .Select(folder => Path.Combine(root, folder))
                 .Where(Directory.Exists)
-                .SelectMany(folder => Directory.EnumerateFiles(folder, "*.csproj", SearchOption.AllDirectories))
-                .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}", StringComparison.Ordinal)),
+                .SelectMany(folder => RepositoryTree.SourceFiles(folder, "*.csproj")),
         ];
 
         files.Length.ShouldBeGreaterThan(1, "No project file was read, so this rule would hold by reading nothing.");

@@ -16,7 +16,7 @@ internal sealed class ReportBuilder(ReportProcesses processes)
         string scratch = Directory.CreateTempSubdirectory("upgrade-report-").FullName;
         try
         {
-            return Compare(root, project, request, (from, to), scratch);
+            return Compare(root, project, request, (from, to), scratch, new Generator(processes.EngineIn, root, project, scratch).Generate);
         }
         finally
         {
@@ -24,11 +24,11 @@ internal sealed class ReportBuilder(ReportProcesses processes)
         }
     }
 
-    private Report Compare(string root, Provenance project, UpgradeRequest request, (Release From, Release To) versions, string scratch)
+    internal Report Compare(
+        string root, Provenance project, UpgradeRequest request, (Release From, Release To) versions, string scratch, Func<Release, Generation> generate)
     {
-        var generator = new Generator(processes.EngineIn, root, project, scratch);
-        Generation older = generator.Generate(versions.From);
-        Generation newer = generator.Generate(versions.To);
+        Generation older = generate(versions.From);
+        Generation newer = generate(versions.To);
 
         string[] projectFiles = ProjectTree.ProjectFiles(processes, root);
         ProjectTree.RequireTheProjectsPaths(older.Tree, root, projectFiles, project.Name);
@@ -53,7 +53,7 @@ internal sealed class ReportBuilder(ReportProcesses processes)
             Keep(folder, [(older.Tree, versions.From.Version), (newer.Tree, versions.To.Version)]);
         }
 
-        var report = new Report(project.Name, versions.From.Version, versions.To.Version, decisions, comparison, diffs, changelog, request.Json, request.Keep);
+        var report = new Report(project.Name, versions.From.Version, versions.To.Version, decisions, comparison, ReducibleFeatures.In(trees), diffs, changelog, request.Json, request.Keep);
 
         if (request.Json is { } file)
         {

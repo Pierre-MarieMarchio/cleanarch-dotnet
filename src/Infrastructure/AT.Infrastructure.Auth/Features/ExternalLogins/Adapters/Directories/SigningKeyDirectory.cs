@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Collections.Concurrent;
+using System.Text.Json;
 using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Configuration.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -8,7 +9,7 @@ namespace AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Adapters.Direc
 
 internal sealed class SigningKeyDirectory(
     HttpClient httpClient,
-    CachedSigningKeys cache,
+    SigningKeyDirectory.CachedSigningKeys cache,
     IOptions<ExternalIdentityOptions> options,
     TimeProvider timeProvider,
     ILogger<SigningKeyDirectory> logger) : ISigningKeyDirectory
@@ -128,4 +129,19 @@ internal sealed class SigningKeyDirectory(
 
         return await response.Content.ReadAsStringAsync(cancellationToken);
     }
+
+    internal sealed class CachedSigningKeys
+    {
+        private readonly ConcurrentDictionary<string, SigningKeySet> _sets = new(StringComparer.OrdinalIgnoreCase);
+
+        internal SigningKeySet? Find(string provider) =>
+            _sets.TryGetValue(provider, out var set) ? set : null;
+
+        internal void Store(string provider, SigningKeySet set) => _sets[provider] = set;
+    }
+
+    internal sealed record SigningKeySet(
+        IReadOnlyCollection<SecurityKey> Keys,
+        DateTimeOffset FetchedAt,
+        DateTimeOffset AttemptedAt);
 }

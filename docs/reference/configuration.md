@@ -665,7 +665,7 @@ Constants in code; to vary one per environment, promote it to an options class w
 | Largest cursor | 512 characters | `Cursor.MaxEncodedLength` |
 | Page size, sort fields | per feature | each feature's `ICollectionPolicy` |
 | <!--#if (localAuth)--> |
-| Refresh token | 32 random bytes, SHA-256 hash | `SessionTokensService` |
+| Refresh token | 32 random bytes, SHA-256 hash | `RefreshTokenIssuer` |
 | <!--#endif--> |
 | <!--#if (todoLists)--> |
 | Items per list, tags per item | 500, 20 | `TodoList.MaxItems`, `TodoItem.MaxTags` |

@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Auth.Common.Errors;
+﻿using AppTemplate.Application.Auth.Common.Errors;
 using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.Accounts.Model.Errors;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
@@ -13,9 +12,9 @@ namespace AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.Chang
 
 public sealed record ChangePasswordCommand(string CurrentPassword, string NewPassword) : ICommand<Result>
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(ChangePasswordCommand),
             (nameof(CurrentPassword), RedactedMembers.Mark),
             (nameof(NewPassword), RedactedMembers.Mark));
 }

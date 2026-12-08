@@ -28,6 +28,8 @@ internal sealed class PublishedEvents(string businessDatabase)
         where TEvent : IDomainEvent => [.. All.Select(publication => publication.Event).OfType<TEvent>()];
 
     //#if (todoLists)
+    public string ListsTable { get; set; } = string.Empty;
+
     public async Task RecordAsync(
         IDomainEvent domainEvent,
         Guid todoListId,
@@ -37,11 +39,7 @@ internal sealed class PublishedEvents(string businessDatabase)
         await connection.OpenAsync(cancellationToken);
 
         await using var command = connection.CreateCommand();
-        /*#if (tablePrefixes)
-        command.CommandText = "SELECT COUNT(*) FROM \"todo_TodoLists\" WHERE \"Id\" = $id";
-        #else*/
-        command.CommandText = "SELECT COUNT(*) FROM \"TodoLists\" WHERE \"Id\" = $id";
-        /*#endif*/
+        command.CommandText = $"SELECT COUNT(*) FROM \"{ListsTable}\" WHERE \"Id\" = $id";
 
         command.Parameters.AddWithValue("$id", todoListId.ToString().ToUpperInvariant());
 

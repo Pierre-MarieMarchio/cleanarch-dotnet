@@ -6,15 +6,17 @@ public static class RedactedMembers
 {
     public const string Mark = "[redacted]";
 
-    public static bool Print(StringBuilder builder, params ReadOnlySpan<(string Name, object? Value)> members)
+    public static string Describe(string type, params ReadOnlySpan<(string Name, object? Value)> members)
     {
-        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(type);
+
+        var description = new StringBuilder(type).Append(" {");
 
         for (int index = 0; index < members.Length; index++)
         {
-            builder.Append(index == 0 ? "" : ", ").Append(members[index].Name).Append(" = ").Append(members[index].Value);
+            description.Append(index == 0 ? " " : ", ").Append(members[index].Name).Append(" = ").Append(members[index].Value);
         }
 
-        return true;
+        return description.Append(" }").ToString();
     }
 }

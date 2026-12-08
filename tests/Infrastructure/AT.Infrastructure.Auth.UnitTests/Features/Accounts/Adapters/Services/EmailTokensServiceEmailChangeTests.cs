@@ -37,7 +37,7 @@ public sealed class EmailTokensServiceEmailChangeTests
     public async Task AnAlreadyTakenAddress_IsReportedAsSuch_WithNoToken()
     {
         GivenTheAccountExists();
-        ((IUserEmailStore<AppUser>)_store).FindByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _store.FindByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new AppUser { Id = Guid.CreateVersion7(), UserName = "someone-else" });
 
         var request = await CreateTokens().IssueEmailChangeAsync(_userId, _newEmail, TestToken);
@@ -50,7 +50,7 @@ public sealed class EmailTokensServiceEmailChangeTests
     public async Task AFreeAddress_IsReportedAsRequested_WithTheToken()
     {
         GivenTheAccountExists();
-        ((IUserEmailStore<AppUser>)_store).FindByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _store.FindByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((AppUser?)null);
 
         var request = await CreateTokens().IssueEmailChangeAsync(_userId, _newEmail, TestToken);

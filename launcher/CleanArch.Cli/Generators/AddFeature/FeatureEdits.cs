@@ -27,6 +27,8 @@ internal static class FeatureEdits
             EditApiReference(editor, spec);
         }
 
+        AwaitedPorts.Release(editor, root, spec.Prefix, plan);
+
         return editor;
     }
 

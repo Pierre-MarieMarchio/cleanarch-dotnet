@@ -56,7 +56,7 @@ public sealed class ProblemDocumentsRegistrationTests
     {
         var services = new ServiceCollection();
         services.AddControllers();
-        services.AddSingleton(Options.Create(new ProblemTypeOptions { BaseUri = _problemTypes }));
+        services.AddSingleton(Options.Create(new ProblemTypesOptions { BaseUri = _problemTypes }));
 
         return new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
     }

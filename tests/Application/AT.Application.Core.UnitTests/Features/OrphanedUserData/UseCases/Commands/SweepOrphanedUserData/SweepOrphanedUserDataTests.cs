@@ -126,7 +126,7 @@ public sealed class SweepOrphanedUserDataTests
 
     private void GivenTheGoneAre(params UserId[] gone) =>
         _accounts.FindMissingAsync(Arg.Any<IReadOnlyList<UserId>>(), Arg.Any<CancellationToken>())
-            .Returns(call => (IReadOnlyList<UserId>)[.. call.Arg<IReadOnlyList<UserId>>().Where(gone.Contains)]);
+            .Returns(call => (IReadOnlyList<UserId>)[.. call.Arg<IReadOnlyList<UserId>>().Where(id => gone.Contains(id))]);
 
     private static void GivenThePolicyApplies(IUserDataErasurePolicy policy) =>
         policy.ApplyAsync(Arg.Any<UserId>(), Arg.Any<CancellationToken>()).Returns(true);

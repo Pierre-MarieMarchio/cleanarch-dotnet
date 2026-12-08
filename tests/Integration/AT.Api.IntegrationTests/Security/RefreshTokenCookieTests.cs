@@ -378,7 +378,7 @@ public sealed class RefreshTokenCookieTests(ApiFixture fixture) : IntegrationTes
     {
         response.Headers.TryGetValues(HeaderNames.SetCookie, out var values).ShouldBeTrue("no cookie was set.");
 
-        var cookie = SetCookieHeaderValue.ParseList([.. values!]).ShouldHaveSingleItem();
+        var cookie = SetCookieHeaderValue.ParseList([.. values]).ShouldHaveSingleItem();
         cookie.Name.ToString().ShouldBe(_cookieName);
 
         return cookie;

@@ -31,11 +31,12 @@ internal static class Stack
         Environment.GetEnvironmentVariable(_hostSetting) is { Length: > 0 } host ? host : _defaultHost;
 
     private static string Setting(string name) =>
-        Environment.GetEnvironmentVariable(name) is { Length: > 0 } value
-            ? value
-            : _defaults.Value.TryGetValue(name, out string? fallback)
-                ? fallback
-                : throw new InvalidOperationException($"{name} is set neither in the environment nor in {_settingsFile}.");
+        Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : Default(name);
+
+    private static string Default(string name) =>
+        _defaults.Value.TryGetValue(name, out string? fallback)
+            ? fallback
+            : throw new InvalidOperationException($"{name} is set neither in the environment nor in {_settingsFile}.");
 
     private static Dictionary<string, string> ReadDefaults()
     {

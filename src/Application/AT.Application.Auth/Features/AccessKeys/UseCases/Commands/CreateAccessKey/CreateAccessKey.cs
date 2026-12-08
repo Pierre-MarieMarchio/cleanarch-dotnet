@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Auth.Common.Policies;
+﻿using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.AccessKeys.Configuration.Options;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
@@ -20,9 +19,9 @@ public sealed record CreateAccessKeyCommand(
     string? CurrentPassword,
     string? TwoFactorCode) : ICommand<Result<CreateAccessKeyOutcome>>
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(CreateAccessKeyCommand),
             (nameof(Name), Name),
             (nameof(Scopes), Scopes),
             (nameof(ExpiresAt), ExpiresAt),

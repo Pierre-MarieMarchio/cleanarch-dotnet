@@ -59,6 +59,8 @@ internal sealed record Analysis(
     Migration? Migration,
     IReadOnlyList<(string Declaration, string Migration, string[] Paths)> AddedFields)
 {
+    internal IReadOnlyList<string> OrphanedEvents { get; init; } = [];
+
     internal IEnumerable<string> Deleted =>
         Owned.Except(Missing, StringComparer.Ordinal)
             .Concat(Extra)

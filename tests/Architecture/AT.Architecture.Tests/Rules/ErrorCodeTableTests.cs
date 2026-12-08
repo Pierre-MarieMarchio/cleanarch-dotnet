@@ -29,6 +29,43 @@ public sealed class ErrorCodeTableTests
     }
 
     [Fact]
+    public void NoFolderThatAnswersNoRequest_DeclaresAnError()
+    {
+        string source = Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src");
+        var excused = Directory
+            .EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
+            .Where(file => Path.GetRelativePath(source, file).Split(Path.DirectorySeparatorChar) is var folders
+                && !folders.Any(RepositoryTree.ScratchFolders.Contains)
+                && folders.Any(_foldersThatAnswerNoRequest.Contains))
+            .ToList();
+
+        excused.ShouldNotBeEmpty(
+            "No file was found under a folder that answers no request, so this rule reads nothing " +
+            "and the excusal above is never checked.");
+
+        excused
+            .SelectMany(file => SourceSyntax.ErrorsDeclaredIn(File.ReadAllText(file))
+                .Select(error => $"{Path.GetRelativePath(source, file).Replace('\\', '/')}: {error}"))
+            .Order(StringComparer.Ordinal)
+            .ShouldBeEmpty(
+                "A code-shaped string in these folders goes unchecked against docs/reference/api.md " +
+                "because nothing here answers a request. An error built or stamped here would reach a " +
+                "client with no row to branch on: move it where requests are answered, or take its " +
+                $"folder out of {nameof(_foldersThatAnswerNoRequest)}.");
+    }
+
+    [Theory]
+    [InlineData("return Error.NotFound(\"jobs.notFound\", \"x\");", "Error.NotFound(...)")]
+    [InlineData("problem.Extensions[\"code\"] = \"request.timeout\";", "problem.Extensions[\"code\"]")]
+    [InlineData("return new Error(\"jobs.busy\", \"x\", ErrorType.Conflict);", "new Error(...)")]
+    [InlineData("Error busy = new(\"jobs.busy\", \"x\", ErrorType.Conflict);", "ErrorType.Conflict")]
+    [InlineData("await ProblemResponse.WriteAsync(context, problem);", "ProblemResponse.WriteAsync(...)")]
+    [InlineData("if (result.Error is not null) { activity.SetStatus(ActivityStatusCode.Error); }", null)]
+    [InlineData("meter.CreateCounter<long>(\"apptemplate.jobs.reminders.iterations\");", null)]
+    public void TheErrorScan_IsSensitive_AndSeesEveryWayToDeclareAnError(string source, string? error) =>
+        SourceSyntax.ErrorsDeclaredIn(source).ShouldBe(error is null ? [] : [error]);
+
+    [Fact]
     public void EveryCodeTheApiReferenceLists_IsDeclaredInTheSource()
     {
         string[] offenders = [.. NotDeclared(CitedCodes(), DeclaredCodes())];
@@ -81,7 +118,7 @@ public sealed class ErrorCodeTableTests
         [.. cited.Where(code => !declared.ContainsKey(code)).Order(StringComparer.Ordinal)];
 
     private static bool IsExcused(string[] folders) =>
-        folders.Any(folder => folder is "bin" or "obj" or "Migrations" || _foldersThatAnswerNoRequest.Contains(folder));
+        folders.Any(folder => folder is "Migrations" || RepositoryTree.ScratchFolders.Contains(folder) || _foldersThatAnswerNoRequest.Contains(folder));
 
     [Theory]
     [InlineData("Error.NotFound(\"todoList.notFound\", message)", "todoList.notFound")]

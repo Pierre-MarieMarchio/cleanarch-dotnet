@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Model.Errors;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
@@ -13,9 +12,9 @@ namespace AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Refre
 
 public sealed record RefreshAccessTokenCommand(string RefreshToken) : ICommand<Result<RefreshAccessTokenOutcome>>
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(RefreshAccessTokenCommand),
             (nameof(RefreshToken), RedactedMembers.Mark));
 }
 

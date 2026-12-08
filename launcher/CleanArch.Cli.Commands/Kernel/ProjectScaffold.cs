@@ -93,6 +93,7 @@ internal static class ProjectScaffold
             Install(shell, descriptor, scratch, shown);
             RefuseWhatTheProjectLacks(Path.Combine(generated, descriptor.Name + ".csproj"), Path.Combine(folder, descriptor.Name + ".csproj"), descriptor.Drop);
             ScaffoldFiles.NormaliseLineEndings(generated);
+            ScaffoldFiles.SealWeatherForecast(generated);
             Keep(descriptor, generated, folder);
         }
         finally

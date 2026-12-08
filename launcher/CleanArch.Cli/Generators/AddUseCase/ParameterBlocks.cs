@@ -15,6 +15,7 @@ internal static class ParameterBlocks
             {
                 ["Name"] = parameter => parameter.Name,
                 ["Type"] = parameter => parameter.Type,
+                ["WireParameter"] = parameter => FieldCode.OnTheWire(parameter.IsValueType, spec.IsCommand, $"{parameter.Type} {parameter.Name}"),
                 ["Required"] = parameter => parameter.Required,
                 ["Valid"] = parameter => parameter.Valid,
                 ["Empty"] = parameter => parameter.Empty ?? string.Empty,

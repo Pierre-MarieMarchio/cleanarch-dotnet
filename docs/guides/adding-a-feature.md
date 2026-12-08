@@ -211,6 +211,14 @@ value objects, and the domain events the feature raises. The rehydration path ch
 such as ids and children that belong to the root: a rule that guards input never runs on load, so
 tightening it never makes stored rows unloadable. [Domain and results](../architecture/domain-and-results.md)
 says how a rule fails.
+<!--#if (canAddFeature)-->
+
+The aggregate `add feature` writes takes its fields as one record, `<Feature>Content`, beside it in
+`Model/Entities`: its constructor, `Create`, `Update` and `Rehydrate` each take that record, however
+many fields there are, so no signature outgrows the seven parameters Sonar's S107 allows. The record
+carries the values and the aggregate keeps the rules: `Create` and `Update` pass the record through
+`Checked`, which runs each field's `Require<Field>`, and `Rehydrate` assigns it as stored.
+<!--#endif-->
 
 ### Application
 
@@ -352,8 +360,8 @@ by hand, in each place below:
 <!--#endif-->
 
 - the aggregate: its property, its constants, its invariant in the factory and the update, with its
-  message, and the stored value assigned as is in the rehydration; or, for a record feature, the
-  input policy's constants;
+  message, and the stored value assigned as is in the rehydration, and its value in the aggregate's
+  content record when it has one; or, for a record feature, the input policy's constants;
 - the commands or the content DTO, the DTOs, the summary when it holds the field, the validator's
   rule with the same message, and the mapping from the aggregate or the record;
 - the record's property, its column in the EF configuration with its length or precision, and the
@@ -399,8 +407,9 @@ The command writes in the application layer:
 
 - the use case's folder: `<UseCase>.cs`, holding its command or query and that message's handler,
   and, when an input has a rule, the message's validator;
-- for a query, its DTO under `Model/Dtos/`, holding the aggregate's `Guid Id` when the input holds
-  `id` and nothing otherwise, unless the feature already declares one of that name;
+- for a query, its DTO under `Model/Dtos/`, unless the feature already declares one of that name.
+  It holds a placeholder, `Guid Id`, the record the answer is about, to rewrite with the members
+  the query answers;
 - with the validator, its tests, where `AWellFormed<Command|Query>()` builds the one valid message
   and each rule has its refusal; and the handler's test, which proves a malformed message never
   reaches the handler.
@@ -431,7 +440,12 @@ the load, the call and the commit, each decision with its test. Until a host sen
 Where the API serves the feature, the command also adds the action that sends the message over HTTP
 to the feature's controller, with its usings and the `ISender` the controller lacks: the id travels in
 the route, the other inputs in a request contract it writes, read from the query string for a query
-and from the body for a command; and for a query it writes the response contract. It adds the
+and from the body for a command. A value-type input is required on the wire: `[property:
+JsonRequired]` in a body, `[property: BindRequired]` in a query string, so a missing one answers
+`400` rather than its default. For a query it writes the response contract, which repeats the
+members of the DTO it writes, `Guid Id`, mapped by the action; over a DTO the feature declares
+already, it holds a placeholder, `int Count`, which the action fills with `0`, to rewrite with
+that DTO's members. It adds the
 route's row to the feature's table in `docs/reference/api.md`, every edit or none as `add feature`
 does, then runs `openapi`, which builds the API, writes the reference, the .NET client where the
 project holds one and the web schema from it. `--dry-run` prints them
@@ -508,13 +522,14 @@ Some lists change only on purpose, and a test fails until they name what you add
 | A new folder word under `Common/` or `Features/<F>/` | the vocabularies in `LayoutConventionTests` |
 | A domain event | a consumer, or its name and reason in `DomainEventTests._deliberatelyUnconsumed`; `add event` writes either |
 | A public interface under `Common/` that is not a port | `ApplicationPorts.NotPorts`, with its reason |
+| The first class that takes a port nothing took | the port's name out of `PortConventionTests._awaitingTheirFirstConsumer`, which `EveryAwaitedPort_IsStillUnconsumed` asks for; `add feature`, `add use-case` and `add event` remove the name of each port the code they write takes, and `remove feature` puts it back |
 | <!--#if (api)--> |
 | A use case | a host or a job that sends its message, checked by `MessageRoutingTests` |
-| An anonymous endpoint | its action's name in `tests/Architecture/AT.Architecture.Tests/Fixtures/AnonymousActions.cs`, checked by `HttpSurfaceTests` and, against the bearer requirement of the OpenAPI document, by `OpenApiDocumentTests` |
+| An anonymous endpoint | its action's name in `Names` of `tests/Architecture/AT.Architecture.Tests/Fixtures/AnonymousActions.cs`, or, for a minimal endpoint opted out with `.AllowAnonymous()`, its file and call in `FluentEndpoints`; checked by `HttpSurfaceTests` and, for the actions, against the bearer requirement of the OpenAPI document, by `OpenApiDocumentTests` |
 | <!--#endif--> |
 | A setting | its section and rows in [the configuration reference](../reference/configuration.md), checked by `ConfigurationSurfaceTests`; `add setting` writes them, and [adding a setting](adding-a-setting.md) gives the steps |
 | A background service | the floor in `BackgroundWorkTests`; an instrument in `ObservabilityRegistrationTests` |
-| A new project | `AppTemplate.slnx`, a mirror under `tests/`, its vocabularies in `LayoutConventionTests`, the module lists of `ModuleDependencyTests`; [adding a project](adding-a-project.md) gives the steps |
+| A new project | `AppTemplate.slnx`, a mirror under `tests/`, its vocabularies in `LayoutConventionTests`; [adding a project](adding-a-project.md) gives the steps |
 | Anything, eventually | `coverage.minimum`, re-measured as [testing](testing.md#coverage) says |
 
 ## Document it

@@ -168,8 +168,10 @@ public sealed class DefaultDenyAuthorizationTests(ApiFixture fixture) : Integrat
     private static string PathOf(string template) =>
         "/" + _routeParameter.Replace(template.TrimStart('/'), parameter => SampleOf(parameter.Groups["constraints"].Value));
 
-    private static string SampleOf(string constraints) =>
-        constraints.Contains(":guid", StringComparison.Ordinal) ? _someId.ToString()
-        : constraints.Contains(":apiVersion", StringComparison.Ordinal) ? "1"
-        : "sample";
+    private static string SampleOf(string constraints) => constraints switch
+    {
+        _ when constraints.Contains(":guid", StringComparison.Ordinal) => _someId.ToString(),
+        _ when constraints.Contains(":apiVersion", StringComparison.Ordinal) => "1",
+        _ => "sample",
+    };
 }

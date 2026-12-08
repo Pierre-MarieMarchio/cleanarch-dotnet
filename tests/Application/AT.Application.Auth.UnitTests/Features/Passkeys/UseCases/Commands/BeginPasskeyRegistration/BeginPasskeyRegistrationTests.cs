@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+﻿using System.Globalization;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.Passkeys.UseCases.Commands.BeginPasskeyRegistration;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
@@ -43,7 +44,7 @@ public sealed class BeginPasskeyRegistrationTests
     public async Task TheChallengeThePortBuilds_IsHandedBackUnchanged()
     {
         _accounts.FindProfileAsync(_callerId, Arg.Any<CancellationToken>())
-            .Returns(new UserProfile(_callerId, "a@example.org", true, [], DateTimeOffset.Parse("2026-10-01T10:00:00Z"), false, true));
+            .Returns(new UserProfile(_callerId, "a@example.org", true, [], DateTimeOffset.Parse("2026-10-01T10:00:00Z", CultureInfo.InvariantCulture), false, true));
         var challenge = new PasskeyRegistrationChallenge("{\"rp\":{}}", "the-state");
         _passkeys.BeginRegistrationAsync(_callerId, Arg.Any<CancellationToken>()).Returns(challenge);
 

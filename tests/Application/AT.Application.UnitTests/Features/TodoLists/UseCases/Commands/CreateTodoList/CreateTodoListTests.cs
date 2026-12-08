@@ -179,7 +179,7 @@ public sealed class CreateTodoListTests
         var staged = new List<TodoList>();
 
         _repository.When(repository => repository.Add(Arg.Any<TodoList>()))
-            .Do(call => staged.Add(call.Arg<TodoList>()!));
+            .Do(call => staged.Add(call.Arg<TodoList>()));
 
         return staged;
     }

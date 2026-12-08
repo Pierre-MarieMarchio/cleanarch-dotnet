@@ -15,7 +15,7 @@ internal static class NewEvent
         + "  --consumer    the feature that reacts, and what it does: Reminders:CancelReminders writes\n"
         + "                CancelRemindersOnInvoicePaidConsumer in Reminders and registers it. Its body is yours:\n"
         + "                it re-derives its precondition and changes nothing when it runs twice (ADR 0002).\n"
-        + "  --unconsumed  instead of a consumer, the reason nothing listens, written beside the event's name in\n"
+        + "  --unconsumed  instead of a consumer, the reason nothing listens, written as the event's entry in\n"
         + "                DomainEventTests. One of the two is required: an event is consumed or listed.\n"
         + "  --fields      what the event carries besides OccurredOn, which it always ends with. Name:type, in the\n"
         + "                grammar of add feature --fields, a type of Guid, string, int, long, bool, decimal,\n"
@@ -78,12 +78,12 @@ internal static class NewEvent
 
         if (request.Unconsumed is { } reason && !IsOneLineReason(reason))
         {
-            problems.Add("--unconsumed is the reason in one line of 8 to 120 characters, with no '//' in it, written beside the event's name as a comment.");
+            problems.Add("--unconsumed is the reason in one line of 8 to 120 characters, with no '\"' nor '\\' in it, written as the event's entry in DomainEventTests.");
         }
     }
 
     private static bool IsOneLineReason(string reason) =>
-        reason.Trim().Length >= 8 && reason.Length <= 120 && !reason.Any(char.IsControl) && !reason.Contains("//", StringComparison.Ordinal);
+        reason.Trim().Length >= 8 && reason.Length <= 120 && !reason.Any(char.IsControl) && !reason.Any(character => character is '"' or '\\');
 
     private static Listener? ReadListener(string consumer, List<string> problems)
     {

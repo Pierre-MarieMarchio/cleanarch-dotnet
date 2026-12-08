@@ -196,12 +196,7 @@ public sealed class ObservabilityRegistrationTests
     }
 
     private static IEnumerable<string> SourceFilesUnder(string hostDirectory) =>
-        Directory
-            .EnumerateFiles(hostDirectory, "*.cs", SearchOption.AllDirectories)
-            .Where(file =>
-                !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal);
+        RepositoryTree.SourceFiles(hostDirectory, "*.cs").Order(StringComparer.Ordinal);
 
     private sealed record Instrument(string Owner, string? Name, string Kind, string Call);
 }

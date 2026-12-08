@@ -52,7 +52,7 @@ public static class PresentationAppPortalComposition
         //#endif
 
         services.AddTrustedForwardedHeaders(configuration);
-        services.AddSecurityHeaderOptions(configuration, PortalContentSecurityPolicy.Default);
+        services.AddSecurityHeadersOptions(configuration, PortalContentSecurityPolicy.Default);
 
         services.AddCallerIdentity();
         /*#if (localAuth)*/

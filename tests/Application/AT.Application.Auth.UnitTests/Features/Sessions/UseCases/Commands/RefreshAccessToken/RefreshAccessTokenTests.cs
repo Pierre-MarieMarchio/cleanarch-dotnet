@@ -66,7 +66,7 @@ public sealed class RefreshAccessTokenTests
             "auth.refreshToken.invalid",
             "The refresh token is invalid or has expired."));
 
-        await _accessTokens.DidNotReceiveWithAnyArgs().IssueAsync(default, default, Arg.Any<CancellationToken>());
+        await _accessTokens.DidNotReceiveWithAnyArgs().IssueAsync(Guid.Empty, Guid.Empty, Arg.Any<CancellationToken>());
         _accounts.ReceivedCalls().ShouldBeEmpty("a rejected token names no account to ask about.");
     }
 
@@ -97,7 +97,7 @@ public sealed class RefreshAccessTokenTests
         result.Error!.Code.ShouldBe("auth.refreshToken.invalid");
 
         await _sessionTokens.Received(1).RevokeAllRefreshTokensAsync(userId, cancellationToken: Arg.Any<CancellationToken>());
-        await _accessTokens.DidNotReceiveWithAnyArgs().IssueAsync(default, default, Arg.Any<CancellationToken>());
+        await _accessTokens.DidNotReceiveWithAnyArgs().IssueAsync(Guid.Empty, Guid.Empty, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class RefreshAccessTokenTests
         result.Value.RefreshToken.ShouldBe("successor");
         result.Value.RefreshTokenExpiresAt.ShouldBe(_refreshTokenExpiry);
 
-        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(default, cancellationToken: Arg.Any<CancellationToken>());
+        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(Guid.Empty, cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]

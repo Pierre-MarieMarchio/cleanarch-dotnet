@@ -33,7 +33,7 @@ public sealed class CreatePlaceholderCommandHandler(
             return userId.To<Versioned<PlaceholderDto>>();
         }
 
-        var created = DomainGuard.Try(() => Placeholder.Create(%SvcOwner%/*#each field separator ", "*/command.%field.Name%/*#end*/));
+        var created = DomainGuard.Try(() => Placeholder.Create(%SvcOwner%new PlaceholderContent(/*#each field separator ", "*/command.%field.Name%/*#end*/)));
 
         if (created.IsFailure)
         {

@@ -55,7 +55,7 @@ public sealed class EmailTokensServicePasswordResetTests
     [Fact]
     public async Task AWrongToken_IsRefusedAsInvalid()
     {
-        var (store, user) = GivenAKnownAccount();
+        var (store, _) = GivenAKnownAccount();
 
         var reset = await CreateTokens(store, out _).ResetPasswordAsync(_knownEmail, "not-the-real-token", _newPassword, TestToken);
 

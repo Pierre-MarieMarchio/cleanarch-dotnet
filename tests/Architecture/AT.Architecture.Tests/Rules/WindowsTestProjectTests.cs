@@ -10,8 +10,6 @@ public sealed class WindowsTestProjectTests
 {
     private static readonly TimeSpan _budget = TimeSpan.FromSeconds(2);
 
-    private static readonly string[] _skippedFolders = ["bin", "obj", "node_modules", ".git", ".claude", "artifacts", "TestResults"];
-
     private static readonly Regex _windowsOnly = new(
         @"<TargetFramework>\s*(?<framework>net\d+(\.\d+)*-windows(\d+(\.\d+)*)?)\s*</TargetFramework>", RegexOptions.ExplicitCapture, _budget);
 
@@ -47,7 +45,7 @@ public sealed class WindowsTestProjectTests
     [Fact]
     public void NoBuildFile_SetsAWindowsTargetFramework()
     {
-        string[] buildFiles = [.. RepositoryTree.SourceFiles(ProjectReferenceGraph.RepositoryRoot, "*", _skippedFolders)
+        string[] buildFiles = [.. RepositoryTree.SourceFiles(ProjectReferenceGraph.RepositoryRoot, "*")
             .Where(file => Path.GetExtension(file) is ".props" or ".targets")];
 
         buildFiles.ShouldNotBeEmpty("Directory.Build.props sets the target framework of every project; a search that finds no build file is broken.");
@@ -77,7 +75,7 @@ public sealed class WindowsTestProjectTests
 
     private static IEnumerable<TestProject> TestProjects() =>
         TestRoots()
-            .SelectMany(root => RepositoryTree.SourceFiles(root, "*", _skippedFolders))
+            .SelectMany(root => RepositoryTree.SourceFiles(root, "*"))
             .Where(file => file.EndsWith(".csproj", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)
             .Select(file =>

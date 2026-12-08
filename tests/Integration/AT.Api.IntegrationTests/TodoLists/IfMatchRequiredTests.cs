@@ -34,7 +34,7 @@ public sealed class IfMatchRequiredTests(ApiFixture fixture) : IntegrationTestBa
         problem.Detail.ShouldNotBeNull(problem.Body);
         problem.Detail.ShouldContain("If-Match");
 
-        SecurityHeaderAssertions.AssertSecurityHeaders(response);
+        SecurityHeadersAssertions.AssertSecurityHeaders(response);
     }
 
     [Fact]

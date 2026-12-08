@@ -10,7 +10,7 @@
         "tags": [
           "TodoItems"
         ],
-        "summary": "Gets every item of a todo list.",
+        "summary": "Gets every item of a to-do list.",
         "parameters": [
           {
             "name": "todoListId",
@@ -117,7 +117,7 @@
         "tags": [
           "TodoItems"
         ],
-        "summary": "Gets every item of a todo list.",
+        "summary": "Gets every item of a to-do list.",
         "parameters": [
           {
             "name": "todoListId",
@@ -224,7 +224,7 @@
         "tags": [
           "TodoItems"
         ],
-        "summary": "Adds an item to a todo list.",
+        "summary": "Adds an item to a to-do list.",
         "parameters": [
           {
             "name": "todoListId",
@@ -390,7 +390,7 @@
         "tags": [
           "TodoItems"
         ],
-        "summary": "Gets one item of a todo list.",
+        "summary": "Gets one item of a to-do list.",
         "operationId": "GetItemById",
         "parameters": [
           {
@@ -507,7 +507,7 @@
         "tags": [
           "TodoItems"
         ],
-        "summary": "Gets one item of a todo list.",
+        "summary": "Gets one item of a to-do list.",
         "parameters": [
           {
             "name": "todoListId",
@@ -796,7 +796,7 @@
         "tags": [
           "TodoItems"
         ],
-        "summary": "Removes an item from a todo list.",
+        "summary": "Removes an item from a to-do list.",
         "parameters": [
           {
             "name": "todoListId",
@@ -1857,7 +1857,7 @@
         "tags": [
           "TodoLists"
         ],
-        "summary": "Lists the caller's own todo lists, sorted, filtered and paginated.",
+        "summary": "Lists the caller's own to-do lists, sorted, filtered and paginated.",
         "parameters": [
           {
             "name": "Paging",
@@ -2018,7 +2018,7 @@
         "tags": [
           "TodoLists"
         ],
-        "summary": "Creates a todo list owned by the caller.",
+        "summary": "Creates a to-do list owned by the caller.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2143,7 +2143,7 @@
         "tags": [
           "TodoLists"
         ],
-        "summary": "Gets one todo list with its items, and the `ETag` needed to change it.",
+        "summary": "Gets one to-do list with its items, and the `ETag` needed to change it.",
         "operationId": "GetTodoList",
         "parameters": [
           {
@@ -2251,7 +2251,7 @@
         "tags": [
           "TodoLists"
         ],
-        "summary": "Gets one todo list with its items, and the `ETag` needed to change it.",
+        "summary": "Gets one to-do list with its items, and the `ETag` needed to change it.",
         "parameters": [
           {
             "name": "todoListId",
@@ -2358,7 +2358,7 @@
         "tags": [
           "TodoLists"
         ],
-        "summary": "Renames a todo list.",
+        "summary": "Renames a to-do list.",
         "parameters": [
           {
             "name": "todoListId",
@@ -2522,7 +2522,7 @@
         "tags": [
           "TodoLists"
         ],
-        "summary": "Deletes a todo list and its items.",
+        "summary": "Deletes a to-do list and its items.",
         "parameters": [
           {
             "name": "todoListId",
@@ -5090,8 +5090,8 @@
                   "Category": {
                     "type": "string"
                   },
-                  "File": {
-                    "$ref": "#/components/schemas/IFormFile"
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFileCollection"
                   },
                   "Name": {
                     "type": "string"
@@ -10550,7 +10550,7 @@
             "type": "string"
           }
         },
-        "description": "The name of a new todo list."
+        "description": "The name of a new to-do list."
       },
       "CreatedAccessKeyResponse": {
         "required": [
@@ -10751,6 +10751,12 @@
       "IFormFile": {
         "type": "string",
         "format": "binary"
+      },
+      "IFormFileCollection": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/IFormFile"
+        }
       },
       "LoginRequest": {
         "required": [
@@ -11976,7 +11982,7 @@
             "description": "Ordered by title."
           }
         },
-        "description": "The items of one todo list."
+        "description": "The items of one to-do list."
       },
       "TodoListResponse": {
         "required": [
@@ -12014,7 +12020,7 @@
             "description": "Ordered by title."
           }
         },
-        "description": "One todo list with all its items."
+        "description": "One to-do list with all its items."
       },
       "TodoListSummaryResponse": {
         "required": [

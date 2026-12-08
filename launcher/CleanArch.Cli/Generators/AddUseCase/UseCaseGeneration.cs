@@ -14,6 +14,8 @@ internal sealed class UseCaseGeneration(UseCaseSpec spec, GenerationContext cont
 
     private string? _skipped;
 
+    private bool _routed;
+
     protected override string Usage => NewUseCase.Usage;
 
     protected override bool StopsAtDryRun => true;
@@ -31,6 +33,8 @@ internal sealed class UseCaseGeneration(UseCaseSpec spec, GenerationContext cont
         _plan = UseCasePlan.Plan(spec, Root, Templates, out _skipped);
         _contracts = UseCasePlan.Contracts(spec, Root, Templates);
         UseCaseHttp.Http(_editor, Root, spec);
+        _routed = _editor.Changed.Any();
+        AwaitedPorts.Release(_editor, Root, spec.Prefix, _plan);
         problems.AddRange(Templates.Problems);
 
         if (ExistingFiles(Root, _plan.Concat(_contracts)) is { } existing)
@@ -56,10 +60,10 @@ internal sealed class UseCaseGeneration(UseCaseSpec spec, GenerationContext cont
         return true;
     }
 
-    protected override void Report(ReportMode mode) => UseCaseReport.Write(Output, Templates, Root, spec, _plan, _contracts, _skipped, mode);
+    protected override void Report(ReportMode mode) => new UseCaseReport(Root, spec, _plan, _contracts).Write(Output, Templates, _skipped, mode);
 
     protected override int Finish() =>
-        _contracts.Count == 0 && _editor.Applied.Count == 0
+        _contracts.Count == 0 && !_routed
         || TextEdits.RunAll(TextEdits.ContractSteps(Root, built: false), Context.Executor.Run, Output, Error, "the use case's files, its action, its contracts and its route's row")
             ? Succeeded
             : Failed;

@@ -7,11 +7,11 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class LayoutConventionTests
 {
-    private static readonly Dictionary<string, string[]?> _vocabulary = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string[]> _vocabulary = new(StringComparer.Ordinal)
     {
         ["src/Application/AT.Application"] =
             [
-                //#if (files)
+                //#if (files || reminders)
                 "Configuration/Options",
                 //#endif
                 "Model/Dtos", "Model/Errors", "Model/Mapping", "Model/Policies",
@@ -29,10 +29,6 @@ public sealed class LayoutConventionTests
         //#endif
         ["src/Domain/AT.Domain"] =
             ["Model/Entities", "Model/Events", "Model/ValueObjects", "Repositories"],
-        ["src/Domain/AT.Domain.Core"] = null,
-        //#if (aspire)
-        ["src/AppHost"] = null,
-        //#endif
         ["src/Infrastructure/AT.Infrastructure.Persistence"] =
             [
                 "Access/Queries", "Access/Repositories", "Access/Stores",
@@ -51,8 +47,23 @@ public sealed class LayoutConventionTests
                 //#endif
                 "Rows/Configurations", "Rows/Mapping", "Rows/Models", "Rows/Tracking",
             ],
-        /*#if (api && jobsWorker && publicApi)
-        ["src/Presentation/AT.Api"] = null,
+        /*#if (presentationBlazorServer && localAuth)
+        ["src/Presentation/AT.PresentationAppPortal"] = ["Composition"],
+        #endif*/
+        /*#if (presentationBlazorServer && externalAuth)
+        ["src/Presentation/AT.PresentationAppPortal"] = ["Composition", "Configuration/Options"],
+        #endif*/
+        /*#if (presentationMcp && localAuth)
+        ["src/Presentation/AT.PresentationAppMcp"] = ["Composition", "Tools"],
+        #endif*/
+        /*#if (presentationMcp && externalAuth)
+        ["src/Presentation/AT.PresentationAppMcp"] = ["Composition", "Configuration/Options", "Tools"],
+        #endif*/
+        /*#if (jobsWorker && localAuth)
+        ["src/Presentation/AT.Worker"] = ["Composition", "Jobs"],
+        #endif*/
+        /*#if (jobsWorker && !localAuth)
+        ["src/Presentation/AT.Worker"] = ["Jobs"],
         #endif*/
         //#if (api && (!jobsWorker || !publicApi))
         ["src/Presentation/AT.Api"] =
@@ -83,44 +94,6 @@ public sealed class LayoutConventionTests
              "Adapters/Transfers",
              "Configuration/Options"],
         //#endif
-
-        ["src/Presentation/AT.Presentation.Core"] = null,
-        ["src/Infrastructure/AT.Infrastructure.Email"] = [],
-        ["src/Infrastructure/AT.Infrastructure.InMemory"] = [],
-        ["src/Infrastructure/AT.Infrastructure.Core"] = null,
-        /*#if (presentationBlazorServer && localAuth)
-        ["src/Presentation/AT.PresentationAppPortal"] = ["Composition"],
-        #endif*/
-        /*#if (presentationBlazorServer && externalAuth)
-        ["src/Presentation/AT.PresentationAppPortal"] = ["Composition", "Configuration/Options"],
-        #endif*/
-        /*#if (presentationBlazorServer && publicApi)
-        ["src/Presentation/AT.PresentationAppPortal"] = null,
-        #endif*/
-        /*#if (presentationAvalonia)
-        ["src/Presentation/AT.PresentationAppDesktop"] = null,
-        #endif*/
-        /*#if (presentationMcp && localAuth)
-        ["src/Presentation/AT.PresentationAppMcp"] = ["Composition", "Tools"],
-        #endif*/
-        /*#if (presentationMcp && externalAuth)
-        ["src/Presentation/AT.PresentationAppMcp"] = ["Composition", "Configuration/Options", "Tools"],
-        #endif*/
-        /*#if (presentationWpf)
-        ["src/Presentation/AT.PresentationAppDesktop"] = null,
-        #endif*/
-        /*#if (webBlazorWasm)
-        ["src/Web/apps/FrameworkSite"] = null,
-        #endif*/
-        /*#if (jobsWorker && localAuth)
-        ["src/Presentation/AT.Worker"] = ["Composition", "Jobs"],
-        #endif*/
-        /*#if (jobsWorker && !localAuth)
-        ["src/Presentation/AT.Worker"] = ["Jobs"],
-        #endif*/
-        //#if (dotnetClient)
-        ["src/Presentation/AT.Presentation.Client"] = null,
-        //#endif
     };
 
     private static readonly string[] _featuresStillToCome =
@@ -134,17 +107,19 @@ public sealed class LayoutConventionTests
         "src/Application/AT.Application",
         "src/Infrastructure/AT.Infrastructure.Persistence",
         #endif*/
-        /*#if (reminders)*/
-        /*#else
-        "src/Infrastructure/AT.Infrastructure.Email",
-        #endif*/
-        /*#if (localAuth || reminders || files)*/
-        /*#else
-        "src/Infrastructure/AT.Infrastructure.InMemory",
-        #endif*/
     ];
 
-    private static readonly Dictionary<string, string[]?> _commonVocabulary = new(StringComparer.Ordinal)
+    private static readonly string[] _flatFeatureProjects =
+    [
+        //#if (reminders)
+        "src/Infrastructure/AT.Infrastructure.Email",
+        //#endif
+        //#if (localAuth || files || reminders)
+        "src/Infrastructure/AT.Infrastructure.InMemory",
+        //#endif
+    ];
+
+    private static readonly Dictionary<string, string[]> _commonVocabulary = new(StringComparer.Ordinal)
     {
         ["src/Domain/AT.Domain.Core"] =
             [
@@ -153,22 +128,18 @@ public sealed class LayoutConventionTests
                 "Retries",
                 //#endif
             ],
+        //#if (tagging)
 
-        /*#if (tagging)*/
         ["src/Domain/AT.Domain"] = ["Tagging"],
-        /*#else
-        ["src/Domain/AT.Domain"] = null,
-        #endif*/
+        //#endif
 
         ["src/Application/AT.Application.Core"] =
             ["Collections", "Concurrency", "Events", "Idempotency", "Localization", "Policies",
              "Ports", "Redaction", "Registration", "Results", "UseCases", "Validation"],
+        //#if (tagging)
 
-        /*#if (tagging)*/
         ["src/Application/AT.Application"] = ["Tagging"],
-        /*#else
-        ["src/Application/AT.Application"] = null,
-        #endif*/
+        //#endif
 
         //#if (localAuth)
         ["src/Application/AT.Application.Auth"] = ["Errors", "Policies"],
@@ -238,9 +209,6 @@ public sealed class LayoutConventionTests
         /*#if (presentationWpf && externalAuth)
         ["src/Presentation/AT.PresentationAppDesktop"] = ["Hosting", "Sessions"],
         #endif*/
-        /*#if (webBlazorWasm && !externalAuth)
-        ["src/Web/apps/FrameworkSite"] = null,
-        #endif*/
         /*#if (webBlazorWasm && externalAuth)
         ["src/Web/apps/FrameworkSite"] = ["Hosting", "Sessions"],
         #endif*/
@@ -259,11 +227,11 @@ public sealed class LayoutConventionTests
     {
         var offenders = new List<string>();
 
-        foreach ((string project, string[]? allowed) in _commonVocabulary)
+        foreach ((string project, string[] allowed) in _commonVocabulary)
         {
             if (ShouldWalk(project, "Common", allowed, offenders))
             {
-                offenders.AddRange(VocabularyOffenders(project, "Common", allowed!));
+                offenders.AddRange(VocabularyOffenders(project, "Common", allowed));
             }
         }
 
@@ -323,7 +291,7 @@ public sealed class LayoutConventionTests
     {
         var offenders = new List<string>();
 
-        foreach ((string project, string[]? allowed) in _vocabulary)
+        foreach ((string project, string[] allowed) in _vocabulary)
         {
             if (_featuresStillToCome.Contains(project, StringComparer.Ordinal)
                 && !Directory.Exists(Path.Combine(ProjectReferenceGraph.RepositoryRoot, project, "Features")))
@@ -337,8 +305,8 @@ public sealed class LayoutConventionTests
             }
 
             string features = Path.Combine(ProjectReferenceGraph.RepositoryRoot, project, "Features");
-            var levelTwo = allowed!.Select(ConceptOf).ToHashSet(StringComparer.Ordinal);
-            var natures = allowed!
+            var levelTwo = allowed.Select(ConceptOf).ToHashSet(StringComparer.Ordinal);
+            var natures = allowed
                 .Where(word => word.Contains('/', StringComparison.Ordinal))
                 .GroupBy(ConceptOf, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
@@ -359,7 +327,7 @@ public sealed class LayoutConventionTests
                 .ToList();
 
             offenders.AddRange(natureFolders
-                .Where(folder => !allowed!.Contains(WordOf(folder), StringComparer.Ordinal))
+                .Where(folder => !allowed.Contains(WordOf(folder), StringComparer.Ordinal))
                 .Select(folder => $"{project}: '{Path.GetRelativePath(features, folder)}' is not one of " +
                     $"[{string.Join(", ", natures[ConceptOf(WordOf(folder))])}]"));
 
@@ -369,16 +337,11 @@ public sealed class LayoutConventionTests
                 .Concat(natureFolders.Select(WordOf))
                 .ToHashSet(StringComparer.Ordinal);
 
-            offenders.AddRange(allowed!
+            offenders.AddRange(allowed
                 .Where(word => !used.Contains(word))
                 .Select(word => $"{project}: '{word}' is in this layer's vocabulary and no feature " +
                     "is filed under it. Drop the word, or file something under it."));
             //#endif
-
-            if (allowed!.Length == 0)
-            {
-                continue;
-            }
 
             offenders.AddRange(Directory
                 .EnumerateDirectories(features)
@@ -395,7 +358,7 @@ public sealed class LayoutConventionTests
     }
 
     [Fact]
-    public void EveryProjectOnDisk_HasAVocabularyOfItsOwn()
+    public void EveryProjectFolder_IsEitherListedOrFlat()
     {
         var onDisk = ProjectReferenceGraph.SourceProjects.Values
             .Select(project => Path.GetDirectoryName(project.RelativePath)!.Replace('\\', '/'))
@@ -407,16 +370,41 @@ public sealed class LayoutConventionTests
             "is not reading the tree it is meant to describe and every project in it would read as " +
             "listed.");
 
-        var unlisted = onDisk
-            .Where(project => !_vocabulary.ContainsKey(project) || !_commonVocabulary.ContainsKey(project))
-            .Order(StringComparer.Ordinal)
-            .ToList();
+        onDisk.SelectMany(UnlistedFolders).Order(StringComparer.Ordinal).ShouldBeEmpty(
+            "A project holds a folder that neither vocabulary names, so the rule that reads it walks " +
+            $"past that project and passes. Give a project with Common/ an entry in {nameof(_commonVocabulary)}, " +
+            $"one with Features/ an entry in {nameof(_vocabulary)}, or, when its features hold their " +
+            $"files side by side as Email and InMemory do, a line in {nameof(_flatFeatureProjects)}; " +
+            "and write the words into docs/reference/project-layout.md's folder map.");
+    }
 
-        unlisted.ShouldBeEmpty(
-            "A project exists that one of the two vocabularies does not name, so the rule that reads " +
-            "it walks past that project and passes. Give it an entry in each — empty when its " +
-            "features hold their files side by side, as Email and InMemory do — and write the words " +
-            "into docs/reference/project-layout.md's folder map.");
+    private static IEnumerable<string> UnlistedFolders(string project)
+    {
+        string root = Path.Combine(ProjectReferenceGraph.RepositoryRoot, project);
+        string features = Path.Combine(root, "Features");
+
+        if (!_commonVocabulary.ContainsKey(project) && Directory.Exists(Path.Combine(root, "Common")))
+        {
+            yield return $"{project}: 'Common/' exists, and {nameof(_commonVocabulary)} has no entry for it";
+        }
+
+        if (_vocabulary.ContainsKey(project) || !Directory.Exists(features))
+        {
+            yield break;
+        }
+
+        if (!_flatFeatureProjects.Contains(project, StringComparer.Ordinal))
+        {
+            yield return $"{project}: 'Features/' exists, and neither {nameof(_vocabulary)} nor " +
+                $"{nameof(_flatFeatureProjects)} has an entry for it";
+            yield break;
+        }
+
+        foreach (string folder in Directory.EnumerateDirectories(features).SelectMany(Directory.EnumerateDirectories))
+        {
+            yield return $"{project}: '{Path.GetRelativePath(root, folder).Replace('\\', '/')}' files a feature's code " +
+                $"under a folder, and {nameof(_vocabulary)} has no entry for it";
+        }
     }
 
     private static readonly string[] _projectRootFolders =
@@ -499,8 +487,8 @@ public sealed class LayoutConventionTests
 
             offenders.AddRange(Directory
                 .EnumerateDirectories(root)
-                .Select(Path.GetFileName)
-                .Where(folder => folder is not "bin" and not "obj")
+                .Select(folder => Path.GetFileName(folder))
+                .Where(folder => !RepositoryTree.ScratchFolders.Contains(folder))
                 .Where(folder => !_projectRootFolders.Contains(folder, StringComparer.Ordinal))
                 .Where(folder => !_generatorRootFolders.GetValueOrDefault(project.Name, []).Contains(folder, StringComparer.Ordinal))
                 .Where(folder => !_halfRootFolders.GetValueOrDefault(project.Name, []).Contains(folder, StringComparer.Ordinal))
@@ -540,9 +528,9 @@ public sealed class LayoutConventionTests
         {
             string root = ProjectReferenceGraph.RootOf(project);
 
-            foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in RepositoryTree.SourceFiles(root, "*.cs"))
             {
-                if (IsBuildOutput(file) || IsGenerated(file))
+                if (IsGenerated(file))
                 {
                     continue;
                 }
@@ -602,7 +590,7 @@ public sealed class LayoutConventionTests
 
         try
         {
-            string Write(string directory, string name, string content)
+            static string Write(string directory, string name, string content)
             {
                 string file = Path.Combine(directory, name);
                 File.WriteAllText(file, content);
@@ -635,7 +623,7 @@ public sealed class LayoutConventionTests
 
         var walked = Directory
             .EnumerateDirectories(source, "*", SearchOption.AllDirectories)
-            .Where(folder => !IsBuildOutput(folder))
+            .Where(folder => !InScratchFolder(folder))
             .ToList();
 
         walked.Count.ShouldBeGreaterThanOrEqualTo(
@@ -661,9 +649,7 @@ public sealed class LayoutConventionTests
     {
         string source = Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src");
 
-        var files = Directory
-            .EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
-            .Where(file => !IsBuildOutput(file))
+        var files = RepositoryTree.SourceFiles(source, "*.cs")
             .Where(file => !IsGenerated(file))
             .ToList();
 
@@ -782,32 +768,17 @@ public sealed class LayoutConventionTests
     private static bool ShouldWalk(
         string project,
         string folderName,
-        string[]? allowed,
+        string[] allowed,
         List<string> offenders)
     {
         bool exists = Directory.Exists(
             Path.Combine(ProjectReferenceGraph.RepositoryRoot, project, folderName));
 
-        if (allowed is null)
-        {
-            if (exists)
-            {
-                offenders.Add(
-                    $"{project}: '{folderName}/' exists, and this project is listed as having none. " +
-                    "Decide which of the two it is first: something that knows no feature belongs in " +
-                    "this layer's Core project, and something several features share as business " +
-                    "belongs here. Then give it the words it holds, and write them into " +
-                    "docs/reference/project-layout.md's folder map.");
-            }
-
-            return false;
-        }
-
         if (!exists)
         {
             offenders.Add(
                 $"{project}: '{folderName}/' does not exist, and this project is listed with " +
-                $"[{string.Join(", ", allowed)}]. Set its entry to null if it genuinely has none.");
+                $"[{string.Join(", ", allowed)}]. Drop its entry: a project without {folderName}/ has none.");
         }
 
         return exists;
@@ -835,10 +806,8 @@ public sealed class LayoutConventionTests
             .Matches(File.ReadAllText(file))
             .Select(match => match.Groups[1].Value)];
 
-    private static bool IsBuildOutput(string path) =>
-        path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-        || path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-        || path.Contains($"{Path.DirectorySeparatorChar}node_modules", StringComparison.Ordinal);
+    private static bool InScratchFolder(string folder) =>
+        RepositoryTree.Relative(folder).Split('/').Any(RepositoryTree.ScratchFolders.Contains);
 
     private static string TypeNameOf(string file) =>
         Path.GetFileName(file) is var name

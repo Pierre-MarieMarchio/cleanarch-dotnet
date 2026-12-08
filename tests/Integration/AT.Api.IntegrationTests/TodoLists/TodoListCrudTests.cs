@@ -30,7 +30,7 @@ public sealed class TodoListCrudTests(ApiFixture fixture) : IntegrationTestBase(
         created.Headers.ETag.ShouldNotBeNull();
 
         created.Headers.Location.ShouldNotBeNull();
-        created.Headers.Location!.ToString().ShouldEndWith(list.Id.ToString());
+        created.Headers.Location.ToString().ShouldEndWith(list.Id.ToString());
 
         using var followed = await client.GetAsync(created.Headers.Location, TestToken);
 

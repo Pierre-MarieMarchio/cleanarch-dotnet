@@ -44,9 +44,9 @@ Domain events are not Mediator messages. They keep their own dispatcher and
 reach their consumers.
 
 **The way out.** A port is named for its intent, in one of four words: a `Repository` loads and
-saves an aggregate and is declared in the domain beside it; `Queries` projects rows onto a result;
-a `Store` serves storage with no aggregate behind it; a `Table` is one table's row access, reached
-only by a sibling infrastructure module and never by a use case. No generic repository exists, and
+stages an aggregate, the use case committing, and is declared in the domain beside it; `Queries`
+projects rows onto a result; a `Store` serves storage with no aggregate behind it; a `Table` is one
+table's row access, reached only by its own module's adapters and never by a use case. No generic repository exists, and
 no port exposes `IQueryable`. A port is one capability of at most six operations; a seventh means a
 second intent and a split.
 
@@ -94,3 +94,9 @@ describe the vocabulary and its rules.
 A use case needs behaviour the pipeline cannot give every message alike, a port's callers keep
 needing query shapes no named method can anticipate, or a stable Mediator generates the handlers of a
 generic notification, which would let domain events travel through the pipeline.
+
+It is also when Mediator, which has one main maintainer, stops being published or a major breaks the
+generated dispatch. A handler is a plain class and every port is explicit, so nothing outside the
+composition depends on the mediator but the `ISender` calls and the three pipeline behaviours. A way out
+is a dispatch written by hand, or another source-generated mediator, behind the same `ISender` calls:
+it costs the behaviours and the registration of the handlers, not the use cases.

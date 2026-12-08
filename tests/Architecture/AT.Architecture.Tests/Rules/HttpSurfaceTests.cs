@@ -6,20 +6,6 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class HttpSurfaceTests
 {
-    /*#if (!presentationBlazorServer)*/
-    private const int _fluentlyAnonymousEndpoints = 4;
-    /*#elseif (externalAuth)
-    private const int _fluentlyAnonymousEndpoints = 8;
-    #else
-    private const int _fluentlyAnonymousEndpoints = 7;
-    #endif*/
-
-    /*#if (!presentationMcp)*/
-    private const int _mcpFluentlyAnonymousEndpoints = 0;
-    /*#else
-    private const int _mcpFluentlyAnonymousEndpoints = 2;
-    #endif*/
-
     private static readonly string[] _linkNeedles = ["\"Link\"", "HeaderNames.Link", "Headers.Link"];
 
     private static readonly string[] _scheduleNeedles =
@@ -65,16 +51,19 @@ public sealed class HttpSurfaceTests
             "list before it is written. Add the action's name to AnonymousActions.Names in Fixtures, " +
             "or take [AllowAnonymous] off it; remove from the list a name no action carries any more.");
 
-        int fluent = PresentationSourceFiles()
-            .Sum(file => FluentlyAnonymousIn(File.ReadAllText(file)));
+        string presentation = Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src", "Presentation");
+        var fluent = PresentationSourceFiles()
+            .SelectMany(file => FluentlyAnonymousIn(File.ReadAllText(file))
+                .Select(endpoint => $"{Path.GetRelativePath(presentation, file).Replace('\\', '/')}: {endpoint}"))
+            .Order(StringComparer.Ordinal)
+            .ToList();
 
         fluent.ShouldBe(
-            _fluentlyAnonymousEndpoints + _mcpFluentlyAnonymousEndpoints,
+            [.. AnonymousActions.FluentEndpoints.Order(StringComparer.Ordinal)],
             "A minimal endpoint opting out fluently carries no attribute, so the scan above cannot " +
-            "see it and only this count stands between one more and nobody noticing. If the new " +
-            "opt-out is deliberate, raise the count of the host that gained it in this file " +
-            "(_mcpFluentlyAnonymousEndpoints for the MCP server, _fluentlyAnonymousEndpoints for the " +
-            "others) by the difference the failure reports; if not, remove the '.AllowAnonymous()' call.");
+            "see it and only this list stands between one more and nobody noticing. Add the line the " +
+            "failure shows to AnonymousActions.FluentEndpoints in Fixtures, or remove the " +
+            "'.AllowAnonymous()' call; remove from the list an endpoint no call opts out any more.");
     }
 
     [Theory]
@@ -122,7 +111,7 @@ public sealed class HttpSurfaceTests
         AnonymousActionsIn("class C { [Authorize] public Task<IActionResult> Me() => Ok(); }").ShouldBeEmpty();
 
         FluentlyAnonymousIn("app.MapGet(\"/health\", Ping).AllowAnonymous();\napp.MapGet(\"/me\", Me).RequireAuthorization();")
-            .ShouldBe(1);
+            .ShouldBe(["MapGet(\"/health\")"]);
     }
 
     [Theory]
@@ -144,6 +133,31 @@ public sealed class HttpSurfaceTests
         AnonymousActionsIn(controller).ShouldBe(
             ["Login"],
             "An action opts out of authorisation through the attribute in any form C# accepts, so the scan reads the attribute, not one spelling of it.");
+    }
+
+    [Fact]
+    public void TheFluentScan_NamesTheEndpointAtTheRootOfTheChain()
+    {
+        const string endpoints = """
+            app.MapHealthChecks(PathPrefix, new HealthCheckOptions()).AllowAnonymous().DisableRateLimiting();
+            endpoints.MapHealthChecks("/health/ready", options)
+                .RequireRateLimiting(Policy)
+                .AllowAnonymous();
+            app.MapScalarApiReference(options => options.WithNonce()).AllowAnonymous();
+            app.MapOpenApi().AllowAnonymous();
+            group.MapGet(Routes.SignIn, Challenge).AllowAnonymous();
+            builder.AllowAnonymous();
+            """;
+
+        FluentlyAnonymousIn(endpoints).ShouldBe(
+        [
+            "MapHealthChecks(PathPrefix)",
+            "MapHealthChecks(\"/health/ready\")",
+            "MapScalarApiReference(...)",
+            "MapOpenApi()",
+            "MapGet(Routes.SignIn)",
+            "builder",
+        ]);
     }
 
     [Fact]
@@ -169,13 +183,14 @@ public sealed class HttpSurfaceTests
         AnonymousActionsIn(controller).ShouldBeEmpty("A commented-out attribute opts nothing out.");
 
         FluentlyAnonymousIn("// app.MapGet(\"/a\", A).AllowAnonymous();\nlog(\".AllowAnonymous()\");\napp.MapGet(\"/b\", B).AllowAnonymous( );")
-            .ShouldBe(1, "Only the call in code opts an endpoint out, however it is spaced.");
+            .ShouldBe(["MapGet(\"/b\")"], "Only the call in code opts an endpoint out, however it is spaced.");
     }
 
     private static IEnumerable<string> AnonymousActionsIn(string source) =>
         SourceSyntax.DeclarationsCarrying(source, _anonymousOptOut);
 
-    private static int FluentlyAnonymousIn(string source) => SourceSyntax.InvocationsOf(source, _anonymousOptOut);
+    private static IEnumerable<string> FluentlyAnonymousIn(string source) =>
+        SourceSyntax.ChainRootsOfCallsTo(source, _anonymousOptOut);
 
     private static bool Mentions(string content, string[] needles) =>
         needles.Any(needle => content.Contains(needle, StringComparison.Ordinal));
@@ -196,12 +211,7 @@ public sealed class HttpSurfaceTests
         string presentation = Path.Combine(
             ProjectReferenceGraph.RepositoryRoot, "src", "Presentation");
 
-        var files = Directory
-            .EnumerateFiles(presentation, "*.cs", SearchOption.AllDirectories)
-            .Where(file =>
-                !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .ToList();
+        var files = RepositoryTree.SourceFiles(presentation, "*.cs").ToList();
 
         files.Count.ShouldBeGreaterThanOrEqualTo(
             69,

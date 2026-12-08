@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Auth.Features.AccessKeys.Model.Errors;
+﻿using AppTemplate.Application.Auth.Features.AccessKeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.AccessKeys.Model.Policies;
 using AppTemplate.Application.Auth.Features.AccessKeys.Ports.AccessKeyGrants;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
@@ -11,9 +10,9 @@ namespace AppTemplate.Application.Auth.Features.AccessKeys.UseCases.Commands.Aut
 
 public sealed record AuthenticateAccessKeyCommand(string Key) : ICommand<Result<AccessKeyCaller>>
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(AuthenticateAccessKeyCommand),
             (nameof(Key), RedactedMembers.Mark));
 }
 

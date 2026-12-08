@@ -47,7 +47,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item.Items
         {
         }
         /// <summary>
-        /// Gets every item of a todo list.
+        /// Gets every item of a to-do list.
         /// </summary>
         /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.TodoItemsResponse"/></returns>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
@@ -80,7 +80,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item.Items
             return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.TodoItemsResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.TodoItemsResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Gets every item of a todo list.
+        /// Gets every item of a to-do list.
         /// </summary>
         /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.TodoItemsResponse"/></returns>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
@@ -113,7 +113,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item.Items
             return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.TodoItemsResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.TodoItemsResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Adds an item to a todo list.
+        /// Adds an item to a to-do list.
         /// </summary>
         /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.TodoItemResponse"/></returns>
         /// <param name="body">Carries no list id: that travels in the route.</param>
@@ -156,7 +156,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item.Items
             return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.TodoItemResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.TodoItemResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Gets every item of a todo list.
+        /// Gets every item of a to-do list.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
@@ -175,7 +175,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item.Items
             return requestInfo;
         }
         /// <summary>
-        /// Gets every item of a todo list.
+        /// Gets every item of a to-do list.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
@@ -194,7 +194,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item.Items
             return requestInfo;
         }
         /// <summary>
-        /// Adds an item to a todo list.
+        /// Adds an item to a to-do list.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="body">Carries no list id: that travels in the route.</param>

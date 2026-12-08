@@ -71,8 +71,8 @@ public sealed class DefaultDenyTests
 
         response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
         response.Headers.Location!.AbsolutePath.ShouldBe("/account/sign-in");
-        SecurityHeaderTests.Header(response, "X-Frame-Options").ShouldBe("DENY");
-        SecurityHeaderTests.Header(response, "Content-Security-Policy").ShouldContain("frame-ancestors 'none'");
+        SecurityHeadersTests.Header(response, "X-Frame-Options").ShouldBe("DENY");
+        SecurityHeadersTests.Header(response, "Content-Security-Policy").ShouldContain("frame-ancestors 'none'");
     }
 
     [Fact]

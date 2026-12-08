@@ -1733,6 +1733,8 @@
             ".github/workflows/template-pull-request-title.yml",
             ".github/workflows/template-web-lockfiles.yml",
             ".github/workflows/template-web-lockfiles-commit.yml",
+            ".github/workflows/template-pinned-copies.yml",
+            ".github/workflows/template-pinned-copies-commit.yml",
             ".github/release-please/**",
             ".github/ISSUE_TEMPLATE/**",
             ".github/FUNDING.yml",
@@ -1743,6 +1745,7 @@
             "tools/CheckGitLabCi.cs",
             "tools/CheckComments.cs",
             "tools/WebLockfiles.cs",
+            "tools/PinnedCopies.cs",
             "launcher/**",
             "src/Web/**/node_modules/**",
             "src/Web/**/dist/**",
@@ -2430,9 +2433,9 @@
       ]
     },
     {
-      "source": "./.template.config/starters/avalonia/",
+      "source": "./.template.config/variants/desktop/",
       "target": "./",
-      "condition": "(presentationAvalonia)",
+      "condition": "(presentationAvalonia || presentationWpf)",
       "modifiers": [
         {
           "condition": "(!externalAuth)",
@@ -2444,6 +2447,11 @@
           ]
         }
       ]
+    },
+    {
+      "source": "./.template.config/starters/avalonia/",
+      "target": "./",
+      "condition": "(presentationAvalonia)"
     },
     {
       "source": "./.template.config/starters/mcp/",
@@ -2496,18 +2504,7 @@
     {
       "source": "./.template.config/starters/wpf/",
       "target": "./",
-      "condition": "(presentationWpf)",
-      "modifiers": [
-        {
-          "condition": "(!externalAuth)",
-          "exclude": [
-            "**/Common/Hosting/SignInOptions*.cs",
-            "**/Common/Sessions/**",
-            "**/TestSupport/ScriptedBrowser.cs",
-            "**/TestSupport/StubProvider.cs"
-          ]
-        }
-      ]
+      "condition": "(presentationWpf)"
     },
     {
       "source": "./.template.config/starters/worker/",

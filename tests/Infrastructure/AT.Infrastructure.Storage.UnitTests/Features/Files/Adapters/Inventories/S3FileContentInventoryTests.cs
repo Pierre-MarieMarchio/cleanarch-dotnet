@@ -80,7 +80,7 @@ public sealed class S3FileContentInventoryTests
 
         await client.Received(1).ListObjectsV2Async(
             Arg.Is<ListObjectsV2Request>(request =>
-                request!.BucketName == StorageFixture.Bucket
+                request.BucketName == StorageFixture.Bucket
                 && request.Prefix == _prefix
                 && request.MaxKeys == 500
                 && request.StartAfter == "t0/202608/resume-here"

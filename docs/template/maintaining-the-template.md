@@ -19,7 +19,8 @@ still holds.
 | `tools/CheckDocPaths.cs` | every repository path in a Markdown code span exists, and every `docs/` path a workflow, script or `.http` file names; `CHANGELOG.md` and the plans folder are exempt |
 | `tools/CheckWorkflows.cs` | what a YAML parse misses: a dangling `needs:`, an action on a mutable tag, an image without a digest, a missing `permissions:`, an undeclared `$VAR`, a path absent from disk, a trigger filtered by `paths:` or `paths-ignore:`, a job-level `if:` on a pull request's matrix job, a job that runs `dotnet` on the runner image's SDK |
 | `tools/CheckGitLabCi.cs` | what a YAML parse misses in a GitLab pipeline, the overlay's here and a generated project's at its root: a stage `stages:` does not declare, a dangling `needs:`, `dependencies:` or `extends:`, an image or a service without a digest, an include that is neither local nor GitLab's SAST or Secret Detection template, a job without `timeout:`, a job that runs `dotnet` on another image than the .NET SDK's, a path absent from disk |
-| `tools/CheckComments.cs` | no comment outside the allowlist, one guidance line at a time in configuration files, no Markdown narrating the repository's history |
+| `tools/CheckComments.cs` | no comment outside the allowlist, which admits one `//` line as the whole of a `catch` block to give the reason it ignores the exception, one guidance line at a time in configuration files, no Markdown narrating the repository's history |
+| `tools/PinnedCopies.cs --check` | each copy of a pinned version that no Dependabot ecosystem reads equals its source, as [pinned copies](#pinned-copies) lists them |
 | `tools/WebLockfiles.cs --check` | each generated web shape's lockfile equals what the pinned pnpm writes for it; needs pnpm (`npm install --global corepack`, then `corepack enable`) |
 | `openapi --check` | `src/Presentation/AT.Presentation.Client/Generated` equals what the pinned Kiota writes from the OpenAPI reference; needs the tools `dotnet tool restore` restores |
 
@@ -27,9 +28,21 @@ The launcher's own build is a gate too: its analysis row under [the launcher](#t
 
 Each of the four `Check*.cs` gates runs its `--self-test` first, against fixtures that must make it
 fire and fixtures that must leave it silent, and fails when it examined nothing. A rule added to one of
-them comes with the fixture that fails without it. These four files and `tools/WebLockfiles.cs` are
+them comes with the fixture that fails without it. The six tools build with the Sonar analyzer the
+solution runs, named in their header as [the Sonar section](../guides/build-and-ci.md#sonar) says, so
+a warning stops their `dotnet run`. Dependabot raises `SonarAnalyzer.CSharp` in
+`Directory.Packages.props` alone, so its pull request also rewrites the `#:package` line of the
+tools that opt out of central versions; `EveryTemplateTool_RunsTheAnalyzer_AtTheCentralVersion` fails
+until it does. These four files, `tools/PinnedCopies.cs` and `tools/WebLockfiles.cs` are
 excluded from generation, and `verify` runs them only
 where `.template.config/template.json` exists, so one command serves both.
+
+`tools/CheckComments.cs` and `tools/CheckDocPaths.cs` walk the tree, and each states the folders it
+skips as two sets: `_scratchFolders`, the folders tools write, and `_templateText`, what it adds.
+A single-file app shares no source, so
+`launcher/CleanArch.Cli.Tests/Architecture/ScratchFolderParityTests.cs` holds each `_scratchFolders`,
+and `RepositoryTree.ScratchFolders` of the architecture tests, equal to the launcher's
+`TreeWalk.ScratchFolders`, which every walk of the launcher skips.
 
 CI runs them in `.github/workflows/ci.yml`, under `templateMaintenance` blocks a generated project
 does not receive. Its `Docs and workflows` job also runs
@@ -192,7 +205,7 @@ hosts.
 | sqlite, external auth, all examples | `--database sqlite --auth external --examples all --files true`, then `cleanarch-presentation --framework mcp` |
 | sqlite, defaults | `--database sqlite`, then `cleanarch-presentation --framework wpf` |
 | web placeholder, sqlite, smallest project | `--web placeholder --database sqlite --auth none --examples none --files false --presentation blazor-server`, then `cleanarch-webapp --framework angular --rendering ssr` |
-| web react back office, local auth | `--web vite-react --web-audience admin --presentation blazor-server --agent-files-example true`, then `cleanarch-webapp --framework blazor-wasm` and `add web-app` before the build |
+| web react back office, local auth | `--web vite-react --web-audience admin --presentation blazor-server --files false --agent-files-example true`, then `cleanarch-webapp --framework blazor-wasm` and `add web-app` before the build |
 | web angular, external auth, notes | `--web angular --web-rendering ssr --auth external --examples notes --presentation blazor-server`, then `cleanarch-webapp --framework blazor-wasm --auth external` and `add web-app` before the build |
 | no web, then a react app, its workspace and an angular back office | `--code-host none`, then `cleanarch-webapp --framework vite-react --workspace`, `cleanarch-presentation --framework avalonia`, `cleanarch-webapp --framework blazor-wasm --has-client true` and `cleanarch-webapp --framework angular --audience admin --rendering ssr` |
 | web, every starter | `--web blazor-wasm --examples none --files false`, then `cleanarch-presentation --framework avalonia --has-client true` and `cleanarch-webapp` once per pnpm framework starter, each on its own `--port`, and once more for React Router with `--rendering ssr` |
@@ -255,6 +268,7 @@ same name, `Template acceptance (<leg>)`, the check the `develop` ruleset requir
 | a framework starter under `.template.config/starters` | the legs that generate it: the every-starter leg alone for Vite and React Router |
 | `.template.config/starters/blazor-server`, `.template.config/starters/avalonia`, `.template.config/starters/wpf`, `.template.config/starters/mcp`, the `cleanarch-presentation` item template | the legs that pass that `--presentation`, or add the project with the item template |
 | `.template.config/starters/worker` | the legs that pass `--presentation worker` |
+| the `.template.config/variants/desktop` overlay | the legs of both desktop starters, the Windows ones included |
 | a `.template.config/variants/database-<name>` overlay | that provider's legs |
 | the `.template.config/variants/code-host-gitlab` overlay | the leg that passes `--code-host gitlab` |
 | `src/AppHost`, its integration tests and `LocalStackParityTests` | the leg that passes `--aspire true` |
@@ -337,7 +351,7 @@ and the application never name a provider.
 | `src/Infrastructure/AT.Infrastructure.Persistence/Common/Leases/LeaderLease.cs` | `LeaderLease`, the `ILeaderLease` adapter, constructed from `IConfiguration` and a logger |
 | `src/Infrastructure/AT.Infrastructure.Persistence/Features/Files/Adapters/Locks/OwnerQuotaLock.cs` | `OwnerQuotaLock`, built by the container once per scope, throwing `OwnerQuotaLockTimeoutException` after `WaitLimit` |
 | `docker-compose.database.yml` | the `db` service and the `database-client` service whose environment gives the api `ConnectionStrings__Default`; SQLite declares only `database-client`, which mounts the `db-data` volume |
-| `tests/Integration/AT.Api.IntegrationTests/Infrastructure/DatabaseServer.cs`, `tests/Integration/AT.Infrastructure.Auth.IntegrationTests/Fixtures/DatabaseServer.cs` | the test server: `Image` (one `docker-compose.database.yml` runs), `ConnectionString`, `StartAsync`, `DisposeAsync`, and `Table(schema, table)`, the name a test's raw SQL uses; the API one adds `TablesSql`, `ResetSql`, `SchemasSql`, `HistorySchemasSql(table)`, and `Value` and `Literal` for a `Guid` or a `DateTimeOffset` as the provider stores it, and on a server provider `SessionsSql(applicationName)` and `TransientFault`; the Auth one adds `TransientFault` |
+| `tests/Integration/AT.Api.IntegrationTests/Infrastructure/DatabaseServer.cs`, `tests/Integration/AT.Infrastructure.Auth.IntegrationTests/Fixtures/DatabaseServer.cs` | the test server, on the image `ComposeImages.Of("db")` reads from `docker-compose.database.yml`: `ConnectionString`, `StartAsync`, `DisposeAsync`, and `Table(schema, table)`, the name a test's raw SQL uses; the API one adds `TablesSql`, `ResetSql`, `SchemasSql`, `HistorySchemasSql(table)`, and `Value` and `Literal` for a `Guid` or a `DateTimeOffset` as the provider stores it, and on a server provider `SessionsSql(applicationName)` and `TransientFault`; the Auth one adds `TransientFault` |
 | `tests/Infrastructure/AT.Infrastructure.Core.UnitTests/Common/Contexts/DatabaseProviderTests.cs`, `tests/Infrastructure/AT.Infrastructure.Auth.UnitTests/Fixtures/DatabaseFaults.cs`, `tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/Features/Files/Adapters/Locks/OwnerQuotaLockTests.cs`, `tests/Infrastructure/AT.Infrastructure.Persistence.UnitTests/PersistenceModuleConnectionStringTests.cs` | the provider's own unit tests and faults; an overlay may leave one out by a `template.json` exclusion |
 
 A provider without `xmin` registers `VersionStampingSaveChangesInterceptor` from its run-time
@@ -361,6 +375,11 @@ and a name of its own for either branch would change the generated file.
 This version generates PostgreSQL, SQL Server and SQLite. MySQL is not a value of `--database`,
 because the stable EF Core 10 providers cannot map the owned JSON entity Identity's passkeys use; no
 page names a MySQL branch, and the `tablePrefixes` symbol covers SQLite alone.
+
+A provider whose stable Entity Framework Core package lags the .NET major by one version leaves that
+version line: the line is generated without it until the package follows. The cost of the matrix sits in
+the copied overlays above, which a change to the PostgreSQL files repeats, not in the two ways of
+versioning rows.
 
 A version that generates a provider adds its value to `template.json`: the choice, a computed symbol,
 a source copying the folder under that symbol, its lines in the shared files above, and its place in
@@ -784,6 +803,11 @@ project template copies the folder into the project's root under `presentationBl
 `presentationAvalonia`, which sets `dotnetClient`: it keeps the files `dotnet new avalonia.mvvm`
 writes at its root and in `Assets`, `ViewModels` and `Views`, owns the project file, `Program.cs`,
 `App.axaml.cs`, the main view model and window, and references the .NET client alone.
+`.template.config/variants/desktop` holds what the two desktop starters share, copied by a source of
+its own under `presentationAvalonia || presentationWpf`: the hosting under `Common/Hosting`, the
+session under `Common/Sessions`, the settings, and their tests with their test support, at their
+paths in a project. Each starter keeps what differs: its project files, `README.md`,
+`scaffold.json` and main view model, and the app and window of its framework.
 `.template.config/starters/mcp` holds an MCP server written whole,
 copied under `presentationMcp`: its `scaffold.json` is of kind `written`, in the shape of
 `dotnet new mcpserver --transport remote`, so the scaffold step only adds it to the solution;
@@ -802,10 +826,9 @@ every system, laid out as the Avalonia starter's: `App.xaml`, `MainWindow.xaml` 
 its usings, which `UseWPF` takes out of the implicit ones, so the files it shares with the Avalonia
 starter compile unchanged. Its one test project, on `net10.0-windows` too, runs on Windows alone,
 and the tasks name it as skipped elsewhere.
-Its hosting, session, settings and tests are a copy of the Avalonia starter's, at the same paths and in the same
-namespace: `TheWpfStartersSharedCode_IsTheAvaloniaStartersOwn_ByteForByte` fails until a
-change to one copy is made to the other, and a third desktop client is the time to move them into a
-project of their own.
+A file the two starters hold byte for byte moves to the overlay:
+`NoFileOfTheAvaloniaStarter_IsByteIdenticalToItsWpfCounterpart` fails otherwise. A change to the
+overlay runs both desktop legs, the Windows ones included.
 Each starter carries a token of its own, so that two hosts never meet on a path, a service or a port:
 `PresentationAppPortal` for Blazor, `PresentationAppMcp` for the MCP server, `PresentationAppDesktop`
 for Avalonia and WPF, each with its kebab-case (`presentation-app-portal`) and upper-case
@@ -945,6 +968,7 @@ parameters.
 | Every host and migration reads the database the app host creates as `ConnectionStrings:Default` | `LocalStackParityTests.EveryHostAndEveryMigration_ReadsTheDatabaseTheAppHostCreates_AsTheDefaultConnectionString` |
 | Each web app listens on the port its `compose.yml` publishes, which `cleanarch.json` records | `LocalStackParityTests.EveryWebAppTheAppHostStarts_ListensOnThePortItsComposeServicePublishes` |
 | Every `Aspire.*` package is at one version | `LocalStackParityTests.EveryAspirePackage_IsAtTheSameVersion` |
+| In this checkout, every package the app host references is an element Dependabot reads, never inside a marker's comment | `LocalStackParityTests.EveryPackageTheAppHostReferences_IsAnElementDependabotReads_NotAMarkersComment` |
 | The whole stack starts, healthy | `LocalStackTests`, Docker, in the several-hosts leg |
 
 In this checkout the parity test reads the Compose services of the shapes the defaults leave out as
@@ -957,7 +981,12 @@ starts each host with `AddDotnetProject` on the path `cleanarch.json` gives, so 
 reference. Every `Aspire.*` package sits at one version in `Directory.Packages.props`, which the `aspire`
 group of Dependabot and Renovate raises in one pull request, with `YamlDotNet`: `Aspire.Hosting` depends
 on it, and the app host and `LocalStackParityTests` read the Compose files through it, anchors, merge
-keys, `extends` and `include` resolved as Compose resolves them.
+keys, `extends` and `include` resolved as Compose resolves them. The app host's project file gives each
+database's Aspire package a `PackageReference` of its own, under its own marker, rather than one inside
+a marker's comment: Dependabot reads no marker, so this checkout uses both packages in its eyes and the
+group moves both, and a generated project keeps the one its provider needs.
+`LocalStackParityTests.EveryPackageTheAppHostReferences_IsAnElementDependabotReads_NotAMarkersComment`
+refuses a reference put back inside a comment.
 `aspireNeedsServerDatabase`
 refuses SQLite, whose file the app host's processes cannot share with Compose's volume.
 
@@ -1023,13 +1052,45 @@ pull request's branch:
 |---|---|
 | Trigger | `workflow_run` on the failed run, kept only for a `pull_request` run Dependabot started on a `dependabot/npm_and_yarn/` branch of this repository |
 | What runs with the write token | nothing from the pull request: no checkout, only `gh api` over the uploaded files, each a regular file at a lockfile path the branch already holds |
-| Commit | made through the API on the commit the lockfiles were written for; the branch moves only if it still points there, so a newer push wins and its own run writes them |
+| Commit | made through the API on the commit the lockfiles were written for, the pull request's head, which the writing run checks out rather than its merge with the base, so no change of `develop` rides along; the branch moves only if it still points there, so a newer push wins and its own run writes them |
 | Checks | a commit made with `GITHUB_TOKEN` starts no workflow, so the checks run on the next event: update the branch with `develop`, which a merge requires anyway, or close and reopen the pull request |
 
 The run that writes the lockfiles has a read-only token and runs the pull request's code, as any pull
 request's checks do; the run that writes to the repository runs none of it, which `pull_request_target`
 checking out the branch would. A personal token or an app would start the checks at once, at the cost
 of a secret that can push, which this repository does not hold.
+
+## Pinned copies
+
+Dependabot moves a version in the file its ecosystem reads, and nowhere else: listing more folders
+under `directories:` changes nothing, since it reads only its ecosystem's manifests there. A version
+the template needs twice therefore has one source where a copy can go, and a written copy where it
+must stay.
+
+| Version | Moved by Dependabot in | Reaches the other places by | Held by |
+|---|---|---|---|
+| A Compose image an integration fixture runs | `docker-compose.yml`, `docker-compose.database.yml` | the fixture reading it with `ComposeImages.Of("<service>")`, linked from `tests/Architecture/AT.Architecture.Tests/Fixtures/ComposeImages.cs` | `ContainerImagePinningTests`, which refuses an image literal in the integration sources |
+| Each database's Aspire package | `Directory.Packages.props` | its own `PackageReference` in `src/AppHost/AppTemplate.AppHost.csproj`, as [the app host](#the-app-host) says | `LocalStackParityTests.EveryAspirePackage_IsAtTheSameVersion`, `LocalStackParityTests.EveryPackageTheAppHostReferences_IsAnElementDependabotReads_NotAMarkersComment` |
+| The .NET SDK image | every `Dockerfile` and `*.Dockerfile` under `src/` and `tools/`, and the root `Dockerfile`, which name one image | `tools/PinnedCopies.cs`, into every `image:` of the GitLab variant's pipeline | `GitLabPipelinePinningTests` |
+| Node.js | the `FROM node:` of each `Dockerfile` and `*.Dockerfile` under `src/Web/apps/`, which name one version | `tools/PinnedCopies.cs`, into `src/Web/.node-version` and the `node` and `node_sha256` of the GitLab web job, the checksum read from the release's `SHASUMS256.txt` | `NodeVersionTests`, `GitLabPipelinePinningTests` |
+| An action's pin | `.github/workflows/*.yml` | `tools/PinnedCopies.cs`, into the workflow lines `src/Web/README.md` gives a joined web workspace | `TemplatePackagingTests` |
+
+`dotnet run tools/PinnedCopies.cs` writes every copy from its source, reading the Node.js checksum
+from nodejs.org each time so a stale one is corrected, and writes nothing when a source names two
+versions; `--check` writes nothing, reaches no network and fails on a copy out of step. A new copy joins the tool, the closed list of
+paths in both workflows below, and this table.
+
+On every pull request, the `Pinned copies` job of `.github/workflows/template-pinned-copies.yml`
+runs the tool, uploads the copies it changed and fails, naming the command. On a Dependabot pull
+request of the images or the actions, `.github/workflows/template-pinned-copies-commit.yml` then
+commits them to the pull request's branch, as [the web lockfiles](#web-lockfiles) are:
+
+| Facet | How |
+|---|---|
+| Trigger | `workflow_run` on the failed run, kept only for a `pull_request` run Dependabot started on a `dependabot/docker/` or `dependabot/github_actions/` branch of this repository, the two ecosystems the copies read from |
+| What runs with the write token | nothing from the pull request: no checkout, only `gh api` over the uploaded files, each a regular file the branch already holds at one of the copy paths, resolved inside the download folder |
+| Commit | made through the API on the commit the copies were written for; the branch moves only if it still points there, so a newer push wins and its own run writes them |
+| Checks | a commit made with `GITHUB_TOKEN` starts no workflow, so the checks run on the next event: update the branch with `develop`, which a merge requires anyway, or close and reopen the pull request |
 
 ## The .NET client
 
@@ -1326,8 +1387,8 @@ per generation, not once per field. A field token may write a `%Token%` of the f
 
 ```text
 //#each field separator ",\n"
-        %field.Type% %field.Parameter%
-//#end ") : base(id)"
+    %field.Type% %field.Name%
+//#end ");"
 ```
 
 | Guarantee | Test |
@@ -1565,7 +1626,7 @@ both tools with no change to them.
 | Version | the same `templateVersion`; the launcher installs `CleanArch.WebApi.Templates` at its own version |
 | Thread | drawn with the glyphs every console font carries, as the paragraphs below the table say |
 | Packages | `Spectre.Console` and `System.CommandLine`, pinned in `launcher/Directory.Packages.props`, which imports the repository's |
-| Analysis | `SonarAnalyzer.CSharp`, pinned beside them, runs its default rules on all seven projects, and the build fails on any of them; a method of the four projects that ship holds a cognitive complexity (S3776) of 15 at most, set in `launcher/.editorconfig`. The measure counts nesting and breaks in flow rather than branches, so a flat `switch` stays cheap and a method that nests is split. A finding is fixed in the code, never silenced |
+| Analysis | `SonarAnalyzer.CSharp`, referenced by the repository's `Directory.Build.props`, which also covers `launcher/`, runs its default rules and the ones the root `.editorconfig` raises on all seven projects, and the build fails on any of them; a method of the four projects that ship holds a cognitive complexity (S3776) of 15 at most, set in `launcher/.editorconfig`. The measure counts nesting and breaks in flow rather than branches, so a flat `switch` stays cheap and a method that nests is split. A finding is fixed in the code, never silenced |
 | Gate | `verify` restores, formats, builds and tests the launcher's solution, all seven projects, after the project's gate; CI's `launcher` job does the same |
 | Release | `template-release.yml` packs it beside the template package, with its symbol package, installs it as a tool, generates the defaults with it, and publishes it with the template package |
 

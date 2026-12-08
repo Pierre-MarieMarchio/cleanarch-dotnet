@@ -24,7 +24,7 @@ public sealed class BackgroundEmailSenderTests
         }, TestContext.Current.CancellationToken).WaitAsync(_patience, TestContext.Current.CancellationToken);
 
         queue.Reader.TryRead(out var kept).ShouldBeTrue();
-        kept!.Recipient.ShouldBe("first@example.test");
+        kept.Recipient.ShouldBe("first@example.test");
         queue.Reader.TryRead(out _).ShouldBeFalse();
         logger.Entries.ShouldHaveSingleItem().Level.ShouldBe(LogLevel.Warning);
     }

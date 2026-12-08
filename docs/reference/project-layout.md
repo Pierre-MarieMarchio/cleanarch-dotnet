@@ -384,7 +384,7 @@ A type's suffix names its nature, and the nature names its folder:
 | `…Repository` | `Repositories/` in the domain, `Access/Repositories/` for the adapter |
 | `…Event` | `Model/Events/` |
 | `…Dto`, an input DTO's `…Validator` | `Model/Dtos/` |
-| `…Mapping` (to a DTO), `…Policy`, `…Errors` | `Model/Mapping/`, `Model/Policies/`, `Model/Errors/` |
+| `…Mapping` (to a DTO), `…Policy` and the `…Decision` it returns, `…Errors` | `Model/Mapping/`, `Model/Policies/`, `Model/Errors/` |
 | `…Service` (application), `…Consumer` | `Services/`, `Services/Consumers/` |
 | `…Helpers`, `…Extensions` | `Helpers/` |
 | `…Store`, `…Queries` with its `…Map`, `…Table` with its `…Grant` | `Access/Stores/`, `Access/Queries/`, `Access/Tables/` |
@@ -419,10 +419,12 @@ files its first helper, which then adds `Helpers` to that layer's list in `Layou
 
 ## Adding a project
 
-A project under `src/` fails `LayoutConventionTests` until that test gives it an entry in both of its
-vocabularies, the `Common/` one and the `Features/` one, and this page's folder map lists its words.
-An entry is `null` when the project has no such folder, checked in both directions, and an empty
-list when its features hold their files side by side.
+A project under `src/` fails `LayoutConventionTests` until that test gives it an entry for each of its
+folders, and this page's folder map lists its words: `Common/` takes an entry in the `Common/`
+vocabulary, and `Features/` one in the `Features/` vocabulary, unless its features hold their files
+side by side, as in Email and InMemory, which the short list of flat projects names instead, where a
+subfolder under a feature fails. A project without such a folder has no entry; a vocabulary entry
+whose folder is gone fails.
 
 [Adding a project](../guides/adding-a-project.md) walks through every step.
 A `.Core` project is marked `IsSdkProject`; an infrastructure project is a module only a host
@@ -446,9 +448,9 @@ So does the app host, which `LocalStackTests` starts from its integration test p
 | Namespaces follow folders, without exception | `LayoutConventionTests.EverySourceFile_DeclaresTheNamespaceOfItsFolder` |
 | One public type per file, named for the file; a use case's own file holds its message and that message's handler | `LayoutConventionTests.EverySourceFile_DeclaresOnePublicType_NamedForTheFile` |
 | The `Common/` and `Features/` words are closed per project | `LayoutConventionTests.EveryCommonFolder_IsNamedFromItsProjectsVocabulary`, `EveryFeatureFolder_IsNamedFromItsLayersVocabulary` |
-| Every project has a vocabulary | `LayoutConventionTests.EveryProjectOnDisk_HasAVocabularyOfItsOwn` |
+| Every project folder a rule reads has a vocabulary, or names a flat project | `LayoutConventionTests.EveryProjectFolder_IsEitherListedOrFlat` |
 | A project sits in its layer's folder, in `<Initials>.<rest of its name>` | `ProjectFolderTests.EveryProject_SitsInTheFolderItsNameGives` |
-| A file carries its folder's suffix; every exemption names a file | `FeatureFolderVocabularyTests.EveryFileUnderAFeature_CarriesItsFoldersNatureWord`, `EveryExemption_StillNamesAFile` |
+| A file carries its folder's suffix, without exemption | `FeatureFolderVocabularyTests.EveryFileUnderAFeature_CarriesItsFoldersNatureWord` |
 | Every type under `Helpers/` is a static class | `FeatureFolderVocabularyTests.EveryTypeUnderAHelpersFolder_IsAStaticClass` |
 | One use case per operation folder, named for it | `UseCaseConventionTests.EveryUseCaseFolder_HoldsOneUseCase_AndIsNamedForIt` |
 | Every message has one handler | `MessageRoutingTests.EveryMessage_HasExactlyOneHandler` |

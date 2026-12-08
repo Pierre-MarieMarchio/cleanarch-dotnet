@@ -1,4 +1,5 @@
 ﻿using System.Data;
+using AppTemplate.Architecture.Tests.Fixtures;
 using Microsoft.Data.SqlClient;
 using Testcontainers.MsSql;
 
@@ -6,8 +7,7 @@ namespace AppTemplate.Api.IntegrationTests.Infrastructure;
 
 public sealed class DatabaseServer(string database) : IAsyncDisposable
 {
-    internal const string Image =
-        "mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04@sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f";
+    private static readonly string _image = ComposeImages.Of("db");
 
     private const string _createDatabaseSql =
         "DECLARE @sql nvarchar(max) = N'CREATE DATABASE ' + QUOTENAME(@database); EXEC (@sql);";
@@ -91,7 +91,7 @@ public sealed class DatabaseServer(string database) : IAsyncDisposable
                 return;
             }
 
-            var container = new MsSqlBuilder(Image)
+            var container = new MsSqlBuilder(_image)
                 .WithPassword("Integration_tests_1")
                 .WithEnvironment("MSSQL_MEMORY_LIMIT_MB", "1024")
                 .Build();

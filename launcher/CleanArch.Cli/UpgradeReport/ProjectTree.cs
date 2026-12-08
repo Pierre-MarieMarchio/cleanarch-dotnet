@@ -4,30 +4,8 @@ namespace CleanArch.Cli.UpgradeReport;
 
 internal static class ProjectTree
 {
-    private static readonly HashSet<string> _skippedFolders = new(StringComparer.Ordinal)
-    {
-        ".git", ".vs", ".idea", ".claude", "bin", "obj", "node_modules", "TestResults", "artifacts",
-    };
-
-    public static IEnumerable<string> Files(string root)
-    {
-        var pending = new Stack<string>([root]);
-
-        while (pending.Count > 0)
-        {
-            string directory = pending.Pop();
-
-            foreach (string folder in Directory.EnumerateDirectories(directory).Where(folder => !_skippedFolders.Contains(Path.GetFileName(folder))))
-            {
-                pending.Push(folder);
-            }
-
-            foreach (string file in Directory.EnumerateFiles(directory))
-            {
-                yield return Path.GetRelativePath(root, file).Replace('\\', '/');
-            }
-        }
-    }
+    public static IEnumerable<string> Files(string root) =>
+        TreeWalk.Files(root, "*").Select(file => ProjectPath.Relative(root, file));
 
     public static string[] ProjectFiles(ReportProcesses processes, string root)
     {

@@ -39,13 +39,13 @@ app.MapControllers();
 var schemes = await app.Services.GetRequiredService<IAuthenticationSchemeProvider>()
     .GetAllSchemesAsync();
 
-if (schemes.Any() is false)
+if (!schemes.Any())
 {
     var unauthorized = app.Services.GetRequiredService<IActionDescriptorCollectionProvider>()
         .ActionDescriptors.Items
         .OfType<ControllerActionDescriptor>()
         .Where(action => action.EndpointMetadata.OfType<IAuthorizeData>().Any()
-            && action.EndpointMetadata.OfType<IAllowAnonymous>().Any() is false)
+            && !action.EndpointMetadata.OfType<IAllowAnonymous>().Any())
         .Select(action => action.DisplayName)
         .Order(StringComparer.Ordinal)
         .ToList();

@@ -152,15 +152,17 @@ silences nothing, and on a section that names a file the tree does not hold. Ins
 | `S2139` | `.editorconfig` `src/Presentation/AT.Api/Common/Hosting/DevelopmentDatabaseExtensions.cs` | The development database bootstrap logs critically once, then fails the start. |
 | <!--#endif--> |
 | <!--#if (webHost)--> |
-| `S1075` | `.editorconfig` `src/Presentation/AT.Presentation.Core/Http/Errors/ProblemTypes.cs` | The default problem-type base, on the reserved `.example` domain; `ProblemTypeOptions.BaseUri` replaces it. |
+| `S1075` | `.editorconfig` `src/Presentation/AT.Presentation.Core/Http/Errors/ProblemTypes.cs` | The default problem-type base, on the reserved `.example` domain; `ProblemTypesOptions.BaseUri` replaces it. |
 | <!--#endif--> |
 | `generated_code`, `IDE0005` | `.editorconfig` `**/Migrations/*.cs` | `dotnet ef` writes the migrations, and one a database has applied is never rewritten. |
 | `generated_code` | `.editorconfig` `**/Generated/**.cs` | Kiota writes the .NET client's `Generated/` folder, and `openapi` rewrites it whole. |
 | `CA1707` | `.editorconfig` `tests/**/*.cs` | A test's name reads as its claim, its parts separated by underscores. |
+| `S1144`, `S2094` | `.editorconfig` `tests/**/*.cs` | A test's reflection probe is an empty type, or carries members only reflection reads: the rule under test sees them, no code calls them. The code under `src/` keeps both rules. |
 | <!--#if (templateMaintenance)--> |
 | `CA1707` | `launcher/.editorconfig` `CleanArch.Create.Tests/**.cs` | A test's name reads as its claim, its parts separated by underscores. |
 | `CA1707` | `launcher/.editorconfig` `CleanArch.Tooling.Tests/**.cs` | A test's name reads as its claim, its parts separated by underscores. |
 | `CA1707` | `launcher/.editorconfig` `CleanArch.Cli.Tests/**.cs` | A test's name reads as its claim, its parts separated by underscores. |
+| `S125` | `.editorconfig` `*.cs` | The template keeps the branch an option removes inside a `/*#if … #endif*/` comment, which generation unwraps or drops: the commented code is the template's own, and a generated project holds none. |
 <!--#endif-->
 
 The build holds the code style: `EnforceCodeStyleInBuild` runs the `.editorconfig` rules during
@@ -329,7 +331,27 @@ and how to run it against your own stack.
 
 ## Sonar
 
-Sonar is not one of the gates: it needs a server and a token, which a clone does not have.
+The build references the Sonar analyzer, `SonarAnalyzer.CSharp`, versioned in `Directory.Packages.props`,
+so its rules fail `dotnet build` like any other warning and the gate above runs them.
+It covers the projects of the solution, as the scanner CI runs does: a file-based program, which `dotnet run <file>.cs`
+builds on its own, is not one. Locally every rule runs on the tests too; CI applies to a test project only the rules written for tests, so the local run is
+the stricter one. `.editorconfig` raises nine rules the default profile leaves off to warnings: S107 (seven
+parameters at most), S110, S1192, S1479, S2342, S2436, S3776 (a cognitive complexity of 15 at most), S6664 and
+S6669. A rule that is wrong for one file is silenced where [the gate](#the-gate) lists it, never by a
+`#pragma` or a lowered severity.
+<!--#if (templateMaintenance)-->
+In this repository the template's own tools name the analyzer in their header, so `dotnet run` builds
+each of them under the same rules and fails on any of its warnings: `tools/CheckComments.cs` and
+`tools/CheckDocPaths.cs` take its version from `Directory.Packages.props`, and the three that opt out
+of central versions write it, which `TemplatePackagingTests` holds equal to the central one.
+<!--#endif-->
+
+In CI the scanner replaces the analyzers of the build with the ones the server's quality profile holds, so
+the version of the NuGet package and the version of the server's plugin can differ; an `.editorconfig`
+severity applies to both, the compiler reading it before either analyzer.
+
+SonarCloud's quality gate is the one part that stays outside the gate: it needs a server and a token, which a
+clone does not have.
 <!--#endif-->
 <!--#if (sonarWorkflow)-->
 In CI it can still fail a pull request: the quality gate judges new code only, so the code already
@@ -421,9 +443,10 @@ weekly, in bands. It ignores the majors of what follows .NET's own: the runtime 
 whose major is the target framework's, `dotnet-ef`, `CleanArch.Cli` and the .NET images. A project
 stays on its .NET line, and moving to another is a migration, not a bot's pull request. It also
 ignores every update of `Microsoft.CodeAnalysis.CSharp`, which `Microsoft.EntityFrameworkCore.Design`
-pins exactly: alone it fails to restore, so it moves by hand with that package. The SDK is a floor: `global.json` names the lowest version and
-lets a later feature band of the same major version run, and each Dockerfile pins the SDK image it
-builds with.
+pins exactly: alone it fails to restore, so it moves by hand with that package. The SDK is a floor, and every band of its major version is
+supported: `global.json` names `<major>.0.100` and lets any later feature band run, so a machine on its
+distribution's package builds the project (Ubuntu ships the 1xx band alone). Each Dockerfile pins the
+SDK image it builds with, and Dependabot's `docker` ecosystem moves that pin. `SdkBandTests` holds the floor.
 The toolchain, the pinning and Dependabot are rows of [the stack](../architecture/README.md#the-stack).
 <!--#endif-->
 <!--#if (gitlabHost)-->
@@ -434,14 +457,17 @@ what follows .NET's own: the runtime packages whose major is the target framewor
 line, and moving to another is a migration, not a bot's merge request. It also disables every update
 of `Microsoft.CodeAnalysis.CSharp`, which `Microsoft.EntityFrameworkCore.Design` pins exactly: alone
 it fails to restore, so it moves by hand with that package. The SDK is a
-floor: `global.json` names the lowest version and lets a later feature band of the same major version
-run, and each Dockerfile pins the SDK image it builds with.
+floor, and every band of its major version is supported: `global.json` names `<major>.0.100` and lets
+any later feature band run, so a machine on its distribution's package builds the project (Ubuntu
+ships the 1xx band alone). Each Dockerfile and the pipeline pin the SDK image they build with, and
+Renovate moves that pin. `SdkBandTests` holds the floor.
 The toolchain, the pinning and Renovate are rows of [the stack](../architecture/README.md#the-stack).
 <!--#endif-->
 <!--#if (!githubHost && !gitlabHost)-->
-Every dependency but the SDK is at an exact version. The SDK is a floor: `global.json` names the
-lowest version and lets a later feature band of the same major version run, and each Dockerfile pins
-the SDK image it builds with.
+Every dependency but the SDK is at an exact version. The SDK is a floor: `global.json` names
+`<major>.0.100` and lets any later feature band run, so every band of the major version is supported,
+a distribution's package included, and each Dockerfile pins the SDK image it builds with.
+`SdkBandTests` holds the floor.
 No dependency update is proposed: this project was generated without a code host's files, so its CI
 and its updates are its team's to add.
 The toolchain and the pinning are rows of [the stack](../architecture/README.md#the-stack).
@@ -478,6 +504,11 @@ A patch or a minor arrives in Dependabot's pull request on the images; write its
 `src/Web/.node-version` in that pull request, which `NodeVersionTests` fails on until then.
 A new major arrives from Dependabot too, and stays red, held by `NodeVersionTests`, until it is done
 by hand: `src/Web/.node-version`, `engines.node`, `@types/node` and every `FROM node:` move together.
+<!--#endif-->
+<!--#if (templateMaintenance)-->
+In this repository a Dependabot pull request on the images or the actions receives, as a commit of
+its own, the copies of the versions it moves that no ecosystem reads, `src/Web/.node-version` among
+them: [pinned copies](../template/maintaining-the-template.md#pinned-copies).
 <!--#endif-->
 <!--#if (anyWeb && gitlabHost)-->
 Renovate's `node` group moves the web images' `node`, `src/Web/.node-version` and `@types/node` in
@@ -526,8 +557,8 @@ reaches no job of its own.
 Renovate opens merge requests on Monday from 06:00 to 10:00, Paris time, a window wide enough for a
 run that starts late, within Dependabot's limits added up, since it counts every open merge request
 against one limit. It keeps a digest written beside a tag and moves the two together, groups what
-Dependabot groups, shows no dashboard and merges nothing by itself. The SDK band of `global.json` is
-raised by hand, as on GitHub.
+Dependabot groups, shows no dashboard and merges nothing by itself. `global.json` stays on its first
+band, as on GitHub.
 <!--#endif-->
 <!--#if (gitlabCi)-->
 The .NET SDK image moves in every Dockerfile and the pipeline in one merge request, which

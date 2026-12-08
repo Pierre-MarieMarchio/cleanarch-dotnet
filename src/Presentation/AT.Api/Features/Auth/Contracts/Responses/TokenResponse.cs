@@ -1,5 +1,4 @@
-﻿using System.Text;
-//#if (browserSessions)
+﻿//#if (browserSessions)
 using System.Text.Json.Serialization;
 using AppTemplate.Application.Core.Common.Redaction;
 
@@ -17,9 +16,9 @@ public sealed record TokenResponse(
     string RefreshToken,
     DateTimeOffset RefreshTokenExpiresAt)
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(TokenResponse),
             (nameof(AccessToken), RedactedMembers.Mark),
             (nameof(AccessTokenExpiresAt), AccessTokenExpiresAt),
             (nameof(RefreshToken), RedactedMembers.Mark),

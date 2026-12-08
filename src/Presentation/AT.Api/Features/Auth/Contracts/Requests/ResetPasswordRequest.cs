@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 
@@ -9,9 +8,9 @@ namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 /// </summary>
 public sealed record ResetPasswordRequest(string Email, string Token, string NewPassword)
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(ResetPasswordRequest),
             (nameof(Email), Email),
             (nameof(Token), RedactedMembers.Mark),
             (nameof(NewPassword), RedactedMembers.Mark));

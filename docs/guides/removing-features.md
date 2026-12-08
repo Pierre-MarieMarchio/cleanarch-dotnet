@@ -39,6 +39,11 @@ The report reads `.feature-manifest/<Features>.json` and sorts what removing the
   made;
 - what it removes though it changed since: a file of the feature edited, or one added to its folders;
 - what is already gone, which it leaves as it is;
+- the domain events that lose their last consumer, when the feature holds the only consumer of an
+  event declared under `src/Domain/`: `DomainEventTests` fails until the event has a consumer again
+  or is listed in `DomainEventTests._deliberatelyUnconsumed` with its reason. The report names each
+  one and both ways out, with the entry to add to that list; `--apply` prints them again once done
+  and leaves that list as it is;
 - what is left to you, with its file and line: what still names the feature outside it and no
   manifest records. Code that uses its types, its namespace or its registration stops `--apply`,
   since the build breaks once the feature is gone.
@@ -166,7 +171,8 @@ registers what its folders hold, so deleting them takes its registrations with t
 <!--#if (todoLists || notes)-->
 
 Then build: each unused `using` is an error the build names. Lower the floors the architecture tests
-report, and drop a removed event from `DomainEventTests._deliberatelyUnconsumed`.
+report, drop a removed event from `DomainEventTests._deliberatelyUnconsumed`, and name in
+`PortConventionTests._awaitingTheirFirstConsumer` each port no class takes any more.
 
 ### Configuration and samples
 
