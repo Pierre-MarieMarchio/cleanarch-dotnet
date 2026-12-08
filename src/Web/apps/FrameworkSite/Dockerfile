@@ -2,7 +2,7 @@
 
 #if (webBlazorWasm)
 # Built from the repository root, which holds the solution's props and the .NET client: docker build -f src/Web/apps/FrameworkSite/Dockerfile .
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS publish
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff AS publish
 
 WORKDIR /source
 
@@ -21,7 +21,7 @@ RUN script=/publish/wwwroot/_content/Microsoft.AspNetCore.Components.WebAssembly
     && gzip -9 --keep --force "$script"
 #endif
 
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS build
 
 WORKDIR /workspace
 
@@ -29,7 +29,7 @@ COPY --from=publish /publish/wwwroot/index.html apps/FrameworkSite/dist/client/i
 COPY src/Web/apps/FrameworkSite/nginx.conf apps/FrameworkSite/nginx.conf
 #else
 # Built from src/Web once web-scaffold has created the app: docker build -f apps/FrameworkSite/Dockerfile src/Web
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS build
 
 ENV CI=true \
 #if (webAngular)
@@ -74,7 +74,7 @@ HASHES
 #endif
 
 #if (webServerRendering)
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime
+FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS runtime
 
 ENV NODE_ENV=production \
     PORT=8080 \
