@@ -69,7 +69,7 @@ default:
 
 # Directory.Packages.props holds every package version and global.json the SDK; GitLab keys a cache on two files at most.
 .dotnet:
-  image: mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d
+  image: mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff
   cache:
     key:
       files:
@@ -96,7 +96,7 @@ default:
 
 # The Docker CLI with the Compose plugin and the Buildx plugin its builds need, beside the SDK, for the jobs that start the stack, from Docker's static release, each checked against its SHA-256: bump a version and its checksum together.
 .docker-client:
-  image: mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d
+  image: mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff
   before_script:
     - |
       cli=29.9.3
