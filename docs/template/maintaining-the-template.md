@@ -1578,8 +1578,11 @@ Each November, one major:
 | an LTS | moves its own instance to the new LTS, drops the earlier LTS and the STS, and releases the new major with `release-as` |
 
 `release-as` stays in `.github/release-please/config.json` for that one release and leaves with the
-next commit, so the minors that follow are bumped as usual; `TemplatePackagingTests` fails while it is
-not above the last release.
+next commit, so the minors that follow are bumped as usual. `TemplatePackagingTests` accepts it equal
+to the last release, as the release pull request and its merge both read it, and fails once a later
+release is out; a `release-as` forgotten after its release asks release-please for the same version
+again, which dates that version twice in `CHANGELOG.md`, and the same tests fail on that release
+pull request.
 
 ## The launcher
 
