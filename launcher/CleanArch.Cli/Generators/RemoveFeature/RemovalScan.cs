@@ -12,10 +12,7 @@ internal static class RemovalScan
 
     internal static readonly Regex _sectionName = new(@"\bconst\s+string\s+SectionName\s*=\s*""([A-Z][A-Za-z0-9]*)""", RegexOptions.None, TimeSpan.FromSeconds(1));
 
-    internal static readonly HashSet<string> _skippedFolders = new(StringComparer.Ordinal)
-    {
-        ".git", ".vs", ".claude", "bin", "obj", "artifacts", "node_modules", "TestResults", "Generated", "Migrations", FeatureManifest.Folder,
-    };
+    private static readonly string[] _writtenByCommands = ["Generated", "Migrations", FeatureManifest.Folder];
 
     internal static List<string> FeatureFolders(List<string> files, string features)
     {
@@ -56,26 +53,11 @@ internal static class RemovalScan
         return [.. folders.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
     }
 
-    internal static IEnumerable<string> Walk(string root, string directory, string pattern)
-    {
-        foreach (string file in Directory.EnumerateFiles(directory, pattern))
-        {
-            yield return file;
-        }
+    internal static IEnumerable<string> Walk(string root, string directory, string pattern) =>
+        TreeWalk.Files(directory, pattern, folder => _writtenByCommands.Contains(Path.GetFileName(folder), StringComparer.Ordinal) || IsTheRootTools(root, folder));
 
-        foreach (string child in Directory.EnumerateDirectories(directory))
-        {
-            bool tools = Path.GetFileName(child) == "tools" && Path.GetFullPath(Path.GetDirectoryName(child)!) == Path.GetFullPath(root);
-
-            if (!_skippedFolders.Contains(Path.GetFileName(child)) && !tools)
-            {
-                foreach (string file in Walk(root, child, pattern))
-                {
-                    yield return file;
-                }
-            }
-        }
-    }
+    private static bool IsTheRootTools(string root, string folder) =>
+        Path.GetFileName(folder) == "tools" && Path.GetFullPath(Path.GetDirectoryName(folder)!) == Path.GetFullPath(root);
 
     internal static string UpperSnake(string pascal) => CSharpNames.Snake(pascal).ToUpperInvariant();
 

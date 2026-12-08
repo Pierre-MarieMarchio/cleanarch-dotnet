@@ -54,20 +54,14 @@ public sealed class SchemaAsTablePrefixConventionTests
 
     private sealed class RowInASchema
     {
-        public Guid Id { get; set; }
+        public Guid Id { get; } = Guid.NewGuid();
 
-        public OwnedPart Part { get; set; } = new();
+        public OwnedPart Part { get; set; } = new(null);
     }
 
-    private sealed class OwnedPart
-    {
-        public string? Note { get; set; }
-    }
+    private sealed record OwnedPart(string? Note);
 
-    private sealed class RowInTheDefaultSchema
-    {
-        public Guid Id { get; set; }
-    }
+    private sealed record RowInTheDefaultSchema(Guid Id);
 
     private sealed class PrefixedContext() : DbContext(
         new DbContextOptionsBuilder<PrefixedContext>().UseSqlite("Data Source=:memory:").Options)
@@ -81,6 +75,7 @@ public sealed class SchemaAsTablePrefixConventionTests
             modelBuilder.Entity<RowInASchema>(row =>
             {
                 row.ToTable("Rows", "todo");
+                row.HasKey(candidate => candidate.Id);
                 row.OwnsOne(candidate => candidate.Part);
             });
             modelBuilder.Entity<RowInTheDefaultSchema>().ToTable("Plain");

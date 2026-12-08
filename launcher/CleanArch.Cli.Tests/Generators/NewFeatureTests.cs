@@ -516,6 +516,59 @@ public sealed partial class NewFeatureTests
             return command.Display == failing ? 1 : 0;
         };
 
+    private static void ManifestRecordsTheEdits(string root, Dictionary<string, string> before, Dictionary<string, string> after, Action<bool, string> expect)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(System.IO.Path.Combine(root, ".feature-manifest/Widgets.json")));
+        var edits = document.RootElement.GetProperty("edits").EnumerateArray().ToList();
+
+        string[] edited = [.. before.Keys.Where(path => after[path] != before[path]).Order(StringComparer.Ordinal)];
+
+        expect(
+            edited.SequenceEqual(edits.Select(edit => edit.GetProperty("path").GetString()!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)),
+            $"The manifest records edits in other files than the run edited: {string.Join(", ", edited)}");
+
+        foreach (string path in edited)
+        {
+            UndoEditsOf(root, path, edits, before[path], expect);
+        }
+
+        expect(
+            edits.All(edit => edit.GetProperty("path").GetString() != "docs/README.md"),
+            "The manifest records an edit of docs/README.md, whose pages docs-index lists instead.");
+    }
+
+    private static int IndexOfEdit(List<string> lines, string anchor, bool preceding, string[] added) =>
+        Enumerable.Range(0, lines.Count).FirstOrDefault(
+            index => lines[index] == anchor
+                && (preceding
+                    ? index >= added.Length && lines.Skip(index - added.Length).Take(added.Length).SequenceEqual(added)
+                    : lines.Skip(index + 1).Take(added.Length).SequenceEqual(added)),
+            -1);
+
+    private static void UndoEditsOf(string root, string path, List<JsonElement> edits, string original, Action<bool, string> expect)
+    {
+        List<string> file = [.. File.ReadAllLines(System.IO.Path.Combine(root, path))];
+
+        foreach (var edit in edits.Where(edit => edit.GetProperty("path").GetString() == path))
+        {
+            string anchor = edit.GetProperty("anchor").GetString()!;
+            bool preceding = edit.GetProperty("position").GetString() == "before";
+            string[] lines = [.. edit.GetProperty("lines").EnumerateArray().Select(line => line.GetString()!)];
+            int at = IndexOfEdit(file, anchor, preceding, lines);
+
+            expect(at >= 0, $"The manifest records lines {(preceding ? "before" : "after")} '{anchor}' in {path} that are not there.");
+
+            if (at >= 0)
+            {
+                file.RemoveRange(preceding ? at - lines.Length : at + 1, lines.Length);
+            }
+        }
+
+        expect(
+            Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', file) + "\n"))) == original,
+            $"Undoing the edits the manifest records in {path} does not give back the file as it was.");
+    }
+
     private static void AppliedCases(string scratch, Action<bool, string> expect)
     {
         string root = NewTree(scratch);
@@ -551,49 +604,7 @@ public sealed partial class NewFeatureTests
                 && section < api.IndexOf("## Error codes", StringComparison.Ordinal),
             "The route section was not placed after the others under ## Routes.");
 
-        using (var document = JsonDocument.Parse(File.ReadAllText(System.IO.Path.Combine(root, ".feature-manifest/Widgets.json"))))
-        {
-            var edits = document.RootElement.GetProperty("edits").EnumerateArray().ToList();
-
-            string[] edited = [.. before.Keys.Where(path => after[path] != before[path]).Order(StringComparer.Ordinal)];
-
-            expect(
-                edited.SequenceEqual(edits.Select(edit => edit.GetProperty("path").GetString()!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)),
-                $"The manifest records edits in other files than the run edited: {string.Join(", ", edited)}");
-
-            foreach (string path in edited)
-            {
-                List<string> file = [.. File.ReadAllLines(System.IO.Path.Combine(root, path))];
-
-                foreach (var edit in edits.Where(edit => edit.GetProperty("path").GetString() == path))
-                {
-                    string anchor = edit.GetProperty("anchor").GetString()!;
-                    bool preceding = edit.GetProperty("position").GetString() == "before";
-                    string[] lines = [.. edit.GetProperty("lines").EnumerateArray().Select(line => line.GetString()!)];
-                    int at = Enumerable.Range(0, file.Count).FirstOrDefault(
-                        index => file[index] == anchor
-                            && (preceding
-                                ? index >= lines.Length && file.Skip(index - lines.Length).Take(lines.Length).SequenceEqual(lines)
-                                : file.Skip(index + 1).Take(lines.Length).SequenceEqual(lines)),
-                        -1);
-
-                    expect(at >= 0, $"The manifest records lines {(preceding ? "before" : "after")} '{anchor}' in {path} that are not there.");
-
-                    if (at >= 0)
-                    {
-                        file.RemoveRange(preceding ? at - lines.Length : at + 1, lines.Length);
-                    }
-                }
-
-                expect(
-                    Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', file) + "\n"))) == before[path],
-                    $"Undoing the edits the manifest records in {path} does not give back the file as it was.");
-            }
-
-            expect(
-                edits.All(edit => edit.GetProperty("path").GetString() != "docs/README.md"),
-                "The manifest records an edit of docs/README.md, whose pages docs-index lists instead.");
-        }
+        ManifestRecordsTheEdits(root, before, after, expect);
 
         expect(
             Launched(ran).SequenceEqual(
@@ -833,7 +844,9 @@ public sealed partial class NewFeatureTests
                     before.All(pair => after[pair.Key] == pair.Value || pair.Key == "docs/reference/api.md"),
                     $"[{label}] edited a file other than the API reference: {string.Join(", ", before.Where(pair => after[pair.Key] != pair.Value && pair.Key != "docs/reference/api.md").Select(pair => pair.Key))}");
 
-                SubsetExpectations(root, label, features, type, model, access, concurrency, deletion, operations, created, expect);
+                new SubsetExpectations(
+                    new SubsetShape(features, type, model, access, concurrency, deletion, operations),
+                    new SubsetRun(root, label, created, expect)).Check();
             }
         }
     }
@@ -846,95 +859,131 @@ public sealed partial class NewFeatureTests
         "src/Presentation/A.Api/ApiComposition.cs",
     ];
 
-    private static void SubsetExpectations(
-        string root,
-        string label,
-        string features,
-        string type,
-        string model,
-        string access,
-        string concurrency,
-        string? deletion,
-        string[] operations,
-        string[] created,
-        Action<bool, string> expect)
+    private sealed record SubsetShape(
+        string Features,
+        string Type,
+        string Model,
+        string Access,
+        string Concurrency,
+        string? Deletion,
+        string[] Operations);
+
+    private sealed record SubsetRun(string Root, string Label, string[] Created, Action<bool, string> Expect);
+
+    private sealed class SubsetExpectations(SubsetShape shape, SubsetRun run)
     {
-        bool Has(string operation) => operations.Contains(operation, StringComparer.Ordinal);
+        private readonly string _featuresName = shape.Features;
+        private readonly string _type = shape.Type;
+        private readonly string? _deletion = shape.Deletion;
+        private readonly bool _isRecord = shape.Model == "record";
+        private readonly bool _owner = shape.Access == "owner";
+        private readonly bool _etag = shape.Concurrency == "etag";
+        private readonly string _verb = shape.Deletion == "anonymise" ? "Anonymise" : "Delete";
 
-        bool record = model == "record";
-        bool owner = access == "owner";
-        bool etag = concurrency == "etag";
-        bool writes = Has("create") || Has("update") || Has("delete");
-        bool changes = Has("update") || Has("delete");
+        private bool Writes => Has("create") || Has("update") || Has("delete");
 
-        bool Wrote(string suffix) => created.Any(path => path.EndsWith("/" + suffix, StringComparison.Ordinal));
+        private bool Changes => Has("update") || Has("delete");
 
-        void Present(bool should, string suffix)
+        internal void Check()
         {
-            expect(Wrote(suffix) == should, $"[{label}] {suffix} should {(should ? "exist" : "be absent")}.");
+            Files();
+            Controller();
+
+            if (_isRecord)
+            {
+                RecordService();
+            }
+            else
+            {
+                AggregateRepository();
+            }
+
+            Consumer();
+            PersistenceRecord();
+            EveryFile();
         }
 
-        static string use(string operation, string name) => $"UseCases/{operation}/{name}/{name}.cs";
+        private bool Has(string operation) => shape.Operations.Contains(operation, StringComparer.Ordinal);
 
-        string verb = deletion == "anonymise" ? "Anonymise" : "Delete";
+        private bool Wrote(string suffix) => run.Created.Any(path => path.EndsWith("/" + suffix, StringComparison.Ordinal));
 
-        Present(record || changes, $"Services/I{type}Service.cs");
-        Present(record && (writes || owner), $"Ports/{type}Store/I{type}Store.cs");
-        Present(record && changes, $"Ports/{type}Store/{type}ChangeStatus.cs");
-        Present(record && (writes || owner), $"Stores/{type}Store.cs");
-        Present(Has("get") || Has("list") || owner || (record && (Has("create") || Has("update"))), $"Ports/{type}Queries/I{type}Queries.cs");
-        Present(owner, $"Services/Consumers/{verb}{type}OnAccountDeletedConsumer.cs");
-        Present(Has("list"), $"Model/Dtos/{type}SummaryDto.cs");
-        Present(Has("list"), $"Model/Policies/{type}CollectionPolicy.cs");
-        Present(Has("list"), $"Queries/{type}SortMap.cs");
-        Present(Has("list"), $"Contracts/Requests/Get{features}Request.cs");
-        Present(Has("get") || Has("create") || Has("update"), $"Model/Dtos/{type}Dto.cs");
-        Present(Has("get") || Has("create") || Has("update"), $"Contracts/Responses/{type}Response.cs");
-        Present(Has("create"), $"Contracts/Requests/Create{type}Request.cs");
-        Present(Has("update"), $"Contracts/Requests/Update{type}Request.cs");
-        Present(Has("get") || Has("create") || Has("update") || Has("list"), $"Contracts/Mapping/{type}ResponseMapping.cs");
-        Present(true, $"Controllers/{features}Controller.cs");
-        Present(true, $"Models/{type}Record.cs");
-        Present(true, $"Configurations/{type}RecordConfiguration.cs");
+        private void Present(bool should, string suffix) =>
+            run.Expect(Wrote(suffix) == should, $"[{run.Label}] {suffix} should {(should ? "exist" : "be absent")}.");
 
-        Present(!record, $"Model/Entities/{type}.cs");
-        Present(!record, $"Mapping/{type}Mapper.cs");
-        Present(!record, $"Tracking/{type}Tracker.cs");
-        Present(!record, $"Repositories/{type}Repository.cs");
-        Present(record || changes, $"Services/{type}Service.cs");
-        Present(!record && Has("get"), use("Queries", $"Get{type}"));
-        Present(!record && Has("list"), use("Queries", $"Get{features}"));
-        Present(!record && Has("create"), use("Commands", $"Create{type}"));
-        Present(!record && Has("update"), use("Commands", $"Update{type}"));
-        Present(!record && Has("delete"), use("Commands", $"Delete{type}"));
+        private static string Use(string operation, string name) => $"UseCases/{operation}/{name}/{name}.cs";
 
-        string Text(string suffix) =>
-            created.Where(path => path.EndsWith("/" + suffix, StringComparison.Ordinal))
-                .Select(path => File.ReadAllText(System.IO.Path.Combine(root, path)))
+        private string Text(string suffix) =>
+            run.Created.Where(path => path.EndsWith("/" + suffix, StringComparison.Ordinal))
+                .Select(path => File.ReadAllText(System.IO.Path.Combine(run.Root, path)))
                 .FirstOrDefault() ?? string.Empty;
 
-        string controller = Text($"Controllers/{features}Controller.cs");
+        private void Contains(string text, string needle, bool should, string where) =>
+            run.Expect(text.Contains(needle, StringComparison.Ordinal) == should, $"[{run.Label}] {where} should {(should ? "contain" : "not contain")} '{needle}'.");
 
-        void Contains(string text, string needle, bool should, string where)
+        private void Files()
         {
-            expect(text.Contains(needle, StringComparison.Ordinal) == should, $"[{label}] {where} should {(should ? "contain" : "not contain")} '{needle}'.");
+            string type = _type;
+            string features = _featuresName;
+
+            Present(_isRecord || Changes, $"Services/I{type}Service.cs");
+            Present(_isRecord && (Writes || _owner), $"Ports/{type}Store/I{type}Store.cs");
+            Present(_isRecord && Changes, $"Ports/{type}Store/{type}ChangeStatus.cs");
+            Present(_isRecord && (Writes || _owner), $"Stores/{type}Store.cs");
+            Present(Has("get") || Has("list") || _owner || (_isRecord && (Has("create") || Has("update"))), $"Ports/{type}Queries/I{type}Queries.cs");
+            Present(_owner, $"Services/Consumers/{_verb}{type}OnAccountDeletedConsumer.cs");
+            Present(Has("list"), $"Model/Dtos/{type}SummaryDto.cs");
+            Present(Has("list"), $"Model/Policies/{type}CollectionPolicy.cs");
+            Present(Has("list"), $"Queries/{type}SortMap.cs");
+            Present(Has("list"), $"Contracts/Requests/Get{features}Request.cs");
+            Present(Has("get") || Has("create") || Has("update"), $"Model/Dtos/{type}Dto.cs");
+            Present(Has("get") || Has("create") || Has("update"), $"Contracts/Responses/{type}Response.cs");
+            Present(Has("create"), $"Contracts/Requests/Create{type}Request.cs");
+            Present(Has("update"), $"Contracts/Requests/Update{type}Request.cs");
+            Present(Has("get") || Has("create") || Has("update") || Has("list"), $"Contracts/Mapping/{type}ResponseMapping.cs");
+            Present(true, $"Controllers/{features}Controller.cs");
+            Present(true, $"Models/{type}Record.cs");
+            Present(true, $"Configurations/{type}RecordConfiguration.cs");
+
+            FilesOfTheAggregate();
         }
 
-        Contains(Text($"Tracking/{type}Tracker.cs"), "FlushTo", false, "the tracker, which AggregateTracker flushes");
-
-        Contains(controller, "[HttpGet]", Has("list"), "the controller");
-        Contains(controller, "[HttpGet(\"{", Has("get"), "the controller");
-        Contains(controller, "[HttpHead(", Has("get"), "the controller");
-        Contains(controller, "[HttpPost]", Has("create"), "the controller");
-        Contains(controller, "[HttpPut(", Has("update"), "the controller");
-        Contains(controller, "[HttpDelete(", Has("delete"), "the controller");
-        Contains(controller, "ReadPrecondition", etag && changes, "the controller");
-        Contains(controller, "[Idempotent]", Has("create"), "the controller");
-
-        if (record)
+        private void FilesOfTheAggregate()
         {
-            string service = Text($"Services/I{type}Service.cs");
-            string implementation = Text($"Services/{type}Service.cs");
+            string type = _type;
+            string features = _featuresName;
+
+            Present(!_isRecord, $"Model/Entities/{type}.cs");
+            Present(!_isRecord, $"Mapping/{type}Mapper.cs");
+            Present(!_isRecord, $"Tracking/{type}Tracker.cs");
+            Present(!_isRecord, $"Repositories/{type}Repository.cs");
+            Present(_isRecord || Changes, $"Services/{type}Service.cs");
+            Present(!_isRecord && Has("get"), Use("Queries", $"Get{type}"));
+            Present(!_isRecord && Has("list"), Use("Queries", $"Get{features}"));
+            Present(!_isRecord && Has("create"), Use("Commands", $"Create{type}"));
+            Present(!_isRecord && Has("update"), Use("Commands", $"Update{type}"));
+            Present(!_isRecord && Has("delete"), Use("Commands", $"Delete{type}"));
+        }
+
+        private void Controller()
+        {
+            string controller = Text($"Controllers/{_featuresName}Controller.cs");
+
+            Contains(Text($"Tracking/{_type}Tracker.cs"), "FlushTo", false, "the tracker, which AggregateTracker flushes");
+
+            Contains(controller, "[HttpGet]", Has("list"), "the controller");
+            Contains(controller, "[HttpGet(\"{", Has("get"), "the controller");
+            Contains(controller, "[HttpHead(", Has("get"), "the controller");
+            Contains(controller, "[HttpPost]", Has("create"), "the controller");
+            Contains(controller, "[HttpPut(", Has("update"), "the controller");
+            Contains(controller, "[HttpDelete(", Has("delete"), "the controller");
+            Contains(controller, "ReadPrecondition", _etag && Changes, "the controller");
+            Contains(controller, "[Idempotent]", Has("create"), "the controller");
+        }
+
+        private void RecordService()
+        {
+            string service = Text($"Services/I{_type}Service.cs");
+            string implementation = Text($"Services/{_type}Service.cs");
 
             foreach (var (operation, method) in new[] { ("list", " ListAsync("), ("get", " GetAsync("), ("create", " CreateAsync("), ("update", " UpdateAsync("), ("delete", " DeleteAsync(") })
             {
@@ -942,81 +991,92 @@ public sealed partial class NewFeatureTests
                 Contains(implementation, method, Has(operation), "the service");
             }
 
-            string store = Text($"Ports/{type}Store/I{type}Store.cs");
+            string store = Text($"Ports/{_type}Store/I{_type}Store.cs");
 
-            if (writes || owner)
+            if (Writes || _owner)
             {
                 Contains(store, " Add(", Has("create"), "the store port");
                 Contains(store, "StageReplacementAsync(", Has("update"), "the store port");
                 Contains(store, "StageRemovalAsync(", Has("delete"), "the store port");
                 Contains(store, "ListDataOwnerIdsAsync", false, "the store port");
-                Contains(store, deletion == "anonymise" ? "StageAnonymisationForOwnerAsync" : "StageRemovalForOwnerAsync", owner, "the store port");
+                Contains(store, _deletion == "anonymise" ? "StageAnonymisationForOwnerAsync" : "StageRemovalForOwnerAsync", _owner, "the store port");
             }
         }
-        else
+
+        private void AggregateRepository()
         {
+            string type = _type;
             string repository = Text($"Repositories/I{type}Repository.cs");
 
-            Contains(repository, "Task<", changes || owner, "the repository port");
+            Contains(repository, "Task<", Changes || _owner, "the repository port");
             Contains(repository, " Add(", Has("create"), "the repository port");
-            Contains(repository, " Remove(", Has("delete") || owner, "the repository port");
-            Contains(repository, "GetForOwnerAsync", owner, "the repository port");
-            Contains(repository, "GetAsync(UserId ownerId, Guid id,", owner && changes, "the repository port");
-            Contains(repository, "GetAsync(Guid id,", !owner && changes, "the repository port");
-            Contains(Text($"Repositories/{type}Repository.cs"), "candidate.OwnerId == ownerId.Value", owner && changes, "the repository");
-            Contains(Text($"Repositories/{type}Repository.cs"), "if (Tracker.IsRemoved(id))", changes, "the repository");
-            Contains(Text($"Services/{type}Service.cs"), "repository.GetAsync(userId.Value, ", owner && changes, "the access service");
+            Contains(repository, " Remove(", Has("delete") || _owner, "the repository port");
+            Contains(repository, "GetForOwnerAsync", _owner, "the repository port");
+            Contains(repository, "GetAsync(UserId ownerId, Guid id,", _owner && Changes, "the repository port");
+            Contains(repository, "GetAsync(Guid id,", !_owner && Changes, "the repository port");
+            Contains(Text($"Repositories/{type}Repository.cs"), "candidate.OwnerId == ownerId.Value", _owner && Changes, "the repository");
+            Contains(Text($"Repositories/{type}Repository.cs"), "if (Tracker.IsRemoved(id))", Changes, "the repository");
+            Contains(Text($"Services/{type}Service.cs"), "repository.GetAsync(userId.Value, ", _owner && Changes, "the access service");
 
             string aggregateText = Text($"Model/Entities/{type}.cs");
-            int firstAssignment = aggregateText.IndexOf("Name = valid", StringComparison.Ordinal);
-            int lastValidation = aggregateText.IndexOf("string validDescription = RequireDescription(", StringComparison.Ordinal);
+            int firstAssignment = aggregateText.IndexOf("Name = valid.Name;", StringComparison.Ordinal);
+            int lastValidation = aggregateText.IndexOf("var valid = Checked(content);", StringComparison.Ordinal);
 
-            expect(
+            run.Expect(
                 !Has("update") || (lastValidation >= 0 && firstAssignment > lastValidation),
-                $"[{label}] the aggregate's Update assigns before it has validated every input.");
+                $"[{run.Label}] the aggregate's Update assigns before it has validated every input.");
             Contains(Text($"Commands/Update{type}/Update{type}.cs"), "DomainGuard.Try(() => ", Has("update"), "the update handler");
             Contains(Text($"Commands/Create{type}/Create{type}.cs"), "DomainGuard.Try(() => ", Has("create"), "the create handler");
         }
 
-        string consumer = Text($"Services/Consumers/{verb}{type}OnAccountDeletedConsumer.cs");
-        string queriesPort = Text($"Ports/{type}Queries/I{type}Queries.cs");
-
-        Contains(consumer, "IUserAccountDirectory", owner, "the consumer");
-        Contains(consumer, "accounts.ExistsAsync(domainEvent.UserId", owner, "the consumer");
-        Contains(consumer, "ListDataOwnerIdsAsync", owner, "the consumer");
-        Contains(consumer, deletion == "anonymise" ? "Anonymise()" : "Remove(aggregate)", owner && !record, "the consumer");
-        Contains(queriesPort, "ListDataOwnerIdsAsync", owner, "the queries port");
-
-        if (owner && !record && deletion == "anonymise")
+        private void Consumer()
         {
-            Contains(Text($"Model/Entities/{type}.cs"), "public void Anonymise()", true, "the aggregate");
-        }
+            string consumer = Text($"Services/Consumers/{_verb}{_type}OnAccountDeletedConsumer.cs");
+            string queriesPort = Text($"Ports/{_type}Queries/I{_type}Queries.cs");
 
-        string stored = Text($"Models/{type}Record.cs");
+            Contains(consumer, "IUserAccountDirectory", _owner, "the consumer");
+            Contains(consumer, "accounts.ExistsAsync(domainEvent.UserId", _owner, "the consumer");
+            Contains(consumer, "ListDataOwnerIdsAsync", _owner, "the consumer");
+            Contains(consumer, _deletion == "anonymise" ? "Anonymise()" : "Remove(aggregate)", _owner && !_isRecord, "the consumer");
+            Contains(queriesPort, "ListDataOwnerIdsAsync", _owner, "the queries port");
 
-        Contains(stored, "uint Version", etag || !record, "the persistence record");
-        Contains(stored, "Guid OwnerId", owner, "the persistence record");
-
-        foreach (string path in created)
-        {
-            string text = File.ReadAllText(System.IO.Path.Combine(root, path));
-
-            expect(!text.Contains("OwnerId", StringComparison.OrdinalIgnoreCase) || owner, $"[{label}] {path} names an owner in a shared feature.");
-            expect(!text.Contains('%', StringComparison.Ordinal), $"[{label}] {path}: a '%' survived substitution.");
-
-            foreach (string problem in FileProblems(root, path))
+            if (_owner && !_isRecord && _deletion == "anonymise")
             {
-                expect(false, $"[{label}] {problem}");
+                Contains(Text($"Model/Entities/{_type}.cs"), "public void Anonymise()", true, "the aggregate");
             }
         }
 
-        foreach (string path in created.Where(path => !path.StartsWith("tests/", StringComparison.Ordinal)))
+        private void PersistenceRecord()
         {
-            string text = File.ReadAllText(System.IO.Path.Combine(root, path));
+            string stored = Text($"Models/{_type}Record.cs");
 
-            expect(
-                !Regex.IsMatch(text, @"Features\.(?!" + features + @"\b)[A-Za-z]+", RegexOptions.None, TimeSpan.FromSeconds(2)),
-                $"[{label}] {path} reaches into another feature.");
+            Contains(stored, "uint Version", _etag || !_isRecord, "the persistence record");
+            Contains(stored, "Guid OwnerId", _owner, "the persistence record");
+        }
+
+        private void EveryFile()
+        {
+            foreach (string path in run.Created)
+            {
+                string text = File.ReadAllText(System.IO.Path.Combine(run.Root, path));
+
+                run.Expect(!text.Contains("OwnerId", StringComparison.OrdinalIgnoreCase) || _owner, $"[{run.Label}] {path} names an owner in a shared feature.");
+                run.Expect(!text.Contains('%', StringComparison.Ordinal), $"[{run.Label}] {path}: a '%' survived substitution.");
+
+                foreach (string problem in FileProblems(run.Root, path))
+                {
+                    run.Expect(false, $"[{run.Label}] {problem}");
+                }
+            }
+
+            foreach (string path in run.Created.Where(path => !path.StartsWith("tests/", StringComparison.Ordinal)))
+            {
+                string text = File.ReadAllText(System.IO.Path.Combine(run.Root, path));
+
+                run.Expect(
+                    !Regex.IsMatch(text, @"Features\.(?!" + _featuresName + @"\b)[A-Za-z]+", RegexOptions.None, TimeSpan.FromSeconds(2)),
+                    $"[{run.Label}] {path} reaches into another feature.");
+            }
         }
     }
 
@@ -1218,6 +1278,8 @@ public sealed partial class NewFeatureTests
             "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs",
             "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
             "src/Infrastructure/A.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy.cs",
+            "src/Infrastructure/A.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/IRecordAuthorErasurePolicy.cs",
+            "src/Infrastructure/A.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/RecordAuthorErasurePolicy.cs",
             "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs",
             "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs",
             "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",
@@ -1267,7 +1329,7 @@ public sealed partial class NewFeatureTests
         }
 
         expect(first.Output.Contains(_removalRefusal, StringComparison.Ordinal), "The first owner feature did not say that remove-feature holds it back while another one uses the shared files.");
-        ExpectRemovable(bare, bareTree, "Widgets", 8, expect);
+        ExpectRemovable(bare, bareTree, "Widgets", 10, expect);
 
         var second = Invoke(bare, "Sprockets", "Sprocket", "--access", "owner", "--deletion", "anonymise");
 
@@ -1305,13 +1367,13 @@ public sealed partial class NewFeatureTests
         expect(
             authorIndexes.Contains("IX_Widgets_CreatedBy", StringComparison.Ordinal) && authorIndexes.Contains("IX_Widgets_LastModifiedBy", StringComparison.Ordinal),
             "A shared aggregate's author columns have no index, so the sweep reads its whole table for each deleted account.");
-        ExpectRemovable(authored, authoredTree, "Widgets", 8, expect);
+        ExpectRemovable(authored, authoredTree, "Widgets", 10, expect);
 
         string external = ExternallyAuthenticatedTree(scratch);
         var externalTree = Snapshot(external);
         var mapped = Invoke(external, "Widgets", "Widget", "--access", "owner", "--deletion", "delete");
 
-        ExpectRemovable(external, externalTree, "Widgets", 8, expect);
+        ExpectRemovable(external, externalTree, "Widgets", 10, expect);
 
         expect(mapped.Code == 0, $"An owner feature into an externally authenticated bare tree was refused: {mapped.Error.Split('\n')[0]}");
         expect(
@@ -1339,7 +1401,7 @@ public sealed partial class NewFeatureTests
         expect(
             Snapshot(presented)["src/Presentation/A.Portal/PortalComposition.cs"] == presentedTree["src/Presentation/A.Portal/PortalComposition.cs"],
             "The presentation host, which composes the modules that register the feature, was edited.");
-        ExpectRemovable(presented, presentedTree, "Widgets", 8, expect);
+        ExpectRemovable(presented, presentedTree, "Widgets", 10, expect);
 
         string desktop = System.IO.Path.Combine(presented, "src/Presentation/A.Desk");
 
@@ -1384,7 +1446,7 @@ public sealed partial class NewFeatureTests
                 && !swept.Output.Contains("WorkerAuthComposition", StringComparison.Ordinal)
                 && !swept.Output.Contains("WorkerComposition.cs", StringComparison.Ordinal),
             "The report did not name the host that finds the sweep's jobs, or told the worker to register something.");
-        ExpectRemovable(working, workingTree, "Widgets", 8, expect);
+        ExpectRemovable(working, workingTree, "Widgets", 10, expect);
 
         foreach (var (module, line, registered) in new[]
         {
@@ -1629,7 +1691,7 @@ public sealed partial class NewFeatureTests
         new(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/OrphanedUserDataSweep(Jobs|Options)\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
         new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
-        new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
+        new(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData/Adapters/Policies/(Shared|IRecord|Record)AuthorErasurePolicy\.cs$", RegexOptions.None, TimeSpan.FromSeconds(2)),
     ];
 
     private static int Occurrences(string root, string path, string line)
@@ -1801,7 +1863,7 @@ public sealed partial class NewFeatureTests
                 SimpleNameSyntax name => name.Identifier.ValueText,
                 _ => string.Empty,
             })
-            .Where(name => name.StartsWith("Require", StringComparison.Ordinal))];
+            .Where(name => name.StartsWith("Require", StringComparison.Ordinal) || name == "Checked")];
 
     private static void FieldEmissionCases(string scratch, Action<bool, string> expect)
     {
@@ -1824,12 +1886,15 @@ public sealed partial class NewFeatureTests
                 [
                     "public const int TitleMaxLength = 120;", "public const int NotesMaxLength = 2_000;", "public const int CountMaximum = 1000;",
                     "public const long TotalExclusiveMinimum = -5;", "public const decimal BudgetMinimum = 0m;", "public const int RatioScale = 4;",
-                    "private const decimal _budgetCeiling = 1e10m;", "public string? Nickname { get; private set; }", "RequireStartsAt(startsAt),",
+                    "private const decimal _budgetCeiling = 1e10m;", "public string? Nickname { get; private set; }", "RequireStartsAt(content.StartsAt),",
                     "return value.ToUniversalTime();", "private static DateTimeOffset RequireStartsAt(DateTimeOffset value)", "Nickname = null;", "Title = AnonymisedText;",
                     "Summary = string.Empty;", "if (decimal.Round(value, BudgetScale) != value || Math.Abs(value) >= _budgetCeiling)",
                     "throw new DomainException(\"An invoice title is required.\");", "if (value == default)", "if (present <= TotalExclusiveMinimum)",
-                    "            paid,", "public static Invoice Rehydrate(",
+                    "            content.Paid,", "public static Invoice Rehydrate(", "public void Update(InvoiceContent content)",
                 ],
+                ["Name", "Description"]),
+            (aggregateRoot, "src/Domain/A.Domain/Features/Invoices/Model/Entities/InvoiceContent.cs",
+                ["public sealed record InvoiceContent(", "    decimal Budget,", "    Guid? Reference);"],
                 ["Name", "Description"]),
             (aggregateRoot, "src/Application/A.Application/Features/Invoices/UseCases/Commands/Create%A%/CreateInvoiceCommandValidator.cs".Replace("%A%", "Invoice", StringComparison.Ordinal),
                 [
@@ -1933,10 +1998,10 @@ public sealed partial class NewFeatureTests
         ("record, owner, delete", "b65e58bb33985956c399f2658cdd73c76ea1876e10e104537323e7f6b76e0b92"),
         ("record, owner, anonymise", "8cdf1294e7fe8e5f6ef7fc1ac4875d351b28ddcc7f9d7fde54e27cb763a74abe"),
         ("record, shared", "62a9492df8e48d00236e480e56105c97ea24003d760985fb4776bc8ae86fddf9"),
-        ("aggregate, owner, delete", "2bb413aefb976a78f0642b789e0c841a426150135dedc0873e7c92e123ebb73b"),
-        ("aggregate, owner, anonymise", "c75a8a1af5a3c33bc6a6268ad68c8ad4bd38135ec7701cbc72d179de3be309f4"),
-        ("aggregate, shared", "c01b86376f7746d1dc7482d2beac7bd2a8de38fe9f3ac625a65f8f6a8e138835"),
-        ("record, owner, delete, the project's first owner feature", "6b4f14ff6461b9ed721ebf8db22deb59e30a5eb5d91a8e3ab080fcf36d9e77ac"),
+        ("aggregate, owner, delete", "7a1d7be8c83c6649af3334a4746cde2b22b1e64bf2e50de201facd7c02eb3d0c"),
+        ("aggregate, owner, anonymise", "c33ee3f1d45334119850b1aefbbfaa0c69fe9cf102d9a0e4caa96aeb86c1a141"),
+        ("aggregate, shared", "bbd947d59bb12f22f8aec947bc38b16baf081e93fe3d299a3638934e4f18a750"),
+        ("record, owner, delete, the project's first owner feature", "71e1cafe178b8ca1088b130a1b43e3642d115d02f5954932d36b4bd7031d3f41"),
         ("record, owner, delete, on SQL Server", "b65e58bb33985956c399f2658cdd73c76ea1876e10e104537323e7f6b76e0b92"),
         ("record, owner, delete, on SQLite", "f4238d0377c8af9f6cbbdd4b2820521b6146d31c5db68239d434b3bc3afa861f"),
         ("record, owner, delete, without the API", "d3811eb9a2e7cd33764dc592c9d414e9c87159e2a8b119831a09610bfdfab61b"),
@@ -2237,6 +2302,26 @@ public sealed partial class NewFeatureTests
         }
     }
 
+    private static string? DeclaredTypesProblem(string relative, string text, string[] segments)
+    {
+        string stem = System.IO.Path.GetFileNameWithoutExtension(relative);
+        bool useCaseFile = segments.Length >= 3 && segments[^2] == stem && segments[^3] is "Commands" or "Queries";
+        string message = stem + (segments.Length >= 3 && segments[^3] == "Commands" ? "Command" : "Query");
+        string[] expectedTypes = useCaseFile ? [message, message + "Handler"] : [stem];
+        string[] declared = [.. Regex.Matches(
+                text,
+                @"^(?:public |internal )(?:sealed |static |abstract )*(?:class|interface|record|enum)\s+([A-Za-z0-9_]+)",
+                RegexOptions.Multiline,
+                TimeSpan.FromSeconds(2))
+            .Select(match => match.Groups[1].Value)];
+
+        string found = declared.Length == 0 ? "nothing" : string.Join(", ", declared);
+
+        return declared.SequenceEqual(expectedTypes, StringComparer.Ordinal)
+            ? null
+            : $"{relative}: declares {found} where the file is named for {string.Join(" and ", expectedTypes)}.";
+    }
+
     private static IEnumerable<string> FileProblems(string root, string relative)
     {
         string full = System.IO.Path.Combine(root, relative);
@@ -2269,21 +2354,9 @@ public sealed partial class NewFeatureTests
             yield return $"{relative}: its namespace is not '{expected}', which is its project plus its folders.";
         }
 
-        string stem = System.IO.Path.GetFileNameWithoutExtension(relative);
-        bool useCaseFile = segments.Length >= 3 && segments[^2] == stem && segments[^3] is "Commands" or "Queries";
-        string message = stem + (segments.Length >= 3 && segments[^3] == "Commands" ? "Command" : "Query");
-        string[] expectedTypes = useCaseFile ? [message, message + "Handler"] : [stem];
-        string[] declared = [.. Regex.Matches(
-                text,
-                @"^(?:public |internal )(?:sealed |static |abstract )*(?:class|interface|record|enum)\s+([A-Za-z0-9_]+)",
-                RegexOptions.Multiline,
-                TimeSpan.FromSeconds(2))
-            .Select(match => match.Groups[1].Value)];
-
-        if (!declared.SequenceEqual(expectedTypes, StringComparer.Ordinal))
+        if (DeclaredTypesProblem(relative, text, segments) is { } wrong)
         {
-            yield return $"{relative}: declares {(declared.Length == 0 ? "nothing" : string.Join(", ", declared))} "
-                + $"where the file is named for {string.Join(" and ", expectedTypes)}.";
+            yield return wrong;
         }
 
         foreach (string problem in CommentProblems(relative, text))
@@ -2361,29 +2434,35 @@ public sealed partial class NewFeatureTests
         }
     }
 
-    private static List<(int Line, string Text)> Comments(string text)
+    private static List<(int Line, string Text)> Comments(string text) => new CommentScanner(text).Scan();
+
+    private sealed class CommentScanner(string text)
     {
-        var comments = new List<(int Line, string Text)>();
-        int position = 0;
+        private readonly List<(int Line, string Text)> _comments = [];
+        private int _position;
 
-        char At(int offset) => position + offset < text.Length ? text[position + offset] : '\0';
+        internal List<(int Line, string Text)> Scan()
+        {
+            Code(insideHole: false);
 
-        int LineOf(int index) => text.AsSpan(0, Math.Min(index, text.Length)).Count('\n') + 1;
+            return _comments;
+        }
 
-        void Code(bool insideHole)
+        private char At(int offset) => _position + offset < text.Length ? text[_position + offset] : '\0';
+
+        private int LineOf(int index) => text.AsSpan(0, Math.Min(index, text.Length)).Count('\n') + 1;
+
+        private void Code(bool insideHole)
         {
             int depth = 0;
 
-            while (position < text.Length)
+            while (_position < text.Length)
             {
-                char current = text[position];
+                char current = text[_position];
 
                 if (current == '/' && At(1) is '/' or '*')
                 {
-                    int end = At(1) == '/' ? LineEnd(text, position) : CommentEnd(text, position);
-
-                    comments.Add((LineOf(position), text[position..end].Split('\n')[0].TrimEnd()));
-                    position = end;
+                    Comment();
                 }
                 else if (current is '"' or '$' or '@' && StringAhead())
                 {
@@ -2391,34 +2470,53 @@ public sealed partial class NewFeatureTests
                 }
                 else if (current == '\'')
                 {
-                    position += At(1) == '\\' ? 3 : 2;
-
-                    while (position < text.Length && text[position] is not '\'' and not '\n')
-                    {
-                        position++;
-                    }
-
-                    position++;
+                    CharacterLiteral();
+                }
+                else if (insideHole && ClosesTheHole(current, ref depth))
+                {
+                    return;
                 }
                 else
                 {
-                    if (insideHole && current == '{')
-                    {
-                        depth++;
-                    }
-                    else if (insideHole && current == '}' && depth-- == 0)
-                    {
-                        return;
-                    }
-
-                    position++;
+                    _position++;
                 }
             }
         }
 
-        bool StringAhead()
+        private static bool ClosesTheHole(char current, ref int depth)
         {
-            int index = position;
+            if (current == '{')
+            {
+                depth++;
+                return false;
+            }
+
+            return current == '}' && depth-- == 0;
+        }
+
+        private void Comment()
+        {
+            int end = At(1) == '/' ? LineEnd(text, _position) : CommentEnd(text, _position);
+
+            _comments.Add((LineOf(_position), text[_position..end].Split('\n')[0].TrimEnd()));
+            _position = end;
+        }
+
+        private void CharacterLiteral()
+        {
+            _position += At(1) == '\\' ? 3 : 2;
+
+            while (_position < text.Length && text[_position] is not '\'' and not '\n')
+            {
+                _position++;
+            }
+
+            _position++;
+        }
+
+        private bool StringAhead()
+        {
+            int index = _position;
 
             while (index < text.Length && text[index] is '$' or '@')
             {
@@ -2428,16 +2526,16 @@ public sealed partial class NewFeatureTests
             return index < text.Length && text[index] == '"';
         }
 
-        void Literal()
+        private void Literal()
         {
             int dollars = 0;
             bool verbatim = false;
 
-            while (text[position] is '$' or '@')
+            while (text[_position] is '$' or '@')
             {
-                dollars += text[position] == '$' ? 1 : 0;
-                verbatim |= text[position] == '@';
-                position++;
+                dollars += text[_position] == '$' ? 1 : 0;
+                verbatim |= text[_position] == '@';
+                _position++;
             }
 
             int quotes = 0;
@@ -2449,87 +2547,113 @@ public sealed partial class NewFeatureTests
 
             if (!verbatim && quotes >= 3)
             {
-                string closing = new('"', quotes);
-
-                for (position += quotes; position < text.Length;)
-                {
-                    if (string.CompareOrdinal(text, position, closing, 0, quotes) == 0)
-                    {
-                        position += quotes;
-                        return;
-                    }
-
-                    if (dollars > 0 && text[position] == '{')
-                    {
-                        int run = 0;
-
-                        while (At(run) == '{')
-                        {
-                            run++;
-                        }
-
-                        position += run;
-
-                        if (run >= dollars)
-                        {
-                            Code(insideHole: true);
-
-                            for (int closed = 0; closed < dollars && At(0) == '}'; closed++)
-                            {
-                                position++;
-                            }
-                        }
-
-                        continue;
-                    }
-
-                    position++;
-                }
-
-                return;
+                RawLiteral(dollars, quotes);
             }
-
-            for (position++; position < text.Length;)
+            else
             {
-                char current = text[position];
-
-                if (verbatim && current == '"' && At(1) == '"')
-                {
-                    position += 2;
-                }
-                else if (current == '"')
-                {
-                    position++;
-                    return;
-                }
-                else if (!verbatim && current == '\\')
-                {
-                    position += 2;
-                }
-                else if (!verbatim && current == '\n')
-                {
-                    return;
-                }
-                else if (dollars > 0 && current == '{' && At(1) == '{')
-                {
-                    position += 2;
-                }
-                else if (dollars > 0 && current == '{')
-                {
-                    position++;
-                    Code(insideHole: true);
-                    position++;
-                }
-                else
-                {
-                    position++;
-                }
+                QuotedLiteral(verbatim, dollars);
             }
         }
 
-        Code(insideHole: false);
+        private void RawLiteral(int dollars, int quotes)
+        {
+            string closing = new('"', quotes);
 
-        return comments;
+            for (_position += quotes; _position < text.Length;)
+            {
+                if (string.CompareOrdinal(text, _position, closing, 0, quotes) == 0)
+                {
+                    _position += quotes;
+                    return;
+                }
+
+                if (dollars > 0 && text[_position] == '{')
+                {
+                    InterpolationHole(dollars);
+                    continue;
+                }
+
+                _position++;
+            }
+        }
+
+        private void InterpolationHole(int dollars)
+        {
+            int run = 0;
+
+            while (At(run) == '{')
+            {
+                run++;
+            }
+
+            _position += run;
+
+            if (run < dollars)
+            {
+                return;
+            }
+
+            Code(insideHole: true);
+
+            for (int closed = 0; closed < dollars && At(0) == '}'; closed++)
+            {
+                _position++;
+            }
+        }
+
+        private void QuotedHole()
+        {
+            if (At(1) == '{')
+            {
+                _position += 2;
+                return;
+            }
+
+            _position++;
+            Code(insideHole: true);
+            _position++;
+        }
+
+        private void QuotedLiteral(bool verbatim, int dollars)
+        {
+            for (_position++; _position < text.Length;)
+            {
+                char current = text[_position];
+
+                if (current == '"' && (!verbatim || At(1) != '"'))
+                {
+                    _position++;
+                    return;
+                }
+
+                if (!verbatim && current == '\n')
+                {
+                    return;
+                }
+
+                Skip(verbatim, dollars, current);
+            }
+        }
+
+        private void Skip(bool verbatim, int dollars, char current)
+        {
+            if (current == '"')
+            {
+                _position += 2;
+            }
+            else if (!verbatim && current == '\\')
+            {
+                _position += 2;
+            }
+            else if (dollars > 0 && current == '{')
+            {
+                QuotedHole();
+            }
+            else
+            {
+                _position++;
+            }
+        }
     }
 
     private static int LineEnd(string text, int position) => text.IndexOf('\n', position) is var newline and >= 0 ? newline : text.Length;

@@ -29,6 +29,7 @@
         "launcher/**",
         "tools/CheckWorkflows.cs",
         "tools/CheckComments.cs",
+        "tools/PinnedCopies.cs",
         "tests/Architecture/AT.Architecture.Tests/Rules/TemplatePackagingTests.cs",
         "tests/Architecture/AT.Architecture.Tests/Rules/AcceptanceSelectionTests.cs",
         "tests/Architecture/AT.Architecture.Tests/Rules/ConditionedUsingTests.cs",
@@ -37,6 +38,8 @@
         ".github/workflows/template-pull-request-title.yml",
         ".github/workflows/template-web-lockfiles.yml",
         ".github/workflows/template-web-lockfiles-commit.yml",
+        ".github/workflows/template-pinned-copies.yml",
+        ".github/workflows/template-pinned-copies-commit.yml",
         ".github/release-please/**",
         ".github/ISSUE_TEMPLATE/**",
         ".github/FUNDING.yml",
@@ -77,6 +80,10 @@
     {
       "paths": [".template.config/starters/avalonia/**"],
       "tags": ["presentation-avalonia"]
+    },
+    {
+      "paths": [".template.config/variants/desktop/**"],
+      "tags": ["presentation-avalonia", "presentation-wpf"]
     },
     {
       "paths": [".template.config/starters/mcp/**"],

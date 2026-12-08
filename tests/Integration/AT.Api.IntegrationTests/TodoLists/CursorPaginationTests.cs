@@ -151,7 +151,7 @@ public sealed class CursorPaginationTests(ApiFixture fixture) : IntegrationTestB
 
         using var response = await GetAsync(
             client,
-            $"paging=offset&cursor={Uri.EscapeDataString(minted.NextCursor!)}");
+            $"paging=offset&cursor={Uri.EscapeDataString(minted.NextCursor)}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await ApiJson.ReadProblemAsync(response, TestToken)).Code.ShouldBe("paging.invalid");
@@ -208,7 +208,7 @@ public sealed class CursorPaginationTests(ApiFixture fixture) : IntegrationTestB
 
         using var response = await GetAsync(
             client,
-            $"paging=cursor&sort=createdAt:desc&cursor={Uri.EscapeDataString(minted.NextCursor!)}");
+            $"paging=cursor&sort=createdAt:desc&cursor={Uri.EscapeDataString(minted.NextCursor)}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         response.StatusCode.ShouldNotBe(HttpStatusCode.InternalServerError);
@@ -227,7 +227,7 @@ public sealed class CursorPaginationTests(ApiFixture fixture) : IntegrationTestB
 
         using var response = await GetAsync(
             client,
-            $"paging=cursor&sort=name:desc&cursor={Uri.EscapeDataString(minted.NextCursor!)}");
+            $"paging=cursor&sort=name:desc&cursor={Uri.EscapeDataString(minted.NextCursor)}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         response.StatusCode.ShouldNotBe(HttpStatusCode.InternalServerError);

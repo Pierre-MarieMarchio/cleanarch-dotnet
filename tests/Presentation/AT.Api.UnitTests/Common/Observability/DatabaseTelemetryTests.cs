@@ -28,7 +28,7 @@ public sealed class DatabaseTelemetryTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                [$"{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.Enabled)}"] = "true",
+                [$"{OpenTelemetryOptions.SectionName}:{nameof(OpenTelemetryOptions.Enabled)}"] = "true",
                 ["ConnectionStrings:Default"] = DatabaseProvider.DesignTimeConnectionString,
             })
             .Build();

@@ -51,4 +51,5 @@ migration is in [migrations](../../guides/migrations.md).
 Entity Framework Core gains a stable provider for a database `--database` does not offer, MySQL
 among them ([Maintaining the template](../maintaining-the-template.md#database-providers) says why it
 is not a value), or an overlay diverges from the PostgreSQL files enough that a seam should move into
-the shared code.
+the shared code. A provider whose stable Entity Framework Core package lags the .NET major by one
+version leaves that version line until the package follows.

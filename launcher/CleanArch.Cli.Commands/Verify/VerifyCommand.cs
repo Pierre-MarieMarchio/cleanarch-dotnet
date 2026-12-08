@@ -8,6 +8,8 @@ internal static class VerifyCommand
 {
     public const string Name = "verify";
 
+    private const string _noRestore = "--no-restore";
+
     public static readonly CommandRegistration Registration = new(ProjectCommand.Refusal, Create);
 
     private static readonly string[] _templateGates = ["CheckDocPaths.cs", "CheckWorkflows.cs", "CheckGitLabCi.cs", "CheckComments.cs"];
@@ -44,18 +46,19 @@ internal static class VerifyCommand
         return
         [
             .. Running(shell, TemplateGateCalls(project)),
+            .. Running(shell, TemplateCheck(project, "PinnedCopies.cs")),
             () => DocumentationIndex.Checked(project, shell),
             .. Running(shell, web ? [Pnpm.Call(root, "--version")] : []),
             .. project.File.Client ? [() => ApiClientCheck(project, shell)] : Array.Empty<Func<int>>(),
             .. web ? [() => WebSchemaCheck(project, shell)] : Array.Empty<Func<int>>(),
             .. Running(shell, web ? _webChecks.Select(arguments => Pnpm.In(project, ProjectLayout.Web, arguments)) : []),
-            .. Running(shell, TemplateMaintenance(project) ? [Dotnet.RunFile(root, ProjectLayout.Tool("WebLockfiles.cs"), "--check")] : []),
+            .. Running(shell, TemplateCheck(project, "WebLockfiles.cs")),
             .. Running(
                 shell,
                 [
                     Dotnet.Call(root, ["restore", solution, .. settings.Nodes]),
-                    Dotnet.StyleCheck(root, solution, "--no-restore"),
-                    Dotnet.Build(root, solution, settings.Configuration, ["--no-restore", .. settings.Nodes]),
+                    Dotnet.StyleCheck(root, solution, _noRestore),
+                    Dotnet.Build(root, solution, settings.Configuration, [_noRestore, .. settings.Nodes]),
                 ]),
             () => TestRuns.RunBuilt(project, shell, settings),
             .. Running(shell, ProjectLayout.Contexts(project).Select(context => Dotnet.Ef(root, context, ["migrations", "has-pending-model-changes"], "--no-build"))),
@@ -76,6 +79,9 @@ internal static class VerifyCommand
             })
             : [];
 
+    private static IEnumerable<ExternalCall> TemplateCheck(LocatedProject project, string tool) =>
+        TemplateMaintenance(project) ? [Dotnet.RunFile(project.Root, ProjectLayout.Tool(tool), "--check")] : [];
+
     private static IEnumerable<ExternalCall> LauncherCalls(LocatedProject project, BuildSettings settings)
     {
         string launcher = Path.Combine("launcher", "CleanArch.Create.slnx");
@@ -84,8 +90,8 @@ internal static class VerifyCommand
             ?
             [
                 Dotnet.Call(root, "restore", launcher),
-                Dotnet.StyleCheck(root, launcher, "--no-restore"),
-                Dotnet.Build(root, launcher, settings.Configuration, "--no-restore"),
+                Dotnet.StyleCheck(root, launcher, _noRestore),
+                Dotnet.Build(root, launcher, settings.Configuration, _noRestore),
                 Dotnet.Test(root, launcher, settings.Configuration, "--no-build"),
             ]
             : [];

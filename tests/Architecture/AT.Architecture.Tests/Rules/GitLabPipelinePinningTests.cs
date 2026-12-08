@@ -292,6 +292,24 @@ public sealed class GitLabPipelinePinningTests
         }
     }
 
+    private static (string Where, string Kind, string Value, List<string> Guards)? TopLevelInclude(string line, int number, out bool opensList)
+    {
+        opensList = false;
+        if (_includeKey.Match(line) is not { Success: true } key)
+        {
+            return null;
+        }
+
+        if (!key.Groups["value"].Success)
+        {
+            opensList = true;
+            return null;
+        }
+
+        string value = Unquoted(key.Groups["value"].Value);
+        return ($"line {number}", Kind(value), value, []);
+    }
+
     private static IEnumerable<(string Where, string Kind, string Value, List<string> Guards)> Includes(string[] lines)
     {
         bool inside = false;
@@ -311,21 +329,12 @@ public sealed class GitLabPipelinePinningTests
                     current = null;
                 }
 
-                inside = false;
                 itemIndent = null;
                 existsIndent = null;
 
-                if (_includeKey.Match(line) is { Success: true } key)
+                if (TopLevelInclude(line, number, out inside) is { } single)
                 {
-                    if (key.Groups["value"].Success)
-                    {
-                        string value = Unquoted(key.Groups["value"].Value);
-                        yield return ($"line {number}", Kind(value), value, []);
-                    }
-                    else
-                    {
-                        inside = true;
-                    }
+                    yield return single;
                 }
 
                 continue;
@@ -336,8 +345,8 @@ public sealed class GitLabPipelinePinningTests
                 continue;
             }
 
-            existsIndent = indent > existsIndent ? existsIndent : null;
-            itemIndent ??= line.TrimStart().StartsWith('-') ? indent : null;
+            existsIndent = StillOpen(existsIndent, indent);
+            itemIndent ??= ItemIndent(line, indent);
 
             if (indent == itemIndent && _listItem.Match(line) is { Success: true } item)
             {
@@ -346,17 +355,15 @@ public sealed class GitLabPipelinePinningTests
                     yield return finished;
                 }
 
-                current = item.Groups["value"].Success
-                    ? ($"line {number}", item.Groups["key"].Success ? item.Groups["key"].Value : Kind(Unquoted(item.Groups["value"].Value)), Unquoted(item.Groups["value"].Value), [])
-                    : null;
+                current = ItemOf(number, item);
             }
             else if (current is not null && _existsKey.Match(line) is { Success: true } exists)
             {
                 existsIndent = exists.Groups["indent"].Length;
             }
-            else if (current is { } open && existsIndent is not null && _listItem.Match(line) is { Success: true } guard && guard.Groups["value"].Success && !guard.Groups["key"].Success)
+            else if (current is { } open && existsIndent is not null && GuardOf(line) is { } guard)
             {
-                open.Guards.Add(Unquoted(guard.Groups["value"].Value));
+                open.Guards.Add(guard);
             }
         }
 
@@ -364,6 +371,28 @@ public sealed class GitLabPipelinePinningTests
         {
             yield return last;
         }
+    }
+
+    private static int? StillOpen(int? existsIndent, int indent) => indent > existsIndent ? existsIndent : null;
+
+    private static int? ItemIndent(string line, int indent) => line.TrimStart().StartsWith('-') ? indent : null;
+
+    private static string? GuardOf(string line) =>
+        _listItem.Match(line) is { Success: true } guard && guard.Groups["value"].Success && !guard.Groups["key"].Success
+            ? Unquoted(guard.Groups["value"].Value)
+            : null;
+
+    private static (string Where, string Kind, string Value, List<string> Guards)? ItemOf(int number, Match item)
+    {
+        if (!item.Groups["value"].Success)
+        {
+            return null;
+        }
+
+        string value = Unquoted(item.Groups["value"].Value);
+        string kind = item.Groups["key"].Success ? item.Groups["key"].Value : Kind(value);
+
+        return ($"line {number}", kind, value, []);
     }
 
     private static string Kind(string path) => path.Contains("://", StringComparison.Ordinal) ? "remote" : "local";

@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Application.Auth.Features.AccessKeys.UseCases.Commands.CreateAccessKey;
 
@@ -12,9 +11,9 @@ public sealed record CreateAccessKeyOutcome(
     DateTimeOffset ExpiresAt,
     string Key)
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(CreateAccessKeyOutcome),
             (nameof(Id), Id),
             (nameof(Name), Name),
             (nameof(Prefix), Prefix),

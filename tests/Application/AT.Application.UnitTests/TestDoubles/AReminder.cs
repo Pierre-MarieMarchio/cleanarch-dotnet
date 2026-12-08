@@ -40,14 +40,12 @@ internal static class AReminder
         DateTimeOffset? notifiedAt = null,
         int failedAttempts = 0,
         DateTimeOffset? nextAttemptAt = null,
-        Guid? id = null,
-        Guid? todoListId = null,
         Guid? todoItemId = null) =>
         Reminder.Rehydrate(new ReminderSnapshot
         {
-            Id = id ?? Guid.CreateVersion7(),
+            Id = Guid.CreateVersion7(),
             OwnerId = ownerId,
-            TodoListId = todoListId ?? Guid.CreateVersion7(),
+            TodoListId = Guid.CreateVersion7(),
             TodoItemId = todoItemId ?? Guid.CreateVersion7(),
             DueAt = dueAt,
             State = state,

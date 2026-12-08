@@ -10,8 +10,6 @@ public sealed partial class NuGetAuditPolicyTests
 {
     private static readonly string _root = ProjectReferenceGraph.RepositoryRoot;
 
-    private static readonly string[] _scratchFolders = ["bin", "obj", "node_modules", "artifacts", ".git", ".claude"];
-
     [Theory]
     [InlineData("NuGetAudit", "true")]
     [InlineData("NuGetAuditMode", "all")]
@@ -72,7 +70,7 @@ public sealed partial class NuGetAuditPolicyTests
             .SelectMany(element => AuditCode().Matches(element.Value).Select(match => match.Value))];
 
     private static IEnumerable<string> BuildFiles() =>
-        RepositoryTree.SourceFiles(_root, "*.*", _scratchFolders)
+        RepositoryTree.SourceFiles(_root, "*.*")
             .Where(path => Path.GetExtension(path) is ".csproj" or ".props" or ".targets");
 
     [GeneratedRegex(@"NU190[1-4]")]

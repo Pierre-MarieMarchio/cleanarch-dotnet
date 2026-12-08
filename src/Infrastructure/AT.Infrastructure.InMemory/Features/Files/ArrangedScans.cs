@@ -4,7 +4,7 @@ namespace AppTemplate.Infrastructure.InMemory.Features.Files;
 
 public sealed class ArrangedScans
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
 
     private readonly Dictionary<string, FileScanOutcome> _verdicts = new(StringComparer.Ordinal);
 

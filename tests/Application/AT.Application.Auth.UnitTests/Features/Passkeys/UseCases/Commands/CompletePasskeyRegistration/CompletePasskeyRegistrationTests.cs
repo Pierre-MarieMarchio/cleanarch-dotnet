@@ -48,7 +48,7 @@ public sealed class CompletePasskeyRegistrationTests
 
         result.Error!.Details!.Keys.ShouldBe(["currentPassword"]);
         await _passkeys.DidNotReceiveWithAnyArgs().CompleteRegistrationAsync(
-            default, "", "", null, cancellationToken: Arg.Any<CancellationToken>());
+            Guid.Empty, "", "", null, cancellationToken: Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -109,11 +109,22 @@ internal sealed partial class SqliteSavingHost : IAsyncDisposable
         #endif*/
 
         await host.CreateSchemaAsync<AppDbContext>(businessKeeper, cancellationToken);
+        //#if (todoLists)
+        published.ListsTable = host.BusinessTableOf("TodoListRecord");
+        //#endif
         //#if (localAuth)
         await host.CreateSchemaAsync<AuthDbContext>(authKeeper, cancellationToken);
         //#endif
 
         return host;
+    }
+
+    private string BusinessTableOf(string recordTypeName)
+    {
+        using var scope = Services.CreateScope();
+        var model = scope.ServiceProvider.GetRequiredService<AppDbContext>().Model;
+
+        return model.GetEntityTypes().Single(entityType => entityType.ClrType.Name == recordTypeName).GetTableName()!;
     }
 
     public AsyncServiceScope RequestScope(Guid? userId = null)

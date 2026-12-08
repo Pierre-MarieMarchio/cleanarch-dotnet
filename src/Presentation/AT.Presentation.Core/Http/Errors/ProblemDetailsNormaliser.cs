@@ -26,7 +26,7 @@ public static class ProblemDetailsNormaliser
         if (string.IsNullOrEmpty(problem.Type))
         {
             string baseUri = context.RequestServices
-                .GetRequiredService<IOptions<ProblemTypeOptions>>()
+                .GetRequiredService<IOptions<ProblemTypesOptions>>()
                 .Value.BaseUri;
 
             problem.Type = ProblemTypes.For((string)codeValue!, baseUri);

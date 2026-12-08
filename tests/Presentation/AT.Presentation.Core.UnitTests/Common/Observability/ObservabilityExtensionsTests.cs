@@ -30,8 +30,8 @@ public sealed class ObservabilityExtensionsTests
     {
         using ServiceProvider provider = Compose(enabled: false);
 
-        provider.GetRequiredService<IOptions<TelemetryOptions>>().Value.Enabled.ShouldBeFalse();
-        provider.GetServices<IValidateOptions<TelemetryOptions>>().ShouldNotBeEmpty();
+        provider.GetRequiredService<IOptions<OpenTelemetryOptions>>().Value.Enabled.ShouldBeFalse();
+        provider.GetServices<IValidateOptions<OpenTelemetryOptions>>().ShouldNotBeEmpty();
 
         provider.GetService<MeterProvider>().ShouldBeNull();
         provider.GetService<TracerProvider>().ShouldBeNull();
@@ -85,7 +85,7 @@ public sealed class ObservabilityExtensionsTests
     public void TheServiceName_IsTheNameOfTheAssemblyTheCallerNamed()
     {
         Assembly caller = typeof(ObservabilityExtensionsTests).Assembly;
-        Assembly other = typeof(TelemetryOptions).Assembly;
+        Assembly other = typeof(OpenTelemetryOptions).Assembly;
 
         using ServiceProvider provider = Compose(enabled: true, host: caller);
         using ServiceProvider otherProvider = Compose(enabled: true, host: other);
@@ -197,7 +197,7 @@ public sealed class ObservabilityExtensionsTests
     {
         var settings = new Dictionary<string, string?>(variables ?? [])
         {
-            [$"{TelemetryOptions.SectionName}:{nameof(TelemetryOptions.Enabled)}"] = enabled ? "true" : "false",
+            [$"{OpenTelemetryOptions.SectionName}:{nameof(OpenTelemetryOptions.Enabled)}"] = enabled ? "true" : "false",
         };
         settings.TryAdd("OTEL_EXPORTER_OTLP_ENDPOINT", _unreachableCollector);
 

@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.RefreshAccessToken;
 
@@ -9,9 +8,9 @@ public sealed record RefreshAccessTokenOutcome(
     string RefreshToken,
     DateTimeOffset RefreshTokenExpiresAt)
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(RefreshAccessTokenOutcome),
             (nameof(AccessToken), RedactedMembers.Mark),
             (nameof(AccessTokenExpiresAt), AccessTokenExpiresAt),
             (nameof(RefreshToken), RedactedMembers.Mark),

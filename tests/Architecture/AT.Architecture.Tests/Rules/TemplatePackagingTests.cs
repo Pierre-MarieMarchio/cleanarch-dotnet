@@ -82,7 +82,7 @@ public sealed class TemplatePackagingTests
 
     private static readonly Regex _fence = new("^\\s*(?:```|~~~)", RegexOptions.None, TimeSpan.FromSeconds(5));
 
-    private static readonly string[] _markdownSkippedFolders = [".git", ".claude", "bin", "obj", "node_modules", "TestResults", "artifacts", "plans"];
+    private static readonly string[] _markdownAlsoSkipped = ["plans"];
 
     [Fact]
     public void NoMarkerOnALineOfItsOwn_EndsAMarkdownTable()
@@ -174,7 +174,7 @@ public sealed class TemplatePackagingTests
         return new DirectoryInfo(root)
             .EnumerateFiles("*.md", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
             .Select(file => Path.GetRelativePath(root, file.FullName))
-            .Where(file => !file.Split(Path.DirectorySeparatorChar).SkipLast(1).Any(_markdownSkippedFolders.Contains))
+            .Where(file => !file.Split(Path.DirectorySeparatorChar).SkipLast(1).Any(folder => RepositoryTree.Skips(folder, _markdownAlsoSkipped)))
             .SelectMany(file => offendingLines(File.ReadAllLines(Path.Combine(root, file)))
                 .Select(line => (File: file.Replace('\\', '/'), Line: line)))
             .Order();
@@ -361,6 +361,30 @@ public sealed class TemplatePackagingTests
     }
 
     [Fact]
+    public void EveryTemplateTool_RunsTheAnalyzer_AtTheCentralVersion()
+    {
+        const string analyzer = "SonarAnalyzer.CSharp";
+        var central = XDocument.Load(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "Directory.Packages.props"))
+            .Descendants("PackageVersion")
+            .Single(package => package.Attribute("Include")!.Value == analyzer)
+            .Attribute("Version")!.Value;
+        var tools = Directory.GetFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "tools"), "*.cs");
+
+        tools.ShouldNotBeEmpty("tools/ holds no single-file tool, so this rule reads the wrong folder.");
+
+        tools
+            .Select(tool => (Tool: RepositoryTree.Relative(tool), Lines: File.ReadAllLines(tool)))
+            .Select(tool => (tool.Tool, Expected: tool.Lines.Contains("#:property ManagePackageVersionsCentrally=false")
+                ? $"#:package {analyzer}@{central}"
+                : $"#:package {analyzer}", tool.Lines))
+            .Where(tool => !tool.Lines.Contains(tool.Expected))
+            .Select(tool => $"{tool.Tool}: no '{tool.Expected}' line")
+            .ShouldBeEmpty(
+                "Each tool runs the analyzer the solution runs, at the version Directory.Packages.props pins: a tool that opts out of "
+                + "central versions writes it in its header, which an update of Directory.Packages.props alone leaves behind.");
+    }
+
+    [Fact]
     public void EachScaffoldsTools_AreAtTheWorkspacesVersions()
     {
         var pinned = WorkspacePackagesPinnedTools();
@@ -380,8 +404,7 @@ public sealed class TemplatePackagingTests
     }
 
     private static ILookup<string, string> WorkspacePackagesPinnedTools() =>
-        Directory.EnumerateFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src", "Web", "packages"), "package.json", SearchOption.AllDirectories)
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+        RepositoryTree.SourceFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src", "Web", "packages"), "package.json")
             .SelectMany(path => DevDependencies(path))
             .Where(dependency => dependency.Version.Length > 0 && char.IsDigit(dependency.Version[0]))
             .ToLookup(dependency => dependency.Name, dependency => dependency.Version, StringComparer.Ordinal);
@@ -394,14 +417,14 @@ public sealed class TemplatePackagingTests
     private static IEnumerable<(string Name, string Version)> DevDependencies(string packageJson) =>
         DevDependencies(JsonNode.Parse(File.ReadAllText(packageJson)));
 
-    private static IEnumerable<(string Name, string Version)> ScaffoldDevDependencies(string scaffoldJson) =>
-        DevDependencies(JsonNode.Parse(File.ReadAllText(scaffoldJson))?["merge"]?["package.json"]);
-
     private static IEnumerable<(string Name, string Version)> DevDependencies(JsonNode? packageJson) =>
         packageJson?["devDependencies"]?.AsObject()
             .Where(pair => pair.Value is not null)
             .Select(pair => (pair.Key, pair.Value!.GetValue<string>()))
         ?? [];
+
+    private static IEnumerable<(string Name, string Version)> ScaffoldDevDependencies(string scaffoldJson) =>
+        DevDependencies(JsonNode.Parse(File.ReadAllText(scaffoldJson))?["merge"]?["package.json"]);
 
     [Theory]
     [InlineData(".config", new[] { "cleanarch.cli" })]
@@ -531,7 +554,7 @@ public sealed class TemplatePackagingTests
         JsonElement symbols = manifest.RootElement.GetProperty("symbols");
         string sourceName = manifest.RootElement.GetProperty("sourceName").GetString()!;
         string[] replaced = [.. symbols.EnumerateObject().Select(symbol => Text(symbol.Value, "replaces")).OfType<string>(), sourceName];
-        string Line(JsonNode? owner, string key) => $"\"{key}\": {owner![key]!.ToJsonString()}";
+        static string Line(JsonNode? owner, string key) => $"\"{key}\": {owner![key]!.ToJsonString()}";
         JsonNode api = withParts["presentation"]![0]!;
 
         string[] recorded =
@@ -797,10 +820,10 @@ public sealed class TemplatePackagingTests
             line => _topLevelKey.Match(line) is { Success: true } key ? key.Groups["name"].Value : null);
 
         github.TryGetValue(_gateJob, out var expected).ShouldBeTrue($"ci.yml has no {_gateJob} job, which this rule pairs with the GitLab pipeline's.");
-        expected!.Count.ShouldBeGreaterThan(1, $"Far fewer dotnet commands were read from ci.yml's {_gateJob} job than it runs.");
+        expected.Count.ShouldBeGreaterThan(1, $"Far fewer dotnet commands were read from ci.yml's {_gateJob} job than it runs.");
         gitlab.TryGetValue(_gateJob, out var actual).ShouldBeTrue($"The GitLab pipeline has no {_gateJob} job, which pairs with ci.yml's.");
         expected
-            .Where(command => !actual!.Any(candidate => RunsTheSameCommand(candidate, command)))
+            .Where(command => !actual.Any(candidate => RunsTheSameCommand(candidate, command)))
             .ShouldBeEmpty($"The GitLab pipeline's {_gateJob} job does not run these commands of ci.yml's: a step added to one host's gate is added to the other's.");
     }
 
@@ -828,17 +851,23 @@ public sealed class TemplatePackagingTests
                 continue;
             }
 
-            string command = match.Groups["command"].Value;
-            while (command.EndsWith('\\') && index + 1 < kept.Count)
-            {
-                command = command[..^1] + " " + kept[++index].Trim();
-            }
+            string command = Continued(kept, match.Groups["command"].Value, ref index);
 
             current.Add(string.Join(' ', _whitespace.Split(command.Trim())
                 .Where(word => !templateOnly.Any(name => word == $"${{{name}}}" || word == $"${name}"))));
         }
 
         return commands;
+    }
+
+    private static string Continued(List<string> kept, string command, ref int index)
+    {
+        while (command.EndsWith('\\') && index + 1 < kept.Count)
+        {
+            command = command[..^1] + " " + kept[++index].Trim();
+        }
+
+        return command;
     }
 
     private static List<string> Kept(string[] lines, out HashSet<string> templateOnly)
@@ -953,6 +982,19 @@ public sealed class TemplatePackagingTests
                 $"A migrate service runs a bundle for the local stack, and the release ships the bundles themselves: the line that lists the images bake builds leaves out each service matching {MigrationRunnerTests.RunnerName}.");
     }
 
+    private static IEnumerable<string> MissingNeeds(
+        Dictionary<string, List<string>> gitlab, string workflow, string job, string gitlabJob, string needs)
+    {
+        foreach (string need in needs.Trim('[', ']').Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string paired = _pairedJobs.Where(pair => pair.Workflow == workflow && pair.Job == need).Select(pair => pair.GitLabJob).FirstOrDefault() ?? need;
+            if (paired != gitlabJob && !gitlab[gitlabJob].Any(line => line.Trim() == $"- {paired}" || line.Trim() == $"needs: [{paired}]"))
+            {
+                yield return $"{gitlabJob} does not need {paired}, as {workflow}'s {job} needs {need}";
+            }
+        }
+    }
+
     [Fact]
     public void AGitLabProject_RunsEveryCommandOfTheGitHubStackWebAndReleaseJobs()
     {
@@ -1008,14 +1050,7 @@ public sealed class TemplatePackagingTests
 
             if (settings.TryGetValue("needs", out string? needs))
             {
-                foreach (string need in needs.Trim('[', ']').Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    string paired = _pairedJobs.Where(pair => pair.Workflow == workflow && pair.Job == need).Select(pair => pair.GitLabJob).FirstOrDefault() ?? need;
-                    if (paired != gitlabJob && !gitlab[gitlabJob].Any(line => line.Trim() == $"- {paired}" || line.Trim() == $"needs: [{paired}]"))
-                    {
-                        missing.Add($"{gitlabJob} does not need {paired}, as {workflow}'s {job} needs {need}");
-                    }
-                }
+                missing.AddRange(MissingNeeds(gitlab, workflow, job, gitlabJob, needs));
             }
         }
 
@@ -1046,7 +1081,7 @@ public sealed class TemplatePackagingTests
         [.. workflow.SkipWhile(line => line.TrimEnd() != "  push:")
             .Skip(1)
             .First(line => line.TrimStart().StartsWith("branches:", StringComparison.Ordinal))
-            .Split('[', ']')[1]
+            .Split(['[', ']'], StringSplitOptions.None)[1]
             .Split(',', StringSplitOptions.TrimEntries)
             .Order(StringComparer.Ordinal)];
 
@@ -1058,6 +1093,29 @@ public sealed class TemplatePackagingTests
                 TimeSpan.FromSeconds(1))
             .Select(match => match.Groups["branch"].Value)
             .Order(StringComparer.Ordinal)];
+
+    private static IEnumerable<string> TagRuleProblems(
+        Dictionary<string, List<string>> gitlab, IEnumerable<string> jobs, string workflow, bool runsOnATag, List<string> released)
+    {
+        foreach (string job in jobs)
+        {
+            var rules = JobRules(gitlab, job);
+            int tagRule = rules.IndexOf("- if: $CI_COMMIT_TAG");
+            bool skipsTags = Refuses(rules, tagRule);
+            if (runsOnATag && (tagRule < 0 || skipsTags))
+            {
+                yield return $"{job} does not run on a tag alone, as {workflow} does";
+            }
+            else if (!runsOnATag && !skipsTags)
+            {
+                yield return $"{job} runs on a tag, where {workflow} runs on none, so a release would run it beside the release's own gate";
+            }
+            else if (runsOnATag)
+            {
+                released.Add(job);
+            }
+        }
+    }
 
     [Fact]
     public void AGitLabProject_RunsOnATag_WhatTheGitHubWorkflowsRunOnOne()
@@ -1087,24 +1145,7 @@ public sealed class TemplatePackagingTests
                 problems.Add($"the pipeline's workflow: rules let no run from Run pipeline, which stands for {workflow}'s workflow_dispatch on a tag");
             }
 
-            foreach (string job in gitlabJobs.Distinct(StringComparer.Ordinal))
-            {
-                var rules = JobRules(gitlab, job);
-                int tagRule = rules.IndexOf("- if: $CI_COMMIT_TAG");
-                bool skipsTags = Refuses(rules, tagRule);
-                if (globs.Count > 0 && (tagRule < 0 || skipsTags))
-                {
-                    problems.Add($"{job} does not run on a tag alone, as {workflow} does");
-                }
-                else if (globs.Count == 0 && !skipsTags)
-                {
-                    problems.Add($"{job} runs on a tag, where {workflow} runs on none, so a release would run it beside the release's own gate");
-                }
-                else if (globs.Count > 0)
-                {
-                    released.Add(job);
-                }
-            }
+            problems.AddRange(TagRuleProblems(gitlab, gitlabJobs.Distinct(StringComparer.Ordinal), workflow, globs.Count > 0, released));
         }
 
         released.ShouldNotBeEmpty("No GitLab job was read as release.yml's; the reader of tag triggers is broken.");
@@ -1236,20 +1277,7 @@ public sealed class TemplatePackagingTests
 
             if (block is not null && (line.Length == 0 || line.StartsWith(new string(' ', 10), StringComparison.Ordinal)))
             {
-                if (block == "run")
-                {
-                    step!.Run.Add(line);
-                }
-                else if (_withKey.Match(line) is { Success: true } key)
-                {
-                    input = key.Groups["key"].Value;
-                    string value = key.Groups["value"].Value.Trim();
-                    step!.With[input] = value is "|" or ">" ? "" : value;
-                }
-                else if (input is not null && line.Trim().Length > 0)
-                {
-                    step!.With[input] = step.With[input].Length == 0 ? line.Trim() : step.With[input] + "\n" + line.Trim();
-                }
+                input = ContinuedBlock(step!, block, line, input);
 
                 continue;
             }
@@ -1257,27 +1285,68 @@ public sealed class TemplatePackagingTests
             block = null;
             input = null;
 
-            if (_stepStart.Match(line) is { Success: true } item)
-            {
-                step = new WorkflowStep();
-                steps.Add(step);
-                StepKey(step, "        " + item.Groups["rest"].Value, ref block);
-            }
-            else if (step is not null && line.StartsWith("        ", StringComparison.Ordinal))
-            {
-                StepKey(step, line, ref block);
-            }
-            else if (step is null && _jobKey.Match(line) is { Success: true } setting)
-            {
-                settings[setting.Groups["key"].Value] = setting.Groups["value"].Value.Trim();
-            }
-            else if (step is null && settings.ContainsKey("strategy") && _matrixEntry.Match(line) is { Success: true } entry)
-            {
-                matrix.Add((entry.Groups["key"].Value, entry.Groups["value"].Value.Trim()));
-            }
+            step = StartedOrContinued(line, step, steps, settings, matrix, ref block);
         }
 
         return (steps, settings, matrix);
+    }
+
+    private static WorkflowStep? StartedOrContinued(
+        string line,
+        WorkflowStep? step,
+        List<WorkflowStep> steps,
+        Dictionary<string, string> settings,
+        List<(string Key, string Value)> matrix,
+        ref string? block)
+    {
+        if (_stepStart.Match(line) is { Success: true } item)
+        {
+            step = new WorkflowStep();
+            steps.Add(step);
+            StepKey(step, "        " + item.Groups["rest"].Value, ref block);
+        }
+        else if (step is null)
+        {
+            JobLevelLine(line, settings, matrix);
+        }
+        else if (line.StartsWith("        ", StringComparison.Ordinal))
+        {
+            StepKey(step, line, ref block);
+        }
+
+        return step;
+    }
+
+    private static string? ContinuedBlock(WorkflowStep step, string block, string line, string? input)
+    {
+        if (block == "run")
+        {
+            step.Run.Add(line);
+        }
+        else if (_withKey.Match(line) is { Success: true } key)
+        {
+            input = key.Groups["key"].Value;
+            string value = key.Groups["value"].Value.Trim();
+            step.With[input] = value is "|" or ">" ? "" : value;
+        }
+        else if (input is not null && line.Trim().Length > 0)
+        {
+            step.With[input] = step.With[input].Length == 0 ? line.Trim() : step.With[input] + "\n" + line.Trim();
+        }
+
+        return input;
+    }
+
+    private static void JobLevelLine(string line, Dictionary<string, string> settings, List<(string Key, string Value)> matrix)
+    {
+        if (_jobKey.Match(line) is { Success: true } setting)
+        {
+            settings[setting.Groups["key"].Value] = setting.Groups["value"].Value.Trim();
+        }
+        else if (settings.ContainsKey("strategy") && _matrixEntry.Match(line) is { Success: true } entry)
+        {
+            matrix.Add((entry.Groups["key"].Value, entry.Groups["value"].Value.Trim()));
+        }
     }
 
     private static string WithoutTemplateOnly(string line, HashSet<string> templateOnly) =>
@@ -1319,7 +1388,13 @@ public sealed class TemplatePackagingTests
             {
                 if (_gitLabKey.Match(line) is { Success: true } key)
                 {
-                    current = jobs.TryGetValue(key.Groups["name"].Value, out var known) ? known : jobs[key.Groups["name"].Value] = [];
+                    string name = key.Groups["name"].Value;
+
+                    if (!jobs.TryGetValue(name, out current))
+                    {
+                        current = [];
+                        jobs[name] = current;
+                    }
                 }
                 else if (line.Length > 0 && !char.IsWhiteSpace(line[0]) && !line.StartsWith('#'))
                 {
@@ -1366,20 +1441,15 @@ public sealed class TemplatePackagingTests
                 extending = false;
             }
 
-            foreach (Match reference in _reference.Matches(line))
-            {
-                foreach (string referenced in ResolvedJob(jobs, reference.Groups["job"].Value, seen))
-                {
-                    yield return referenced;
-                }
-            }
-
+            var referenced = _reference.Matches(line).Select(reference => reference.Groups["job"].Value);
             if (parent is not null)
             {
-                foreach (string inherited in ResolvedJob(jobs, parent, seen))
-                {
-                    yield return inherited;
-                }
+                referenced = referenced.Append(parent);
+            }
+
+            foreach (string resolved in referenced.SelectMany(name => ResolvedJob(jobs, name, seen)))
+            {
+                yield return resolved;
             }
         }
     }
@@ -1449,6 +1519,13 @@ public sealed class TemplatePackagingTests
         return commands;
     }
 
+    private static int DepthChange(char character) => character switch
+    {
+        '(' => 1,
+        ')' => -1,
+        _ => 0,
+    };
+
     private static List<string> Substitutions(ref string text)
     {
         var found = new List<string>();
@@ -1460,7 +1537,7 @@ public sealed class TemplatePackagingTests
             int end = start + 1;
             for (; end < text.Length; end++)
             {
-                depth += text[end] == '(' ? 1 : text[end] == ')' ? -1 : 0;
+                depth += DepthChange(text[end]);
                 if (depth == 0)
                 {
                     break;
@@ -1474,13 +1551,23 @@ public sealed class TemplatePackagingTests
         return found;
     }
 
+    private static bool EndsASegment(string text, int index) =>
+        text[index] is '|' or ';' || (text[index] == '&' && index + 1 < text.Length && text[index + 1] == '&');
+
     private static IEnumerable<string> Segments(string text)
     {
         var segment = new System.Text.StringBuilder();
         char? quote = null;
+        bool pairedOperator = false;
 
         for (int index = 0; index < text.Length; index++)
         {
+            if (pairedOperator)
+            {
+                pairedOperator = false;
+                continue;
+            }
+
             char character = text[index];
             if (quote is not null)
             {
@@ -1492,11 +1579,11 @@ public sealed class TemplatePackagingTests
                 quote = character;
                 segment.Append(character);
             }
-            else if (character is '|' or ';' || (character == '&' && index + 1 < text.Length && text[index + 1] == '&'))
+            else if (EndsASegment(text, index))
             {
                 yield return segment.ToString();
                 segment.Clear();
-                index += index + 1 < text.Length && text[index + 1] == character ? 1 : 0;
+                pairedOperator = index + 1 < text.Length && text[index + 1] == character;
             }
             else
             {
@@ -1506,6 +1593,29 @@ public sealed class TemplatePackagingTests
 
         yield return segment.ToString();
     }
+
+    private static char? NextQuote(char? quote, char character)
+    {
+        if (quote is null && character is '\'' or '"')
+        {
+            return character;
+        }
+
+        return character == quote ? null : quote;
+    }
+
+    private static string? GitHubFolderWritten(string from, string target)
+    {
+        if (target.StartsWith(_githubFolder + "/", StringComparison.Ordinal))
+        {
+            return from;
+        }
+
+        return target.Length == 0 && Directory.Exists(Path.Combine(from, _githubFolder)) ? Path.Combine(from, _githubFolder) : null;
+    }
+
+    private static string ElsewherePattern(string elsewhere) =>
+        elsewhere.StartsWith('!') ? elsewhere : $@"(?<!!\(?)\b(?:{elsewhere})\b";
 
     private static List<string> Words(string segment)
     {
@@ -1526,7 +1636,7 @@ public sealed class TemplatePackagingTests
                 continue;
             }
 
-            quote = quote is null && character is '\'' or '"' ? character : character == quote ? null : quote;
+            quote = NextQuote(quote, character);
             word.Append(character);
         }
 
@@ -1542,142 +1652,200 @@ public sealed class TemplatePackagingTests
         command.Length == candidate.Length
         && command.Zip(candidate).All(pair => pair.First == pair.Second || pair.First == "*");
 
+    private static readonly string[] _registryVariables = ["\"$CI_REGISTRY\"", "\"$CI_REGISTRY_USER\"", "\"$CI_JOB_TOKEN\""];
+
+    private sealed class ActionRun(WorkflowStep step, List<WorkflowStep> steps, string[] lines)
+    {
+        public string[] Lines { get; } = lines;
+
+        public string Script { get; } = string.Join('\n', lines);
+
+        public List<string[]> Commands { get; } = LogicalLines(lines.Select(UnlistedLine)).SelectMany(ShellCommands).ToList();
+
+        public bool Pushes { get; } = steps.Any(other => other.Uses?.StartsWith("docker/build-push-action@", StringComparison.Ordinal) == true
+            && other.With.TryGetValue("push", out string? push) && push == "true");
+
+        public string With(string key) => step.With.TryGetValue(key, out string? value) ? value : "";
+
+        public bool HasLine(string line) => Lines.Any(candidate => candidate.Trim() == line);
+
+        public IEnumerable<(string Flag, string Value)> BuildInputs() =>
+            new (string Flag, string Value)[] { ("--file", With("file")), ("--build-arg", With("build-args")) }.Where(input => input.Value.Length > 0);
+
+        public string[] AttestationFlags(params string[] first) =>
+            [.. first.Append(With("sbom").Length > 0 ? $"--sbom={With("sbom")}" : "").Append(With("provenance").Length > 0 ? $"--provenance={With("provenance")}" : "").Where(word => word.Length > 0)];
+    }
+
     private static string? ActionCounterpart(string root, WorkflowStep step, List<WorkflowStep> steps, string[] lines)
     {
         string action = step.Uses!.Split('@')[0];
-        string text = string.Join('\n', lines);
-        string With(string key) => step.With.TryGetValue(key, out string? value) ? value : "";
-        IEnumerable<(string Flag, string Value)> BuildInputs() =>
-            new (string Flag, string Value)[] { ("--file", With("file")), ("--build-arg", With("build-args")) }.Where(input => input.Value.Length > 0);
-        var commands = LogicalLines(lines.Select(UnlistedLine)).SelectMany(ShellCommands).ToList();
-        bool pushes = steps.Any(other => other.Uses?.StartsWith("docker/build-push-action@", StringComparison.Ordinal) == true
-            && other.With.TryGetValue("push", out string? push) && push == "true");
+        var run = new ActionRun(step, steps, lines);
 
-        switch (action)
+        return action switch
         {
-            case "actions/checkout":
-                return null;
-            case "docker/setup-buildx-action":
-                string buildkit = With("driver-opts").Split(',').Select(option => option.Trim()).FirstOrDefault(option => option.StartsWith("image=", StringComparison.Ordinal)) ?? "";
-                return !pushes || commands.Any(candidate => candidate is ["docker", "buildx", "create", ..]
-                        && Follows(candidate, "--driver", "docker-container") && Follows(candidate, "--driver-opt", buildkit))
-                    ? null
-                    : $"no `docker buildx create --driver docker-container --driver-opt {buildkit}`, the builder setup-buildx-action gives the build that pushes";
-            case "docker/setup-qemu-action":
-                string platforms = With("platforms") is { Length: > 0 } listed ? listed : "all";
-                string[] binfmt = ["docker", "run", "--privileged", "--rm", With("image"), "--install", platforms];
-                return commands.Any(candidate => PairsWith(binfmt, candidate))
-                    ? null
-                    : $"no `{string.Join(' ', binfmt)}`, the emulators setup-qemu-action installs";
-            case "docker/login-action":
-                return commands.Any(candidate => PairsWith(["docker", "login", "*", "--username", "*", "--password-stdin"], candidate))
-                    && text.Contains("\"$CI_REGISTRY\"", StringComparison.Ordinal) && text.Contains("\"$CI_REGISTRY_USER\"", StringComparison.Ordinal)
-                    && text.Contains("\"$CI_JOB_TOKEN\"", StringComparison.Ordinal)
-                    ? null
-                    : "no `docker login` to $CI_REGISTRY as $CI_REGISTRY_USER with $CI_JOB_TOKEN, the registry the project's images go to";
-            case "docker/metadata-action":
-                return MetadataCounterpart(With("tags"), lines);
-            case "actions/upload-artifact":
-                var artifact = new Regex("^" + Regex.Escape(_expression.Replace(With("name"), "\u0001")).Replace("\u0001", @"\$CI_COMMIT_TAG", StringComparison.Ordinal) + "$", RegexOptions.None, TimeSpan.FromSeconds(5));
-                var paths = With("path").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                return lines.Any(line => line.Trim().StartsWith("name: ", StringComparison.Ordinal) && artifact.IsMatch(line.Trim()[6..]))
-                    && lines.Any(line => line.Trim() == $"expire_in: {With("retention-days")} days")
-                    && paths.Length > 0 && paths.All(path => lines.Any(line => line.Trim() == $"- {path}"))
-                    ? null
-                    : $"no artifacts named {artifact} holding {string.Join(", ", paths)} for {With("retention-days")} days, as actions/upload-artifact keeps them";
-            case "actions/attest-build-provenance":
-                return commands.Any(candidate => PairsWith(["cosign", "sign", "--yes", "*"], candidate))
-                    && commands.Any(candidate => candidate is ["sha256sum", "-c" or "--check", ..])
-                    && !text.Contains("--upload=false", StringComparison.Ordinal) == (With("push-to-registry") == "true")
-                    && lines.Any(line => line.Trim() == "SIGSTORE_ID_TOKEN:") && lines.Any(line => line.Trim() == "aud: sigstore")
-                    ? null
-                    : "no `cosign sign --yes <image>@<digest>`, keyless under a SIGSTORE_ID_TOKEN for aud sigstore, from a checked cosign, which signs what attest-build-provenance attests";
-            case "actions/setup-dotnet":
-                return text.Contains("mcr.microsoft.com/dotnet/sdk:", StringComparison.Ordinal) ? null : "no .NET SDK image, which actions/setup-dotnet gives";
-            case "actions/setup-node":
-                string version = File.ReadAllText(Path.Combine(root, With("node-version-file"))).Trim();
-                return text.Contains($"node=v{version}\n", StringComparison.Ordinal) ? null : $"no Node.js v{version}, the version {With("node-version-file")} names";
-            case "pnpm/action-setup":
-                string workspace = Path.GetDirectoryName(With("package_json_file"))!.Replace('\\', '/');
-                return text.Contains("corepack enable", StringComparison.Ordinal) && text.Contains($"cd {workspace}", StringComparison.Ordinal)
-                    ? null
-                    : $"no pnpm from corepack, at the version packageManager names in {With("package_json_file")}";
-            case "actions/cache":
-                string cached = With("path").TrimEnd('/').Split('/')[^1];
-                return lines.Any(line => line.Trim() == "cache:") && lines.Any(line => line.Trim().StartsWith("- ", StringComparison.Ordinal) && line.Trim().EndsWith("/" + cached, StringComparison.Ordinal))
-                    ? null
-                    : $"no cache of {cached}, which actions/cache keeps";
-            case "docker/build-push-action" when With("push") == "true" && _expression.IsMatch(With("context")):
-                string platform = $"\"*.platform={With("platforms")}\"";
-                string[] attestations = [.. new[] { "--push", With("sbom").Length > 0 ? $"--sbom={With("sbom")}" : "", With("provenance").Length > 0 ? $"--provenance={With("provenance")}" : "" }.Where(word => word.Length > 0)];
-                return commands.Any(candidate => candidate is ["docker", "buildx", "bake", ..] && Follows(candidate, "--set", platform) && attestations.All(candidate.Contains))
-                    ? null
-                    : $"no `docker buildx bake` with --set {platform}, {string.Join(", ", attestations)}, the build docker/build-push-action pushes of each image its matrix reads from Compose";
-            case "docker/build-push-action" when With("push") == "true":
-                var pushed = commands.Where(candidate => candidate is ["docker", "buildx", "build", ..] && candidate[^1] == With("context")).ToList();
-                (string Flag, string Value)[] options =
-                [
-                    ("--platform", With("platforms")),
-                    .. BuildInputs().Select(input => (input.Flag, _expression.IsMatch(input.Value) ? "*" : input.Value)),
-                ];
-                string[] switches = [.. new[] { "--push", "--label", With("sbom").Length > 0 ? $"--sbom={With("sbom")}" : "", With("provenance").Length > 0 ? $"--provenance={With("provenance")}" : "" }.Where(word => word.Length > 0)];
-                return pushed.Any(candidate => options.All(option => Follows(candidate, option.Flag, option.Value)) && switches.All(candidate.Contains))
-                    ? null
-                    : $"no `docker buildx build` of {With("context")} with {string.Join(", ", options.Select(option => $"{option.Flag} {option.Value}").Concat(switches))}, the build docker/build-push-action pushes";
-            case "docker/build-push-action":
-                string[] build =
-                [
-                    "docker", "build", "--platform", With("platforms"),
-                    .. BuildInputs().SelectMany(input => new[] { input.Flag, _expression.Replace(input.Value, "$GH") }),
-                    "--tag", "*", With("context"),
-                ];
-                string[] expected = [.. build.Select(word => word.Contains('$', StringComparison.Ordinal) ? "*" : word)];
-                return LogicalLines(lines.Select(UnlistedLine)).SelectMany(ShellCommands).Any(candidate => PairsWith(expected, candidate))
-                    ? null
-                    : $"no `{string.Join(' ', expected)}`, the build docker/build-push-action runs";
-            default:
-                return $"no counterpart is known for {action}: run what it does, then teach this rule its name";
-        }
+            "actions/checkout" => null,
+            "docker/setup-buildx-action" => BuildxCounterpart(run),
+            "docker/setup-qemu-action" => QemuCounterpart(run),
+            "docker/login-action" => LoginCounterpart(run),
+            "docker/metadata-action" => MetadataCounterpart(run.With("tags"), lines),
+            "actions/upload-artifact" => ArtifactCounterpart(run),
+            "actions/attest-build-provenance" => CosignCounterpart(run),
+            "actions/setup-dotnet" => run.Script.Contains("mcr.microsoft.com/dotnet/sdk:", StringComparison.Ordinal) ? null : "no .NET SDK image, which actions/setup-dotnet gives",
+            "actions/setup-node" => NodeCounterpart(root, run),
+            "pnpm/action-setup" => PnpmCounterpart(run),
+            "actions/cache" => CacheCounterpart(run),
+            "docker/build-push-action" when run.With("push") == "true" && _expression.IsMatch(run.With("context")) => BakeCounterpart(run),
+            "docker/build-push-action" when run.With("push") == "true" => PushedBuildCounterpart(run),
+            "docker/build-push-action" => LocalBuildCounterpart(run),
+            _ => $"no counterpart is known for {action}: run what it does, then teach this rule its name",
+        };
+    }
+
+    private static string? BuildxCounterpart(ActionRun run)
+    {
+        string buildkit = run.With("driver-opts").Split(',').Select(option => option.Trim()).FirstOrDefault(option => option.StartsWith("image=", StringComparison.Ordinal)) ?? "";
+        return !run.Pushes || run.Commands.Any(candidate => candidate is ["docker", "buildx", "create", ..]
+                && Follows(candidate, "--driver", "docker-container") && Follows(candidate, "--driver-opt", buildkit))
+            ? null
+            : $"no `docker buildx create --driver docker-container --driver-opt {buildkit}`, the builder setup-buildx-action gives the build that pushes";
+    }
+
+    private static string? QemuCounterpart(ActionRun run)
+    {
+        string platforms = run.With("platforms") is { Length: > 0 } listed ? listed : "all";
+        string[] binfmt = ["docker", "run", "--privileged", "--rm", run.With("image"), "--install", platforms];
+        return run.Commands.Any(candidate => PairsWith(binfmt, candidate))
+            ? null
+            : $"no `{string.Join(' ', binfmt)}`, the emulators setup-qemu-action installs";
+    }
+
+    private static string? LoginCounterpart(ActionRun run) =>
+        run.Commands.Any(candidate => PairsWith(["docker", "login", "*", "--username", "*", "--password-stdin"], candidate))
+            && _registryVariables.All(variable => run.Script.Contains(variable, StringComparison.Ordinal))
+            ? null
+            : "no `docker login` to $CI_REGISTRY as $CI_REGISTRY_USER with $CI_JOB_TOKEN, the registry the project's images go to";
+
+    private static string? ArtifactCounterpart(ActionRun run)
+    {
+        var artifact = new Regex("^" + Regex.Escape(_expression.Replace(run.With("name"), "\u0001")).Replace("\u0001", @"\$CI_COMMIT_TAG", StringComparison.Ordinal) + "$", RegexOptions.None, TimeSpan.FromSeconds(5));
+        var paths = run.With("path").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return run.Lines.Any(line => line.Trim().StartsWith("name: ", StringComparison.Ordinal) && artifact.IsMatch(line.Trim()[6..]))
+            && run.HasLine($"expire_in: {run.With("retention-days")} days")
+            && paths.Length > 0 && paths.All(path => run.HasLine($"- {path}"))
+            ? null
+            : $"no artifacts named {artifact} holding {string.Join(", ", paths)} for {run.With("retention-days")} days, as actions/upload-artifact keeps them";
+    }
+
+    private static string? CosignCounterpart(ActionRun run) =>
+        run.Commands.Any(candidate => PairsWith(["cosign", "sign", "--yes", "*"], candidate))
+            && run.Commands.Any(candidate => candidate is ["sha256sum", "-c" or "--check", ..])
+            && !run.Script.Contains("--upload=false", StringComparison.Ordinal) == (run.With("push-to-registry") == "true")
+            && run.HasLine("SIGSTORE_ID_TOKEN:") && run.HasLine("aud: sigstore")
+            ? null
+            : "no `cosign sign --yes <image>@<digest>`, keyless under a SIGSTORE_ID_TOKEN for aud sigstore, from a checked cosign, which signs what attest-build-provenance attests";
+
+    private static string? NodeCounterpart(string root, ActionRun run)
+    {
+        string version = File.ReadAllText(Path.Combine(root, run.With("node-version-file"))).Trim();
+        return run.Script.Contains($"node=v{version}\n", StringComparison.Ordinal) ? null : $"no Node.js v{version}, the version {run.With("node-version-file")} names";
+    }
+
+    private static string? PnpmCounterpart(ActionRun run)
+    {
+        string workspace = Path.GetDirectoryName(run.With("package_json_file"))!.Replace('\\', '/');
+        return run.Script.Contains("corepack enable", StringComparison.Ordinal) && run.Script.Contains($"cd {workspace}", StringComparison.Ordinal)
+            ? null
+            : $"no pnpm from corepack, at the version packageManager names in {run.With("package_json_file")}";
+    }
+
+    private static string? CacheCounterpart(ActionRun run)
+    {
+        string cached = run.With("path").TrimEnd('/').Split('/')[^1];
+        return run.HasLine("cache:") && run.Lines.Any(line => line.Trim().StartsWith("- ", StringComparison.Ordinal) && line.Trim().EndsWith("/" + cached, StringComparison.Ordinal))
+            ? null
+            : $"no cache of {cached}, which actions/cache keeps";
+    }
+
+    private static string? BakeCounterpart(ActionRun run)
+    {
+        string platform = $"\"*.platform={run.With("platforms")}\"";
+        string[] attestations = run.AttestationFlags("--push");
+        return run.Commands.Any(candidate => candidate is ["docker", "buildx", "bake", ..] && Follows(candidate, "--set", platform) && attestations.All(candidate.Contains))
+            ? null
+            : $"no `docker buildx bake` with --set {platform}, {string.Join(", ", attestations)}, the build docker/build-push-action pushes of each image its matrix reads from Compose";
+    }
+
+    private static string? PushedBuildCounterpart(ActionRun run)
+    {
+        var pushed = run.Commands.Where(candidate => candidate is ["docker", "buildx", "build", ..] && candidate[^1] == run.With("context")).ToList();
+        (string Flag, string Value)[] options =
+        [
+            ("--platform", run.With("platforms")),
+            .. run.BuildInputs().Select(input => (input.Flag, _expression.IsMatch(input.Value) ? "*" : input.Value)),
+        ];
+        string[] switches = run.AttestationFlags("--push", "--label");
+        return pushed.Any(candidate => options.All(option => Follows(candidate, option.Flag, option.Value)) && switches.All(candidate.Contains))
+            ? null
+            : $"no `docker buildx build` of {run.With("context")} with {string.Join(", ", options.Select(option => $"{option.Flag} {option.Value}").Concat(switches))}, the build docker/build-push-action pushes";
+    }
+
+    private static string? LocalBuildCounterpart(ActionRun run)
+    {
+        string[] build =
+        [
+            "docker", "build", "--platform", run.With("platforms"),
+            .. run.BuildInputs().SelectMany(input => new[] { input.Flag, _expression.Replace(input.Value, "$GH") }),
+            "--tag", "*", run.With("context"),
+        ];
+        string[] expected = [.. build.Select(word => word.Contains('$', StringComparison.Ordinal) ? "*" : word)];
+        return run.Commands.Any(candidate => PairsWith(expected, candidate))
+            ? null
+            : $"no `{string.Join(' ', expected)}`, the build docker/build-push-action runs";
     }
 
     private static bool Follows(string[] command, string flag, string value) =>
         command.Zip(command.Skip(1)).Any(pair => pair.First == flag && pair.Second == value);
 
+    private static readonly Dictionary<string, string> _tagPlaceholders = new(StringComparer.Ordinal) { ["{{version}}"] = "$version", ["{{major}}"] = "$major", ["{{minor}}"] = "$minor" };
+
+    private static string? TagRuleProblem(string rule, string[] lines)
+    {
+        var fields = rule.Split(',', 2);
+        var settings = _expression.Replace(fields.Length > 1 ? fields[1] : "", match => match.Value.Replace(",", "\u0001", StringComparison.Ordinal))
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(setting => setting.Replace("\u0001", ",", StringComparison.Ordinal).Split('=', 2))
+            .ToDictionary(setting => setting[0], setting => setting.Length > 1 ? setting[1] : "", StringComparer.Ordinal);
+        string tag = fields[0] switch
+        {
+            "type=semver" => _tagPlaceholders.Aggregate(settings.GetValueOrDefault("pattern", ""), (text, placeholder) => text.Replace(placeholder.Key, placeholder.Value, StringComparison.Ordinal)),
+            "type=raw" => settings.GetValueOrDefault("value", ""),
+            _ => "",
+        };
+
+        if (tag.Length == 0 || tag.Contains("{{", StringComparison.Ordinal))
+        {
+            return $"no counterpart is known for the tag rule {rule}";
+        }
+
+        string written = $"$image:{tag}";
+        bool unlessPrerelease = settings.TryGetValue("enable", out string? enable) && enable.Contains("contains(", StringComparison.Ordinal) && enable.Contains("'-'", StringComparison.Ordinal);
+        bool found = unlessPrerelease
+            ? lines.Any(line => line.Contains(written, StringComparison.Ordinal) && line.Contains("\"$CI_COMMIT_TAG\"", StringComparison.Ordinal) && line.Contains("*-*)", StringComparison.Ordinal))
+            : lines.Any(line => line.Contains(written + " ", StringComparison.Ordinal) || line.Contains(written + "\"", StringComparison.Ordinal));
+        if (found)
+        {
+            return null;
+        }
+
+        return unlessPrerelease ? $"no tag {written} skipped for a prerelease tag" : $"no tag {written}";
+    }
+
     private static string? MetadataCounterpart(string tags, string[] lines)
     {
-        var problems = new List<string>();
-        var placeholders = new Dictionary<string, string>(StringComparer.Ordinal) { ["{{version}}"] = "$version", ["{{major}}"] = "$major", ["{{minor}}"] = "$minor" };
-
-        foreach (string rule in tags.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var fields = rule.Split(',', 2);
-            var settings = _expression.Replace(fields.Length > 1 ? fields[1] : "", match => match.Value.Replace(",", "\u0001", StringComparison.Ordinal))
-                .Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(setting => setting.Replace("\u0001", ",", StringComparison.Ordinal).Split('=', 2))
-                .ToDictionary(setting => setting[0], setting => setting.Length > 1 ? setting[1] : "", StringComparer.Ordinal);
-            string tag = fields[0] switch
-            {
-                "type=semver" => placeholders.Aggregate(settings.GetValueOrDefault("pattern", ""), (text, placeholder) => text.Replace(placeholder.Key, placeholder.Value, StringComparison.Ordinal)),
-                "type=raw" => settings.GetValueOrDefault("value", ""),
-                _ => "",
-            };
-
-            if (tag.Length == 0 || tag.Contains("{{", StringComparison.Ordinal))
-            {
-                problems.Add($"no counterpart is known for the tag rule {rule}");
-                continue;
-            }
-
-            string written = $"$image:{tag}";
-            bool unlessPrerelease = settings.TryGetValue("enable", out string? enable) && enable.Contains("contains(", StringComparison.Ordinal) && enable.Contains("'-'", StringComparison.Ordinal);
-            bool found = unlessPrerelease
-                ? lines.Any(line => line.Contains(written, StringComparison.Ordinal) && line.Contains("\"$CI_COMMIT_TAG\"", StringComparison.Ordinal) && line.Contains("*-*)", StringComparison.Ordinal))
-                : lines.Any(line => line.Contains(written + " ", StringComparison.Ordinal) || line.Contains(written + "\"", StringComparison.Ordinal));
-            if (!found)
-            {
-                problems.Add(unlessPrerelease ? $"no tag {written} skipped for a prerelease tag" : $"no tag {written}");
-            }
-        }
+        var problems = tags.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(rule => TagRuleProblem(rule, lines))
+            .OfType<string>()
+            .ToList();
 
         problems.AddRange(_metadataLabels
             .Where(label => !lines.Any(line => line.Contains($"--label \"org.opencontainers.image.{label}=", StringComparison.Ordinal)
@@ -1715,9 +1883,7 @@ public sealed class TemplatePackagingTests
                 string from = Path.GetFullPath(Path.Combine(templateRoot, Text(source, "source") ?? "./"));
                 string target = Text(source, "target") ?? "./";
                 target = target.StartsWith("./", StringComparison.Ordinal) ? target[2..] : target;
-                string? written = target.StartsWith(_githubFolder + "/", StringComparison.Ordinal) ? from
-                    : target.Length == 0 && Directory.Exists(Path.Combine(from, _githubFolder)) ? Path.Combine(from, _githubFolder)
-                    : null;
+                string? written = GitHubFolderWritten(from, target);
 
                 if (written is null)
                 {
@@ -2027,11 +2193,11 @@ public sealed class TemplatePackagingTests
 
     private static IEnumerable<string> RepositoryTextFiles(string root)
     {
-        string[] skipped = [".git", ".claude", ".vs", ".idea", ".sonarqube", "bin", "obj", "node_modules", "TestResults", "artifacts", "plans"];
+        string[] alsoSkipped = ["plans"];
         string[] textExtensions = [".md", ".cs", ".csproj", ".props", ".targets", ".json", ".yml", ".yaml", ".xml", ".txt", ".http", ".sh", ".ps1", ".ts", ".js", ".html"];
 
         return new DirectoryInfo(root).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
-            .Where(file => !Path.GetRelativePath(root, file.FullName).Split(Path.DirectorySeparatorChar).SkipLast(1).Any(skipped.Contains))
+            .Where(file => !Path.GetRelativePath(root, file.FullName).Split(Path.DirectorySeparatorChar).SkipLast(1).Any(folder => RepositoryTree.Skips(folder, alsoSkipped)))
             .Where(file => textExtensions.Contains(file.Extension, StringComparer.OrdinalIgnoreCase) || file.Name is ".env.example" or "Dockerfile")
             .Where(file => Path.GetRelativePath(root, file.FullName) != "CHANGELOG.md")
             .Select(file => file.FullName);
@@ -2041,10 +2207,8 @@ public sealed class TemplatePackagingTests
     public void NoShippedFile_StartsWithTwoByteOrderMarks()
     {
         string root = ProjectReferenceGraph.RepositoryRoot;
-        string[] skipped = [".git", ".claude", "bin", "obj", "node_modules", "TestResults"];
-
         IEnumerable<string> shipped = new DirectoryInfo(root).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
-            .Where(file => !Path.GetRelativePath(root, file.FullName).Split(Path.DirectorySeparatorChar).SkipLast(1).Any(skipped.Contains))
+            .Where(file => !Path.GetRelativePath(root, file.FullName).Split(Path.DirectorySeparatorChar).SkipLast(1).Any(RepositoryTree.ScratchFolders.Contains))
             .Select(file => file.FullName);
 
         DoubledByteOrderMarks(shipped).Select(file => Path.GetRelativePath(root, file)).ShouldBeEmpty(
@@ -2556,8 +2720,7 @@ public sealed class TemplatePackagingTests
         const string prefix = "AppTemplate.";
 
         string[] projects = [.. _projectRoots
-            .SelectMany(root => Directory.EnumerateFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, root), "*.csproj", SearchOption.AllDirectories))
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .SelectMany(root => RepositoryTree.SourceFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, root), "*.csproj"))
             .Select(Path.GetFileNameWithoutExtension)
             .OfType<string>()
             .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
@@ -2675,22 +2838,37 @@ public sealed class TemplatePackagingTests
     }
 
     [Fact]
-    public void TheWpfStartersSharedCode_IsTheAvaloniaStartersOwn_ByteForByte()
+    public void NoFileOfTheAvaloniaStarter_IsByteIdenticalToItsWpfCounterpart()
     {
-        string[] avalonia = SharedDesktopCode("avalonia");
-        string[] wpf = SharedDesktopCode("wpf");
+        string[] avalonia = FilesOf(Path.Combine(StartersFolder, "avalonia"));
+        string[] wpf = FilesOf(Path.Combine(StartersFolder, "wpf"));
+        string[] shared = FilesOf(DesktopOverlayFolder);
 
-        avalonia.Length.ShouldBeGreaterThanOrEqualTo(20, "Far fewer files were found than the Avalonia starter's shared code and its tests hold, so this rule is not reading them.");
-        wpf.ShouldBe(
-            avalonia,
-            "The WPF starter holds a copy of the Avalonia starter's hosting, desktop session, settings and their tests, at the same paths. Change both copies together; a third desktop client is the time to move them into a project of their own.");
+        avalonia.ShouldNotBeEmpty("The Avalonia starter holds no file, so this rule compares nothing.");
+        shared.Length.ShouldBeGreaterThanOrEqualTo(20, "Far fewer files were found in the desktop overlay than the two desktop starters share, so this rule is not reading it.");
 
-        foreach (string path in avalonia)
-        {
-            File.ReadAllBytes(Path.Combine(StartersFolder, "wpf", path)).ShouldBe(
-                File.ReadAllBytes(Path.Combine(StartersFolder, "avalonia", path)),
-                $"wpf/{path} differs from avalonia/{path}: change both copies together.");
-        }
+        string[] copies = [.. avalonia
+            .Intersect(wpf, StringComparer.Ordinal)
+            .Where(path => File.ReadAllBytes(Path.Combine(StartersFolder, "avalonia", path)).SequenceEqual(File.ReadAllBytes(Path.Combine(StartersFolder, "wpf", path))))];
+
+        copies.ShouldBeEmpty(
+            $"These files are the same in the Avalonia and the WPF starters: move them to .template.config/variants/desktop, which both copy, so that a change is made once: {string.Join(", ", copies)}.");
+    }
+
+    [Theory]
+    [InlineData("avalonia")]
+    [InlineData("wpf")]
+    public void NoFileOfADesktopStarter_SharesItsPathWithTheDesktopOverlay(string starter)
+    {
+        string[] own = FilesOf(Path.Combine(StartersFolder, starter));
+        string[] shared = FilesOf(DesktopOverlayFolder);
+
+        own.ShouldNotBeEmpty($"The {starter} starter holds no file, so this rule compares nothing.");
+
+        string[] collisions = [.. own.Intersect(shared, StringComparer.Ordinal)];
+
+        collisions.ShouldBeEmpty(
+            $"The {starter} starter and .template.config/variants/desktop both write these paths, so the generated project holds whichever source the engine copies last: keep each file in one of them: {string.Join(", ", collisions)}.");
     }
 
     [Fact]
@@ -2862,6 +3040,7 @@ public sealed class TemplatePackagingTests
 
         string[] read = [.. PresentationStarters()
             .SelectMany(starter => Directory.EnumerateFiles(Path.Combine(StartersFolder, starter), "*", SearchOption.AllDirectories))
+            .Concat(Directory.EnumerateFiles(DesktopOverlayFolder, "*", SearchOption.AllDirectories))
             .Append(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "docs", "features", "presentation.md"))
             .SelectMany(File.ReadLines)
             .Select(line => _condition.Match(line))
@@ -2902,6 +3081,10 @@ public sealed class TemplatePackagingTests
             JsonNode.DeepEquals(StarterModifiers(project.RootElement, "./.template.config/starters/", starter), StarterModifiers(item.RootElement, "../starters/", starter)).ShouldBeTrue(
                 $"cleanarch-presentation must leave out of the {starter} starter exactly what the project template leaves out, under the same conditions.");
         }
+
+        StarterModifiers(project.RootElement, "./.template.config/variants/", "desktop").ShouldNotBeNull("The desktop overlay is copied without a modifier, so its sign-in files would reach a project without external authentication.");
+        JsonNode.DeepEquals(StarterModifiers(project.RootElement, "./.template.config/variants/", "desktop"), StarterModifiers(item.RootElement, "../variants/", "desktop")).ShouldBeTrue(
+            "cleanarch-presentation must leave out of the desktop overlay exactly what the project template leaves out, under the same conditions.");
     }
 
     [Theory]
@@ -2984,7 +3167,7 @@ public sealed class TemplatePackagingTests
             .Select(line => line.Trim())
             .ToHashSet(StringComparer.Ordinal);
         var starterSymbol = new Regex($@"(!?)\b(?:{symbols})\b", RegexOptions.None, TimeSpan.FromSeconds(5));
-        Regex? listedElsewhere = elsewhere is null ? null : new Regex(elsewhere.StartsWith('!') ? elsewhere : $@"(?<!!\(?)\b(?:{elsewhere})\b", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Regex? listedElsewhere = elsewhere is null ? null : new Regex(ElsewherePattern(elsewhere), RegexOptions.None, TimeSpan.FromSeconds(5));
         var written = new List<(string File, string Line)>();
 
         foreach (string file in ProjectFiles(root))
@@ -3015,7 +3198,7 @@ public sealed class TemplatePackagingTests
     private static readonly Regex _identifier = new(@"\b[A-Za-z_]\w*\b", RegexOptions.None, TimeSpan.FromSeconds(5));
 
     private static readonly string[] _outsideTheProject =
-        [".git", ".nuget", ".template.config", "launcher", "artifacts", "bin", "obj", "node_modules", "TestResults", ".sonarqube", ".vs", ".claude", ".idea", "template"];
+        [.. RepositoryTree.ScratchFolders, ".template.config", "launcher", "template"];
 
     private static string StartersFolder => Path.Combine(ProjectReferenceGraph.RepositoryRoot, ".template.config", "starters");
 
@@ -3086,9 +3269,9 @@ public sealed class TemplatePackagingTests
             : [];
 
     private static JsonNode? StarterModifiers(JsonElement manifest, string startersSource, string starter) =>
-        JsonNode.Parse(manifest.GetProperty("sources").EnumerateArray()
+        manifest.GetProperty("sources").EnumerateArray()
             .Single(source => Text(source, "source") == $"{startersSource}{starter}/")
-            .GetProperty("modifiers").GetRawText());
+            .TryGetProperty("modifiers", out var modifiers) ? JsonNode.Parse(modifiers.GetRawText()) : null;
 
     private static bool ChoosesTheStarterOrReadsTheProject(JsonElement symbol, string facet) =>
         Facet(symbol, facet) is { } value
@@ -3107,8 +3290,6 @@ public sealed class TemplatePackagingTests
     private const int _longestEntryBudget = 207;
 
     private const int _nugetPathWarning = 167;
-
-    private static readonly string[] _scratchFolders = [".git", "bin", "obj", "node_modules", "TestResults", "artifacts", ".claude", ".vs", ".idea", ".vscode"];
 
     private const string _folderPrefixSymbol = "projectFolderPrefix";
 
@@ -3161,25 +3342,12 @@ public sealed class TemplatePackagingTests
 
     private const string _workerStarter = "worker";
 
-    private static readonly string[] _sharedDesktopCode =
-    [
-        "src/Presentation/AT.PresentationAppDesktop/Common",
-        "src/Presentation/AT.PresentationAppDesktop/appsettings.json",
-        "tests/Presentation/AT.PresentationAppDesktop.UnitTests/Common",
-        "tests/Presentation/AT.PresentationAppDesktop.UnitTests/TestSupport",
-        "tests/Presentation/AT.PresentationAppDesktop.UnitTests/ViewModels/MainViewModelTests.cs",
-    ];
+    private static string DesktopOverlayFolder => Path.Combine(ProjectReferenceGraph.RepositoryRoot, ".template.config", "variants", "desktop");
 
-    private static string[] SharedDesktopCode(string starter)
-    {
-        string root = Path.Combine(StartersFolder, starter);
-
-        return [.. _sharedDesktopCode
-            .Select(path => Path.Combine(root, path))
-            .SelectMany(path => Directory.Exists(path) ? Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories) : File.Exists(path) ? [path] : [])
+    private static string[] FilesOf(string root) =>
+        [.. Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)];
-    }
 
     private static readonly Regex _combination = new(@"\([^()]*&&[^()]*\)", RegexOptions.None, TimeSpan.FromSeconds(5));
 
@@ -3274,7 +3442,7 @@ public sealed class TemplatePackagingTests
             yield return Path.Combine(relative, Path.GetFileName(file)).Replace('\\', '/');
         }
 
-        foreach (string folder in Directory.EnumerateDirectories(directory).Where(folder => !_scratchFolders.Contains(Path.GetFileName(folder), StringComparer.Ordinal)))
+        foreach (string folder in Directory.EnumerateDirectories(directory).Where(folder => !RepositoryTree.ScratchFolders.Contains(Path.GetFileName(folder))))
         {
             foreach (string file in PackedFiles(root, Path.Combine(relative, Path.GetFileName(folder))))
             {
@@ -3334,7 +3502,7 @@ public sealed class TemplatePackagingTests
         int[] starts = [.. Enumerable.Range(0, lines.Length).Where(index => lines[index].StartsWith(bullet, StringComparison.Ordinal))];
         starts.ShouldNotBeEmpty($"src/Web/README.md has no bullet starting '{bullet}'.");
 
-        return [.. starts.Select(start => FencedBlocksUnder(lines, start).Last())];
+        return [.. starts.Select(start => FencedBlocksUnder(lines, start)[^1])];
     }
 
     private static List<string> FencedBlocksUnder(string[] lines, int start)

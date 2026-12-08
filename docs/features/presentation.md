@@ -67,7 +67,10 @@ image, and the wiring under `Common/` and `Features/`. The pages come from Micro
 template: the step runs `dotnet new blazor` from the template package and version the project's
 descriptor pins, in a template hive of its own, and keeps what it writes under `Components` and
 `wwwroot`. A file this project already holds is kept, which is why `Components/App.razor` and, under
-local accounts, `Components/Pages/SignIn.razor` are the portal's own. It needs the network once.
+local accounts, `Components/Pages/SignIn.razor` are the portal's own. It needs the network once. It also
+seals the `WeatherForecast` class of `Components/Pages/Weather.razor` where the template wrote it open,
+so that the Sonar rule S3260 does not fail a project's first build, and stops with the portal's folder
+unchanged when the page declares that class neither private, open or sealed, nor public.
 
 <!--#endif-->
 <!--#if (presentationAvalonia)-->
@@ -198,7 +201,7 @@ Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY
 `Referrer-Policy: no-referrer` and a `Content-Security-Policy`, and no `X-Powered-By`: the headers every
 HTTP host of the project sends. Their values, the `SecurityHeaders` options with the validator that refuses a blank policy or
 one without `frame-ancestors`, and the middleware that writes them are `Presentation.Core`'s, in its
-`Http/Security` (`AddSecurityHeaderOptions`, `UseSecurityHeaders`), which each host calls with its
+`Http/Security` (`AddSecurityHeadersOptions`, `UseSecurityHeaders`), which each host calls with its
 own default policy.
 
 The portal's default policy is its own, since a Blazor page needs what the API's `default-src 'none'`
@@ -236,7 +239,8 @@ and the sign-in page, with `[AllowAnonymous]`, and the pages `/Error` and `/not-
 and the sign-in route, with `.AllowAnonymous()`, and the pages `/Error` and `/not-found`, by `AnonymousPages`.
 <!--#endif-->
 <!--#if (api)-->
-`HttpSurfaceTests` counts the opt-outs written with `.AllowAnonymous()`, so a new one is counted there.
+`HttpSurfaceTests` names each opt-out written with `.AllowAnonymous()` against
+`AnonymousActions.FluentEndpoints`, so a new one is a line added there.
 <!--#endif-->
 An interactive page for a caller who is not signed in is not supported: the circuit's own connection is
 behind the policy too.
@@ -300,7 +304,7 @@ address for the provider to send the browser back to.
 `SignInPageTests` holds that a caller who is not signed in receives the form, and that a wrong password
 sets no cookie.
 <!--#endif-->
-`SecurityHeaderTests` holds the headers and the policy's script, framing and circuit directives.
+`SecurityHeadersTests` holds the headers and the policy's script, framing and circuit directives.
 <!--#if (!publicApi)-->
 `DefaultDenyTests` holds the fallback policy, and that every endpoint that does not opt out
 challenges a caller who is not signed in.

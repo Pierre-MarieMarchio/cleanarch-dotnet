@@ -25,17 +25,18 @@ public sealed class Placeholder : AuditableAggregateRoot<Guid>%Implements%
 #if owner
         UserId ownerId,
 #endif
-//#each field separator ",\n"
-        %field.Type% %field.Parameter%
-//#end ") : base(id)"
+        PlaceholderContent content) : base(id)
     {
 #if owner
         ArgumentNullException.ThrowIfNull(ownerId);
+#endif
+        ArgumentNullException.ThrowIfNull(content);
 
+#if owner
         OwnerId = ownerId;
 #endif
 //#each field
-        %field.Name% = %field.Parameter%;
+        %field.Name% = content.%field.Name%;
 //#end
     }
 
@@ -65,17 +66,13 @@ public sealed class Placeholder : AuditableAggregateRoot<Guid>%Implements%
 #if owner
         UserId ownerId,
 #endif
-//#each field separator ",\n"
-        %field.Type% %field.Parameter%
-//#end ") =>"
+        PlaceholderContent content) =>
         new(
             Guid.CreateVersion7(),
 #if owner
             ownerId,
 #endif
-//#each field separator ",\n"
-            %field.Required%
-//#end ");"
+            Checked(content));
 
 #endif
     public static Placeholder Rehydrate(
@@ -83,9 +80,7 @@ public sealed class Placeholder : AuditableAggregateRoot<Guid>%Implements%
 #if owner
         UserId ownerId,
 #endif
-//#each field separator ",\n"
-        %field.Type% %field.Parameter%
-//#end ")"
+        PlaceholderContent content)
     {
         if (id == Guid.Empty)
         {
@@ -97,20 +92,16 @@ public sealed class Placeholder : AuditableAggregateRoot<Guid>%Implements%
 #if owner
             ownerId,
 #endif
-//#each field separator ",\n"
-            %field.Parameter%
-//#end ");"
+            content);
     }
 
 #if update
-    public void Update(/*#each field separator ", "*/%field.Type% %field.Parameter%/*#end*/)
+    public void Update(PlaceholderContent content)
     {
-//#each field where require
-        %field.Type% %field.Validated% = %field.Required%;
-//#end
+        var valid = Checked(content);
 
 //#each field
-        %field.Name% = %field.Validated%;
+        %field.Name% = valid.%field.Name%;
 //#end
     }
 
@@ -127,7 +118,17 @@ public sealed class Placeholder : AuditableAggregateRoot<Guid>%Implements%
 
 #endif
 #if takesContent
-//#each field where require separator "\n\n"
+    private static PlaceholderContent Checked(PlaceholderContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        return new(
+//#each field separator ",\n"
+            %field.Required%
+//#end ");"
+    }
+//#each field where require
+
 %field.Require%
 //#end
 #endif

@@ -107,6 +107,8 @@ internal sealed class Removal(Analysis analysis, GenerationContext context) : Ge
             RemovalReport.PrintNotes(Output, analysis);
         }
 
+        RemovalReport.PrintOrphanedEvents(Output, analysis);
+
         return Succeeded;
     }
 

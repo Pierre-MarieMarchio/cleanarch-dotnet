@@ -1,6 +1,7 @@
 ﻿#:property UseAppHost=false
 #:property PublishAot=false
 #:property ManagePackageVersionsCentrally=false
+#:package SonarAnalyzer.CSharp@10.36.0.15337
 #:package YamlDotNet@16.*
 
 using System.Text;
@@ -8,30 +9,13 @@ using System.Text.RegularExpressions;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
-try
-{
-    Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-}
-catch (IOException)
-{
-}
-
-if (args is ["--help"] or ["-h"])
-{
-    Console.WriteLine(WorkflowGate.Help);
-    return 0;
-}
-
-if (args.Contains("--self-test"))
-{
-    return WorkflowGate.SelfTest();
-}
-
-return WorkflowGate.Run(Path.GetFullPath(args.Length > 0 ? args[0] : "."));
+namespace CleanArch.Tools;
 
 internal static class WorkflowGate
 {
-    internal const string Help =
+    private static readonly TimeSpan _budget = TimeSpan.FromSeconds(5);
+
+    private const string _help =
         """
         Usage: dotnet run tools/CheckWorkflows.cs [<root>]
                dotnet run tools/CheckWorkflows.cs --self-test
@@ -66,17 +50,17 @@ internal static class WorkflowGate
 
     private static readonly string[] _workflowSuffixes = [".yml", ".yaml"];
 
-    private static readonly Regex _shaPin = new(@"^[\w\-./]+@[0-9a-f]{40}$", RegexOptions.Compiled);
+    private static readonly Regex _shaPin = new(@"^[\w\-./]+@[0-9a-f]{40}$", RegexOptions.Compiled, _budget);
 
     private static readonly Regex _digestPin = new(
         @"^[a-z0-9][a-z0-9._/:-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled, _budget);
 
-    private static readonly Regex _driverImage = new(@"(?:^|[\s,])image=(?<ref>[^\s,]+)", RegexOptions.Compiled);
+    private static readonly Regex _driverImage = new(@"(?:^|[\s,])image=(?<ref>[^\s,]+)", RegexOptions.Compiled, _budget);
 
     private static readonly Regex _envRef = new(
         @"\$\{?\{?\s*env\.([A-Za-z_][A-Za-z0-9_]*)|\$([A-Z_][A-Z0-9_]*)|\$\{([A-Z_][A-Z0-9_]*)\}",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled, _budget);
 
     private static readonly Regex _fileRef = new(
         @"(?:\./)?("
@@ -84,7 +68,7 @@ internal static class WorkflowGate
         + @"|coverage\.(?:runsettings|minimum)"
         + @"|[\w\-./]+/Dockerfile"
         + @")",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled, _budget);
 
     private static readonly string[] _pathInputs =
     [
@@ -101,7 +85,7 @@ internal static class WorkflowGate
 
     private static readonly string[] _pullRequestTriggers = ["pull_request", "pull_request_target"];
 
-    private static readonly Regex _goTemplate = new(@"\{\{.*?\}\}", RegexOptions.Singleline | RegexOptions.Compiled);
+    private static readonly Regex _goTemplate = new(@"\{\{.*?\}\}", RegexOptions.Singleline | RegexOptions.Compiled, _budget);
 
     private static readonly HashSet<string> _shellBuiltins = new(StringComparer.Ordinal)
     {
@@ -111,9 +95,36 @@ internal static class WorkflowGate
         "IFS", "PY", "REGISTRY",
     };
 
-    private static readonly Regex _dotnetCommand = new(@"^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*dotnet(?:\.exe)?(?:\s|$)", RegexOptions.Compiled);
+    private static readonly Regex _dotnetCommand = new(@"^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*dotnet(?:\.exe)?(?:\s|$)", RegexOptions.Compiled, _budget);
+
+    private static readonly Regex _sbomGenerator = new(@"generator=(?<ref>[^\s,]+)", RegexOptions.Compiled, _budget);
 
     private static readonly UTF8Encoding _utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+
+    private static int Main(string[] args)
+    {
+        try
+        {
+            Console.OutputEncoding = _utf8NoBom;
+        }
+        catch (IOException)
+        {
+            // A console whose encoding cannot be set writes in its own.
+        }
+
+        if (args is ["--help"] or ["-h"])
+        {
+            Console.WriteLine(_help);
+            return 0;
+        }
+
+        if (args.Contains("--self-test"))
+        {
+            return SelfTest();
+        }
+
+        return Run(Path.GetFullPath(args.Length > 0 ? args[0] : "."));
+    }
 
     public static List<string> Discover(string repo)
     {
@@ -130,11 +141,64 @@ internal static class WorkflowGate
             .ToList();
     }
 
+    private sealed record Workflow(
+        string Repo,
+        YamlMappingNode Jobs,
+        HashSet<string> JobNames,
+        bool PullRequestTriggered,
+        HashSet<string> Env,
+        YamlNode? Permissions);
+
     public static (List<string> Problems, List<string> Notes) Validate(string repo, string name, string text)
     {
-        var problems = new List<string>();
+        var (root, refusal) = Parse(text);
+
+        if (refusal is not null)
+        {
+            return ([$"{name}: {refusal}"], []);
+        }
+
+        var jobsNode = Get(root, "jobs");
+        if (IsFalsy(jobsNode) || jobsNode is not YamlMappingNode jobs)
+        {
+            return ([$"{name}: defines no jobs"], []);
+        }
+
+        var triggers = Get(root, "on");
+        var workflow = new Workflow(
+            repo,
+            jobs,
+            new HashSet<string>(Keys(jobs), StringComparer.Ordinal),
+            TriggerNames(triggers).Any(_pullRequestTriggers.Contains),
+            new HashSet<string>(Keys(Get(root, "env")), StringComparer.Ordinal),
+            Get(root, "permissions"));
+
+        var problems = TriggerProblems(triggers).Select(problem => $"{name}: {problem}").ToList();
         var notes = new List<string>();
 
+        foreach (var entry in jobs.Children)
+        {
+            var prefix = $"{name}: job '{ScalarText(entry.Key)}'";
+
+            if (entry.Value is not YamlMappingNode job)
+            {
+                problems.Add($"{prefix} is not a mapping");
+                continue;
+            }
+
+            problems.AddRange(JobProblems(workflow, entry.Key, job).Select(problem => $"{prefix} {problem}"));
+
+            if (IsNull(Get(job, "timeout-minutes")))
+            {
+                notes.Add($"{prefix} sets no timeout-minutes");
+            }
+        }
+
+        return (problems, notes);
+    }
+
+    private static (YamlMappingNode? Root, string? Refusal) Parse(string text)
+    {
         YamlNode? document;
 
         try
@@ -145,197 +209,128 @@ internal static class WorkflowGate
         }
         catch (YamlException exception)
         {
-            return ([$"{name}: does not parse — {exception.Message}"], notes);
+            return (null, $"does not parse — {exception.Message}");
         }
 
-        if (document is not YamlMappingNode root)
-        {
-            return ([$"{name}: top level is not a mapping"], notes);
-        }
-
-        var jobsNode = Get(root, "jobs");
-        if (IsFalsy(jobsNode) || jobsNode is not YamlMappingNode jobs)
-        {
-            return ([$"{name}: defines no jobs"], notes);
-        }
-
-        var jobNames = new HashSet<string>(Keys(jobs), StringComparer.Ordinal);
-
-        var triggers = Get(root, "on");
-
-        foreach (var trigger in Keys(triggers))
-        {
-            foreach (var filter in _pathFilters)
-            {
-                if (!IsNull(Get(Get(triggers, trigger), filter)))
-                {
-                    problems.Add(
-                        $"{name}: the {trigger} trigger filters by {filter}:, so a required check it skips stays pending; choose the work inside a job instead");
-                }
-            }
-        }
-
-        var pullRequestTriggered = TriggerNames(triggers).Any(_pullRequestTriggers.Contains);
-
-        var workflowEnv = new HashSet<string>(Keys(Get(root, "env")), StringComparer.Ordinal);
-
-        var topPermissions = Get(root, "permissions");
-
-        foreach (var entry in jobs.Children)
-        {
-            var jobName = ScalarText(entry.Key);
-
-            if (entry.Value is not YamlMappingNode job)
-            {
-                problems.Add($"{name}: job '{jobName}' is not a mapping");
-                continue;
-            }
-
-            foreach (var dependency in Needs(job))
-            {
-                if (!jobNames.Contains(dependency))
-                {
-                    problems.Add(
-                        $"{name}: job '{jobName}' needs '{dependency}', which is not a job in this workflow");
-                }
-            }
-
-            if (IsNull(topPermissions) && IsNull(Get(job, "permissions")))
-            {
-                problems.Add($"{name}: job '{jobName}' has no permissions at job or workflow level");
-            }
-
-            if (pullRequestTriggered && !IsNull(Get(job, "if")) && !IsNull(Get(Get(job, "strategy"), "matrix"))
-                && !ReportsTheLegsItSkips(jobs, entry.Key, job))
-            {
-                problems.Add(
-                    $"{name}: job '{jobName}' is a matrix job with a job-level if:, so skipped whole it reports none of its legs; "
-                    + "read its matrix from an earlier job's output and report the other legs from a job of the same name");
-            }
-
-            if (IsFalsy(Get(job, "runs-on")))
-            {
-                problems.Add($"{name}: job '{jobName}' has no runs-on");
-            }
-
-            if (IsNull(Get(job, "timeout-minutes")))
-            {
-                notes.Add($"{name}: job '{jobName}' sets no timeout-minutes");
-            }
-
-            var knownEnv = new HashSet<string>(workflowEnv, StringComparer.Ordinal);
-            knownEnv.UnionWith(Keys(Get(job, "env")));
-            knownEnv.UnionWith(_shellBuiltins);
-
-            foreach (var problem in MissingPath(repo, "a default working-directory", Get(Get(Get(job, "defaults"), "run"), "working-directory")))
-            {
-                problems.Add($"{name}: job '{jobName}' {problem}");
-            }
-
-            if (RunnerSdkStep(job) is { } runnerSdkStep)
-            {
-                problems.Add(
-                    $"{name}: job '{jobName}' step '{runnerSdkStep}' runs dotnet on the runner image's SDK; add an actions/setup-dotnet step "
-                    + "with global-json-file: global.json after the checkout, as the other jobs do (dotnet-version in a job with no checkout)");
-            }
-
-            foreach (var (where, image) in JobImages(job))
-            {
-                if (!_digestPin.IsMatch(image))
-                {
-                    problems.Add($"{name}: job '{jobName}' runs {where} '{image}' without a digest pin");
-                }
-            }
-
-            foreach (var step in Steps(job))
-            {
-                var uses = Get(step, "uses") as YamlScalarNode;
-                if (!string.IsNullOrEmpty(uses?.Value) && !_shaPin.IsMatch(uses.Value.Trim()))
-                {
-                    problems.Add($"{name}: job '{jobName}' uses '{uses.Value}' without a 40-char SHA pin");
-                }
-
-                foreach (var problem in ActionImageProblems(uses?.Value, Get(step, "with")))
-                {
-                    problems.Add($"{name}: job '{jobName}' step '{StepName(step)}' {problem}");
-                }
-
-                var pathProblems = MissingPath(repo, "a working-directory", Get(step, "working-directory"))
-                    .Concat(_pathInputs.SelectMany(input => MissingPath(repo, $"the input '{input}'", Get(Get(step, "with"), input))));
-
-                foreach (var problem in pathProblems)
-                {
-                    problems.Add($"{name}: job '{jobName}' step '{StepName(step)}' {problem}");
-                }
-
-                var stepEnv = new HashSet<string>(Keys(Get(step, "env")), StringComparer.Ordinal);
-                var runNode = Get(step, "run");
-                if (IsFalsy(runNode) || runNode is not YamlScalarNode runScalar)
-                {
-                    continue;
-                }
-
-                var run = runScalar.Value ?? "";
-                var stepName = StepName(step);
-
-                var runShell = _goTemplate.Replace(run, "");
-
-                foreach (Match match in _envRef.Matches(runShell))
-                {
-                    var variable =
-                        match.Groups[1].Success ? match.Groups[1].Value
-                        : match.Groups[2].Success ? match.Groups[2].Value
-                        : match.Groups[3].Success ? match.Groups[3].Value
-                        : "";
-
-                    if (variable.Length == 0)
-                    {
-                        continue;
-                    }
-
-                    if (knownEnv.Contains(variable) || stepEnv.Contains(variable))
-                    {
-                        continue;
-                    }
-
-                    var assignment =
-                        $@"(?:^|\n)\s*(?:for\s+{variable}\b|{variable}=|read -r[^\n]*\b{variable}\b|mapfile[^\n]*\b{variable}\b)";
-                    if (Regex.IsMatch(run, assignment))
-                    {
-                        continue;
-                    }
-
-                    if (Regex.IsMatch(run, $@"\b{variable}\b\s*\(\)"))
-                    {
-                        continue;
-                    }
-
-                    problems.Add(
-                        $"{name}: job '{jobName}' step '{stepName}' "
-                        + $"references ${variable}, defined in no env block");
-                }
-
-                foreach (Match match in _fileRef.Matches(run))
-                {
-                    var reference = match.Groups[1].Value;
-                    if (reference.Contains('*') || reference.Contains('$'))
-                    {
-                        continue;
-                    }
-
-                    var candidate = Path.Combine(repo, reference);
-                    if (!File.Exists(candidate) && !Directory.Exists(candidate))
-                    {
-                        problems.Add(
-                            $"{name}: job '{jobName}' step '{stepName}' "
-                            + $"references '{reference}', which does not exist on disk");
-                    }
-                }
-            }
-        }
-
-        return (problems, notes);
+        return document is YamlMappingNode root ? (root, null) : (null, "top level is not a mapping");
     }
+
+    private static IEnumerable<string> TriggerProblems(YamlNode? triggers) =>
+        from trigger in Keys(triggers)
+        from filter in _pathFilters
+        where !IsNull(Get(Get(triggers, trigger), filter))
+        select $"the {trigger} trigger filters by {filter}:, so a required check it skips stays pending; choose the work inside a job instead";
+
+    private static IEnumerable<string> JobProblems(Workflow workflow, YamlNode key, YamlMappingNode job)
+    {
+        var knownEnv = new HashSet<string>(workflow.Env, StringComparer.Ordinal);
+        knownEnv.UnionWith(Keys(Get(job, "env")));
+        knownEnv.UnionWith(_shellBuiltins);
+
+        return DeclarationProblems(workflow, key, job)
+            .Concat(MissingPath(workflow.Repo, "a default working-directory", Get(Get(Get(job, "defaults"), "run"), "working-directory")))
+            .Concat(RunnerSdkProblems(job))
+            .Concat(JobImages(job)
+                .Where(image => !_digestPin.IsMatch(image.Image))
+                .Select(image => $"runs {image.Where} '{image.Image}' without a digest pin"))
+            .Concat(Steps(job).SelectMany(step => StepProblems(workflow.Repo, knownEnv, step)));
+    }
+
+    private static IEnumerable<string> DeclarationProblems(Workflow workflow, YamlNode key, YamlMappingNode job)
+    {
+        foreach (var dependency in Needs(job).Where(dependency => !workflow.JobNames.Contains(dependency)))
+        {
+            yield return $"needs '{dependency}', which is not a job in this workflow";
+        }
+
+        if (IsNull(workflow.Permissions) && IsNull(Get(job, "permissions")))
+        {
+            yield return "has no permissions at job or workflow level";
+        }
+
+        if (SkipsItsLegsWhole(workflow, key, job))
+        {
+            yield return "is a matrix job with a job-level if:, so skipped whole it reports none of its legs; "
+                + "read its matrix from an earlier job's output and report the other legs from a job of the same name";
+        }
+
+        if (IsFalsy(Get(job, "runs-on")))
+        {
+            yield return "has no runs-on";
+        }
+    }
+
+    private static bool SkipsItsLegsWhole(Workflow workflow, YamlNode key, YamlMappingNode job) =>
+        workflow.PullRequestTriggered
+        && !IsNull(Get(job, "if"))
+        && !IsNull(Get(Get(job, "strategy"), "matrix"))
+        && !ReportsTheLegsItSkips(workflow.Jobs, key, job);
+
+    private static IEnumerable<string> RunnerSdkProblems(YamlMappingNode job) =>
+        RunnerSdkStep(job) is { } runnerSdkStep
+            ? [$"step '{runnerSdkStep}' runs dotnet on the runner image's SDK; add an actions/setup-dotnet step "
+               + "with global-json-file: global.json after the checkout, as the other jobs do (dotnet-version in a job with no checkout)"]
+            : [];
+
+    private static IEnumerable<string> StepProblems(string repo, HashSet<string> knownEnv, YamlMappingNode step)
+    {
+        var uses = (Get(step, "uses") as YamlScalarNode)?.Value;
+        IEnumerable<string> pin = !string.IsNullOrEmpty(uses) && !_shaPin.IsMatch(uses.Trim())
+            ? [$"uses '{uses}' without a 40-char SHA pin"]
+            : [];
+        var stepName = StepName(step);
+
+        return pin.Concat(ActionImageProblems(uses, Get(step, "with"))
+            .Concat(StepPathProblems(repo, step))
+            .Concat(RunProblems(repo, knownEnv, step))
+            .Select(problem => $"step '{stepName}' {problem}"));
+    }
+
+    private static IEnumerable<string> StepPathProblems(string repo, YamlMappingNode step) =>
+        MissingPath(repo, "a working-directory", Get(step, "working-directory"))
+            .Concat(_pathInputs.SelectMany(input => MissingPath(repo, $"the input '{input}'", Get(Get(step, "with"), input))));
+
+    private static IEnumerable<string> RunProblems(string repo, HashSet<string> knownEnv, YamlMappingNode step)
+    {
+        var runNode = Get(step, "run");
+        if (IsFalsy(runNode) || runNode is not YamlScalarNode runScalar)
+        {
+            return [];
+        }
+
+        var run = runScalar.Value ?? "";
+        var stepEnv = new HashSet<string>(Keys(Get(step, "env")), StringComparer.Ordinal);
+
+        return UndefinedVariables(run, knownEnv, stepEnv)
+            .Select(variable => $"references ${variable}, defined in no env block")
+            .Concat(MissingFiles(repo, run).Select(reference => $"references '{reference}', which does not exist on disk"));
+    }
+
+    private static IEnumerable<string> UndefinedVariables(string run, HashSet<string> knownEnv, HashSet<string> stepEnv) =>
+        _envRef.Matches(_goTemplate.Replace(run, ""))
+            .Select(VariableOf)
+            .Where(variable => variable.Length > 0
+                && !knownEnv.Contains(variable)
+                && !stepEnv.Contains(variable)
+                && !DefinedIn(run, variable));
+
+    private static string VariableOf(Match match) =>
+        match.Groups.Values.Skip(1).FirstOrDefault(group => group.Success)?.Value ?? "";
+
+    private static bool DefinedIn(string run, string variable) =>
+        Regex.IsMatch(
+            run,
+            $@"(?:^|\n)\s*(?:for\s+{variable}\b|{variable}=|read -r[^\n]*\b{variable}\b|mapfile[^\n]*\b{variable}\b)",
+            RegexOptions.None,
+            _budget)
+        || Regex.IsMatch(run, $@"\b{variable}\b\s*\(\)", RegexOptions.None, _budget);
+
+    private static IEnumerable<string> MissingFiles(string repo, string run) =>
+        _fileRef.Matches(run)
+            .Select(match => match.Groups[1].Value)
+            .Where(reference => !reference.Contains('*') && !reference.Contains('$') && !Exists(Path.Combine(repo, reference)));
+
+    private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 
     public static int Run(string repo)
     {
@@ -389,6 +384,12 @@ internal static class WorkflowGate
         Console.WriteLine("No structural problems found.");
         return 0;
     }
+
+    private const string _pushTrigger = "  push:\n";
+
+    private const string _runsOn = "    runs-on: ubuntu-latest";
+
+    private const string _buildStep = "      - name: Build\n";
 
     private const string _cleanFixture = """
         name: Clean
@@ -469,24 +470,24 @@ internal static class WorkflowGate
     [
         (
             "a pull_request trigger filtered by paths",
-            _cleanFixture.Replace("  push:\n", "  push:\n  pull_request:\n    paths: [src/**]\n")
+            _cleanFixture.Replace(_pushTrigger, "  push:\n  pull_request:\n    paths: [src/**]\n")
         ),
         (
             "a push trigger filtered by paths-ignore",
-            _cleanFixture.Replace("  push:\n", "  push:\n    paths-ignore: [docs/**]\n")
+            _cleanFixture.Replace(_pushTrigger, "  push:\n    paths-ignore: [docs/**]\n")
         ),
         (
             "an inline matrix skipped whole on a pull request",
             _cleanFixture
-                .Replace("  push:\n", "  push:\n  pull_request:\n")
-                .Replace("    runs-on: ubuntu-latest", _inlineMatrixWithIf)
+                .Replace(_pushTrigger, "  push:\n  pull_request:\n")
+                .Replace(_runsOn, _inlineMatrixWithIf)
         ),
         (
             "an inline matrix skipped whole, the triggers listed",
             _cleanFixture
-                .Replace("  push:\n", "  [push, pull_request]\n")
+                .Replace(_pushTrigger, "  [push, pull_request]\n")
                 .Replace("on:\n  [", "on: [")
-                .Replace("    runs-on: ubuntu-latest", _inlineMatrixWithIf)
+                .Replace(_runsOn, _inlineMatrixWithIf)
         ),
         (
             "a computed matrix skipped whole with no job reporting the legs it leaves out",
@@ -494,7 +495,7 @@ internal static class WorkflowGate
         ),
         (
             "needs: naming a job that does not exist",
-            _cleanFixture.Replace("    runs-on: ubuntu-latest", "    needs: absent\n    runs-on: ubuntu-latest")
+            _cleanFixture.Replace(_runsOn, "    needs: absent\n    runs-on: ubuntu-latest")
         ),
         (
             "an action without a SHA pin",
@@ -515,19 +516,19 @@ internal static class WorkflowGate
         (
             "a job container without a digest",
             _cleanFixture.Replace(
-                "    runs-on: ubuntu-latest",
+                _runsOn,
                 "    runs-on: ubuntu-latest\n    container: node:22")
         ),
         (
             "a service image without a digest",
             _cleanFixture.Replace(
-                "    runs-on: ubuntu-latest",
+                _runsOn,
                 "    runs-on: ubuntu-latest\n    services:\n      db:\n        image: postgres:18")
         ),
         (
             "an SBOM from the scanner's floating default",
             _cleanFixture.Replace(
-                "      - name: Build\n",
+                _buildStep,
                 "      - name: Push\n        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a\n"
                 + "        with:\n          sbom: true\n      - name: Build\n")
         ),
@@ -546,20 +547,20 @@ internal static class WorkflowGate
         (
             "a Dockerfile input absent from disk",
             _cleanFixture.Replace(
-                "      - name: Build\n",
+                _buildStep,
                 "      - name: Image\n        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a\n"
                 + "        with:\n          context: Web\n          file: Web/apps/Absent/Dockerfile\n      - name: Build\n")
         ),
         (
             "a lockfile input absent from disk",
             _cleanFixture.Replace(
-                "      - name: Build\n",
+                _buildStep,
                 "      - name: Package manager\n        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413\n"
                 + "        with:\n          cache_dependency_path: Web/absent-lock.yaml\n      - name: Build\n")
         ),
         (
             "a step working-directory absent from disk",
-            _cleanFixture.Replace("      - name: Build\n", "      - name: Build\n        working-directory: Absent\n")
+            _cleanFixture.Replace(_buildStep, "      - name: Build\n        working-directory: Absent\n")
         ),
         (
             "a job default working-directory absent from disk",
@@ -605,17 +606,17 @@ internal static class WorkflowGate
                 + "    runs-on: windows-latest\n    timeout-minutes: 5\n    strategy:\n      matrix: ${{ fromJSON(needs.changes.outputs.run_windows) }}\n"
                 + "    steps:\n      - run: echo leg\n  skipped:\n")
         ),
-        ("an inline matrix with a job-level if: on push alone", _cleanFixture.Replace("    runs-on: ubuntu-latest", _inlineMatrixWithIf)),
+        ("an inline matrix with a job-level if: on push alone", _cleanFixture.Replace(_runsOn, _inlineMatrixWithIf)),
         (
             "a job-level if: on a pull request job without a matrix",
             _cleanFixture
-                .Replace("  push:\n", "  push:\n  pull_request:\n")
-                .Replace("    runs-on: ubuntu-latest", "    if: github.actor != 'bot'\n    runs-on: ubuntu-latest")
+                .Replace(_pushTrigger, "  push:\n  pull_request:\n")
+                .Replace(_runsOn, "    if: github.actor != 'bot'\n    runs-on: ubuntu-latest")
         ),
         (
             "a service image pinned by digest",
             _cleanFixture.Replace(
-                "    runs-on: ubuntu-latest",
+                _runsOn,
                 "    runs-on: ubuntu-latest\n    services:\n      db:\n        image: "
                 + "postgres:18.6-alpine3.23@sha256:1a0c23d53c1ad77468c8653fa6eed4f4105cfbef9e6f027bc1dfeb16949a8c29")
         ),
@@ -624,7 +625,7 @@ internal static class WorkflowGate
             _cleanFixture
                 .Replace("    timeout-minutes: 10\n", "    timeout-minutes: 10\n    defaults:\n      run:\n        working-directory: Web\n")
                 .Replace(
-                    "      - name: Build\n",
+                    _buildStep,
                     "      - name: Image\n        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a\n"
                     + "        with:\n          context: Web\n          file: Web/apps/${{ matrix.app }}/Dockerfile\n"
                     + "      - name: Package manager\n        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413\n"
@@ -642,7 +643,7 @@ internal static class WorkflowGate
                 .Replace(_sdkStep, "")
                 .Replace("          dotnet run tools/Present.cs\n", "          dotnet build\n")
                 .Replace(
-                    "    runs-on: ubuntu-latest",
+                    _runsOn,
                     "    runs-on: ubuntu-latest\n    container: mcr.microsoft.com/dotnet/sdk:10.0@sha256:"
                     + "1a0c23d53c1ad77468c8653fa6eed4f4105cfbef9e6f027bc1dfeb16949a8c29")
         ),
@@ -651,7 +652,7 @@ internal static class WorkflowGate
             _cleanFixture
                 .Replace("permissions:\n  contents: read\n", "")
                 .Replace(
-                    "    runs-on: ubuntu-latest",
+                    _runsOn,
                     "    permissions:\n      contents: read\n    runs-on: ubuntu-latest")
         ),
     ];
@@ -686,36 +687,56 @@ internal static class WorkflowGate
 
     public static int SelfTest()
     {
-        var failures = new List<string>();
+        var failures = ValidationFailures().Concat(DiscoveryFailures()).ToList();
 
+        var total = _mustFire.Length + _mustStaySilent.Length + 3;
+        Console.WriteLine(
+            $"Self-test: {_mustFire.Length} faulted workflow(s), {_mustStaySilent.Length} sound one(s), "
+            + "3 discovery claim(s).");
+        Console.WriteLine();
+
+        if (failures.Count > 0)
+        {
+            Console.WriteLine($"SELF-TEST FAILURES ({failures.Count} of {total}):");
+            foreach (var failure in failures)
+            {
+                Console.WriteLine($"  ! {failure}");
+            }
+
+            return 1;
+        }
+
+        Console.WriteLine(
+            "The gate fires on every faulted workflow, on none of the sound ones, and reads both spellings.");
+        return 0;
+    }
+
+    private static List<string> ValidationFailures()
+    {
         var fixtures = Directory.CreateTempSubdirectory().FullName;
         try
         {
             FixtureRepo(fixtures);
 
-            foreach (var (label, text) in _mustFire)
-            {
-                var (problems, _) = Validate(fixtures, "fixture.yml", text);
-                if (problems.Count == 0)
-                {
-                    failures.Add($"should have fired but did not: {label}");
-                }
-            }
+            var silent = _mustFire
+                .Where(fixture => Validate(fixtures, "fixture.yml", fixture.Text).Problems.Count == 0)
+                .Select(fixture => $"should have fired but did not: {fixture.Label}");
+            var fired = _mustStaySilent
+                .Select(fixture => (fixture.Label, Validate(fixtures, "fixture.yml", fixture.Text).Problems))
+                .Where(result => result.Problems.Count > 0)
+                .Select(result => $"fired on a sound workflow ({result.Problems[0]}): {result.Label}");
 
-            foreach (var (label, text) in _mustStaySilent)
-            {
-                var (problems, _) = Validate(fixtures, "fixture.yml", text);
-                if (problems.Count > 0)
-                {
-                    failures.Add($"fired on a sound workflow ({problems[0]}): {label}");
-                }
-            }
+            return [.. silent, .. fired];
         }
         finally
         {
             Directory.Delete(fixtures, recursive: true);
         }
+    }
 
+    private static List<string> DiscoveryFailures()
+    {
+        var failures = new List<string>();
         var discovery = Directory.CreateTempSubdirectory().FullName;
         try
         {
@@ -747,26 +768,7 @@ internal static class WorkflowGate
             Directory.Delete(discovery, recursive: true);
         }
 
-        var total = _mustFire.Length + _mustStaySilent.Length + 3;
-        Console.WriteLine(
-            $"Self-test: {_mustFire.Length} faulted workflow(s), {_mustStaySilent.Length} sound one(s), "
-            + "3 discovery claim(s).");
-        Console.WriteLine();
-
-        if (failures.Count > 0)
-        {
-            Console.WriteLine($"SELF-TEST FAILURES ({failures.Count} of {total}):");
-            foreach (var failure in failures)
-            {
-                Console.WriteLine($"  ! {failure}");
-            }
-
-            return 1;
-        }
-
-        Console.WriteLine(
-            "The gate fires on every faulted workflow, on none of the sound ones, and reads both spellings.");
-        return 0;
+        return failures;
     }
 
     private static IEnumerable<string> TriggerNames(YamlNode? triggers) => triggers switch
@@ -872,41 +874,48 @@ internal static class WorkflowGate
 
     private static IEnumerable<string> ActionImageProblems(string? uses, YamlNode? with)
     {
-        string action = uses?.Split('@')[0].Trim() ?? "";
-        string Input(string key) => Get(with, key) is { } node && !IsNull(node) ? ScalarText(node).Trim() : "";
-
-        switch (action)
+        var problem = (uses?.Split('@')[0].Trim() ?? "") switch
         {
-            case "docker/setup-qemu-action":
-                if (!_digestPin.IsMatch(Input("image")))
-                {
-                    yield return "leaves the binfmt `image` input unpinned (the default is tonistiigi/binfmt:latest)";
-                }
+            "docker/setup-qemu-action" => BinfmtImageProblem(with),
+            "docker/setup-buildx-action" => BuildKitImageProblem(with),
+            "docker/build-push-action" => SbomScannerProblem(with),
+            _ => null,
+        };
 
-                break;
+        return problem is null ? [] : [problem];
+    }
 
-            case "docker/setup-buildx-action":
-                var driver = _driverImage.Match(Input("driver-opts"));
-                if (Input("driver") is "" or "docker-container" && (!driver.Success || !_digestPin.IsMatch(driver.Groups["ref"].Value)))
-                {
-                    yield return "leaves the BuildKit image unpinned; set `driver-opts: image=name:tag@sha256:...`";
-                }
+    private static string Input(YamlNode? with, string key) =>
+        Get(with, key) is { } node && !IsNull(node) ? ScalarText(node).Trim() : "";
 
-                break;
+    private static string? BinfmtImageProblem(YamlNode? with) =>
+        _digestPin.IsMatch(Input(with, "image"))
+            ? null
+            : "leaves the binfmt `image` input unpinned (the default is tonistiigi/binfmt:latest)";
 
-            case "docker/build-push-action":
-                string sbom = Input("sbom");
-                if (sbom.Length > 0 && sbom != "false")
-                {
-                    var generator = Regex.Match(sbom, @"generator=(?<ref>[^\s,]+)");
-                    if (!generator.Success || !_digestPin.IsMatch(generator.Groups["ref"].Value))
-                    {
-                        yield return "asks for an SBOM from an unpinned scanner; set `sbom: generator=name:tag@sha256:...`";
-                    }
-                }
+    private static string? BuildKitImageProblem(YamlNode? with)
+    {
+        var driver = _driverImage.Match(Input(with, "driver-opts"));
 
-                break;
+        return Input(with, "driver") is "" or "docker-container" && (!driver.Success || !_digestPin.IsMatch(driver.Groups["ref"].Value))
+            ? "leaves the BuildKit image unpinned; set `driver-opts: image=name:tag@sha256:...`"
+            : null;
+    }
+
+    private static string? SbomScannerProblem(YamlNode? with)
+    {
+        string sbom = Input(with, "sbom");
+
+        if (sbom.Length == 0 || sbom == "false")
+        {
+            return null;
         }
+
+        var generator = _sbomGenerator.Match(sbom);
+
+        return generator.Success && _digestPin.IsMatch(generator.Groups["ref"].Value)
+            ? null
+            : "asks for an SBOM from an unpinned scanner; set `sbom: generator=name:tag@sha256:...`";
     }
 
     private static YamlNode? Get(YamlNode? node, string key)

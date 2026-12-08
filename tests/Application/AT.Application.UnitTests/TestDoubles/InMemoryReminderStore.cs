@@ -48,10 +48,10 @@ internal sealed class InMemoryReminderStore : IReminderRepository, IUnitOfWork
         LastRequestedBatchSize = batchSize;
 
         var due = _committed.Values
-            .Where(row => row.Snapshot.State == ReminderState.Pending
-                && row.Snapshot.DueAt <= asOf
-                && (row.Snapshot.NextAttemptAt is null || row.Snapshot.NextAttemptAt <= asOf))
-            .OrderBy(row => row.Snapshot.NextAttemptAt ?? row.Snapshot.DueAt)
+            .Where(row => row.Stored.State == ReminderState.Pending
+                && row.Stored.DueAt <= asOf
+                && (row.Stored.NextAttemptAt is null || row.Stored.NextAttemptAt <= asOf))
+            .OrderBy(row => row.Stored.NextAttemptAt ?? row.Stored.DueAt)
             .Take(batchSize)
             .Select(row => Track(row))
             .ToList();
@@ -65,23 +65,23 @@ internal sealed class InMemoryReminderStore : IReminderRepository, IUnitOfWork
         SaveAttempts++;
 
         var changed = _loaded.Values
-            .Where(loaded => Key(Snapshot(loaded.Aggregate)) != Key(_committed[loaded.Aggregate.Id].Snapshot))
+            .Where(loaded => Key(Snapshot(loaded.Instance)) != Key(_committed[loaded.Instance.Id].Stored))
             .ToList();
 
-        if (changed.Any(loaded => loaded.Version != _committed[loaded.Aggregate.Id].Version))
+        if (changed.Any(loaded => loaded.Version != _committed[loaded.Instance.Id].Version))
         {
             throw new ConcurrencyConflictException("A reminder was changed by somebody else.");
         }
 
         foreach (var loaded in changed)
         {
-            var snapshot = Snapshot(loaded.Aggregate);
+            var snapshot = Snapshot(loaded.Instance);
             uint version = loaded.Version + 1;
 
-            _committed[loaded.Aggregate.Id] = new Row(snapshot, version);
+            _committed[loaded.Instance.Id] = new Row(snapshot, version);
             _writes.Add(snapshot);
 
-            ((IVersioned)loaded.Aggregate).SetVersion(version);
+            ((IVersioned)loaded.Instance).SetVersion(version);
             loaded.Version = version;
         }
 
@@ -90,7 +90,7 @@ internal sealed class InMemoryReminderStore : IReminderRepository, IUnitOfWork
 
     public Task<Reminder?> GetAsync(UserId ownerId, Guid id, CancellationToken cancellationToken) =>
         Task.FromResult<Reminder?>(
-            _committed.TryGetValue(id, out var row) && row.Snapshot.OwnerId == ownerId ? Track(row) : null);
+            _committed.TryGetValue(id, out var row) && row.Stored.OwnerId == ownerId ? Track(row) : null);
 
     public Task<IReadOnlyList<Reminder>> GetForTodoItemAsync(
         UserId ownerId,
@@ -98,7 +98,7 @@ internal sealed class InMemoryReminderStore : IReminderRepository, IUnitOfWork
         CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Reminder>>(
             [.. _committed.Values
-                .Where(row => row.Snapshot.TodoItemId == todoItemId && row.Snapshot.OwnerId == ownerId)
+                .Where(row => row.Stored.TodoItemId == todoItemId && row.Stored.OwnerId == ownerId)
                 .Select(row => Track(row))]);
 
     public Task<IReadOnlyList<Reminder>> GetForTodoItemsAsync(
@@ -116,20 +116,20 @@ internal sealed class InMemoryReminderStore : IReminderRepository, IUnitOfWork
 
     private Reminder Track(Row row)
     {
-        if (_loaded.TryGetValue(row.Snapshot.Id, out var existing))
+        if (_loaded.TryGetValue(row.Stored.Id, out var existing))
         {
-            return existing.Aggregate;
+            return existing.Instance;
         }
 
         var aggregate = Load(row);
-        _loaded[row.Snapshot.Id] = new Loaded(aggregate, row.Version);
+        _loaded[row.Stored.Id] = new Loaded(aggregate, row.Version);
 
         return aggregate;
     }
 
     private static Reminder Load(Row row)
     {
-        var aggregate = Reminder.Rehydrate(row.Snapshot);
+        var aggregate = Reminder.Rehydrate(row.Stored);
         ((IVersioned)aggregate).SetVersion(row.Version);
 
         return aggregate;
@@ -152,11 +152,11 @@ internal sealed class InMemoryReminderStore : IReminderRepository, IUnitOfWork
         ReminderSnapshot snapshot) =>
         (snapshot.State, snapshot.DueAt, snapshot.NotifiedAt, snapshot.FailedAttempts, snapshot.NextAttemptAt);
 
-    private sealed record Row(ReminderSnapshot Snapshot, uint Version);
+    private sealed record Row(ReminderSnapshot Stored, uint Version);
 
     private sealed class Loaded(Reminder aggregate, uint version)
     {
-        public Reminder Aggregate { get; } = aggregate;
+        public Reminder Instance { get; } = aggregate;
 
         public uint Version { get; set; } = version;
     }

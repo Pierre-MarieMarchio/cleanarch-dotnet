@@ -6,7 +6,7 @@ namespace AppTemplate.Api.IntegrationTests.Infrastructure;
 
 public sealed class RecordedDomainEvents
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<IDomainEvent> _events = [];
 
     public IReadOnlyList<IDomainEvent> All

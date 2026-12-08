@@ -97,5 +97,5 @@ public sealed class OutboundHttpTests
     }
 
     private static List<string> SourceFiles() =>
-        [.. RepositoryTree.SourceFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src"), "*.cs", ["bin", "obj"])];
+        [.. RepositoryTree.SourceFiles(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src"), "*.cs")];
 }

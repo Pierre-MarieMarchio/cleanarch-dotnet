@@ -12,10 +12,11 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.Dotnet" />
-    <!--#if (sqlServer)
-    <PackageReference Include="Aspire.Hosting.SqlServer" />
-    #else-->
+    <!--#if (postgreSql)-->
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <!--#endif-->
+    <!--#if (sqlServer)-->
+    <PackageReference Include="Aspire.Hosting.SqlServer" />
     <!--#endif-->
     <PackageReference Include="YamlDotNet" />
   </ItemGroup>

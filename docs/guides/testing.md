@@ -189,7 +189,8 @@ class joins one collection, so tests run one after another.
 mailbox, the captured log and the clock before each test; `TestDatabase` truncates the schemas it
 lists, and a schema it does not list leaks rows into the next test.
 <!--#if (files)-->
-The `Storage/` suite starts the object store the stack runs, at the same digest.
+The `Storage/` suite starts the object store the stack runs, on the image `ComposeImages.Of` reads
+from `docker-compose.yml`.
 <!--#endif-->
 
 `global.json` names Microsoft.Testing.Platform as the runner: each test project is a console

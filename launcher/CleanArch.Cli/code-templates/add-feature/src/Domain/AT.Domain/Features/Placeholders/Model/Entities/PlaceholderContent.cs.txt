@@ -1,0 +1,6 @@
+namespace AppTemplate.Domain.Features.Placeholders.Model.Entities;
+
+public sealed record PlaceholderContent(
+//#each field separator ",\n"
+    %field.Type% %field.Name%
+//#end ");"

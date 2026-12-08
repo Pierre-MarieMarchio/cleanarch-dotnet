@@ -23,7 +23,7 @@ public sealed class DocumentationCitationTests
 
     private const string _toolPage = "docs/reference/cli.md";
 
-    private static readonly string[] _skippedDirectories = ["bin", "obj", "node_modules", "plans", "code-templates"];
+    private static readonly string[] _alsoSkipped = ["plans", "code-templates"];
 
     /*#if (gitlabHost)*/
     private static readonly string[] _keptDotDirectories = [".github", ".gitlab", ".template.config"];
@@ -364,7 +364,7 @@ public sealed class DocumentationCitationTests
         Directory.EnumerateFiles(directory)
             .Concat(Directory.EnumerateDirectories(directory)
                 .Where(child => Path.GetFileName(child) is var name
-                    && !_skippedDirectories.Contains(name, StringComparer.Ordinal)
+                    && !RepositoryTree.Skips(name, _alsoSkipped)
                     && (!name.StartsWith('.') || _keptDotDirectories.Contains(name, StringComparer.Ordinal)))
                 .SelectMany(TreeFiles));
 

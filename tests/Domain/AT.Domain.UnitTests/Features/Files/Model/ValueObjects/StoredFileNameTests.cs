@@ -65,21 +65,13 @@ public sealed class StoredFileNameTests
     [InlineData("report\r\nX-Injected 1.pdf")]
     [InlineData("report\t.pdf")]
     [InlineData("report\u001b[0m.pdf")]
-    public void Create_Rejects_AControlCharacter(string value)
-    {
-        var exception = Should.Throw<DomainException>(() => StoredFileName.Create(value));
-
-        exception.Message.ShouldContain("control or format character");
-    }
-
-    [Theory]
     [InlineData("invoice\u202Efdp.exe")]
     [InlineData("report\u200B.pdf")]
     [InlineData("\uFEFFreport.pdf")]
     [InlineData("report\U000E0001.pdf")]
     [InlineData("report\U000E0041\U000E007F.pdf")]
     [InlineData("report\U0001D173.pdf")]
-    public void Create_Rejects_AFormatCharacter(string value)
+    public void Create_Rejects_AControlOrFormatCharacter(string value)
     {
         var exception = Should.Throw<DomainException>(() => StoredFileName.Create(value));
 

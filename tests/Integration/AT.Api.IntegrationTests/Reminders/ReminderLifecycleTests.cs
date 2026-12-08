@@ -56,14 +56,14 @@ public sealed class ReminderLifecycleTests(ApiFixture fixture) : RemindersTestBa
         scheduled.Headers.Location.ShouldNotBeNull();
 
         var created = await ApiJson.ReadAsync<ReminderResponse>(scheduled, TestToken);
-        scheduled.Headers.Location!.ToString().ShouldEndWith($"{RemindersRoute}/{created.Id}");
+        scheduled.Headers.Location.ToString().ShouldEndWith($"{RemindersRoute}/{created.Id}");
         created.TodoListId.ShouldBe(listId);
         created.TodoItemId.ShouldBe(itemId);
         created.DueAt.ShouldBe(dueAt);
         created.Status.ShouldBe("pending");
         created.NotifiedAt.ShouldBeNull();
 
-        string etagAfterScheduling = scheduled.Headers.ETag!.ToString();
+        string etagAfterScheduling = scheduled.Headers.ETag.ToString();
 
         using var located = await client.GetAsync(scheduled.Headers.Location, TestToken);
         located.StatusCode.ShouldBe(HttpStatusCode.OK, "the Location of a schedule names the reminder it created");
@@ -84,7 +84,7 @@ public sealed class ReminderLifecycleTests(ApiFixture fixture) : RemindersTestBa
         using var rescheduled = await RescheduleAsync(client, created.Id, newDueAt, etagAfterScheduling);
         rescheduled.StatusCode.ShouldBe(HttpStatusCode.OK);
         rescheduled.Headers.ETag.ShouldNotBeNull();
-        rescheduled.Headers.ETag!.ToString().ShouldNotBe(
+        rescheduled.Headers.ETag.ToString().ShouldNotBe(
             etagAfterScheduling,
             "a validator that survived a write would let the next stale request through.");
 
@@ -92,7 +92,7 @@ public sealed class ReminderLifecycleTests(ApiFixture fixture) : RemindersTestBa
         afterReschedule.DueAt.ShouldBe(newDueAt);
         afterReschedule.Status.ShouldBe("pending");
 
-        string etagAfterReschedule = rescheduled.Headers.ETag!.ToString();
+        string etagAfterReschedule = rescheduled.Headers.ETag.ToString();
 
         using var staleCancel = await CancelAsync(client, created.Id, etagAfterScheduling);
         staleCancel.StatusCode.ShouldBe(HttpStatusCode.PreconditionFailed);

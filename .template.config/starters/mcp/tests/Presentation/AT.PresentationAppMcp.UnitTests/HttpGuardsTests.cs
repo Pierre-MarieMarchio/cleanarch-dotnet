@@ -125,7 +125,7 @@ public sealed class HttpGuardsTests
 
         response.Headers.GetValues("X-Content-Type-Options").ShouldBe(["nosniff"]);
         response.Headers.GetValues("X-Frame-Options").ShouldBe(["DENY"]);
-        response.Headers.GetValues("Content-Security-Policy").Single().ShouldBe(SecurityHeaderOptions.DefaultContentSecurityPolicy);
+        response.Headers.GetValues("Content-Security-Policy").Single().ShouldBe(SecurityHeadersOptions.DefaultContentSecurityPolicy);
     }
 
     private static void WithoutHealthChecks(IServiceCollection services) =>

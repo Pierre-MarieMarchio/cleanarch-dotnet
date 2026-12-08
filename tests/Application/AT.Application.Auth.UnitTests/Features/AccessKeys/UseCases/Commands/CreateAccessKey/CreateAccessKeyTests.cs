@@ -110,7 +110,7 @@ public sealed class CreateAccessKeyTests
         result.Error!.Code.ShouldBe("auth.accessKey.limitReached");
         result.Error.Type.ShouldBe(ErrorType.Conflict);
         await _accessKeys.DidNotReceiveWithAnyArgs().IssueAsync(
-            default, "", [], default, Arg.Any<CancellationToken>());
+            Guid.Empty, "", [], default, Arg.Any<CancellationToken>());
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 

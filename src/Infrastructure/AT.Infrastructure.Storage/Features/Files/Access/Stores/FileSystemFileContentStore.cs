@@ -45,6 +45,7 @@ internal sealed class FileSystemFileContentStore(IOptions<FilesStorageFileSystem
             }
             catch (IOException) when (File.Exists(target))
             {
+                // Another writer stored this key first, with the same verified content.
             }
 
             return ContentWriteOutcome.Written;
@@ -105,6 +106,7 @@ internal sealed class FileSystemFileContentStore(IOptions<FilesStorageFileSystem
         }
         catch (DirectoryNotFoundException) when (RootIsMounted)
         {
+            // No object under this key was ever written, so there is nothing to delete.
         }
 
         return Task.CompletedTask;

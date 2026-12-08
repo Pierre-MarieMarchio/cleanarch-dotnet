@@ -21,7 +21,7 @@ internal sealed class UseCaseReport
 
     private readonly Dictionary<string, string> _tokens;
 
-    private UseCaseReport(string root, UseCaseSpec spec, List<Emission> plan, List<Emission> contracts)
+    internal UseCaseReport(string root, UseCaseSpec spec, List<Emission> plan, List<Emission> contracts)
     {
         _root = root;
         _spec = spec;
@@ -45,7 +45,6 @@ internal sealed class UseCaseReport
             ["handlerTests"] = "The handler's test is written: the application's tests hold the `ValidatedHandler` double.",
             ["skipped"] = "The application's test project is not in the tree, so no test is written.",
             ["unknown"] = "An input is of a type the command knows no rule and no test value for.",
-            ["dtoDeclared"] = "The query answers a DTO the feature declares already.",
             ["manifest"] = "A feature manifest names the feature, and records the files and the edits.",
             ["page"] = "The feature has its page under `docs/features`.",
             ["fullRoute"] = "The route's row is written in full, from `/api`, not relative to its table's prefix.",
@@ -53,14 +52,12 @@ internal sealed class UseCaseReport
 
     internal static FlagSet Vocabulary { get; } = ReportFlags.For(UseCaseFlags.Vocabulary, Shapes);
 
-    internal static void Write(TextWriter output, TemplateOverrides templates, string root, UseCaseSpec spec, List<Emission> plan, List<Emission> contracts, string? skipped, ReportMode mode)
+    internal void Write(TextWriter output, TemplateOverrides templates, string? skipped, ReportMode mode)
     {
-        var report = new UseCaseReport(root, spec, plan, contracts);
-
-        report.Files(skipped);
-        report.Inputs();
-        report.Http();
-        templates.WriteReport(output, mode, report._flags, report._tokens);
+        Files(skipped);
+        Inputs();
+        Http();
+        templates.WriteReport(output, mode, _flags, _tokens);
     }
 
     private void Hold(string flag, bool holds)
@@ -83,7 +80,6 @@ internal sealed class UseCaseReport
         _tokens["Skipped"] = skipped ?? string.Empty;
         _tokens["Page"] = _page;
         Hold("command", _spec.IsCommand);
-        Hold("dtoDeclared", _spec.DtoExists);
         Hold("manifest", _spec.Manifest is not null);
         Hold("skipped", skipped is not null);
         Hold("validatorTests", Writes($"{_spec.Input}ValidatorTests.cs"));

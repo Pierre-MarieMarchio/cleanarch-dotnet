@@ -168,6 +168,7 @@ internal sealed class S3FileContentStore(
         }
         catch (AmazonS3Exception exception) when (IsMissingKey(exception))
         {
+            // An object the bucket does not hold is already deleted.
         }
     }
 

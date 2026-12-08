@@ -7,7 +7,6 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class ModuleDependencyTests
 {
-    private const string _apiProject = "AppTemplate.Api";
     private const string _domainProject = "AppTemplate.Domain";
     private const string _domainCoreProject = "AppTemplate.Domain.Core";
     private const string _applicationProject = "AppTemplate.Application";
@@ -31,8 +30,6 @@ public sealed class ModuleDependencyTests
     private static readonly (string Module, System.Reflection.Assembly Assembly)[] _moduleCommons =
         [.. ArchitectureAssemblies.ModulesBesidesPersistence.Select(assembly => (ArchitectureAssemblies.NamespaceOf(assembly), assembly))];
 
-    private static readonly string[] _commonTypesAllowedToNameAFeature = [];
-
     [Fact]
     public void TheModuleLists_ReadTheModulesTheyAreAssertedOver()
     {
@@ -42,12 +39,6 @@ public sealed class ModuleDependencyTests
             "No infrastructure module was read from the tree, so the rule that Persistence depends on no module "
             + "would pass having checked nothing.");
     }
-
-    [Fact]
-    public void NoModuleCommon_CarriesAnException() =>
-        _commonTypesAllowedToNameAFeature.ShouldBeEmpty(
-            "Every type that implements a vertical's port or names a vertical's types files under "
-            + "that vertical, not under the module's Common/.");
 
     [Fact]
     public void EveryModuleCommon_KnowsNoFeature()
@@ -60,9 +51,7 @@ public sealed class ModuleDependencyTests
                 .That()
                 .ResideInNamespaceStartingWith($"{module}.Common");
 
-            var candidates = mechanisms.GetTypes()
-                .Where(type => !_commonTypesAllowedToNameAFeature.Contains(type.Name, StringComparer.Ordinal))
-                .ToList();
+            var candidates = mechanisms.GetTypes().ToList();
 
             if (candidates.Count == 0)
             {
@@ -72,13 +61,13 @@ public sealed class ModuleDependencyTests
             checkedModules++;
 
             var offenders = candidates
-                .Where(type => Types.InAssembly(assembly)
+                .Where(type => !Types.InAssembly(assembly)
                     .That()
                     .HaveName(type.Name)
                     .ShouldNot()
                     .HaveDependencyOnAny(_forbiddenInPersistenceCommon)
                     .GetResult()
-                    .IsSuccessful is false)
+                    .IsSuccessful)
                 .Select(type => $"{module}: {type.Name}")
                 .Order(StringComparer.Ordinal)
                 .ToList();
@@ -86,10 +75,8 @@ public sealed class ModuleDependencyTests
             offenders.ShouldBeEmpty(
                 $"Nothing under '{module}.Common' may name a feature's domain types, a feature's "
                 + "persistence namespace, or a feature's application-layer surface. A type that "
-                + "does is a feature adapter filed as shared machinery, which is how one of them "
-                + "escaped every rule in this project for a month. Move it under "
-                + $"Features/<Feature>/, or add it to {nameof(_commonTypesAllowedToNameAFeature)} "
-                + "with the reason it belongs to no single subject.");
+                + "does is a feature adapter filed as shared machinery. Move it under "
+                + "Features/<Feature>/.");
         }
 
         checkedModules.ShouldBeGreaterThanOrEqualTo(

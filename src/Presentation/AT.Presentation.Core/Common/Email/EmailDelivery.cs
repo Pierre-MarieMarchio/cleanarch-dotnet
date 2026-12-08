@@ -41,9 +41,10 @@ internal sealed class EmailDelivery(
                 await TrySendWhatIsQueuedAsync(_shutdownTimedOut.Token);
             }
         }
-        catch (OperationCanceledException) when (_shutdownTimedOut.IsCancellationRequested)
+        catch (OperationCanceledException exception) when (_shutdownTimedOut.IsCancellationRequested)
         {
             logger.LogWarning(
+                exception,
                 "The host stopped before the email queue drained; {Count} queued mails were not sent.",
                 queue.Reader.Count + _mailsBeingSent);
         }

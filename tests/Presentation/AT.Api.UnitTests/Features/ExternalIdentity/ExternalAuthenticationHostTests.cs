@@ -106,9 +106,9 @@ public sealed class ExternalAuthenticationHostTests : IAsyncLifetime
         _app.MapGet("/me", (ICurrentUser caller) => caller.UserId?.Value.ToString() ?? "nobody");
         //#if (notes)
         _app.MapPost("/notes", async (INoteService notes) =>
-            (await notes.CreateAsync(new NoteContentDto("title", "body"))).Value.Value.Id.ToString());
+            (await notes.CreateAsync(new NoteContentDto("title", "body"), TestToken)).Value.Value.Id.ToString());
         _app.MapGet("/notes/{id:guid}", async (Guid id, INoteService notes) =>
-            (await notes.GetAsync(id)).IsSuccess ? Results.Ok() : Results.NotFound());
+            (await notes.GetAsync(id, TestToken)).IsSuccess ? Results.Ok() : Results.NotFound());
         //#endif
         _app.MapGet("/admin", () => "ok").RequireAuthorization(AuthorizationPolicies.Administrator);
 

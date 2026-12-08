@@ -45,7 +45,10 @@ addresses public anyway.
 An account signs in only once its address is confirmed. The link's page posts the address and the
 token to `POST /api/v1/auth/confirm-email`; `resend-confirmation-email` mails a fresh link and
 answers `204` whether or not the address exists. A confirmation token lives one day
-(`IdentityTokens:Lifespan`), since it waits for someone to open their mail.
+(`IdentityTokens:Lifespan`), since it waits for someone to open their mail. Confirming the address
+ends every session of the account, as a credential change does, and the link works once: two
+redemptions of it at the same instant both pass and record the rotation twice
+([sessions](authentication.md#sessions)).
 
 An account keeps a language: that of the request that registered it, then of each sign-in, as
 `ICurrentLanguage` reads it ([Email](email.md#templates-and-languages)). A mail written outside a

@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 
@@ -16,9 +15,9 @@ public sealed record CreateAccessKeyRequest(
     string? CurrentPassword,
     string? TwoFactorCode)
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(CreateAccessKeyRequest),
             (nameof(Name), Name),
             (nameof(Scopes), Scopes),
             (nameof(ExpiresAt), ExpiresAt),

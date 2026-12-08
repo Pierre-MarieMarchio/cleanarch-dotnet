@@ -6,6 +6,7 @@ internal sealed record Report(
     string To,
     IReadOnlyList<string> Decisions,
     Comparison Comparison,
+    IReadOnlyList<string> Reducible,
     IReadOnlyList<string> Diffs,
     string Changelog,
     string? Json,

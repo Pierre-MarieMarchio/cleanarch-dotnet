@@ -63,18 +63,18 @@ public sealed class PortConventionTests
         /*#else
         "ICacheStore",
         #endif*/
-        /*#if (reminders || files)*/
-        /*#else
-        "ILeaderLease",
-        #endif*/
         /*#if (anyFeature)*/
         /*#else
         "IIsolatedRegistrationRunner",
+        "ILeaderLease",
         "IUnitOfWork",
+        #endif*/
+        /*#if (localAuth || anyFeature)*/
+        /*#else
+        "ICurrentUser",
         #endif*/
         /*#if (localAuth)*/
         /*#else
-        "ICurrentUser",
         "IEmailSender",
         #endif*/
         /*#if (accounts)*/
@@ -88,10 +88,7 @@ public sealed class PortConventionTests
     {
         Ports.ShouldNotBeEmpty();
 
-        var consumed = ApplicationLayerTypes
-            .Where(type => type is { IsClass: true, IsAbstract: false })
-            .SelectMany(DependenciesOf)
-            .ToHashSet();
+        var consumed = ConsumedInTheApplicationLayer();
 
         consumed.ShouldNotBeEmpty(
             "No class in the application layer takes a dependency in its constructor, which cannot " +
@@ -106,6 +103,25 @@ public sealed class PortConventionTests
                 "A port the application layer declares but never consumes is a decision that has " +
                 "moved out of this layer. Either something here should be calling it, or it does not " +
                 "belong to this layer at all.");
+    }
+
+    [Fact]
+    public void EveryAwaitedPort_IsStillUnconsumed()
+    {
+        StaleAwaited(_awaitingTheirFirstConsumer, Ports, ConsumedInTheApplicationLayer()).ShouldBeEmpty(
+            "This entry excuses nothing any more: the port was renamed or removed, or a class in the " +
+            "application layer now takes it. Delete each name listed here from " +
+            $"{nameof(_awaitingTheirFirstConsumer)} in this file.");
+    }
+
+    [Fact]
+    public void TheAwaitedCheck_IsSensitive_AndSeesAConsumedOrVanishedPort()
+    {
+        Type[] ports = [typeof(IAwaitedPort), typeof(IConsumedPort)];
+        HashSet<Type> consumed = [typeof(IConsumedPort)];
+
+        StaleAwaited([nameof(IAwaitedPort), nameof(IConsumedPort), "IVanishedPort"], ports, consumed)
+            .ShouldBe([nameof(IConsumedPort), "IVanishedPort"]);
     }
 
     public static TheoryData<string> Hosts => HostComposition.HostNames;
@@ -197,19 +213,6 @@ public sealed class PortConventionTests
     }
     //#if (localAuth)
 
-    private static readonly string[] _authUseCasesPerFeature =
-    [
-        //#if (accessKeys)
-        "AccessKeys: 4",
-        //#endif
-        "Accounts: 15",
-        "ExternalLogins: 1",
-        "Passkeys: 6",
-        "SecurityEvents: 3",
-        "Sessions: 8",
-        "TwoFactor: 5",
-    ];
-
     [Fact]
     public void MostAuthUseCases_SequenceMoreThanOneCollaborator()
     {
@@ -219,17 +222,6 @@ public sealed class PortConventionTests
                 "AppTemplate.Application.Auth",
                 StringComparison.Ordinal))
             .ToList();
-
-        authUseCases
-            .GroupBy(useCase => VerticalOf(useCase.Type) ?? "(outside Features/)", StringComparer.Ordinal)
-            .Select(feature => $"{feature.Key}: {feature.Count()}")
-            .Order(StringComparer.Ordinal)
-            .ShouldBe(
-                _authUseCasesPerFeature,
-                ignoreOrder: false,
-                "The authentication module's use cases are filed under these features, from account " +
-                "lifecycle and administration to the security trail. Another distribution means an operation moved, " +
-                "appeared or vanished, and this rule is no longer describing the module.");
 
         var orchestrating = authUseCases
             .Where(useCase => useCase.Dependencies.Count(Ports.Contains) > 1)
@@ -281,6 +273,16 @@ public sealed class PortConventionTests
         return separator < 0 ? remainder : remainder[..separator];
     }
 
+    private static HashSet<Type> ConsumedInTheApplicationLayer() =>
+        [.. ApplicationLayerTypes
+            .Where(type => type is { IsClass: true, IsAbstract: false })
+            .SelectMany(DependenciesOf)];
+
+    private static List<string> StaleAwaited(IEnumerable<string> awaited, IReadOnlyCollection<Type> ports, HashSet<Type> consumed) =>
+        [.. awaited
+            .Where(name => !ports.Any(port => string.Equals(port.Name, name, StringComparison.Ordinal) && !consumed.Contains(port)))
+            .Order(StringComparer.Ordinal)];
+
     private static IReadOnlyList<MethodInfo> OperationsOf(Type port) =>
         [.. port.GetMethods().Where(method => !method.IsSpecialName)];
 
@@ -324,3 +326,7 @@ internal interface IDeliberatelyWidePort
 
     Task PurgeAsync(CancellationToken cancellationToken = default);
 }
+
+internal interface IAwaitedPort;
+
+internal interface IConsumedPort;

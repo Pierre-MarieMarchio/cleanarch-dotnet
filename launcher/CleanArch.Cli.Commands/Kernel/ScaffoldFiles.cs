@@ -2,6 +2,10 @@
 
 internal static class ScaffoldFiles
 {
+    private const string _openWeatherForecast = "private class WeatherForecast";
+    private const string _sealedWeatherForecast = "private sealed class WeatherForecast";
+    private const string _publicWeatherForecast = "public class WeatherForecast";
+
     public static void Copy(string source, string target, bool overwrite)
     {
         Directory.CreateDirectory(target);
@@ -39,6 +43,29 @@ internal static class ScaffoldFiles
             {
                 File.WriteAllBytes(file, normalised);
             }
+        }
+    }
+
+    public static void SealWeatherForecast(string directory)
+    {
+        foreach (string page in Directory.EnumerateFiles(directory, "Weather.razor", SearchOption.AllDirectories))
+        {
+            string content = File.ReadAllText(page);
+            if (content.Contains(_sealedWeatherForecast, StringComparison.Ordinal)
+                || content.Contains(_publicWeatherForecast, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!content.Contains(_openWeatherForecast, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"The {Path.GetRelativePath(directory, page)} dotnet new wrote declares none of '{_openWeatherForecast}', "
+                    + $"'{_sealedWeatherForecast}' and '{_publicWeatherForecast}', so the step cannot tell whether Sonar's S3260 "
+                    + "would fail the first build. The project's folder is unchanged: this template version needs a launcher that knows its page.");
+            }
+
+            File.WriteAllText(page, content.Replace(_openWeatherForecast, _sealedWeatherForecast, StringComparison.Ordinal));
         }
     }
 

@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
@@ -13,9 +12,9 @@ namespace AppTemplate.Application.Auth.Features.TwoFactor.UseCases.Commands.Veri
 
 public sealed record VerifyTwoFactorCommand(string ChallengeToken, string Code) : ICommand<Result<LoginOutcome>>
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(VerifyTwoFactorCommand),
             (nameof(ChallengeToken), RedactedMembers.Mark),
             (nameof(Code), RedactedMembers.Mark));
 }

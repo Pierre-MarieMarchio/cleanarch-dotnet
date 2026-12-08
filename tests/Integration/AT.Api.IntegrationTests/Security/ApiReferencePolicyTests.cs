@@ -123,6 +123,6 @@ public sealed class ApiReferencePolicyTests(ApiFixture fixture) : IntegrationTes
         response.Headers.TryGetValues("Content-Security-Policy", out var values)
             .ShouldBeTrue("The API-reference page carries no Content-Security-Policy at all.");
 
-        return values!.Single();
+        return values.Single();
     }
 }

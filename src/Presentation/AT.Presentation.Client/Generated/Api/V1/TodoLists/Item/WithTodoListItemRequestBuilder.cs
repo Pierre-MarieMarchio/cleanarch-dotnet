@@ -40,7 +40,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item
         {
         }
         /// <summary>
-        /// Deletes a todo list and its items.
+        /// Deletes a to-do list and its items.
         /// </summary>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
@@ -80,7 +80,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item
             await RequestAdapter.SendNoContentAsync(requestInfo, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Gets one todo list with its items, and the `ETag` needed to change it.
+        /// Gets one to-do list with its items, and the `ETag` needed to change it.
         /// </summary>
         /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse"/></returns>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
@@ -113,7 +113,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item
             return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Gets one todo list with its items, and the `ETag` needed to change it.
+        /// Gets one to-do list with its items, and the `ETag` needed to change it.
         /// </summary>
         /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse"/></returns>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
@@ -146,7 +146,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item
             return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Renames a todo list.
+        /// Renames a to-do list.
         /// </summary>
         /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse"/></returns>
         /// <param name="body">Carries no list id: that travels in the route.</param>
@@ -189,7 +189,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item
             return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Deletes a todo list and its items.
+        /// Deletes a to-do list and its items.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
@@ -208,7 +208,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item
             return requestInfo;
         }
         /// <summary>
-        /// Gets one todo list with its items, and the `ETag` needed to change it.
+        /// Gets one to-do list with its items, and the `ETag` needed to change it.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
@@ -227,7 +227,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item
             return requestInfo;
         }
         /// <summary>
-        /// Gets one todo list with its items, and the `ETag` needed to change it.
+        /// Gets one to-do list with its items, and the `ETag` needed to change it.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
@@ -246,7 +246,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.Item
             return requestInfo;
         }
         /// <summary>
-        /// Renames a todo list.
+        /// Renames a to-do list.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="body">Carries no list id: that travels in the route.</param>

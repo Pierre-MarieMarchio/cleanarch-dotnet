@@ -293,7 +293,10 @@ internal static class UseCaseHttp
 
     private static string Answer(UseCaseSpec spec, string response, string sent) => spec.IsCommand
         ? $"NoContentOrProblem(await sender.Send({sent}, cancellationToken))"
-        : $"OkOrProblem((await sender.Send({sent}, cancellationToken)).Map(_ => new {response}()))";
+        : $"OkOrProblem((await sender.Send({sent}, cancellationToken)).Map({ResponseOf(spec, response)}))";
+
+    private static string ResponseOf(UseCaseSpec spec, string response) =>
+        spec.DtoExists ? $"_ => new {response}(0)" : $"dto => new {response}(dto.Id)";
 
     private static List<string> Body(UseCaseSpec spec, string message, string response)
     {

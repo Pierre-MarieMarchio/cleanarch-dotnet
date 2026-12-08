@@ -87,7 +87,7 @@ public sealed class RequestBodyLimitTests
         var context = AResourceContext(httpContext);
         bool reached = false;
 
-        await new RaisedLimit().OnResourceExecutionAsync(context, () => { reached = true; return Task.FromResult<ResourceExecutedContext>(null!); });
+        await new RaisedLimitAttribute().OnResourceExecutionAsync(context, () => { reached = true; return Task.FromResult<ResourceExecutedContext>(null!); });
 
         reached.ShouldBeFalse();
         context.Result.ShouldBeOfType<EmptyResult>();
@@ -103,7 +103,7 @@ public sealed class RequestBodyLimitTests
         var context = AResourceContext(httpContext);
         bool reached = false;
 
-        await new RaisedLimit().OnResourceExecutionAsync(context, () => { reached = true; return Task.FromResult<ResourceExecutedContext>(null!); });
+        await new RaisedLimitAttribute().OnResourceExecutionAsync(context, () => { reached = true; return Task.FromResult<ResourceExecutedContext>(null!); });
 
         reached.ShouldBeTrue();
         context.Result.ShouldBeNull();
@@ -118,7 +118,7 @@ public sealed class RequestBodyLimitTests
         var context = AResourceContext(httpContext);
         bool reached = false;
 
-        await new RaisedLimit().OnResourceExecutionAsync(context, () => { reached = true; return Task.FromResult<ResourceExecutedContext>(null!); });
+        await new RaisedLimitAttribute().OnResourceExecutionAsync(context, () => { reached = true; return Task.FromResult<ResourceExecutedContext>(null!); });
 
         reached.ShouldBeTrue();
         httpContext.Request.Form.Files.Count.ShouldBe(1);
@@ -134,7 +134,7 @@ public sealed class RequestBodyLimitTests
         {
             httpContext.SetEndpoint(new Endpoint(
                 _ => Task.CompletedTask,
-                new EndpointMetadataCollection(new RaisedLimit()),
+                new EndpointMetadataCollection(new RaisedLimitAttribute()),
                 "upload"));
         }
 
@@ -169,7 +169,8 @@ public sealed class RequestBodyLimitTests
         problem.RootElement.GetProperty("code").GetString().ShouldBe("request.tooLarge");
     }
 
-    private sealed class RaisedLimit : RequestBodyLimitAttribute
+    [AttributeUsage(AttributeTargets.Method, Inherited = false)]
+    private sealed class RaisedLimitAttribute : RequestBodyLimitAttribute
     {
         public override long MaxRequestBodyBytes(IServiceProvider services) => _raisedLimit;
     }

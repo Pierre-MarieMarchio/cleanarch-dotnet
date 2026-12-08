@@ -29,7 +29,7 @@ public sealed class LockAccountTests
     //#endif
 
     public LockAccountTests() =>
-        _securityStamps.RotateAsync(default, default).ReturnsForAnyArgs(true);
+        _securityStamps.RotateAsync(Guid.Empty, TestToken).ReturnsForAnyArgs(true);
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
@@ -115,7 +115,7 @@ public sealed class LockAccountTests
         var result = await UseCase().Handle(new LockAccountCommand(_targetId), TestToken);
 
         result.IsFailure.ShouldBeTrue();
-        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(default, cancellationToken: Arg.Any<CancellationToken>());
+        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(Guid.Empty, cancellationToken: Arg.Any<CancellationToken>());
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
