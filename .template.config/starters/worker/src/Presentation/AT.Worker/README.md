@@ -232,7 +232,7 @@ the other passes are idempotent. The edits, to make by hand where the command st
 
 <!--#endif-->
 <!--#if (publicApi)-->
-- in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, replace the lines:
+- in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, remove the lines:
 
   ```csharp
           ["src/Presentation/AT.Api"] =
@@ -247,18 +247,14 @@ the other passes are idempotent. The edits, to make by hand where the command st
               ],
   ```
 
-  with:
-
-  ```csharp
-          ["src/Presentation/AT.Api"] = null,
-  ```
-
 <!--#endif-->
 <!--#if (localAuth)-->
-- in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the line:
+- in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the
+  lines:
 
   ```csharp
-          ["src/Infrastructure/AT.Infrastructure.Core"] = null,
+                  "Rows/Configurations", "Rows/Mapping", "Rows/Models", "Rows/Tracking",
+              ],
   ```
 
   add:
@@ -269,10 +265,12 @@ the other passes are idempotent. The edits, to make by hand where the command st
 
 <!--#endif-->
 <!--#if (!localAuth)-->
-- in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the line:
+- in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the
+  lines:
 
   ```csharp
-          ["src/Infrastructure/AT.Infrastructure.Core"] = null,
+                  "Rows/Configurations", "Rows/Mapping", "Rows/Models", "Rows/Tracking",
+              ],
   ```
 
   add:

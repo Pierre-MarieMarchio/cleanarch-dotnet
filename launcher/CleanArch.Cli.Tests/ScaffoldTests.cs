@@ -25,6 +25,7 @@ public sealed class ScaffoldTests : IDisposable
 
     private static readonly string _desktop = Path.Combine("src", "Presentation", "AS.Desktop");
     private static readonly string _desktopProject = Path.Combine(_desktop, "Acme.Shop.Desktop.csproj");
+    private static readonly string _portal = Path.Combine("src", "Presentation", "AS.Portal");
     private static readonly string _desktopTests = Path.Combine("tests", "Presentation", "AS.Desktop.UnitTests", "Acme.Shop.Desktop.UnitTests.csproj");
     private static readonly string _clientProject = Path.Combine("src", "Presentation", "AS.Presentation.Client", "Acme.Shop.Presentation.Client.csproj");
     private static readonly string _reference = Path.Combine("tests", "Integration", "AS.Api.IntegrationTests", "OpenApi", "v1.json");
@@ -36,6 +37,7 @@ public sealed class ScaffoldTests : IDisposable
     private readonly SampleProject _project = new(SampleProject.Api);
     private string _generated = _generatedProject;
     private string? _starterNodeTypes;
+    private string? _weatherPage;
     private readonly List<string?> _nodeTypesAtInstall = [];
 
     [Fact]
@@ -77,6 +79,33 @@ public sealed class ScaffoldTests : IDisposable
         File.Exists(Full(Path.Combine(_desktop, "Program.cs"))).ShouldBeFalse();
         File.Exists(Full(Path.Combine(_desktop, ScaffoldDescriptor.FileName))).ShouldBeFalse();
         Directory.Exists(scratch).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("    private class WeatherForecast\n", "    private sealed class WeatherForecast\n")]
+    [InlineData("    private sealed class WeatherForecast\n", "    private sealed class WeatherForecast\n")]
+    [InlineData("    public class WeatherForecast\n", "    public class WeatherForecast\n")]
+    public void APortal_SealsTheWeatherPagesClass_OnlyWhereTheCliWroteItPrivateAndOpen(string generated, string expected)
+    {
+        _weatherPage = generated;
+        WritePortal();
+
+        Scaffolds.Presentations(Located(), Shell(), only: null).ShouldBe(ExitCode.Succeeded, _error.ToString());
+
+        File.ReadAllText(Full(Path.Combine(_portal, "Components", "Pages", "Weather.razor"))).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void APortal_WhoseWeatherPageDeclaresNoWeatherForecastClass_IsRefused_AndLeftUnchanged()
+    {
+        _weatherPage = "    private record Forecast\n";
+        WritePortal();
+
+        Scaffolds.Presentations(Located(), Shell(), only: null).ShouldBe(ExitCode.Failed);
+
+        _error.ToString().ShouldContain("declares none of 'private class WeatherForecast', 'private sealed class WeatherForecast' and 'public class WeatherForecast'");
+        File.Exists(Full(Path.Combine(_portal, ScaffoldDescriptor.FileName))).ShouldBeTrue();
+        Directory.Exists(Full(Path.Combine(_portal, "Components"))).ShouldBeFalse();
     }
 
     [Fact]
@@ -259,6 +288,10 @@ public sealed class ScaffoldTests : IDisposable
         WriteAt(Path.Combine(folder, "Views", "Main.axaml"), "<Window>\r\n</Window>\r\n");
         WriteAt(Path.Combine(folder, "App.axaml"), "generated");
         WriteAt(Path.Combine(folder, "Program.cs"), "generated");
+        if (_weatherPage is not null)
+        {
+            WriteAt(Path.Combine(folder, "Components", "Pages", "Weather.razor"), _weatherPage);
+        }
     }
 
     private void Starter(string folder)
@@ -275,6 +308,20 @@ public sealed class ScaffoldTests : IDisposable
         WriteAt(Path.Combine(folder, "README.md"), "starter");
         WriteAt(Path.Combine(folder, "public", "icon.svg"), "<svg />");
         WriteAt(Path.Combine(folder, "src", "main.tsx"), "starter");
+    }
+
+    private void WritePortal()
+    {
+        WriteDescriptor(_portal, """
+            {
+              "kind": "dotnet", "framework": "blazor-server", "name": "Acme.Shop.Portal",
+              "package": "Microsoft.DotNet.Web.ProjectTemplates.10.0", "version": "10.0.15", "template": "blazor",
+              "arguments": ["--name", "{name}", "--output", "{directory}", "--interactivity", "Server"],
+              "keep": ["Components"]
+            }
+            """);
+        Write(Path.Combine(_portal, "Acme.Shop.Portal.csproj"), """<Project Sdk="Microsoft.NET.Sdk.Web" />""");
+        _generated = """<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>""";
     }
 
     private void WriteSiteDescriptor() =>

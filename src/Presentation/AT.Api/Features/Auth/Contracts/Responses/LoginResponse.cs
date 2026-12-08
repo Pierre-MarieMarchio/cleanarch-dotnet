@@ -1,5 +1,4 @@
-﻿using System.Text;
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Api.Features.Auth.Contracts.Responses;
@@ -25,9 +24,9 @@ public abstract record LoginResponse
     /// </param>
     public sealed record TwoFactorRequired(string ChallengeToken) : LoginResponse
     {
-        protected override bool PrintMembers(StringBuilder builder) =>
-            RedactedMembers.Print(
-                builder,
+        public override string ToString() =>
+            RedactedMembers.Describe(
+                nameof(TwoFactorRequired),
                 (nameof(ChallengeToken), RedactedMembers.Mark));
     }
 }

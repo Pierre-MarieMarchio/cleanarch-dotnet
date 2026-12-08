@@ -1,5 +1,4 @@
-﻿using System.Text;
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Application.Auth.Features.ExternalLogins.UseCases.Commands.SignInWithExternalProvider;
@@ -22,9 +21,9 @@ public abstract record SignInWithExternalProviderOutcome
         DateTimeOffset RefreshTokenExpiresAt,
         bool AccountCreated) : SignInWithExternalProviderOutcome
     {
-        protected override bool PrintMembers(StringBuilder builder) =>
-            RedactedMembers.Print(
-                builder,
+        public override string ToString() =>
+            RedactedMembers.Describe(
+                nameof(Authenticated),
                 (nameof(UserId), UserId),
                 (nameof(Email), Email),
                 (nameof(AccessToken), RedactedMembers.Mark),
@@ -36,9 +35,9 @@ public abstract record SignInWithExternalProviderOutcome
 
     public sealed record TwoFactorRequired(string ChallengeToken) : SignInWithExternalProviderOutcome
     {
-        protected override bool PrintMembers(StringBuilder builder) =>
-            RedactedMembers.Print(
-                builder,
+        public override string ToString() =>
+            RedactedMembers.Describe(
+                nameof(TwoFactorRequired),
                 (nameof(ChallengeToken), RedactedMembers.Mark));
     }
 }

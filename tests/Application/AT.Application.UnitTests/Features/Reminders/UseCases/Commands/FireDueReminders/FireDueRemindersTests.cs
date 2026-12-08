@@ -270,7 +270,7 @@ public sealed class FireDueRemindersTests
         await UseCase().Handle(new FireDueRemindersCommand(), TestToken);
 
         await _todoItems.Received(1).GetSummariesAsync(
-            Arg.Is<IReadOnlyCollection<OwnedTodoItem>>(items => items!.Count == 2
+            Arg.Is<IReadOnlyCollection<OwnedTodoItem>>(items => items.Count == 2
                 && items.Contains(new OwnedTodoItem(a.OwnerId, a.TodoItemId))
                 && items.Contains(new OwnedTodoItem(b.OwnerId, b.TodoItemId))),
             TestToken);
@@ -341,7 +341,7 @@ public sealed class FireDueRemindersTests
                 Arg.Any<CancellationToken>())
             .Returns(async call =>
             {
-                await call.Arg<Func<CancellationToken, Task>>()!(call.Arg<CancellationToken>());
+                await call.Arg<Func<CancellationToken, Task>>()(call.Arg<CancellationToken>());
 
                 return true;
             });

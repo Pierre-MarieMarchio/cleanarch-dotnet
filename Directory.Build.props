@@ -27,4 +27,10 @@
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
+  <!--#if (sonar)-->
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" Condition="'$(FileBasedProgram)' != 'true'" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers" />
+  </ItemGroup>
+  <!--#endif-->
+
 </Project>

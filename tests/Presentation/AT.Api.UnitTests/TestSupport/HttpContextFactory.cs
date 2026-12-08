@@ -14,7 +14,7 @@ internal static class HttpContextFactory
     {
         var services = new ServiceCollection();
 
-        var problemTypes = new ProblemTypeOptions();
+        var problemTypes = new ProblemTypesOptions();
 
         if (problemTypeBaseUri is not null)
         {

@@ -397,6 +397,8 @@ internal static class LegSelector
             [_sqlServer, _externalNoExamples, _noWeb, _everyStarter]),
         new("the WPF starter", "pull_request", [], [".template.config/starters/wpf/src/Presentation/AT.PresentationApp/App.xaml.cs"],
             [_sqliteDefaults, "windows, wpf, local auth", "windows, wpf, external auth, notes"]),
+        new("the desktop starters' shared code", "pull_request", [], [".template.config/variants/desktop/src/Presentation/AT.PresentationAppDesktop/Common/Sessions/DesktopSession.cs"],
+            [_sqlServer, _externalNoExamples, _noWeb, _everyStarter, _sqliteDefaults, "windows, wpf, local auth", "windows, wpf, external auth, notes"]),
         new("the Blazor Server starter", "pull_request", [], [".template.config/starters/blazor-server/tests/Presentation/x.cs"],
             [_severalHosts, _noApi, _webPlaceholder, _webReact, _webAngular]),
         new("the presentation item template", "pull_request", [], [".template.config/presentation/.template.config/template.json"],

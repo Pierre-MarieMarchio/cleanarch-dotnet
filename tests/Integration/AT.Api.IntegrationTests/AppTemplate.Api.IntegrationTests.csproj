@@ -35,6 +35,12 @@
     <Compile Include="..\..\Architecture\AT.Architecture.Tests\Fixtures\AnonymousActions.cs" Link="OpenApi\AnonymousActions.cs" />
   </ItemGroup>
   <!--#endif-->
+  <!--#if (files || serverDatabase)-->
+
+  <ItemGroup>
+    <Compile Include="..\..\Architecture\AT.Architecture.Tests\Fixtures\ComposeImages.cs" Link="Infrastructure\ComposeImages.cs" />
+  </ItemGroup>
+  <!--#endif-->
   <!--#if (files)-->
 
   <ItemGroup>

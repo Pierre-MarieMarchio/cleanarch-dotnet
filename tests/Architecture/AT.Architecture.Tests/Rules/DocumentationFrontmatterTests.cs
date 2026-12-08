@@ -34,7 +34,7 @@ public sealed class DocumentationFrontmatterTests
 
     private static readonly string[] _reservedNames = ["index.md", "log.md"];
 
-    private static readonly string[] _skippedDirectories = ["plans"];
+    private static readonly string[] _alsoSkipped = ["plans"];
 
     private static readonly Regex _field = new(
         @"^(?<key>[a-z_]+): (?<value>.*)$",
@@ -59,7 +59,7 @@ public sealed class DocumentationFrontmatterTests
 
         Directory.Exists(docs).ShouldBeTrue("this project keeps its pages under docs/, which the rule reads.");
 
-        string[] problems = [.. RepositoryTree.SourceFiles(docs, "*.md", _skippedDirectories)
+        string[] problems = [.. RepositoryTree.SourceFiles(docs, "*.md", _alsoSkipped)
             .Select(page => RepositoryTree.Relative(docs, page))
             .Order(StringComparer.Ordinal)
             .SelectMany(page => Problems(page, File.ReadAllText(Path.Combine(docs, page))).Select(problem => $"docs/{page}: {problem}"))];

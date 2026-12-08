@@ -31,6 +31,8 @@ internal sealed record Parameter(string Name, string Type, string Required)
 
     internal string? Empty => IsNullable ? null : Known?.Empty;
 
+    internal bool IsValueType => !IsNullable && Known is not null && Type != "string";
+
     internal string Argument => CSharpNames.Keywords.Contains(CSharpNames.Lower(Name), StringComparer.Ordinal) ? "@" + CSharpNames.Lower(Name) : CSharpNames.Lower(Name);
 
     private sealed record KnownType(string? Valid, string? Empty);

@@ -18,11 +18,56 @@ internal static class SourceSyntax
             .Select(DeclaredName)
             .OfType<string>();
 
-    internal static int InvocationsOf(string source, string member) =>
+    internal static IEnumerable<string> ChainRootsOfCallsTo(string source, string member) =>
         Parse(source)
             .DescendantNodes()
             .OfType<InvocationExpressionSyntax>()
-            .Count(invocation => string.Equals(InvokedName(invocation.Expression), member, StringComparison.Ordinal));
+            .Where(invocation => string.Equals(InvokedName(invocation.Expression), member, StringComparison.Ordinal))
+            .Select(ChainRoot);
+
+    internal static IEnumerable<string> ErrorsDeclaredIn(string source)
+    {
+        var declarations = Parse(source).DescendantNodes().Where(DeclaresAnError).ToList();
+
+        return declarations
+            .Where(node => !node.Ancestors().Any(declarations.Contains))
+            .Select(DescribeErrorDeclaration);
+    }
+
+    private static bool DeclaresAnError(SyntaxNode node) => node switch
+    {
+        InvocationExpressionSyntax
+        {
+            Expression: MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "Error" } },
+        } => true,
+        InvocationExpressionSyntax
+        {
+            Expression: MemberAccessExpressionSyntax
+            {
+                Expression: IdentifierNameSyntax { Identifier.ValueText: "ProblemResponse" },
+                Name.Identifier.ValueText: "WriteAsync",
+            },
+        } => true,
+        ObjectCreationExpressionSyntax { Type: IdentifierNameSyntax { Identifier.ValueText: "Error" } } => true,
+        MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: "ErrorType" } } => true,
+        AssignmentExpressionSyntax
+        {
+            Left: ElementAccessExpressionSyntax
+            {
+                Expression: var extensions,
+                ArgumentList.Arguments: [{ Expression: LiteralExpressionSyntax { Token.ValueText: "code" } }],
+            },
+        } => extensions.ToString().EndsWith("Extensions", StringComparison.Ordinal),
+        _ => false,
+    };
+
+    private static string DescribeErrorDeclaration(SyntaxNode node) => node switch
+    {
+        InvocationExpressionSyntax invocation => $"{invocation.Expression}(...)",
+        ObjectCreationExpressionSyntax creation => $"new {creation.Type}(...)",
+        AssignmentExpressionSyntax assignment => $"{assignment.Left}",
+        _ => $"{node}",
+    };
 
     internal static IEnumerable<string> EntitiesWhoseConfigurationCalls(string source, string member) =>
         Parse(source)
@@ -81,6 +126,35 @@ internal static class SourceSyntax
         SimpleNameSyntax simple => simple.Identifier.ValueText,
         _ => null,
     };
+
+    private static string ChainRoot(InvocationExpressionSyntax call)
+    {
+        ExpressionSyntax? receiver = ReceiverOf(call);
+        InvocationExpressionSyntax? root = null;
+
+        while (receiver is InvocationExpressionSyntax inner)
+        {
+            root = inner;
+            receiver = ReceiverOf(inner);
+        }
+
+        return root is null
+            ? receiver?.ToString() ?? "(...)"
+            : $"{InvokedName(root.Expression) ?? root.Expression.ToString()}({FirstArgumentOf(root)})";
+    }
+
+    private static ExpressionSyntax? ReceiverOf(InvocationExpressionSyntax invocation) =>
+        invocation.Expression is MemberAccessExpressionSyntax access ? access.Expression : null;
+
+    private static string FirstArgumentOf(InvocationExpressionSyntax invocation) =>
+        invocation.ArgumentList.Arguments.FirstOrDefault()?.Expression switch
+        {
+            null => "",
+            LiteralExpressionSyntax literal => literal.Token.Text,
+            IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
+            MemberAccessExpressionSyntax access => access.ToString(),
+            _ => "...",
+        };
 
     private static IEnumerable<string> ConfiguredEntities(ClassDeclarationSyntax configuration) =>
         (configuration.BaseList?.Types ?? default)

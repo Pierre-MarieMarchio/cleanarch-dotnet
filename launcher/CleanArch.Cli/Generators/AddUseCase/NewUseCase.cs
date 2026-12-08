@@ -5,6 +5,8 @@ namespace CleanArch.Cli.Generators.AddUseCase;
 
 internal static class NewUseCase
 {
+    private const string _application = "Application";
+
     internal const string Generator = "dotnet cleanarch add use-case";
 
     internal const string TemplateFolder = "add-use-case";
@@ -34,7 +36,7 @@ internal static class NewUseCase
 
     private static readonly string[] _reservedNames =
     [
-        "Access", "Api", "Application", "Auth", "Commands", "Common", "Contracts", "Controllers", "Core",
+        "Access", "Api", _application, "Auth", "Commands", "Common", "Contracts", "Controllers", "Core",
         "Dtos", "Domain", "Entities", "Errors", "Features", "Infrastructure", "Model", "Models",
         "Persistence", "Policies", "Ports", "Presentation", "Queries", "Rows", "Services", "UseCases",
     ];
@@ -68,7 +70,7 @@ internal static class NewUseCase
     private static UseCaseSpec? CheckTree(AddUseCaseRequest request, bool hasId, List<Parameter> inputs, string root, string prefix, List<string> problems)
     {
         string features = request.Features;
-        string application = Full(root, $"{SourceProject(prefix, "Application")}/Features/{features}");
+        string application = Full(root, $"{SourceProject(prefix, _application)}/Features/{features}");
         string domain = Full(root, $"{SourceProject(prefix, "Domain")}/Features/{features}");
 
         if (!FeatureExists(root, prefix, features, problems) || !IsRich(domain, features, problems) || IsWritten(application, features, request.Name, problems))
@@ -98,7 +100,7 @@ internal static class NewUseCase
 
     private static bool FeatureExists(string root, string prefix, string features, List<string> problems)
     {
-        string applicationFeatures = Full(root, $"{SourceProject(prefix, "Application")}/Features");
+        string applicationFeatures = Full(root, $"{SourceProject(prefix, _application)}/Features");
 
         if (Directory.Exists(Path.Combine(applicationFeatures, features)))
         {
@@ -110,7 +112,7 @@ internal static class NewUseCase
             : [];
 
         problems.Add(
-            $"No feature called {features}: '{SourceProject(prefix, "Application")}/Features/{features}' does not exist. "
+            $"No feature called {features}: '{SourceProject(prefix, _application)}/Features/{features}' does not exist. "
             + (known.Length == 0
                 ? "This tree has no feature yet; write one first, as docs/guides/adding-a-feature.md says."
                 : $"The features here are {string.Join(", ", known)}."));

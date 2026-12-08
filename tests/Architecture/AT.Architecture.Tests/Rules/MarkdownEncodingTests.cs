@@ -6,7 +6,7 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class MarkdownEncodingTests
 {
-    private static readonly string[] _skippedDirectories = ["bin", "obj", "node_modules", "plans", "code-templates"];
+    private static readonly string[] _alsoSkipped = ["plans", "code-templates"];
 
     /*#if (gitlabHost)*/
     private static readonly string[] _keptDotDirectories = [".github", ".gitlab", ".template.config"];
@@ -38,16 +38,18 @@ public sealed class MarkdownEncodingTests
         Problem([]).ShouldBeNull();
     }
 
-    private static string? Problem(byte[] content) =>
-        content is [0xEF, 0xBB, 0xBF, ..] ? "starts with a UTF-8 byte order mark"
-        : content.Contains((byte)'\r') ? "holds a CR line ending"
-        : null;
+    private static string? Problem(byte[] content) => content switch
+    {
+        [0xEF, 0xBB, 0xBF, ..] => "starts with a UTF-8 byte order mark",
+        _ when content.Contains((byte)'\r') => "holds a CR line ending",
+        _ => null,
+    };
 
     private static IEnumerable<string> MarkdownFiles(string directory) =>
         Directory.EnumerateFiles(directory, "*.md")
             .Concat(Directory.EnumerateDirectories(directory)
                 .Where(child => Path.GetFileName(child) is var name
-                    && !_skippedDirectories.Contains(name, StringComparer.Ordinal)
+                    && !RepositoryTree.Skips(name, _alsoSkipped)
                     && (!name.StartsWith('.') || _keptDotDirectories.Contains(name, StringComparer.Ordinal)))
                 .SelectMany(MarkdownFiles));
 }

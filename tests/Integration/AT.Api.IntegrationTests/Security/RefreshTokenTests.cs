@@ -194,19 +194,6 @@ public sealed class RefreshTokenTests(ApiFixture fixture) : IntegrationTestBase(
     }
 
     [Fact]
-    public async Task LogoutEverywhere_DoesNotInvalidateTheCallersOwnAccessToken()
-    {
-        var (client, _, _) = await SignInAsync();
-
-        using var loggedOutAll = await client.PostAsync(
-            new Uri($"{AuthRoute}/logout-all", UriKind.Relative), content: null, TestToken);
-        loggedOutAll.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-
-        using var stillAuthenticated = await client.GetAsync(new Uri(ProtectedRoute, UriKind.Relative), TestToken);
-        stillAuthenticated.StatusCode.ShouldBe(HttpStatusCode.OK);
-    }
-
-    [Fact]
     public async Task TheStoredRefreshToken_IsASha256HashAndNotTheTokenItself()
     {
         var (_, _, session) = await SignInAsync();

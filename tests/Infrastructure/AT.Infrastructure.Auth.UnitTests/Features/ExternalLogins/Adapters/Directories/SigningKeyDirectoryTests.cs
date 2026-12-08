@@ -22,7 +22,7 @@ public sealed class SigningKeyDirectoryTests : IDisposable
     private readonly RSA _rotatedKey = RSA.Create(2048);
     private readonly CountingKeySetEndpoint _endpoint = new();
     private readonly FakeTimeProvider _clock = TheClock.Start();
-    private readonly CachedSigningKeys _cache = new();
+    private readonly SigningKeyDirectory.CachedSigningKeys _cache = new();
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
@@ -224,9 +224,6 @@ public sealed class SigningKeyDirectoryTests : IDisposable
 
     private static ExternalIdentityProviderOptions Provider() => Provider(_jwksUri, string.Empty);
 
-    private static ExternalIdentityProviderOptions ProviderByDiscovery() =>
-        Provider(string.Empty, _metadataAddress);
-
     private static ExternalIdentityProviderOptions Provider(string jwksUri, string metadataAddress)
     {
         var provider = new ExternalIdentityProviderOptions
@@ -241,6 +238,9 @@ public sealed class SigningKeyDirectoryTests : IDisposable
 
         return provider;
     }
+
+    private static ExternalIdentityProviderOptions ProviderByDiscovery() =>
+        Provider(string.Empty, _metadataAddress);
 
     private static string KeySet(RSA key, string keyId)
     {

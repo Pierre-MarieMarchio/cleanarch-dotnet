@@ -245,13 +245,14 @@ public sealed class LocalStackParityTests
                 .Where(variable => variable.Key.StartsWith("ConnectionStrings__", StringComparison.Ordinal) || variable.Key.StartsWith("DEFAULT_", StringComparison.Ordinal))
                 .ToList();
 
-            if (connections is not [{ Key: "ConnectionStrings__Default", Value: ConnectionStringReference reference }])
+            if (connections is not [{ Key: "ConnectionStrings__Default", Value: ConnectionStringReference }])
             {
                 problems.Add($"{consumer.Name}: {string.Join(", ", connections.Select(connection => connection.Key))}");
                 continue;
             }
             //#if (postgreSql)
 
+            var reference = (ConnectionStringReference)connections[0].Value;
             reference.Resource.ConnectionStringExpression.ValueExpression.ShouldEndWith(
                 ";Include Error Detail=true;Gss Encryption Mode=Disable",
                 customMessage: $"{consumer.Name} reads PostgreSQL's errors in full and skips the GSS handshake, as under Compose.");
@@ -587,6 +588,21 @@ public sealed class LocalStackParityTests
             "The Aspire packages share one version, which Dependabot's aspire group raises together: "
             + string.Join(", ", versions.Select(package => $"{package.Name} {package.Version}")));
     }
+
+    //#if (templateMaintenance)
+    [Fact]
+    public void EveryPackageTheAppHostReferences_IsAnElementDependabotReads_NotAMarkersComment()
+    {
+        string project = Directory.GetFiles(AppHostDirectory, "*.csproj").Single();
+
+        XDocument.Load(project).DescendantNodes().OfType<XComment>()
+            .Where(comment => comment.Value.Contains("PackageReference", StringComparison.Ordinal))
+            .Select(comment => comment.Value.Trim())
+            .ShouldBeEmpty(
+                $"{RepositoryTree.Relative(project)} references a package inside a comment, which Dependabot reads as no reference: "
+                + "its aspire group then moves every Aspire package but that one. Give each its own element under its own marker.");
+    }
+    //#endif
 
     private static string AppHostDirectory =>
         ProjectReferenceGraph.RootOf(ProjectReferenceGraph.SourceProjects.Values

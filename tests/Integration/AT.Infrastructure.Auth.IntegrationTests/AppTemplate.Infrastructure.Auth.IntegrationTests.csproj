@@ -26,5 +26,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Infrastructure\AT.Infrastructure.Auth\AppTemplate.Infrastructure.Auth.csproj" />
   </ItemGroup>
+  <!--#if (serverDatabase)-->
+
+  <ItemGroup>
+    <Compile Include="..\..\Architecture\AT.Architecture.Tests\Fixtures\ComposeImages.cs" Link="Fixtures\ComposeImages.cs" />
+  </ItemGroup>
+  <!--#endif-->
 
 </Project>

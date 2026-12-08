@@ -2,8 +2,8 @@
 .node:
   before_script:
     - |
-      node=v26.13.1
-      node_sha256=518674de2b621728a5e4486f5fb3b7d2900bb3cc4aa97969edaa463db99f9778
+      node=v26.14.0
+      node_sha256=a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c
       curl -sSfL --retry 3 --retry-delay 2 -o /tmp/node.tar.gz "https://nodejs.org/dist/${node}/node-${node}-linux-x64.tar.gz"
       echo "${node_sha256}  /tmp/node.tar.gz" | sha256sum --check --strict -
       tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components 1 --no-same-owner

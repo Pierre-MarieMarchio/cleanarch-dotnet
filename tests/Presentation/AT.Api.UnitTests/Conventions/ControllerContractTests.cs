@@ -202,6 +202,7 @@ public sealed class ControllerContractTests
         #endif*/
         //#if (localAuth)
 
+        [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ChangePasswordCommand))]
         public Task<ActionResult<ChangePasswordCommand>> LeakFromAuth(ChangePasswordCommand body) =>
             throw new NotSupportedException(nameof(LeakFromAuth));
         //#endif

@@ -106,16 +106,7 @@ public sealed class DatabaseProviderTests
         context.Model.FindEntityType(typeof(ProbeRow))!.GetSchema().ShouldBe("probe");
     }
 
-    private sealed class ProbeRow
-    {
-        public Guid Id { get; set; }
-
-        public int State { get; set; }
-
-        public long Size { get; set; }
-
-        public uint Version { get; set; }
-    }
+    private sealed record ProbeRow(Guid Id, int State, long Size, uint Version);
 
     private sealed class ProbeContext() : DbContext(
         new DbContextOptionsBuilder<ProbeContext>().UseDatabase(DatabaseProvider.DesignTimeConnectionString).Options)

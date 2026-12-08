@@ -17,6 +17,7 @@ using AppTemplate.Infrastructure.Auth.Features.Passkeys.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Passkeys.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Adapters.Providers;
 using AppTemplate.Infrastructure.Auth.Features.SecurityEvents.Configuration.Options;
+using AppTemplate.Infrastructure.Auth.Features.Sessions.Access.Tables;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.Features.Sessions.Configuration.Options;
 using AppTemplate.Infrastructure.Auth.Features.TwoFactor.Adapters.Services;
@@ -57,6 +58,9 @@ public static class AuthModule
 
         services.AddScoped<SecondFactorVerifier>();
         services.AddScoped<PasskeyCeremonyStateIssuer>();
+        services.AddScoped<SignInLanguageService>();
+        services.AddScoped<RefreshTokenIssuer>();
+        services.AddScoped<RefreshTokenRotationService>();
 
         services.TryAddScoped<ISecurityEventOriginProvider, UnknownSecurityEventOriginProvider>();
         services.TryAddScoped<IAccessTokenIssuer, NoSessionAccessTokenIssuer>();
@@ -88,7 +92,9 @@ public static class AuthModule
         services.Replace(ServiceDescriptor.Scoped<IFirstAccessTokenIssuer, AccessTokenIssuer>());
         services.AddSingleton<SessionTokenVerifier>();
         services.AddScoped<SecurityStampVerifier>();
-        services.AddScoped(provider => new SessionPrincipalVerifier(provider.GetRequiredService<SecurityStampVerifier>()));
+        services.AddScoped(provider => new SessionPrincipalVerifier(
+            provider.GetRequiredService<SecurityStampVerifier>(),
+            provider.GetRequiredService<IRefreshTokenFamilyTable>()));
 
         return services;
     }
@@ -175,7 +181,7 @@ public static class AuthModule
 
     private static void AddExternalIdentityKeys(IServiceCollection services)
     {
-        services.AddSingleton<CachedSigningKeys>();
+        services.AddSingleton<SigningKeyDirectory.CachedSigningKeys>();
         services.AddHttpClient<ISigningKeyDirectory, SigningKeyDirectory>();
     }
 

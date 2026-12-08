@@ -29,7 +29,7 @@ public sealed class HostLifecycleExtensionsTests
         var requestTimeouts = provider.GetRequiredService<IOptions<RequestTimeoutOptions>>().Value;
 
         requestTimeouts.DefaultPolicy.ShouldNotBeNull();
-        requestTimeouts.DefaultPolicy!.Timeout.ShouldBe(TimeSpan.FromMinutes(2));
+        requestTimeouts.DefaultPolicy.Timeout.ShouldBe(TimeSpan.FromMinutes(2));
     }
 
     private static ServiceProvider BuildProvider(

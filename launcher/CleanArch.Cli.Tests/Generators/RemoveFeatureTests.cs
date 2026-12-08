@@ -38,6 +38,9 @@ public sealed class RemoveFeatureTests
     public void Order() => Expectations.Hold(OrderCases);
 
     [Fact]
+    public void AnAwaitedPort_LeavesItsListWithItsFirstConsumer_AndComesBackWithIt() => Expectations.Hold(AwaitedPortCases);
+
+    [Fact]
     public void NameCollision() => Expectations.Hold(NameCollisionCases);
 
     [Fact]
@@ -514,6 +517,32 @@ public sealed class RemoveFeatureTests
         return root;
     }
 
+    private static void AwaitedPortCases(string scratch, Action<bool, string> expect)
+    {
+        string root = Tree(scratch, ground => AwaitedPortList.Put(ground, "ICacheStore", "ILeaderLease", "IUnitOfWork", "ICurrentUser", "IEmailSender"));
+        var original = Snapshot(root);
+
+        expect(Generate(root, "Widgets", "Widget", "--access", "owner", "--deletion", "delete") == 0, "The generator refused the first owner feature.");
+        expect(
+            AwaitedPortList.In(root).SequenceEqual(["ICacheStore", "ILeaderLease", "IEmailSender"]),
+            $"The first owner feature, whose code takes a unit of work and the current user, left the awaited list as {string.Join(", ", AwaitedPortList.In(root))}.");
+        Commit(root);
+
+        var first = Snapshot(root);
+
+        expect(Generate(root, "Gadgets", "Gadget", "--access", "owner", "--deletion", "delete") == 0, "The generator refused the second owner feature.");
+        expect(first[AwaitedPortList.Rules] == Snapshot(root)[AwaitedPortList.Rules], "The second feature edited the awaited list the first one had already released.");
+        Commit(root);
+
+        foreach (string features in new[] { "Gadgets", "Widgets" })
+        {
+            expect(Invoke(root, features, "--apply").Code == 0, $"Removing {features} was refused.");
+            Commit(root);
+        }
+
+        expect(Same(original, Snapshot(root)), $"Removing both features did not give the ports back to the awaited list: {Differences(original, Snapshot(root))}");
+    }
+
     private static void GeneratorCases(string scratch, Action<bool, string> expect)
     {
         string[][] combinations =
@@ -800,6 +829,8 @@ public sealed class RemoveFeatureTests
         "src/Application/A.Application.Core/Common/Ports/IUserAccountDirectory.cs",
         "src/Application/A.Application.Core/Common/Ports/UserContact.cs",
         "src/Infrastructure/A.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy.cs",
+        "src/Infrastructure/A.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/IRecordAuthorErasurePolicy.cs",
+        "src/Infrastructure/A.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/RecordAuthorErasurePolicy.cs",
         "src/Application/A.Application.Core/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs",
         "src/Presentation/A.Api/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs",

@@ -13,8 +13,6 @@ public sealed class RenovateConfigurationTests
 
     private static readonly TimeSpan _budget = TimeSpan.FromSeconds(1);
 
-    private static readonly string[] _skippedFolders = ["node_modules", "bin", "obj", "dist"];
-
     private static readonly string[] _dependencySections = ["dependencies", "devDependencies"];
 
     private static readonly string[] _withinTheMajor = ["patch", "minor"];
@@ -209,7 +207,7 @@ public sealed class RenovateConfigurationTests
             : [];
 
     private static IEnumerable<RenovateDependency> NodeTypes() =>
-        RepositoryTree.SourceFiles(Workspace, "package.json", _skippedFolders)
+        RepositoryTree.SourceFiles(Workspace, "package.json")
             .SelectMany(file => _dependencySections
                 .Where(section => JsonNode.Parse(File.ReadAllText(file))?[section]?["@types/node"] is not null)
                 .Select(section => new RenovateDependency("npm", "@types/node", RepositoryTree.Relative(file), section)));

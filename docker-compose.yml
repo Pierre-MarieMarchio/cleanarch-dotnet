@@ -135,7 +135,7 @@ services:
   #if (sendsEmail)
   mailpit:
     # The mail catcher: account mails land at http://localhost:8025.
-    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     restart: unless-stopped
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: "true"
@@ -375,7 +375,7 @@ services:
   #if (files)
   objectstore:
     # SeaweedFS stands in for S3 locally; in production point Files__Storage__S3__Endpoint at your provider.
-    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
     command: >
       mini -dir=/data -s3.port=9000 -bucket=${STORAGE_BUCKET_NAME:-app-files}
       -s3.autoCreateBucket=false -master.telemetry=false
@@ -404,7 +404,7 @@ services:
   sonarqube:
     profiles: [sonar]
     # Started only with the sonar profile: docker compose --profile sonar up -d --wait sonarqube
-    image: sonarqube:26.11.0.134175-community@sha256:7b2296713a92b8ea0dd7a083a25faadc59376c9a1e6daf2744a89711c54ea1ba
+    image: sonarqube:26.12.0.136340-community@sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6
     restart: unless-stopped
     environment:
       SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"

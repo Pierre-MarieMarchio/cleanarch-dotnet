@@ -5,7 +5,7 @@ namespace CleanArch.Cli.Generators.AddEvent;
 
 internal static class EventEdits
 {
-    internal static TextEdits.Editor Edits(EventSpec spec, string root, List<string> problems)
+    internal static TextEdits.Editor Edits(EventSpec spec, string root, IReadOnlyList<Emission> emissions, List<string> problems)
     {
         var editor = new TextEdits.Editor(root);
         var documents = new ProjectDocuments(root, "the event", problems);
@@ -17,6 +17,7 @@ internal static class EventEdits
         else
         {
             RequireTheConvention(documents, spec, problems);
+            AwaitedPorts.Release(editor, root, spec.Prefix, emissions);
         }
 
         return editor;
@@ -45,13 +46,13 @@ internal static class EventEdits
         }
 
         documents.Load(list);
-        editor.Step = $"the _deliberatelyUnconsumed list of {list}";
+        editor.Step = $"the {UnconsumedEvents.List} list of {list}";
         editor.Rewrite(list, text => Excuse(text, spec));
     }
 
     private static string? Excuse(string text, EventSpec spec)
     {
-        const string opening = "private static readonly string[] _deliberatelyUnconsumed =\n    [\n";
+        const string opening = $"private static readonly Dictionary<string, string> {UnconsumedEvents.List} = new(StringComparer.Ordinal)\n    {{\n";
         int start = text.IndexOf(opening, StringComparison.Ordinal);
 
         if (start < 0)
@@ -59,13 +60,13 @@ internal static class EventEdits
             return null;
         }
 
-        int close = text.IndexOf("\n    ];\n", start + opening.Length - 1, StringComparison.Ordinal);
+        int close = text.IndexOf("\n    };\n", start + opening.Length - 1, StringComparison.Ordinal);
 
-        if (close < 0 || text[start..close].Contains($"\"{spec.Name}\"", StringComparison.Ordinal))
+        if (close < 0 || text[start..close].Contains($"[\"{spec.Name}\"]", StringComparison.Ordinal))
         {
             return null;
         }
 
-        return text.Insert(close + 1, $"        // {spec.Unconsumed}\n        \"{spec.Name}\",\n");
+        return text.Insert(close + 1, $"        {UnconsumedEvents.Entry(spec.Name, spec.Unconsumed)}\n");
     }
 }

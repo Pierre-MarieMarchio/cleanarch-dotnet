@@ -32,7 +32,7 @@ internal sealed class SmtpRelayDouble : IAsyncDisposable
     public int Quits => Volatile.Read(ref _quits);
 
     public MimeMessage LastMessage() =>
-        MimeMessage.Load(new MemoryStream(Encoding.UTF8.GetBytes(Volatile.Read(ref _lastMessage))));
+        MimeMessage.Load(new MemoryStream(Encoding.UTF8.GetBytes(Volatile.Read(ref _lastMessage))), _stopped.Token);
 
     public static SmtpRelayDouble Start(
         bool closesAfterEachMail = false,
@@ -63,12 +63,13 @@ internal sealed class SmtpRelayDouble : IAsyncDisposable
         }
         catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException)
         {
+            // The relay double was stopped, which ends the accept loop.
         }
     }
 
     private async Task ServeAsync(TcpClient connection, int number)
     {
-        using var _ = connection;
+        using var socket = connection;
 
         if (_dropsEveryConnectionAfterTheFirst && number > 1)
         {
@@ -77,7 +78,7 @@ internal sealed class SmtpRelayDouble : IAsyncDisposable
 
         try
         {
-            await using var stream = connection.GetStream();
+            await using var stream = socket.GetStream();
             using var reader = new StreamReader(stream, Encoding.ASCII);
             await using var writer = new StreamWriter(stream, Encoding.ASCII) { NewLine = "\r\n", AutoFlush = true };
 
@@ -86,6 +87,7 @@ internal sealed class SmtpRelayDouble : IAsyncDisposable
         }
         catch (IOException)
         {
+            // The client closed the connection mid-conversation, leaving nothing to answer.
         }
     }
 

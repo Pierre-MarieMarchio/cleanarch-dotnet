@@ -5,6 +5,10 @@ namespace CleanArch.Cli.Generators.Shared;
 
 internal static class FieldCode
 {
+    private const string _open = "    {";
+    private const string _close = "    }";
+    private const string _fact = "    [Fact]";
+
     internal const string AnonymisedText = "[deleted account]";
 
     internal const int IndexNameMaxLength = 63;
@@ -252,7 +256,7 @@ internal static class FieldCode
         }
 
         string present = field.Nullable ? "present" : "value";
-        var lines = new List<string> { $"    private static {type} {name}({type} value)", "    {" };
+        var lines = new List<string> { $"    private static {type} {name}({type} value)", _open };
 
         if (field.Nullable)
         {
@@ -286,7 +290,7 @@ internal static class FieldCode
         }
 
         lines.Add(field.Kind == FieldKind.DateTimeOffset ? $"        return {present}.ToUniversalTime();" : $"        return {present};");
-        lines.Add("    }");
+        lines.Add(_close);
 
         return Joined(lines);
     }
@@ -379,8 +383,19 @@ internal static class FieldCode
         return $"/// <param name=\"{field.Name}\">{text}{bounds}.</param>";
     }
 
-    internal static string WireParameter(Field field) =>
-        (IsRequiredOnTheWire(field) ? "[property: JsonRequired] " : string.Empty) + $"{Type(field)} {field.Name}";
+    internal static string WireParameter(Field field) => OnTheWire(IsRequiredOnTheWire(field), body: true, $"{Type(field)} {field.Name}");
+
+    internal static string OnTheWire(bool required, bool body, string declaration)
+    {
+        if (!required)
+        {
+            return declaration;
+        }
+
+        string attribute = body ? "JsonRequired" : "BindRequired";
+
+        return $"[property: {attribute}] {declaration}";
+    }
 
     internal static string Stored(Field field)
     {
@@ -605,7 +620,7 @@ internal static class FieldCode
 
     private sealed class AggregateTestWriter(IReadOnlyList<Field> fields)
     {
-        private readonly string _ones = Arguments(fields, field => Sample(field, 1));
+        private readonly string _ones = Content(Arguments(fields, field => Sample(field, 1)));
 
         private readonly List<Field> _refusable = [.. fields.Where(field => Invalid(field, "%A%").Count > 0)];
 
@@ -613,14 +628,14 @@ internal static class FieldCode
         [
             Joined(
             [
-                "    [Fact]",
+                _fact,
                 "    public void Create_KeepsEveryField_WithItsStringsTrimmed()",
-                "    {",
-                $"        var %L% = %A%.Create(%OwnerIdArg%{Arguments(fields, Padded)});",
+                _open,
+                $"        var %L% = %A%.Create(%OwnerIdArg%{Content(Arguments(fields, Padded))});",
                 string.Empty,
                 "        %L%.Id.ShouldNotBe(Guid.Empty);",
                 Asserted(1),
-                "    }",
+                _close,
             ]),
             .. fields.Where(field => field.Kind == FieldKind.DateTimeOffset).Select(InUtc),
             .. _refusable.SelectMany(field => Invalid(field, "%A%").Select(invalid => Refuses(field, invalid.Case, invalid.Value))),
@@ -630,15 +645,15 @@ internal static class FieldCode
         {
             yield return Joined(
             [
-                "    [Fact]",
+                _fact,
                 "    public void Update_ReplacesEveryField()",
-                "    {",
+                _open,
                 $"        var %L% = %A%.Rehydrate(Guid.CreateVersion7(), %OwnerIdArg%{_ones});",
                 string.Empty,
-                $"        %L%.Update({Arguments(fields, field => Sample(field, 2))});",
+                $"        %L%.Update({Content(Arguments(fields, field => Sample(field, 2)))});",
                 string.Empty,
                 Asserted(2),
-                "    }",
+                _close,
             ]);
 
             if (_refusable.FirstOrDefault() is { } first)
@@ -653,25 +668,27 @@ internal static class FieldCode
             {
                 yield return Joined(
                 [
-                    "    [Fact]",
+                    _fact,
                     "    public void Rehydrate_KeepsWhatWasStored_EvenOverTheCurrentLimit()",
-                    "    {",
+                    _open,
                     $"        string stored = new('a', %A%.{text.Name}MaxLength + 1);",
                     string.Empty,
-                    $"        var %L% = %A%.Rehydrate(Guid.CreateVersion7(), %OwnerIdArg%{WithOne(fields, text, "stored")});",
+                    $"        var %L% = %A%.Rehydrate(Guid.CreateVersion7(), %OwnerIdArg%{Content(WithOne(fields, text, "stored"))});",
                     string.Empty,
                     $"        %L%.{text.Name}.ShouldBe(stored);",
-                    "    }",
+                    _close,
                 ]);
             }
 
             yield return Joined(
             [
-                "    [Fact]",
+                _fact,
                 "    public void Rehydrate_RefusesAnEmptyId() =>",
                 $"        Should.Throw<DomainException>(() => %A%.Rehydrate(Guid.Empty, %OwnerIdArg%{_ones}));",
             ]);
         }
+
+        private static string Content(string arguments) => $"new %A%Content({arguments})";
 
         private static string Padded(Field field) => field.Kind == FieldKind.String ? $"\"  {Sample(field, 1)[1..^1]}  \"" : Sample(field, 1);
 
@@ -684,7 +701,7 @@ internal static class FieldCode
                 {
                     var sent = new DateTimeOffset(2026, 3, 4, 7, 6, 7, TimeSpan.FromHours(2));
 
-                    var %L% = %A%.Create(%OwnerIdArg%{{WithOne(fields, field, "sent")}});
+                    var %L% = %A%.Create(%OwnerIdArg%{{Content(WithOne(fields, field, "sent"))}});
 
                     %L%.{{field.Name}}.ShouldBe(sent);
                     %L%.{{field.Name}}{{(field.Nullable ? "!.Value" : string.Empty)}}.Offset.ShouldBe(TimeSpan.Zero);
@@ -695,7 +712,7 @@ internal static class FieldCode
             $$"""
                 [Fact]
                 public void Create_Refuses{{field.Name}}{{name}}() =>
-                    Should.Throw<DomainException>(() => %A%.Create(%OwnerIdArg%{{WithOne(fields, field, value)}}));
+                    Should.Throw<DomainException>(() => %A%.Create(%OwnerIdArg%{{Content(WithOne(fields, field, value))}}));
             """;
 
         private string UpdateRefuses(Field first)
@@ -704,15 +721,15 @@ internal static class FieldCode
 
             return Joined(
             [
-                "    [Fact]",
+                _fact,
                 $"    public void Update_Refuses{first.Name}{name}_AndChangesNothing()",
-                "    {",
+                _open,
                 $"        var %L% = %A%.Rehydrate(Guid.CreateVersion7(), %OwnerIdArg%{_ones});",
                 string.Empty,
-                $"        Should.Throw<DomainException>(() => %L%.Update({Arguments(fields, field => ReferenceEquals(field, first) ? value : Sample(field, 2))}));",
+                $"        Should.Throw<DomainException>(() => %L%.Update({Content(Arguments(fields, field => ReferenceEquals(field, first) ? value : Sample(field, 2)))}));",
                 string.Empty,
                 Asserted(1),
-                "    }",
+                _close,
             ]);
         }
     }
@@ -741,23 +758,23 @@ internal static class FieldCode
                 "    [Theory]",
                 .. decimals.Select(field => $"    [InlineData(nameof(%A%Record.{field.Name}), {holder}.{field.Name}Precision, {holder}.{field.Name}Scale)]"),
                 "    public void EveryDecimalColumn_HasThePrecisionAndScaleTheValidatorAllows(string property, int precision, int scale)",
-                "    {",
+                _open,
                 "        var column = Entity().FindProperty(property)!;",
                 string.Empty,
                 "        column.GetPrecision().ShouldBe(precision);",
                 "        column.GetScale().ShouldBe(scale);",
-                "    }",
+                _close,
             ]));
         }
 
         tests.Add(Joined(
         [
-            "    [Fact]",
+            _fact,
             "    public void EveryRequiredField_IsANonNullableColumn()",
-            "    {",
+            _open,
             .. fields.Select(field =>
                 $"        Entity().FindProperty(nameof(%A%Record.{field.Name}))!.IsNullable.ShouldBe{(field.Nullable ? "True" : "False")}();"),
-            "    }",
+            _close,
         ]));
 
         return Joined(tests, "\n\n");

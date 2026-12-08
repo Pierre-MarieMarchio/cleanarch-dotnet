@@ -151,7 +151,7 @@ public sealed class FrameworkProblemDetailsTests(ApiFixture fixture) : Integrati
             problem.Code.ShouldBe(code, problem.Body);
         }
 
-        problem.Type.ShouldBe(ApiJson.ProblemTypeFor(Fixture.ProbeHost.Services, problem.Code!), problem.Body);
-        SecurityHeaderAssertions.AssertSecurityHeaders(response);
+        problem.Type.ShouldBe(ApiJson.ProblemTypeFor(Fixture.ProbeHost.Services, problem.Code), problem.Body);
+        SecurityHeadersAssertions.AssertSecurityHeaders(response);
     }
 }

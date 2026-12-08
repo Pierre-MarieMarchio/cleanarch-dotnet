@@ -36,7 +36,7 @@ public sealed class FireDueRemindersDeliveryTests
                 Arg.Any<CancellationToken>())
             .Returns(async call =>
             {
-                await call.Arg<Func<CancellationToken, Task>>()!(call.Arg<CancellationToken>());
+                await call.Arg<Func<CancellationToken, Task>>()(call.Arg<CancellationToken>());
 
                 return true;
             });
@@ -58,8 +58,8 @@ public sealed class FireDueRemindersDeliveryTests
             }
         };
 
-        await Record.ExceptionAsync(() => RunPassAsync(_start));
-        await RunPassAsync(_start.AddMinutes(1));
+        await Record.ExceptionAsync(() => RunPassAsync(_start, TestToken));
+        await RunPassAsync(_start.AddMinutes(1), TestToken);
 
         _notifier.CountFor(first).ShouldBe(1, "delivered in the first pass and committed, so never again");
         _notifier.CountFor(second).ShouldBe(1, "sent while it was being cancelled, and cancelled stays cancelled");
@@ -72,7 +72,7 @@ public sealed class FireDueRemindersDeliveryTests
         var only = Seed(minutesOverdue: 1);
         _notifier.OnNotify = _ => _store.CancelBehindTheBack(only.Id);
 
-        var exception = await Record.ExceptionAsync(() => RunPassAsync(_start));
+        var exception = await Record.ExceptionAsync(() => RunPassAsync(_start, TestToken));
 
         exception.ShouldBeNull("a lost race on one reminder is that reminder's outcome, not an error of the pass");
     }
@@ -84,7 +84,7 @@ public sealed class FireDueRemindersDeliveryTests
         Seed(minutesOverdue: 2);
         Seed(minutesOverdue: 1);
 
-        await RunPassAsync(_start);
+        await RunPassAsync(_start, TestToken);
 
         _store.SaveAttempts.ShouldBe(3);
         _store.Writes.Count(write => write.State == ReminderState.Fired).ShouldBe(3);
@@ -97,7 +97,7 @@ public sealed class FireDueRemindersDeliveryTests
         var healthy = Seed(minutesOverdue: 1);
         _notifier.FailFor.UnionWith(failing.Select(reminder => reminder.TodoItemId));
 
-        await RunPassAsync(_start);
+        await RunPassAsync(_start, TestToken);
 
         int batchSize = _store.LastRequestedBatchSize;
         batchSize.ShouldBeLessThan(failing.Count, "the scenario needs a backlog bigger than one batch");
@@ -106,7 +106,7 @@ public sealed class FireDueRemindersDeliveryTests
 
         for (int pass = 1; pass <= passes && _notifier.CountFor(healthy) == 0; pass++)
         {
-            await RunPassAsync(_start.AddMinutes(pass));
+            await RunPassAsync(_start.AddMinutes(pass), TestToken);
         }
 
         _notifier.CountFor(healthy).ShouldBe(1, "a healthy reminder is delivered once its turn comes round");
@@ -118,12 +118,12 @@ public sealed class FireDueRemindersDeliveryTests
         var reminder = Seed(minutesOverdue: 1);
         _notifier.FailFor.Add(reminder.TodoItemId);
 
-        await RunPassAsync(_start);
-        await RunPassAsync(_start.AddSeconds(30));
+        await RunPassAsync(_start, TestToken);
+        await RunPassAsync(_start.AddSeconds(30), TestToken);
 
         _notifier.CountFor(reminder).ShouldBe(1, "30 seconds after a failure is inside the first wait");
 
-        await RunPassAsync(_start.AddMinutes(1));
+        await RunPassAsync(_start.AddMinutes(1), TestToken);
 
         _notifier.CountFor(reminder).ShouldBe(2, "the first wait is a minute");
     }
@@ -136,7 +136,7 @@ public sealed class FireDueRemindersDeliveryTests
 
         for (int hour = 0; hour < 24; hour++)
         {
-            await RunPassAsync(_start.AddHours(hour));
+            await RunPassAsync(_start.AddHours(hour), TestToken);
         }
 
         _notifier.CountFor(reminder).ShouldBe(Reminder.MaxAttempts);
@@ -149,12 +149,12 @@ public sealed class FireDueRemindersDeliveryTests
         var reminder = Seed(minutesOverdue: 1);
         _notifier.FailFor.Add(reminder.TodoItemId);
 
-        await RunPassAsync(_start);
+        await RunPassAsync(_start, TestToken);
 
         _notifier.FailFor.Clear();
-        await RunPassAsync(_start.AddMinutes(1));
-        await RunPassAsync(_start.AddMinutes(2));
-        await RunPassAsync(_start.AddMinutes(10));
+        await RunPassAsync(_start.AddMinutes(1), TestToken);
+        await RunPassAsync(_start.AddMinutes(2), TestToken);
+        await RunPassAsync(_start.AddMinutes(10), TestToken);
 
         _notifier.SuccessesFor(reminder).ShouldBe(1);
         _store.Committed(reminder.Id).State.ShouldBe(ReminderState.Fired);
@@ -169,7 +169,7 @@ public sealed class FireDueRemindersDeliveryTests
 
         await RunPassAsync(_start, stopping.Token);
         _notifier.OnNotify = null;
-        await RunPassAsync(_start.AddMinutes(1));
+        await RunPassAsync(_start.AddMinutes(1), TestToken);
 
         _store.Committed(reminder.Id).State.ShouldBe(ReminderState.Fired);
         _notifier.CountFor(reminder).ShouldBe(1, "the mail went out before the stop, so it never goes again");
@@ -198,7 +198,7 @@ public sealed class FireDueRemindersDeliveryTests
         return reminder;
     }
 
-    private async Task RunPassAsync(DateTimeOffset now, CancellationToken? stopping = null)
+    private async Task RunPassAsync(DateTimeOffset now, CancellationToken stopping)
     {
         _store.StartNewScope();
 
@@ -213,7 +213,7 @@ public sealed class FireDueRemindersDeliveryTests
             _lease,
             NullLogger<FireDueRemindersCommandHandler>.Instance);
 
-        await useCase.Handle(new FireDueRemindersCommand(), stopping ?? TestToken);
+        await useCase.Handle(new FireDueRemindersCommand(), stopping);
     }
 
     private static IUserAccountDirectory Accounts()

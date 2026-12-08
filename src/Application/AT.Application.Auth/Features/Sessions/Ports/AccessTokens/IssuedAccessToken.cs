@@ -1,13 +1,12 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Application.Auth.Features.Sessions.Ports.AccessTokens;
 
 public sealed record IssuedAccessToken(string Value, DateTimeOffset ExpiresAt)
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(IssuedAccessToken),
             (nameof(Value), RedactedMembers.Mark),
             (nameof(ExpiresAt), ExpiresAt));
 }

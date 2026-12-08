@@ -18,7 +18,7 @@ public sealed class CapturedLogs
 
     private const int _maxRecords = 20_000;
 
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<LogRecord> _records = [];
 
     public void Record(LogRecord record)

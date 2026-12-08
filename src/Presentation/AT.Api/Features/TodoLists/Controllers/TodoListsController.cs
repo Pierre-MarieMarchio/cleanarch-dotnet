@@ -20,7 +20,7 @@ namespace AppTemplate.Api.Features.TodoLists.Controllers;
 public sealed class TodoListsController(
     ISender sender) : ApiControllerBase
 {
-    /// <summary>Lists the caller's own todo lists, sorted, filtered and paginated.</summary>
+    /// <summary>Lists the caller's own to-do lists, sorted, filtered and paginated.</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PagedResponse<TodoListSummaryResponse>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
@@ -43,7 +43,7 @@ public sealed class TodoListsController(
         return OkOrProblem(TodoListResponseMapping.ToPageResponse(await sender.Send(query, cancellationToken)));
     }
 
-    /// <summary>Gets one todo list with its items, and the <c>ETag</c> needed to change it.</summary>
+    /// <summary>Gets one to-do list with its items, and the <c>ETag</c> needed to change it.</summary>
     [HttpGet("{todoListId:guid}", Name = nameof(GetTodoList))]
     [HttpHead("{todoListId:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(TodoListResponse))]
@@ -58,7 +58,7 @@ public sealed class TodoListsController(
         return OkOrProblem(TodoListResponseMapping.ToListResponse(await sender.Send(query, cancellationToken)));
     }
 
-    /// <summary>Creates a todo list owned by the caller.</summary>
+    /// <summary>Creates a to-do list owned by the caller.</summary>
     [HttpPost]
     [Idempotent]
     [ProducesResponseType(StatusCodes.Status201Created, Type = typeof(TodoListResponse))]
@@ -76,7 +76,7 @@ public sealed class TodoListsController(
         return CreatedOrProblem(result, nameof(GetTodoList), list => new { todoListId = list.Id });
     }
 
-    /// <summary>Renames a todo list.</summary>
+    /// <summary>Renames a to-do list.</summary>
     [HttpPut("{todoListId:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(TodoListResponse))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
@@ -104,7 +104,7 @@ public sealed class TodoListsController(
         return UpdatedOrProblem(TodoListResponseMapping.ToListResponse(result));
     }
 
-    /// <summary>Deletes a todo list and its items.</summary>
+    /// <summary>Deletes a to-do list and its items.</summary>
     [HttpDelete("{todoListId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]

@@ -53,7 +53,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists
         {
         }
         /// <summary>
-        /// Lists the caller&apos;s own todo lists, sorted, filtered and paginated.
+        /// Lists the caller&apos;s own to-do lists, sorted, filtered and paginated.
         /// </summary>
         /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.PagedResponseOfTodoListSummaryResponse"/></returns>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
@@ -86,10 +86,10 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists
             return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.PagedResponseOfTodoListSummaryResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.PagedResponseOfTodoListSummaryResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Creates a todo list owned by the caller.
+        /// Creates a to-do list owned by the caller.
         /// </summary>
         /// <returns>A <see cref="global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse"/></returns>
-        /// <param name="body">The name of a new todo list.</param>
+        /// <param name="body">The name of a new to-do list.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails">When receiving a 400 status code</exception>
@@ -123,7 +123,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists
             return await RequestAdapter.SendAsync<global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse>(requestInfo, global::AppTemplate.Presentation.Client.Generated.Models.TodoListResponse.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Lists the caller&apos;s own todo lists, sorted, filtered and paginated.
+        /// Lists the caller&apos;s own to-do lists, sorted, filtered and paginated.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
@@ -142,10 +142,10 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists
             return requestInfo;
         }
         /// <summary>
-        /// Creates a todo list owned by the caller.
+        /// Creates a to-do list owned by the caller.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
-        /// <param name="body">The name of a new todo list.</param>
+        /// <param name="body">The name of a new to-do list.</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -173,7 +173,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists
             return new global::AppTemplate.Presentation.Client.Generated.Api.V1.TodoLists.TodoListsRequestBuilder(rawUrl, RequestAdapter);
         }
         /// <summary>
-        /// Lists the caller&apos;s own todo lists, sorted, filtered and paginated.
+        /// Lists the caller&apos;s own to-do lists, sorted, filtered and paginated.
         /// </summary>
         [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
         public partial class TodoListsRequestBuilderGetQueryParameters 

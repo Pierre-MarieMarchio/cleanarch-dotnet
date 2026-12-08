@@ -9,6 +9,8 @@ internal static class EndToEndCommand
 {
     public const string Name = "end-to-end";
 
+    private const string _identity = "end-to-end";
+
     public static readonly CommandRegistration Registration = new(ProjectCommand.Requiring(project => Refusals.WithoutAGeneratedProject(project, Name) ?? Refusals.WithoutAContainerisedHost(project, Name)), Create);
 
     private const int _defaultWaitSeconds = 300;
@@ -144,15 +146,15 @@ internal static class EndToEndCommand
         if (project.File.Options.Auth == "external")
         {
             defaults["EXTERNAL_AUTH_AUTHORITY"] = "https://identity-provider.invalid/";
-            defaults["EXTERNAL_AUTH_AUDIENCE"] = "end-to-end";
+            defaults["EXTERNAL_AUTH_AUDIENCE"] = _identity;
             if (ProjectLayout.SignsInOnTheServer(project))
             {
-                defaults["EXTERNAL_AUTH_INTERACTIVE_CLIENT_ID"] = "end-to-end";
+                defaults["EXTERNAL_AUTH_INTERACTIVE_CLIENT_ID"] = _identity;
             }
 
             if (ProjectLayout.HasAWebAppOnWebAssembly(project))
             {
-                defaults["EXTERNAL_AUTH_BROWSER_CLIENT_ID"] = "end-to-end";
+                defaults["EXTERNAL_AUTH_BROWSER_CLIENT_ID"] = _identity;
             }
         }
 

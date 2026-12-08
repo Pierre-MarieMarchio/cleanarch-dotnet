@@ -450,9 +450,7 @@ public sealed class ConfigurationSurfaceTests
         string presentation = Path.Combine(ProjectReferenceGraph.RepositoryRoot, "src", "Presentation");
         var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-        foreach (string file in Directory.EnumerateFiles(presentation, "appsettings*.json", SearchOption.AllDirectories)
-            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+        foreach (string file in RepositoryTree.SourceFiles(presentation, "appsettings*.json"))
         {
             using var document = JsonDocument.Parse(File.ReadAllText(file), options);
             string origin = RepositoryTree.Relative(file);
@@ -690,5 +688,5 @@ public sealed class ConfigurationSurfaceTests
         _sourceRoots
             .Select(root => Path.Combine(ProjectReferenceGraph.RepositoryRoot, root))
             .Where(Directory.Exists)
-            .SelectMany(root => RepositoryTree.SourceFiles(root, "*.cs", ["bin", "obj"]));
+            .SelectMany(root => RepositoryTree.SourceFiles(root, "*.cs"));
 }

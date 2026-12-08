@@ -19,27 +19,26 @@ internal sealed class SecurityStampService(
             return false;
         }
 
-        for (int attempt = 1; ; attempt++)
+        var rotation = await userManager.UpdateSecurityStampAsync(user);
+
+        for (int attempt = 1; !rotation.Succeeded && IsLostRace(rotation) && attempt < _rotationAttempts; attempt++)
         {
-            var rotation = await userManager.UpdateSecurityStampAsync(user);
-
-            if (rotation.Succeeded)
-            {
-                return true;
-            }
-
-            if (!IsLostRace(rotation) || attempt == _rotationAttempts)
-            {
-                throw new InvalidOperationException(
-                    $"The security stamp of account {userId} could not be rotated: " +
-                    string.Join("; ", rotation.Errors.Select(error => error.Description)));
-            }
-
             if (!await directory.DiscardPendingChangesAsync(user, cancellationToken))
             {
                 return false;
             }
+
+            rotation = await userManager.UpdateSecurityStampAsync(user);
         }
+
+        if (rotation.Succeeded)
+        {
+            return true;
+        }
+
+        throw new InvalidOperationException(
+            $"The security stamp of account {userId} could not be rotated: " +
+            string.Join("; ", rotation.Errors.Select(error => error.Description)));
     }
 
     private static bool IsLostRace(IdentityResult result) =>

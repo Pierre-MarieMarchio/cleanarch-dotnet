@@ -8,8 +8,6 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class NodeVersionTests
 {
-    private static readonly string[] _skippedFolders = ["node_modules", "bin", "obj", "dist"];
-
     private static readonly Regex _version = new(
         @"^(?<major>\d+)\.\d+\.\d+$",
         RegexOptions.CultureInvariant,
@@ -165,7 +163,7 @@ public sealed class NodeVersionTests
         ?? throw new InvalidOperationException("src/Web/package.json declares no engines.node: add \">=<the version in .node-version>\".");
 
     private static List<(string File, string Version)> NodeTypesDeclarations() =>
-        [.. RepositoryTree.SourceFiles(Workspace, "package.json", _skippedFolders)
+        [.. RepositoryTree.SourceFiles(Workspace, "package.json")
             .Order(StringComparer.Ordinal)
             .SelectMany(file => _dependencySections
                 .Select(section => JsonNode.Parse(File.ReadAllText(file))?[section]?["@types/node"]?.GetValue<string>())
@@ -177,7 +175,7 @@ public sealed class NodeVersionTests
         string apps = Path.Combine(Workspace, "apps");
 
         return Directory.Exists(apps)
-            ? [.. RepositoryTree.SourceFiles(apps, "*", _skippedFolders)
+            ? [.. RepositoryTree.SourceFiles(apps, "*")
                 .Where(file => Path.GetFileName(file) is var name
                     && (name == "Dockerfile" || name.EndsWith(".Dockerfile", StringComparison.Ordinal)))
                 .Order(StringComparer.Ordinal)]

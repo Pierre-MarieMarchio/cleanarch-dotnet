@@ -117,7 +117,7 @@
   <!--#if (files)-->
   <!-- AWSSDK.S3 only: the client is built from the module's own validated options. -->
   <ItemGroup Label="Object storage">
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.3.1" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.4" />
   </ItemGroup>
 
   <!--#endif-->
@@ -132,27 +132,33 @@
     <!--#if (postgreSql)-->
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <!--#endif-->
-    <PackageVersion Include="Scalar.AspNetCore" Version="3.4.1" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.4.3" />
     <PackageVersion Include="Scrutor" Version="7.0.0" />
   </ItemGroup>
 
   <!--#if (aspire)-->
   <!-- One version for every Aspire package, which LocalStackParityTests holds. -->
   <ItemGroup Label="Aspire">
-    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.0" />
-    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
     <!--#if (postgreSql)-->
-    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.1" />
     <!--#endif-->
     <!--#if (sqlServer)-->
-    <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.1" />
     <!--#endif-->
-    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.1" />
     <!-- The Compose reader of the app host and of LocalStackParityTests; Aspire.Hosting depends on it, so it moves with the Aspire band. -->
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
   </ItemGroup>
 
   <!--#endif-->
+  <!--#if (sonar)-->
+  <ItemGroup Label="Analysis">
+    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.36.0.15337" />
+  </ItemGroup>
+  <!--#endif-->
+
   <ItemGroup Label="Test">
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
     <!-- The version Microsoft.EntityFrameworkCore.Design requires exactly, through its pin on Roslyn's workspaces; the two move together. -->
@@ -175,7 +181,7 @@
     <!--#if (postgreSql)-->
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <!--#endif-->
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
 </Project>

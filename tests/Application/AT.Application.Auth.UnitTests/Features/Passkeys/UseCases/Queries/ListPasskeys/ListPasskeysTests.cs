@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
+﻿using System.Globalization;
+using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.Passkeys.UseCases.Queries.ListPasskeys;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
 using NSubstitute;
@@ -30,8 +31,8 @@ public sealed class ListPasskeysTests
     {
         var listed = new[]
         {
-            new PasskeyCredential([1, 2, 3], "YubiKey 5", DateTimeOffset.Parse("2026-10-01T10:00:00Z")),
-            new PasskeyCredential([4, 5], null, DateTimeOffset.Parse("2026-10-02T10:00:00Z")),
+            new PasskeyCredential([1, 2, 3], "YubiKey 5", DateTimeOffset.Parse("2026-10-01T10:00:00Z", CultureInfo.InvariantCulture)),
+            new PasskeyCredential([4, 5], null, DateTimeOffset.Parse("2026-10-02T10:00:00Z", CultureInfo.InvariantCulture)),
         };
         _passkeys.ListAsync(_callerId, Arg.Any<CancellationToken>()).Returns(listed);
 

@@ -2,7 +2,7 @@
 
 public sealed class RecordedEmails
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<SentEmail> _sent = [];
 
     public IReadOnlyList<SentEmail> Snapshot()

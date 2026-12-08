@@ -1,5 +1,4 @@
 ﻿using System.Buffers.Text;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AppTemplate.Application.Core.Common.Policies;
@@ -143,9 +142,9 @@ public sealed record Cursor
         return Result.Success(new Cursor(field.Name, direction, payload.K, id));
     }
 
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(Cursor),
             (nameof(Field), Field),
             (nameof(Direction), Direction),
             (nameof(Key), RedactedMembers.Mark),

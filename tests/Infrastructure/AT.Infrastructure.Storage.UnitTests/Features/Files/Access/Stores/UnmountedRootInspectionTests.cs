@@ -1,6 +1,9 @@
-﻿using AppTemplate.Application.Core.Common.Ports;
+﻿using AppTemplate.Application.Core;
+using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Features.Files.Configuration.Options;
 using AppTemplate.Application.Features.Files.Ports.FileContentScanner;
+using AppTemplate.Application.Features.Files.Ports.FileContentStore;
+using AppTemplate.Application.Features.Files.Services;
 using AppTemplate.Application.Features.Files.UseCases.Commands.InspectDepositedFiles;
 using AppTemplate.Domain.Core.Common.Primitives;
 using AppTemplate.Domain.Features.Files.Model.Entities;
@@ -8,6 +11,7 @@ using AppTemplate.Domain.Features.Files.Model.ValueObjects;
 using AppTemplate.Domain.Features.Files.Repositories;
 using AppTemplate.Infrastructure.Storage.Features.Files.Access.Stores;
 using AppTemplate.Infrastructure.Storage.UnitTests.Fixtures;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -75,14 +79,20 @@ public sealed class UnmountedRootInspectionTests : IDisposable
         var options = new FilesOptions();
         options.Categories["document"] = new FileCategoryOptions { Scan = scans };
 
+        await using var services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<IFileContentStore>(new FileSystemFileContentStore(_root.Options))
+            .AddSingleton(Substitute.For<IFileContentScanner>())
+            .AddSingleton(Microsoft.Extensions.Options.Options.Create(options))
+            .AddFeatureServices(typeof(IDepositedFileInspectionService).Assembly)
+            .BuildServiceProvider();
+
         await new InspectDepositedFilesCommandHandler(
             repository,
-            new FileSystemFileContentStore(_root.Options),
-            Substitute.For<IFileContentScanner>(),
+            services.GetRequiredService<IDepositedFileInspectionService>(),
             Substitute.For<IUnitOfWork>(),
             new FakeTimeProvider(_now),
             lease,
-            Microsoft.Extensions.Options.Options.Create(options),
             NullLogger<InspectDepositedFilesCommandHandler>.Instance)
             .Handle(new InspectDepositedFilesCommand(10), TestContext.Current.CancellationToken);
     }

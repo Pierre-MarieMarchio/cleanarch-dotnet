@@ -93,6 +93,7 @@ internal sealed class FileSystemFileContentInventory(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            // A temporary file still held or already gone is left to the next walk.
         }
     }
 

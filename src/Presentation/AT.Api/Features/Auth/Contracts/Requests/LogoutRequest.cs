@@ -1,12 +1,11 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 
 public sealed record LogoutRequest(string RefreshToken)
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(LogoutRequest),
             (nameof(RefreshToken), RedactedMembers.Mark));
 }

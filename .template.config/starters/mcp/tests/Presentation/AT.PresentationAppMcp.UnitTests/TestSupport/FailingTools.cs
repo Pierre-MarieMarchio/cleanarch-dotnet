@@ -15,6 +15,10 @@ internal sealed class FailingTools
 
     internal const string Secret = "connection string of the reporting replica";
 
+    private FailingTools()
+    {
+    }
+
     internal static void Offer(IServiceCollection services) => services.AddMcpServer().WithTools<FailingTools>();
 
     [McpServerTool(Name = Fails, ReadOnly = true)]

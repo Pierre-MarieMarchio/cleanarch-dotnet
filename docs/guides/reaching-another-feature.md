@@ -121,10 +121,11 @@ only when one was cancelled.
 
 ### Leave it unconsumed
 
-An event nobody reacts to yet is listed, with its reason, in `_deliberatelyUnconsumed` of
-`tests/Architecture/AT.Architecture.Tests/Rules/DomainEventTests.cs`; `add event --unconsumed`
-writes the entry. `DomainEventTests` fails on an event that is neither consumed nor listed, and on an
-event listed while something consumes it, so the first consumer of a listed event removes its entry.
+An event nobody reacts to yet is listed in `_deliberatelyUnconsumed` of
+`tests/Architecture/AT.Architecture.Tests/Rules/DomainEventTests.cs`, its name as the key and its
+reason, one line, as the value; `add event --unconsumed` writes the entry. `DomainEventTests` fails on
+an event that is neither consumed nor listed, on an entry without a reason, and on an event listed
+while something consumes it, so the first consumer of a listed event removes its entry.
 
 ### When a consumer fails
 

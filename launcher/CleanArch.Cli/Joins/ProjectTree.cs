@@ -4,8 +4,6 @@ namespace CleanArch.Cli.Joins;
 
 internal static class ProjectTree
 {
-    private static readonly string[] _notInTheProject = [".git", "bin", "obj", "node_modules", "artifacts", "TestResults"];
-
     public static bool HasBom(string path) => File.ReadAllBytes(path) is [0xEF, 0xBB, 0xBF, ..];
 
     public static void Write(string path, string text, bool bom)
@@ -21,9 +19,8 @@ internal static class ProjectTree
     }
 
     public static IEnumerable<string> TextFiles(string root) =>
-        Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
+        TreeWalk.Files(root, "*")
             .Select(file => ProjectPath.Relative(root, file))
-            .Where(path => !path.Split('/').SkipLast(1).Any(folder => _notInTheProject.Contains(folder, StringComparer.Ordinal)))
             .Where(path => !File.ReadAllBytes(Path.Combine(root, path)).Contains((byte)0));
 
     public static void Copy(string source, string target)
@@ -35,7 +32,7 @@ internal static class ProjectTree
             File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
         }
 
-        foreach (string folder in Directory.GetDirectories(source).Where(folder => !_notInTheProject.Contains(Path.GetFileName(folder), StringComparer.Ordinal)))
+        foreach (string folder in Directory.GetDirectories(source).Where(folder => !TreeWalk.ScratchFolders.Contains(Path.GetFileName(folder))))
         {
             Copy(folder, Path.Combine(target, Path.GetFileName(folder)));
         }

@@ -110,7 +110,7 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
     {
         var user = await fixture.CreateUserAsync(TestToken);
         var ended = await IssueAsync(user.Id);
-        var spared = await IssueAsync(user.Id);
+        await IssueAsync(user.Id);
 
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
@@ -234,7 +234,7 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
     {
         await using var scope = fixture.Services.CreateAsyncScope();
 
-        return await CreateGrants(scope.ServiceProvider)
+        return await CreateIssuer(scope.ServiceProvider)
             .IssueRefreshTokenAsync(
                 userId,
                 Guid.CreateVersion7(),
@@ -268,15 +268,29 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
     private static SessionTokensService CreateGrants(
         IServiceProvider scoped,
         IRefreshTokenTable? table = null) =>
+        new(CreateIssuer(scoped, table), CreateRotation(scoped, table));
+
+    private static RefreshTokenIssuer CreateIssuer(
+        IServiceProvider scoped,
+        IRefreshTokenTable? table = null) =>
         new(
             table ?? scoped.GetRequiredService<IRefreshTokenTable>(),
             scoped.GetRequiredService<IRefreshTokenFamilyTable>(),
             Substitute.For<IFirstAccessTokenIssuer>(),
-            Substitute.For<IAppUserDirectory>(),
+            new SignInLanguageService(Substitute.For<IAppUserDirectory>(), new FixedLanguage("en")),
+            scoped.GetRequiredService<IContextUnitOfWork<AuthDbContext>>(),
+            scoped.GetRequiredService<TimeProvider>(),
+            new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()));
+
+    private static RefreshTokenRotationService CreateRotation(
+        IServiceProvider scoped,
+        IRefreshTokenTable? table = null) =>
+        new(
+            table ?? scoped.GetRequiredService<IRefreshTokenTable>(),
+            scoped.GetRequiredService<IRefreshTokenFamilyTable>(),
             scoped.GetRequiredService<IContextUnitOfWork<AuthDbContext>>(),
             scoped.GetRequiredService<AuthDbContext>(),
             scoped.GetRequiredService<TimeProvider>(),
-            new FixedLanguage("en"),
             new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()));
 
     private sealed class RendezvousBeforeTheRotation(IRefreshTokenTable inner, Rendezvous? rendezvous) : IRefreshTokenTable

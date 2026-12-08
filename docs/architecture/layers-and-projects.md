@@ -100,7 +100,7 @@ Its `Http/` folder holds the mechanisms the hosts serving HTTP share, which no o
 | The forwarded headers, believed only from the proxies `ReverseProxy` names, applied first | `ReverseProxyOptions`, `AddTrustedForwardedHeaders`, `UseTrustedForwardedHeaders` |
 | Problem documents: one writer, one funnel that gives each its `code`, `traceId` and `type`, the exception handler and what each exception answers | `AddProblemDocuments`, `ProblemResponse`, `ExceptionProblems` |
 | The global limit per client address and its `429`, which a host's own policies join | `RateLimitingOptions`, `AddPerAddressRateLimiting` |
-| The security headers every response carries, from a default policy each host chooses | `SecurityHeaderOptions`, `AddSecurityHeaderOptions`, `UseSecurityHeaders` |
+| The security headers every response carries, from a default policy each host chooses | `SecurityHeadersOptions`, `AddSecurityHeadersOptions`, `UseSecurityHeaders` |
 
 `Http/` is why the project declares a `FrameworkReference` to `Microsoft.AspNetCore.App`: the folder
 and the reference come with the first host that serves HTTP, and a project without one has neither.
@@ -290,6 +290,10 @@ written in its module until a case shows which lifetime it needs, and so does wh
 value or a builder decides: options and their validators, `AddHttpClient`, `AddDbContext`, the switch
 between two transports or two stores, hosted services. `RegistrationConventionTests` holds that the
 convention registers nothing outside the table.
+
+Scrutor has one main maintainer, and the convention is what this project keeps, not the package: the way
+out is the registrations written by hand in each module, or ServiceScan.SourceGenerator, under the same
+folders and lifetimes and the same tests, which read the container and not the call that filled it.
 
 The convention registers a port only where none is registered yet, as `TryAdd` does: a registration
 written before the module's call wins, so a team replaces an adapter by registering its own before

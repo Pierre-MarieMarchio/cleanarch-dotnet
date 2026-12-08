@@ -84,6 +84,12 @@ There is no `IRepository<T>`. A generic repository can offer only what makes sen
 which is CRUD, and CRUD is what an aggregate exists to hide. No port exposes `IQueryable`: a contract
 that hands out a query tree has published the database instead of abstracting it. And no repository
 saves: it stages, and the use case commits.
+<!--#if (externalAuth)-->
+
+A write made while a request is being authenticated, outside any use case, commits on its own
+context, since no use case is there to commit it: `IExternalIdentityStore` is the one such port, and
+[authentication](../features/authentication.md#an-external-identity-provider) says why.
+<!--#endif-->
 
 `StorageVocabularyTests` holds the four words: a store or a table naming an aggregate has become a
 repository, and a repository declared outside the domain is a promise it cannot keep.

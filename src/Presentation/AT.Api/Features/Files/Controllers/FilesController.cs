@@ -145,10 +145,12 @@ public sealed class FilesController(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (request.File is not { } file || Request.Form.Files.Count != 1)
+        if (request.Files is not { Count: 1 } files)
         {
             return ValidationError.ForField("file", "Exactly one file part is required.").ToActionResult(HttpContext);
         }
+
+        var file = files[0];
 
         await using var content = file.OpenReadStream();
 

@@ -2,7 +2,7 @@
 
 public sealed class RecordedReminderNotifications
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<SentReminderNotification> _sent = [];
 
     public IReadOnlyList<SentReminderNotification> Snapshot()

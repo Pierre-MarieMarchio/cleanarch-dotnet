@@ -8,6 +8,10 @@ namespace CleanArch.Cli.Generators.Shared;
 
 internal sealed class FeatureManifest
 {
+    private const string _editsKey = "edits";
+    private const string _filesKey = "files";
+    private const string _sha256Key = "sha256";
+
     internal const string Folder = ".feature-manifest";
 
     internal const int EditsVersion = 2;
@@ -28,9 +32,9 @@ internal sealed class FeatureManifest
         _edits = edits;
         _editsRead = edits.Count;
 
-        foreach (var file in ((JsonArray)top["files"]!).OfType<JsonObject>())
+        foreach (var file in ((JsonArray)top[_filesKey]!).OfType<JsonObject>())
         {
-            _files[file["path"]!.GetValue<string>()] = file["sha256"]!.GetValue<string>();
+            _files[file["path"]!.GetValue<string>()] = file[_sha256Key]!.GetValue<string>();
         }
     }
 
@@ -62,9 +66,9 @@ internal sealed class FeatureManifest
     internal IReadOnlyDictionary<string, string> Templates =>
         (_top["templates"] as JsonArray ?? [])
             .OfType<JsonObject>()
-            .Where(template => Text(template["path"]) is not null && Text(template["sha256"]) is not null)
+            .Where(template => Text(template["path"]) is not null && Text(template[_sha256Key]) is not null)
             .DistinctBy(template => Text(template["path"]), StringComparer.Ordinal)
-            .ToDictionary(template => Text(template["path"])!, template => Text(template["sha256"])!, StringComparer.Ordinal);
+            .ToDictionary(template => Text(template["path"])!, template => Text(template[_sha256Key])!, StringComparer.Ordinal);
 
     internal IReadOnlyList<(string Declaration, string Migration, string[] Paths)> AddedFields =>
         [
@@ -74,7 +78,7 @@ internal sealed class FeatureManifest
                 .Select(addition => (
                     Text(addition["declaration"])!,
                     Text(addition["migration"])!,
-                    (string[])[.. (addition["files"] as JsonArray ?? []).OfType<JsonObject>().Select(file => Text(file["path"])).OfType<string>()])),
+                    (string[])[.. (addition[_filesKey] as JsonArray ?? []).OfType<JsonObject>().Select(file => Text(file["path"])).OfType<string>()])),
         ];
 
     internal (string Path, byte[] Original, byte[] Bytes) Replacement => (Path, Original!, Bytes());
@@ -94,7 +98,7 @@ internal sealed class FeatureManifest
             ["type"] = type,
             ["options"] = options,
             ["fields"] = fields,
-            ["files"] = new JsonArray(),
+            [_filesKey] = new JsonArray(),
         };
 
         if (page is not null)
@@ -102,9 +106,26 @@ internal sealed class FeatureManifest
             top["page"] = page;
         }
 
-        top["edits"] = new JsonArray();
+        top[_editsKey] = new JsonArray();
 
         return new FeatureManifest(PathOf(features), top, null, []);
+    }
+
+    internal static IEnumerable<(string Features, FeatureManifest? Manifest, string? Problem)> All(string root)
+    {
+        string folder = System.IO.Path.Combine(root, Folder);
+
+        if (!Directory.Exists(folder))
+        {
+            yield break;
+        }
+
+        foreach (string features in Directory.EnumerateFiles(folder, "*.json").Select(System.IO.Path.GetFileNameWithoutExtension).OfType<string>().Order(StringComparer.Ordinal))
+        {
+            var manifest = Read(root, features, out string? problem);
+
+            yield return (features, manifest, problem);
+        }
     }
 
     internal static FeatureManifest? Read(string root, string features, out string? problem)
@@ -141,7 +162,7 @@ internal sealed class FeatureManifest
                 return null;
             }
 
-            if (ReadEdits(top["edits"] as JsonArray ?? []) is not { } read)
+            if (ReadEdits(top[_editsKey] as JsonArray ?? []) is not { } read)
             {
                 problem = $"does not read as the manifest of {features}: an edit names no file, anchor, position or lines";
 
@@ -185,7 +206,7 @@ internal sealed class FeatureManifest
         _top["templates"] = new JsonArray([.. used.OrderBy(template => template.Path, StringComparer.Ordinal).Select(template => (JsonNode)new JsonObject
         {
             ["path"] = template.Path,
-            ["sha256"] = template.Sha256,
+            [_sha256Key] = template.Sha256,
         })]);
     }
 
@@ -197,7 +218,7 @@ internal sealed class FeatureManifest
         {
             ["declaration"] = declaration,
             ["migration"] = migration,
-            ["files"] = new JsonArray([.. files.Select(file => (JsonNode)new JsonObject
+            [_filesKey] = new JsonArray([.. files.Select(file => (JsonNode)new JsonObject
             {
                 ["path"] = file.Path,
                 ["before"] = file.Before is null ? null : Sha256(file.Before),
@@ -214,10 +235,10 @@ internal sealed class FeatureManifest
 
         foreach (var (path, sha256) in _files)
         {
-            files.Add((JsonNode)new JsonObject { ["path"] = path, ["sha256"] = sha256 });
+            files.Add((JsonNode)new JsonObject { ["path"] = path, [_sha256Key] = sha256 });
         }
 
-        _top["files"] = files;
+        _top[_filesKey] = files;
 
         var edits = new JsonArray();
 
@@ -242,12 +263,12 @@ internal sealed class FeatureManifest
         if (_edits.Count > _editsRead)
         {
             _top["schemaVersion"] = Math.Max(SchemaVersion ?? 1, EditsVersion);
-            _top.Remove("edits");
-            _top["edits"] = edits;
+            _top.Remove(_editsKey);
+            _top[_editsKey] = edits;
         }
-        else if (_top.ContainsKey("edits"))
+        else if (_top.ContainsKey(_editsKey))
         {
-            _top["edits"] = edits;
+            _top[_editsKey] = edits;
         }
 
         using var stream = new MemoryStream();
@@ -262,9 +283,9 @@ internal sealed class FeatureManifest
 
     private static bool IsManifestOf(JsonObject top, string features) =>
         Text(top["feature"]) == features
-        && top["files"] is JsonArray files
-        && files.All(file => file is JsonObject entry && Text(entry["path"]) is not null && Text(entry["sha256"]) is not null)
-        && (top["edits"] is not { } edits || edits is JsonArray);
+        && top[_filesKey] is JsonArray files
+        && files.All(file => file is JsonObject entry && Text(entry["path"]) is not null && Text(entry[_sha256Key]) is not null)
+        && (top[_editsKey] is not { } edits || edits is JsonArray);
 
     private static List<TextEdits.Edit>? ReadEdits(JsonArray edits)
     {

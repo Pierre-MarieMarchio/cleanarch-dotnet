@@ -35,7 +35,7 @@ public sealed class CurrentLanguageTests
     [InlineData("fr-CA", new[] { "fr-CA", "fr" })]
     [InlineData("zh-Hans-CN", new[] { "zh-Hans-CN", "zh-Hans", "zh" })]
     public void TheCandidates_NarrowFromTheTagToItsLanguage(string tag, string[] expected) =>
-        CurrentLanguage.Candidates(tag).ToList().ShouldBe(expected);
+        CurrentLanguage.Candidates(tag).ShouldBe(expected);
 
     [Fact]
     public void TheFallbackTag_IsAWellFormedTag() =>

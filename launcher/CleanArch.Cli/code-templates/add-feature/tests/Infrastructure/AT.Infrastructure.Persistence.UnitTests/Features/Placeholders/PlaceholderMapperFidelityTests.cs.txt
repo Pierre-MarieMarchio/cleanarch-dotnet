@@ -25,9 +25,10 @@ public sealed class PlaceholderMapperFidelityTests
 #if owner
             ownerId,
 #endif
+            new PlaceholderContent(
 //#each field separator ",\n"
-            %field.Sample%
-//#end ");"
+                %field.Sample%
+//#end "));"
 
         ((IVersioned)original).SetVersion(987_654u);
         ((IAuditable)original).SetCreated(createdAt, createdBy);
@@ -59,9 +60,10 @@ public sealed class PlaceholderMapperFidelityTests
         var record = mapper.ToNewRecord(Placeholder.Rehydrate(
             new Guid("0199a3c4-1111-7000-8000-000000000002"),
             UserId.Create(new Guid("4b7f1d92-4c8a-4f4b-9a1e-0d2f3c4b5a61")),
+            new PlaceholderContent(
 //#each field separator ",\n"
-            %field.Sample%
-//#end "));"
+                %field.Sample%
+//#end ")));"
         record.OwnerId = UserId.DeletedAccount.Value;
 
         mapper.ToAggregate(record).OwnerId.ShouldBe(UserId.DeletedAccount);

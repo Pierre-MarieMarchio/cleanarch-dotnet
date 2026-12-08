@@ -39,8 +39,6 @@ public sealed class RenovateParityTests
 
     private static readonly string[] _imageManagers = ["dockerfile", "docker-compose", "gitlabci"];
 
-    private static readonly string[] _skippedFolders = [".git", "node_modules", "bin", "obj", "dist"];
-
     private static readonly Dictionary<string, string> _gitHubNames = new(StringComparer.Ordinal)
     {
         ["github-actions"] = "gitlab-ci",
@@ -58,6 +56,8 @@ public sealed class RenovateParityTests
     private static readonly Regex _prefix = new(@"^(?<type>\w+)\((?<scope>[^)]+)\)$", RegexOptions.None, _budget);
 
     private static readonly Regex _targetFramework = new(@"<TargetFramework>net(?<major>\d+)\.\d+</TargetFramework>", RegexOptions.None, _budget);
+
+    private static readonly Regex _analysisGroup = new(@"<ItemGroup\s+Label=""Analysis"">.*?</ItemGroup>", RegexOptions.Singleline, _budget);
 
     private static readonly Regex _lineProps = new(@"^Directory\.Packages\.net(?<major>\d+)\.\d+\.props$", RegexOptions.None, _budget);
 
@@ -224,60 +224,21 @@ public sealed class RenovateParityTests
         var folders = Folders(update);
         var schedule = update["schedule"]!;
 
-        if (Text(schedule, "interval") != "weekly"
-            || !config.TryGetProperty("schedule", out var window) || window.GetArrayLength() != 1
-            || _schedule.Match(window[0].GetString()!) is not { Success: true } cron
-            || int.Parse(cron.Groups["day"].Value, System.Globalization.CultureInfo.InvariantCulture) != Array.IndexOf(_weekdays, Text(schedule, "day"))
-            || $"{int.Parse(cron.Groups["hour"].Value, System.Globalization.CultureInfo.InvariantCulture):00}:00" != Text(schedule, "time")
-            || config.GetProperty("timezone").GetString() != Text(schedule, "timezone"))
+        if (ScheduleDiffers(schedule, config))
         {
             yield return "the schedule does not open from the weekly day, hour and time zone Dependabot runs at.";
         }
 
-        foreach (string file in folders.Select(folder => Probe(folder, manager)))
+        foreach (string difference in folders.Select(folder => Probe(folder, manager)).SelectMany(file => FileDifferences(update, config, manager, file)))
         {
-            var dependency = new RenovateDependency(manager, _probePackage, file);
-            if (!RenovateConfigurationTests.Effective(config, dependency).Enabled)
-            {
-                yield return $"Renovate reads no {file}, which Dependabot reads.";
-            }
-
-            var labels = update["labels"]!.AsArray().Select(label => Named(label!.GetValue<string>())).ToList();
-            if (RenovateConfigurationTests.Setting(config, dependency, "labels") is not { } set || !set.EnumerateArray().Select(label => label.GetString()).SequenceEqual(labels))
-            {
-                yield return $"the labels of {file} are not [{string.Join(", ", labels)}].";
-            }
-
-            foreach (var (prefix, type) in new[] { ("prefix", (string?)null), ("prefix-development", "devDependencies") })
-            {
-                if (update["commit-message"]?[prefix] is not { } wanted || (type is not null && manager != "npm"))
-                {
-                    continue;
-                }
-
-                var commit = _prefix.Match(wanted.GetValue<string>());
-                var typed = dependency with { DepType = type };
-                if (RenovateConfigurationTests.Setting(config, typed, "semanticCommitType")?.GetString() != commit.Groups["type"].Value
-                    || RenovateConfigurationTests.Setting(config, typed, "semanticCommitScope")?.GetString() != commit.Groups["scope"].Value)
-                {
-                    yield return $"the commits of {file}{(type is null ? "" : $" for {type}")} do not start with {wanted.GetValue<string>()}.";
-                }
-            }
+            yield return difference;
         }
 
         if (_readInTheirFolderAlone.Contains(ecosystem, StringComparer.Ordinal))
         {
-            string elsewhere = Probe("/elsewhere", manager);
-            if (RenovateConfigurationTests.Effective(config, new RenovateDependency(manager, _probePackage, elsewhere)).Enabled)
+            foreach (string difference in ElsewhereDifferences(config, manager, folders))
             {
-                yield return $"Renovate reads {elsewhere}, which lies outside every folder Dependabot reads.";
-            }
-
-            var named = Rules(config, manager).Where(rule => rule.TryGetProperty("matchFileNames", out _) && rule.TryGetProperty("enabled", out var on) && on.GetBoolean())
-                .SelectMany(rule => Strings(rule, "matchFileNames")).Select(FolderOf).ToList();
-            if (!named.SequenceEqual(folders))
-            {
-                yield return $"Renovate enables the folders [{string.Join(", ", named)}], where Dependabot reads [{string.Join(", ", folders)}], in that order.";
+                yield return difference;
             }
         }
 
@@ -295,6 +256,61 @@ public sealed class RenovateParityTests
         if (extra.Count > 0)
         {
             yield return $"Renovate groups [{string.Join(", ", extra)}] of this manager alone, which Dependabot does not.";
+        }
+    }
+
+    private static bool ScheduleDiffers(JsonNode schedule, JsonElement config) =>
+        Text(schedule, "interval") != "weekly"
+        || !config.TryGetProperty("schedule", out var window) || window.GetArrayLength() != 1
+        || _schedule.Match(window[0].GetString()!) is not { Success: true } cron
+        || int.Parse(cron.Groups["day"].Value, System.Globalization.CultureInfo.InvariantCulture) != Array.IndexOf(_weekdays, Text(schedule, "day"))
+        || $"{int.Parse(cron.Groups["hour"].Value, System.Globalization.CultureInfo.InvariantCulture):00}:00" != Text(schedule, "time")
+        || config.GetProperty("timezone").GetString() != Text(schedule, "timezone");
+
+    private static IEnumerable<string> FileDifferences(JsonNode update, JsonElement config, string manager, string file)
+    {
+        var dependency = new RenovateDependency(manager, _probePackage, file);
+        if (!RenovateConfigurationTests.Effective(config, dependency).Enabled)
+        {
+            yield return $"Renovate reads no {file}, which Dependabot reads.";
+        }
+
+        var labels = update["labels"]!.AsArray().Select(label => Named(label!.GetValue<string>())).ToList();
+        if (RenovateConfigurationTests.Setting(config, dependency, "labels") is not { } set || !set.EnumerateArray().Select(label => label.GetString()).SequenceEqual(labels))
+        {
+            yield return $"the labels of {file} are not [{string.Join(", ", labels)}].";
+        }
+
+        foreach (var (prefix, type) in new[] { ("prefix", (string?)null), ("prefix-development", "devDependencies") })
+        {
+            if (update["commit-message"]?[prefix] is not { } wanted || (type is not null && manager != "npm"))
+            {
+                continue;
+            }
+
+            var commit = _prefix.Match(wanted.GetValue<string>());
+            var typed = dependency with { DepType = type };
+            if (RenovateConfigurationTests.Setting(config, typed, "semanticCommitType")?.GetString() != commit.Groups["type"].Value
+                || RenovateConfigurationTests.Setting(config, typed, "semanticCommitScope")?.GetString() != commit.Groups["scope"].Value)
+            {
+                yield return $"the commits of {file}{(type is null ? "" : $" for {type}")} do not start with {wanted.GetValue<string>()}.";
+            }
+        }
+    }
+
+    private static IEnumerable<string> ElsewhereDifferences(JsonElement config, string manager, List<string> folders)
+    {
+        string elsewhere = Probe("/elsewhere", manager);
+        if (RenovateConfigurationTests.Effective(config, new RenovateDependency(manager, _probePackage, elsewhere)).Enabled)
+        {
+            yield return $"Renovate reads {elsewhere}, which lies outside every folder Dependabot reads.";
+        }
+
+        var named = Rules(config, manager).Where(rule => rule.TryGetProperty("matchFileNames", out _) && rule.TryGetProperty("enabled", out var on) && on.GetBoolean())
+            .SelectMany(rule => Strings(rule, "matchFileNames")).Select(FolderOf).ToList();
+        if (!named.SequenceEqual(folders))
+        {
+            yield return $"Renovate enables the folders [{string.Join(", ", named)}], where Dependabot reads [{string.Join(", ", folders)}], in that order.";
         }
     }
 
@@ -352,8 +368,19 @@ public sealed class RenovateParityTests
             }
         }
 
-        var whole = DependabotIgnores(updates).Where(ignore => !ignore.MajorsAlone).ToList();
-        var ignores = DependabotIgnores(updates).Where(ignore => ignore.MajorsAlone).ToList();
+        foreach (string difference in WholeIgnoreDifferences(config, probes, DependabotIgnores(updates).Where(ignore => !ignore.MajorsAlone).ToList()))
+        {
+            yield return difference;
+        }
+
+        foreach (string difference in MajorIgnoreDifferences(updates, config, probes, DependabotIgnores(updates).Where(ignore => ignore.MajorsAlone).ToList()))
+        {
+            yield return difference;
+        }
+    }
+
+    private static IEnumerable<string> WholeIgnoreDifferences(JsonElement config, Dictionary<string, string> probes, List<BotIgnore> whole)
+    {
         foreach (var manager in whole.Select(ignore => ignore.Manager).Union(RenovateDisabledNames(config).Select(name => name.Manager)).Distinct())
         {
             var expected = whole.Where(ignore => ignore.Manager == manager).Select(ignore => ignore.Pattern).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -372,7 +399,10 @@ public sealed class RenovateParityTests
                 }
             }
         }
+    }
 
+    private static IEnumerable<string> MajorIgnoreDifferences(JsonArray updates, JsonElement config, Dictionary<string, string> probes, List<BotIgnore> ignores)
+    {
         foreach (string manager in updates.Select(update => _managers[Text(update, "package-ecosystem")]))
         {
             var expected = ignores.Where(ignore => ignore.Manager == manager || (manager == "gitlabci" && ignore.Manager == "dockerfile"))
@@ -424,10 +454,10 @@ public sealed class RenovateParityTests
     {
         string root = ProjectReferenceGraph.RepositoryRoot;
         int major = int.Parse(_targetFramework.Match(File.ReadAllText(Path.Combine(root, "Directory.Build.props"))).Groups["major"].Value, System.Globalization.CultureInfo.InvariantCulture);
-        var files = RepositoryTree.SourceFiles(root, "*", _skippedFolders).ToList();
+        var files = RepositoryTree.SourceFiles(root, "*").ToList();
 
         var packages = Directory.EnumerateFiles(root, "Directory.Packages*.props")
-            .SelectMany(file => _packageVersion.Matches(File.ReadAllText(file))
+            .SelectMany(file => _packageVersion.Matches(_analysisGroup.Replace(File.ReadAllText(file), ""))
                 .Where(version => Major(version) == (_lineProps.Match(Path.GetFileName(file)) is { Success: true } line ? Major(line) : major))
                 .Select(version => version.Groups["name"].Value))
             .Concat(files.Where(file => Path.GetFileName(file) == "dotnet-tools.json")

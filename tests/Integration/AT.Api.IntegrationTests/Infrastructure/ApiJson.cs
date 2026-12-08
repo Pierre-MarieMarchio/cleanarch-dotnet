@@ -39,7 +39,7 @@ public static class ApiJson
 
     public static string ProblemTypeFor(IServiceProvider services, string code)
     {
-        string baseUri = services.GetRequiredService<IOptions<ProblemTypeOptions>>().Value.BaseUri;
+        string baseUri = services.GetRequiredService<IOptions<ProblemTypesOptions>>().Value.BaseUri;
 
         return $"{baseUri.TrimEnd('/')}/{code}";
     }

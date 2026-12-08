@@ -59,6 +59,26 @@ public sealed partial class NewUseCaseTests
     [Fact]
     public void Reports() => Expectations.Hold(ReportsCases);
 
+    [Fact]
+    public void ACommand_ReleasesThePortsItsHandlerTakes() => Expectations.Hold(AwaitedPortCases);
+
+    private static void AwaitedPortCases(string scratch, Action<bool, string> expect)
+    {
+        string query = NewTree(scratch);
+
+        AwaitedPortList.Put(query, "IUnitOfWork", "IEmailSender");
+        expect(Invoke(query, "Invoices", "FindTotals", "--kind", "query").Code == 0, "The query was refused.");
+        expect(AwaitedPortList.In(query).SequenceEqual(["IUnitOfWork", "IEmailSender"]), "A query, which takes no unit of work, released one.");
+
+        string command = NewTree(scratch);
+
+        AwaitedPortList.Put(command, "IUnitOfWork", "IEmailSender");
+        expect(Invoke(command, "Invoices", "ApproveInvoice", "--kind", "command").Code == 0, "The command was refused.");
+        expect(
+            AwaitedPortList.In(command).SequenceEqual(["IEmailSender"]),
+            $"A command, whose handler takes the unit of work, left the awaited list as {string.Join(", ", AwaitedPortList.In(command))}.");
+    }
+
     internal static string NewTree(string scratch, params string[] repositories)
     {
         string root = Path.Combine(scratch, Guid.CreateVersion7().ToString("N"));
@@ -174,7 +194,7 @@ public sealed partial class NewUseCaseTests
             (_controller, "using Mediator;", 1),
             (_apiPage, "| GET | `/{invoiceId}/find-by-customer` | 200 | |", 1),
             ("src/Presentation/A.Api/Features/Invoices/Contracts/Requests/FindByCustomerRequest.cs", "string Customer);", 1),
-            ("src/Presentation/A.Api/Features/Invoices/Contracts/Responses/FindByCustomerResponse.cs", "public sealed record FindByCustomerResponse;", 1),
+            ("src/Presentation/A.Api/Features/Invoices/Contracts/Responses/FindByCustomerResponse.cs", "public sealed record FindByCustomerResponse(Guid Id);", 1),
         ];
 
         foreach (var (path, line, count) in expected)
@@ -315,9 +335,9 @@ public sealed partial class NewUseCaseTests
         }
     }
 
-    private const string _outputDigest = "36ccbd59a36ddaec2862870b46e81efd5e842d31c7848b5c19a64cf5b3b6482c";
+    private const string _outputDigest = "f244bd70c1e5a44671070dab3369e885e9b511484542dbfc0fb692af8082be7c";
 
-    private const string _layoutsDigest = "ff3df1c19b936e9254bbf864da363ca80ce54d74ac0f2c0cf67dffafa52ea003";
+    private const string _layoutsDigest = "4ad933b08a6163c18300c2a2ca37f03028501ced518b5595d5901dd8ba0482f5";
 
     private static void OutputCases(string scratch, Action<bool, string> expect)
     {
@@ -375,7 +395,7 @@ public sealed partial class NewUseCaseTests
             + "Make a change to them on purpose, then record the new digest.");
     }
 
-    private const string _reportsDigest = "67ec99c6bc5d25892dfcdcb2032e28794458688960405fe7c8d24dd78a58be0b";
+    private const string _reportsDigest = "89cbee0e3133c4b0373d58e354e4bc3a34fd8f4094f59eacd5c63ac27727c504";
 
     private static void ReportsCases(string scratch, Action<bool, string> expect)
     {
@@ -567,7 +587,7 @@ public sealed partial class NewUseCaseTests
         Holds(Read($"{queryFolder}/FindInvoicesByCustomerQueryValidator.cs"), "RuleFor(query => query.Customer)\n            .NotEmpty().WithMessage(\"Customer is required.\");", "The query's validator");
         Holds(Read($"{queryFolder}/FindInvoicesByCustomerQueryValidator.cs"), "RuleFor(query => query.Limit)", "The query's validator");
         expect(!Read($"{queryFolder}/FindInvoicesByCustomerQueryValidator.cs").Contains("Since", StringComparison.Ordinal), "A nullable input was given a rule.");
-        expect(!Read("src/Application/A.Application/Features/Invoices/Model/Dtos/FindInvoicesByCustomerDto.cs").Contains("Id", StringComparison.Ordinal), "A query without the id answers a DTO carrying it.");
+        Holds(Read("src/Application/A.Application/Features/Invoices/Model/Dtos/FindInvoicesByCustomerDto.cs"), "public sealed record FindInvoicesByCustomerDto(Guid Id);", "The DTO of a query without the id");
         Holds(Read($"{queryTests}/FindInvoicesByCustomerQueryValidatorTests.cs"), "new(\"customer\", 1, new DateOnly(2026, 1, 1), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));", "The query's validator tests");
         Holds(Read($"{queryTests}/FindInvoicesByCustomerQueryValidatorTests.cs"), "AWellFormedQuery() with { Customer = string.Empty }", "The query's validator tests");
         Holds(Read($"{queryTests}/FindInvoicesByCustomerQueryValidatorTests.cs"), "AWellFormedQuery() with { Limit = 0 }", "The query's validator tests");
@@ -577,7 +597,7 @@ public sealed partial class NewUseCaseTests
             "The query's handler test builds its handler in more than one place.");
         Holds(query.Output, "      [FromQuery] FindInvoicesByCustomerRequest request,", "The query's action");
         Holds(query.Output, "          var query = new FindInvoicesByCustomerQuery(request.Customer, request.Limit, request.Since, request.Until);", "The query's action");
-        Holds(query.Output, "          return OkOrProblem((await sender.Send(query, cancellationToken)).Map(_ => new FindInvoicesByCustomerResponse()));", "The query's action");
+        Holds(query.Output, "          return OkOrProblem((await sender.Send(query, cancellationToken)).Map(dto => new FindInvoicesByCustomerResponse(dto.Id)));", "The query's action");
         Holds(query.Output, "                       Acme.Api.Features.Invoices.Contracts.Requests;", "The query's usings");
         Holds(query.Output, "  and src/Presentation/A.Api/Features/Invoices/Contracts/Requests/FindInvoicesByCustomerRequest.cs, with what a client sends:", "The query's request contract");
         Holds(query.Output, "      public sealed record FindInvoicesByCustomerRequest(\n          string Customer,", "The query's request contract");
@@ -759,6 +779,10 @@ public sealed partial class NewUseCaseTests
         expect(File.ReadAllText(dto) == "public sealed record InvoiceDto(Guid Id);\n", "The existing DTO was overwritten.");
         expect(File.Exists(useCase) && File.ReadAllText(useCase).Contains("Result<InvoiceDto>", StringComparison.Ordinal), "The query does not answer the existing DTO.");
         expect(result.Output.Contains("already declares", StringComparison.Ordinal), "The reuse of an existing DTO was not reported.");
+        expect(
+            File.ReadAllText(Path.Combine(root, "src/Presentation/A.Api/Features/Invoices/Contracts/Responses/InvoiceResponse.cs")).Contains("public sealed record InvoiceResponse(int Count);", StringComparison.Ordinal)
+                && result.Output.Contains(".Map(_ => new InvoiceResponse(0))", StringComparison.Ordinal),
+            "The response over an existing DTO does not hold the Count placeholder its action fills.");
 
         string fresh = NewTree(scratch);
         string freshDto = Path.Combine(fresh, "src/Application/A.Application/Features/Invoices/Model/Dtos/InvoiceTotalsDto.cs");
@@ -769,7 +793,7 @@ public sealed partial class NewUseCaseTests
         string unrelated = Path.Combine(fresh, "src/Application/A.Application/Features/Invoices/Model/Dtos/SummariseRevenueDto.cs");
 
         expect(Invoke(fresh, "Invoices", "SummariseRevenue", "--kind", "query", "--input", "none").Code == 0, "A query without input was refused.");
-        expect(File.Exists(unrelated) && !File.ReadAllText(unrelated).Contains("Id", StringComparison.Ordinal), "A query without input answers a DTO carrying an id it was never given.");
+        expect(File.Exists(unrelated) && File.ReadAllText(unrelated).Contains("SummariseRevenueDto(Guid Id);", StringComparison.Ordinal), "The DTO of a query without input does not hold the Id placeholder.");
 
         string bare = NewTree(scratch, "Unused");
         File.Delete(Path.Combine(bare, "src/Domain/A.Domain/Features/Invoices/Repositories/IUnusedRepository.cs"));
@@ -778,7 +802,7 @@ public sealed partial class NewUseCaseTests
         var bareResult = Invoke(bare, "Invoices", "GetInvoiceTotals", "--kind", "query", "--input", "none");
 
         expect(bareResult.Code == 0, $"A query on a feature without a repository was refused: {bareResult.Error}");
-        expect(File.Exists(bareDto) && !File.ReadAllText(bareDto).Contains("Id", StringComparison.Ordinal), "The generated DTO invents an id for a feature with no aggregate.");
+        expect(File.Exists(bareDto) && File.ReadAllText(bareDto).Contains("InvoiceTotalsDto(Guid Id);", StringComparison.Ordinal), "The DTO of a feature with no aggregate does not hold the Id placeholder.");
     }
 
     private static void ManifestCases(string scratch, Action<bool, string> expect)
@@ -946,12 +970,12 @@ public sealed partial class NewUseCaseTests
         }
 
         string code = relative.Contains("/Contracts/", StringComparison.Ordinal)
-            ? string.Join('\n', text.Split('\n').Where(line => !line.StartsWith("/// <summary>", StringComparison.Ordinal)))
+            ? string.Join('\n', text.Split('\n').Where(line => !line.StartsWith("/// <summary>", StringComparison.Ordinal) && !line.StartsWith("/// <param ", StringComparison.Ordinal)))
             : text;
 
         if (code.Contains("//", StringComparison.Ordinal) || code.Contains("/*", StringComparison.Ordinal))
         {
-            yield return $"{relative}: a comment, where generated code carries none outside an API contract's summary.";
+            yield return $"{relative}: a comment, where generated code carries none outside an API contract's summary and parameters.";
         }
 
         string[] segments = relative.Split('/');

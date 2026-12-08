@@ -11,8 +11,6 @@ public sealed partial class StackAddressTests
 
     private const string _hostVariable = "STACK_HOST";
 
-    private static readonly string[] _skippedFolders = ["node_modules", "bin", "obj"];
-
     [GeneratedRegex(@"^(?<indent>\s*)ports:\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex PortsKey();
 
@@ -45,8 +43,8 @@ public sealed partial class StackAddressTests
         string root = ProjectReferenceGraph.RepositoryRoot;
         string[] clients =
         [
-            .. new[] { Path.Combine(root, "tests", "EndToEnd") }.Where(Directory.Exists).SelectMany(folder => RepositoryTree.SourceFiles(folder, "*.cs", _skippedFolders)),
-            .. new[] { Path.Combine(root, "src", "Web", "packages", "browser-smoke", "src") }.Where(Directory.Exists).SelectMany(folder => RepositoryTree.SourceFiles(folder, "*.ts", _skippedFolders)),
+            .. new[] { Path.Combine(root, "tests", "EndToEnd") }.Where(Directory.Exists).SelectMany(folder => RepositoryTree.SourceFiles(folder, "*.cs")),
+            .. new[] { Path.Combine(root, "src", "Web", "packages", "browser-smoke", "src") }.Where(Directory.Exists).SelectMany(folder => RepositoryTree.SourceFiles(folder, "*.ts")),
         ];
 
         clients
@@ -77,7 +75,7 @@ public sealed partial class StackAddressTests
         string root = ProjectReferenceGraph.RepositoryRoot;
         var atRoot = Directory.EnumerateFiles(root, "docker-compose*.yml");
         string apps = Path.Combine(root, "src", "Web", "apps");
-        var inApps = Directory.Exists(apps) ? RepositoryTree.SourceFiles(apps, "compose*.yml", _skippedFolders) : [];
+        var inApps = Directory.Exists(apps) ? RepositoryTree.SourceFiles(apps, "compose*.yml") : [];
         return atRoot.Concat(inApps).Order(StringComparer.Ordinal);
     }
 
