@@ -10,7 +10,7 @@ internal sealed class RefreshTokenTable(AuthDbContext context) : IRefreshTokenTa
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
 
-        context.Set<RefreshToken>().Add(new RefreshToken
+        context.Set<RefreshTokenRecord>().Add(new RefreshTokenRecord
         {
             TokenHash = tokenHash,
             UserId = userId,
@@ -26,7 +26,7 @@ internal sealed class RefreshTokenTable(AuthDbContext context) : IRefreshTokenTa
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
 
-        return await context.Set<RefreshToken>()
+        return await context.Set<RefreshTokenRecord>()
             .AsNoTracking()
             .Where(token => token.TokenHash == tokenHash)
             .Select(token => new RefreshTokenGrant(
@@ -48,7 +48,7 @@ internal sealed class RefreshTokenTable(AuthDbContext context) : IRefreshTokenTa
         ArgumentException.ThrowIfNullOrWhiteSpace(presentedTokenHash);
         ArgumentException.ThrowIfNullOrWhiteSpace(replacementTokenHash);
 
-        int consumed = await context.Set<RefreshToken>()
+        int consumed = await context.Set<RefreshTokenRecord>()
             .Where(token => token.TokenHash == presentedTokenHash && token.RevokedAt == null)
             .ExecuteUpdateAsync(
                 setters => setters
@@ -61,13 +61,13 @@ internal sealed class RefreshTokenTable(AuthDbContext context) : IRefreshTokenTa
             return false;
         }
 
-        var grant = await context.Set<RefreshToken>()
+        var grant = await context.Set<RefreshTokenRecord>()
             .AsNoTracking()
             .Where(token => token.TokenHash == presentedTokenHash)
             .Select(token => new { token.UserId, token.FamilyId })
             .FirstAsync(cancellationToken);
 
-        foreach (var stale in context.ChangeTracker.Entries<RefreshToken>()
+        foreach (var stale in context.ChangeTracker.Entries<RefreshTokenRecord>()
             .Where(entry => entry.Entity.TokenHash == replacementTokenHash)
             .ToList())
         {
@@ -80,7 +80,7 @@ internal sealed class RefreshTokenTable(AuthDbContext context) : IRefreshTokenTa
     }
 
     public async Task<int> PurgeExpiredAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default) =>
-        await context.Set<RefreshToken>()
+        await context.Set<RefreshTokenRecord>()
             .Where(token => token.ExpiresAt <= cutoff)
             .ExecuteDeleteAsync(cancellationToken);
 }

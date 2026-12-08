@@ -54,7 +54,8 @@ about who has an account ([registration](accounts.md#registration-and-email-conf
 
 The access token is a JWT signed with HS256, valid 15 minutes by default, its issuer, audience
 and algorithm always checked with 30 seconds of clock skew. Each request also checks the account's
-security stamp, so a password change or a lockout takes effect before the token expires.
+security stamp and the token's session, so a password change, a lockout or a sign-out takes effect
+before the token expires.
 
 The token carries `stamp_fingerprint`, a SHA-256 hash of the stamp in base64url, never the stamp
 itself: whoever reads a token, a script injected in the page for instance, learns nothing that
@@ -85,17 +86,17 @@ account services and their tables, the rotation, revocation and purge of refresh
 authentication services with no scheme, which Identity's sign-in manager reads in any host.
 `AddSessionTokens` brings the `Jwt` section, the access-token issuer and what validates a token it
 issued: `SessionTokenVerifier`, which builds the validation parameters from the `Jwt` section, and
-`SessionPrincipalVerifier`, which refuses a principal with no claims, no stamp fingerprint, no session
-or a stamp since rotated. Neither half registers an authentication scheme: the API adds the bearer
-scheme, whose events call both, and the portal its cookie. The API
-calls both, as does any host that signs a caller in; a host that only checks a credential it did not
-issue, or only runs the jobs, calls the first alone. Such a host needs no `Jwt:Key`, so whoever
-compromises it cannot forge a token for the API. The use cases that sign a caller in are registered
-there all the same, since Mediator registers every handler of the module, but each of them starts
-its session through `ISessionTokensService.StartSessionAsync`, which refuses on such a host with a
-message naming `AddSessionTokens`. It signs the access token first and writes the session after, so
-a refused sign-in leaves no session for `GET /api/v1/auth/sessions` to list, as `SessionStartTests`
-and `SessionTokensServiceTests` show.
+`SessionPrincipalVerifier`, which refuses a principal with no claims, no stamp fingerprint, no
+session, no account, a session since ended or of another account, or a stamp since rotated. Neither
+half registers an authentication scheme: the API adds the bearer scheme, whose events call both, and
+the portal its cookie. The API calls both, as does any host that signs a caller in; a host that only
+checks a credential it did not issue, or only runs the jobs, calls the first alone. Such a host
+needs no `Jwt:Key`, so whoever compromises it cannot forge a token for the API. The use cases that
+sign a caller in are registered there all the same, since Mediator registers every handler of the
+module, but each of them starts its session through `ISessionTokensService.StartSessionAsync`, which
+refuses on such a host with a message naming `AddSessionTokens`. It signs the access token first and
+writes the session after, so a refused sign-in leaves no session for `GET /api/v1/auth/sessions` to
+list, as `SessionStartTests` and `SessionTokensServiceTests` show.
 
 ### Sessions
 
@@ -113,25 +114,28 @@ issued before `auth_time` existed carries none and counts as an old sign-in.
 `RecentSignInTests` refreshes a session past five minutes and is asked to sign in again.
 
 A credential change (password, second factor, passkey removal) ends every other session; a
-password reset through the mailed link ends them all.
+password reset or an address confirmation through the mailed link ends them all.
 
 Which sessions end depends on where the change came from. Made from a session, a password change,
 arming or dropping the second factor, or removing a passkey spares that session, which has just
-proved the new posture; a reset through a mailed link comes from no session and spares none, nor
-does an administrator's lock or role change, nor a token that names no session. The security stamp
-fails every access token at its next validation, but refresh tokens are this project's own and
-outlive a stamp rotation, so every credential change goes through `CredentialInvalidationPolicy`,
-which revokes the grants, rotates the stamp through `ISecurityStampService` and records the rotation,
-in that order, as `CredentialInvalidationPolicyTests` shows. Revoking first means a rotation that
-fails still leaves no grant behind: it retries once when another request wrote the account in
-between, then throws, and nothing is recorded; an account already gone has no stamp to turn and is
+proved the new posture; a reset or a confirmation through a mailed link comes from no session and
+spares none, nor does an administrator's lock or role change, nor a token that names no session.
+The security stamp fails every access token at its next validation, but refresh tokens are this
+project's own and outlive a stamp rotation, so every credential change goes through
+`CredentialInvalidationPolicy`, which revokes the grants, rotates the stamp through
+`ISecurityStampService` and records the rotation, in that order, as
+`CredentialInvalidationPolicyTests` shows. Revoking first means a rotation that fails still leaves
+no grant behind: it retries once when another request wrote the account in between, then throws,
+and nothing is recorded; an account already gone has no stamp to turn and is
 not recorded either, as `SecurityStampServiceTests` shows. A use case that revokes another
 credential as well does so before calling the policy, for the same reason. Identity rotates the
 stamp on its own for some of these changes, so the stamp turns twice there; no use case issues a
 token between the two. A new operation that takes access away calls the policy rather than rotating
-the stamp itself.
-`logout-all` revokes every grant and rotates nothing, so the access token that asked lives out its
-few minutes.
+the stamp itself. Confirming an address does too: the rotation is what makes its link work once,
+since Identity binds the confirmation token to the stamp, as `ConfirmEmailTests` and
+`RegistrationFlowTests` show.
+`logout-all` revokes every grant and rotates nothing: the access token that asked ends with its
+session all the same.
 
 A session records its client's `User-Agent` at last use, so a holder can tell devices apart, and no
 address. Ending a session is two conditional statements, the family then its live grants, never a
@@ -141,8 +145,13 @@ of the account and recording `RefreshTokenReplayDetected`, as it does for an acc
 sign in.
 `SecurityStampRotationTests` and `RefreshTokenTests` replay the token in circulation after each
 change; `RefreshTokenRotationTests` proves on a real database that one of two simultaneous
-rotations wins. An access token that must end the instant its session does would need a check on
-every request, which this project does not make.
+rotations wins.
+
+An access token ends with its session, not at its expiry. Each request reads the family its `sid`
+names, by primary key, beside the account the stamp check reads, and refuses the token once that
+family is revoked or gone, whatever ended it: `logout`, `logout-all`, the session list, a credential
+change, a replay or an administrator's lock. The client's refresh fails as well, so it signs in
+again. Another session of the account keeps working, as `EndedSessionTokenTests` shows.
 
 ### Two-factor
 
@@ -255,20 +264,21 @@ A password reset and an administrator's lock revoke every key of the account, as
 sessions: both take the account back from whoever held it, and a key minted by a thief would
 otherwise outlive the recovery. A password change, a role change, an administrator's two-factor
 reset and a confirmed address change keep the keys, since the holder stays the same. A lockout
-refuses them while it lasts, and deleting the account deletes them. `AccessKeyManagementTests`
-holds the bound, the revocations and the role change that keeps a key.
+refuses them while it lasts, and deleting the account deletes them. A key belongs to no session, so
+ending sessions, `logout-all` included, keeps it. `AccessKeyManagementTests` holds the bound, the
+revocations, the role change and the sign-out that keep a key.
 
 This API never accepts an access key: its bearer scheme reads JWTs only. The MCP server validates
 the key by sending `AuthenticateAccessKeyCommand` and acts as its owner. A malformed, unknown,
 revoked or expired key, and one whose account may not sign in, all answer `auth.accessKey.invalid`.
 
 A key is a credential the owner can see and end without touching the password, whose theft costs
-less than the password's. Longer-lived access tokens would serve these clients but cannot be revoked
-before they expire, and lengthening every token for a few clients weakens all of them. Keys accepted
-by this API as well would give every endpoint a second credential that skips the security stamp and
-the sessions, and a key leaked from a tool would reach the account routes. An OAuth authorisation
-server with the device flow is the standard answer once third parties act for users, but a whole
-server and its consent screens for what is still the owner's own credential.
+less than the password's. Longer-lived access tokens would serve these clients, but each would carry
+the whole account until its session ended, and lengthening every token for a few clients weakens all
+of them. Keys accepted by this API as well would give every endpoint a second credential that skips
+the security stamp and the sessions, and a key leaked from a tool would reach the account routes. An
+OAuth authorisation server with the device flow is the standard answer once third parties act for
+users, but a whole server and its consent screens for what is still the owner's own credential.
 
 <!--#endif-->
 ### Signing in with Google, Microsoft or Apple
@@ -365,8 +375,9 @@ row carries that id.
 Storing the subject on every row would spread the provider's identifier format through the schema,
 and changing provider would rewrite every table; with the mapping, it is the one place that knows a
 caller's subject. A mapping is written while the request is being authenticated, in a transaction
-of its own, and two first requests racing on the unique index over issuer and subject both end with
-the winner's owner id. Removing a mapping is final: a caller who signs in again is provisioned
+of its own, as [ports and adapters](../architecture/ports-and-adapters.md#repository-queries-store-table)
+allows a write outside any use case, and two first requests racing on the unique index over issuer
+and subject both end with the winner's owner id. Removing a mapping is final: a caller who signs in again is provisioned
 afresh, under a new owner id with none of the old one's data.
 `ExternalIdentityProvisioningTests`, `ExternalPrincipalMapperTests` and `TokenRoleMappingTests`
 hold provisioning and both role sources. Several providers resolving to one person would need

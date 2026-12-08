@@ -72,7 +72,7 @@ public sealed class ChangePasswordTests
         var result = await UseCase().Handle(new ChangePasswordCommand("not it", "correct horse battery"), TestToken);
 
         result.Error!.Details!["currentPassword"].ShouldContain("The current password is incorrect.");
-        await _accounts.DidNotReceiveWithAnyArgs().ChangePasswordAsync(default, default!, default!, TestToken);
+        await _accounts.DidNotReceiveWithAnyArgs().ChangePasswordAsync(Guid.Empty, default!, default!, TestToken);
         _sessionTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
@@ -155,7 +155,7 @@ public sealed class ChangePasswordTests
 
         await UseCase().Handle(ARequest(), TestToken);
 
-        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(default, cancellationToken: Arg.Any<CancellationToken>());
+        await _sessionTokens.DidNotReceiveWithAnyArgs().RevokeAllRefreshTokensAsync(Guid.Empty, cancellationToken: Arg.Any<CancellationToken>());
         _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 

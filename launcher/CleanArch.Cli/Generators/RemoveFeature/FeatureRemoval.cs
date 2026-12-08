@@ -28,14 +28,14 @@ internal static class FeatureRemoval
         Rx(@"^src/Presentation/[^/]+/Features/BackgroundJobs/Jobs/OrphanedUserDataSweep(Jobs|Options)\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Auth/Features/Accounts/Adapters/Directories/AccountUserAccountDirectory\.cs$"),
         Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/ExternalIdentity/Adapters/Directories/ExternalIdentityUserAccountDirectory\.cs$"),
-        Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy\.cs$"),
+        Rx(@"^src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData/Adapters/Policies/(Shared|IRecord|Record)AuthorErasurePolicy\.cs$"),
     ];
 
     internal static readonly Regex _sharedFolder = Rx(
         @"^(src/Application/[^/]+\.Application\.Core/Features/OrphanedUserData|src/Infrastructure/[^/]+\.Infrastructure\.Persistence/Features/OrphanedUserData)/");
 
     internal static readonly Regex _sharedUse = Rx(
-        @"\b(IUserDataErasurePolicy|IUserAccountDirectory|UserContact|SweepOrphanedUserDataCommand(Handler)?|OrphanedUserDataSweep(Jobs|Options)|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory|SharedAuthorErasurePolicy|AddOrphanedUserDataFeature)\b|\.Features\.OrphanedUserData\b");
+        @"\b(IUserDataErasurePolicy|IUserAccountDirectory|UserContact|SweepOrphanedUserDataCommand(Handler)?|OrphanedUserDataSweep(Jobs|Options)|AccountUserAccountDirectory|ExternalIdentityUserAccountDirectory|(Shared|IRecord|Record)AuthorErasurePolicy|AddOrphanedUserDataFeature)\b|\.Features\.OrphanedUserData\b");
 
     internal static readonly Regex _consumer = Rx(
         @"^(src|tests)/[^/]+/[^/]+/Features/[A-Z][A-Za-z0-9]*/Services/Consumers/(?<base>[A-Z][A-Za-z0-9]*)/[A-Z][A-Za-z0-9]*On\k<base>Consumer(Tests)?\.cs$");
@@ -93,6 +93,11 @@ internal static class FeatureRemoval
         var analysis = new Analysis(
             features, manifest?.Type, manifest is not null, folders, owned, modified, missing, Extra(root, folders, listed), undos, undone, hits, notes, blockers, shared, dependents, uses,
             page, page is not null && !File.Exists(Path.Combine(root, page)), manifest is null ? null : MigrationOf(root, features, manifest), manifest?.AddedFields ?? []);
+
+        if (manifest is not null)
+        {
+            analysis = analysis with { OrphanedEvents = OrphanedEvents.Of(root, analysis.Deleted.ToHashSet(StringComparer.Ordinal), lines.Read) };
+        }
 
         if (manifest is not null && blockers.Count == 0)
         {
@@ -346,16 +351,8 @@ internal static class FeatureRemoval
 
     private static void ManifestDependents(string root, string features, List<Dependent> dependents, List<string> blockers)
     {
-        string manifests = Path.Combine(root, FeatureManifest.Folder);
-
-        if (!Directory.Exists(manifests))
+        foreach (var (other, manifest, problem) in FeatureManifest.All(root).Where(entry => entry.Features != features))
         {
-            return;
-        }
-
-        foreach (string other in Directory.EnumerateFiles(manifests, "*.json").Order(StringComparer.Ordinal).Select(Path.GetFileNameWithoutExtension).OfType<string>().Where(other => other != features))
-        {
-            var manifest = FeatureManifest.Read(root, other, out string? problem);
             string? access = OptionOf(manifest, "access");
 
             if (access == "owner")

@@ -70,7 +70,9 @@ is [the project tool](../reference/cli.md).
 6. Add each file listed under **Added**, and delete each one under **Removed**, unless the note says
    this project made it its own.
 7. Read **Changed scaffold descriptors**: the framework's CLI now creates that part differently,
-   and the part here was created already, so take what the new descriptor brings by hand.
+   and the part here was created already, so take what the new descriptor brings by hand. Read
+   **Generated features that carry code the generator no longer writes** as well: it names, from
+   `.feature-manifest/`, the files of a generated feature that can shed code, and what replaces it.
 8. Set `template.version` in `cleanarch.json` to the newer version, then pin the project's tool at
    that version with `dotnet tool update CleanArch.Cli --local --version <newer version>`.
 9. Run with `--dry-run` each generator whose code templates this project copied under
@@ -121,14 +123,17 @@ user secrets follow its project file, so its generated passwords survive the mov
 
 A feature that `add feature` wrote before the paging, the tracker's flush and the repository's
 identity map were shared keeps its own copies, and they keep working as long as the project keeps
-its `AggregateTracker.cs`. The report does not name them: it compares the template's generations,
-which hold none of this project's generated features, and reads no `.feature-manifest/`. Taking the
-newer `AggregateTracker.cs` asks one change of each such feature; the rest is optional and only
-shortens it, as `add feature` now writes it:
+its `AggregateTracker.cs`. The report names them under **Generated features that carry code the
+generator no longer writes**. It reads `.feature-manifest/`, since the generations it compares
+hold none of this project's features, and lists each file a manifest records that still holds the
+old tracker interface, `FlushTo`, repository `LoadOrTrack`, sort map or page methods, or the
+owner-id page the account sweep read, when the target ships what replaces it. Each line says what
+replaces it, and whether the change is required once a newer file is taken or only shortens the
+feature, as `add feature` now writes it. The report rewrites none of them:
 
 - `Rows/Tracking/<Feature>Tracker.cs`: pass the mapper's writer as the constructor's second
-  argument, `(record => record.Version, mapper.WriteTo)`, and delete its `FlushTo`. This change is
-  required once the newer `AggregateTracker.cs` is in.
+  argument, `(record => record.Version, mapper.WriteTo)`, and delete its `FlushTo` unless it writes
+  something `WriteTo` does not. This change is required once the newer `AggregateTracker.cs` is in.
 - `Rows/Tracking/I<Feature>Tracker.cs`: delete it, and name
   `IAggregateTracker<<Feature>, <Feature>Record>` in its place in the repository, and in
   `PersistenceModule.cs` while the module still registers the tracker by name rather than
@@ -139,13 +144,35 @@ shortens it, as `add feature` now writes it:
 - `Access/Queries/<Feature>SortMap.cs` and `<Feature>Queries.cs`: replace the map by a `SortTable`,
   one line per sortable field, and the two page methods by `ToPageAsync`, as
   [shared mechanisms](../architecture/shared-mechanisms.md#pagination) shows.
+- `Common/Queries/OwnerIdPage.cs` in the persistence project: delete it. This change is required
+  once the newer `Common/Queries/Pages.cs` is in, whose `ToOwnerIdPageAsync` has the same signature
+  in the same namespace, so the build would find the call ambiguous.
+
+## An aggregate generated with a parameter per field
+
+An aggregate that `add feature` wrote before takes one parameter per field in its constructor,
+`Create`, `Rehydrate` and `Update`. From eight parameters on, the Sonar analyzer the newer
+`Directory.Build.props` brings fails the build on S107, so the report names each such aggregate under
+**Generated features that carry code the generator no longer writes**, as a change required once
+that file is in. `add feature` now writes the fields as one record; rewrite the feature the same way:
+
+- `Model/Entities/<Feature>Content.cs`, beside the aggregate: a positional record of the fields, in
+  their order and with their types.
+- `Model/Entities/<Feature>.cs`: the constructor, `Create`, `Rehydrate` and `Update` take a
+  `<Feature>Content content` in place of the fields. `Create` and `Update` pass it through a private
+  `Checked`, which returns a new content of each field's `Require<Field>` result, or of its value
+  when it has no rule; `Rehydrate` hands it to the constructor unchecked.
+- The create and update handlers build the record from the command, the mapper's `ToAggregate` from
+  the row, and the aggregate's and the mapper's tests from their samples.
+
+An aggregate with fewer fields builds as it is, but `add field` compares each member with what
+`add feature` writes today and refuses, as changed by hand, each one still written the old way.
 
 ## A feature generated before the context scanned its assembly
 
 `AppDbContext` now applies every configuration of its assembly by a scan and declares no set and no
 schema of a feature. A feature that `add feature` wrote before keeps its lines in the context, and
-works as long as the project keeps its `AppDbContext.cs`; the report does not name it, for the
-reason above.
+works as long as the project keeps its `AppDbContext.cs`; the report does not name it.
 <!--#if (api)-->
 Taking the newer `AppDbContext.cs` asks three changes of each such feature:
 <!--#endif-->

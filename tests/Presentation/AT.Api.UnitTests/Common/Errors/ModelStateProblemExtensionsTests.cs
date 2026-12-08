@@ -38,8 +38,8 @@ public sealed class ModelStateProblemExtensionsTests
         bindingResult.Value.ShouldBeOfType<ValidationProblemDetails>();
         applicationResult.Value.ShouldBeOfType<ValidationProblemDetails>();
 
-        var bindingProblem = (ValidationProblemDetails)bindingResult.Value!;
-        var applicationProblem = (ValidationProblemDetails)applicationResult.Value!;
+        var bindingProblem = (ValidationProblemDetails)bindingResult.Value;
+        var applicationProblem = (ValidationProblemDetails)applicationResult.Value;
 
         bindingProblem.Title.ShouldBe(applicationProblem.Title);
         bindingProblem.Extensions["code"].ShouldBe(applicationProblem.Extensions["code"]);

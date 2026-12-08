@@ -8,13 +8,10 @@ internal static class RemovalUndos
     internal static Dictionary<string, HashSet<string>> ForeignLines(string root, string features)
     {
         var foreign = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        string folder = Path.Combine(root, FeatureManifest.Folder);
 
-        foreach (string file in Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*.json") : [])
+        foreach (var (other, read, _) in FeatureManifest.All(root))
         {
-            string other = Path.GetFileNameWithoutExtension(file);
-
-            if (other == features || FeatureManifest.Read(root, other, out _) is not { } manifest)
+            if (other == features || read is not { } manifest)
             {
                 continue;
             }

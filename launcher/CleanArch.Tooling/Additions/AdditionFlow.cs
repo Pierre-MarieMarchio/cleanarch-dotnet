@@ -160,7 +160,15 @@ internal sealed class AdditionFlow(AdditionContext context)
     }
 
     public void Equivalents(string command, IReadOnlyList<string> dotnetNew, IReadOnlyList<string> then) =>
-        ItemAdditions.Equivalents(Conversation, context.Questionnaire.Asks, Invocation, command, dotnetNew, context.Arguments.TemplateSource, context.Arguments.Hive, then: then);
+        Conversation.Equivalents(
+            ItemAdditions.EquivalentLines(
+                context.Questionnaire.Asks,
+                Invocation,
+                command,
+                dotnetNew,
+                new EngineOverrides(context.Arguments.TemplateSource, context.Arguments.Hive),
+                then: then),
+            context.Questionnaire.Asks);
 
     private void ShowSteps(IEnumerable<PlannedStep> steps)
     {

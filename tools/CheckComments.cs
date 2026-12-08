@@ -1,9 +1,12 @@
 ﻿#:property UseAppHost=false
 #:property PublishAot=false
+#:package SonarAnalyzer.CSharp
 
 using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
+
+namespace CleanArch.Tools;
 
 internal static class CheckComments
 {
@@ -14,8 +17,8 @@ internal static class CheckComments
                dotnet run tools/CheckComments.cs -- --help
 
         Fails on any comment outside the allowlist below, in every file under <root> (default: the
-        current directory) that git does not ignore; bin/, obj/, .git/, .vs/, node_modules/ and
-        TestResults/ are not read.
+        current directory) that git does not ignore; the folders tools write (bin/, obj/,
+        node_modules/, dist/, TestResults/, .git/ and the like) and code-templates/ are not read.
 
         C# (*.cs)
           allowed  //#... and /*#...*/ template markers. The lines between a /*#else (or a
@@ -27,6 +30,8 @@ internal static class CheckComments
                    Controllers/ folder or anywhere under a Contracts/ folder (Contracts/Mapping/
                    excepted), using only <summary>, <param> and <response>, with <c>, <see>,
                    <paramref> and <typeparamref> inside them.
+          allowed  one // line that is the whole content of a catch block, on a line of its own:
+                   the reason the exception is ignored.
           refused  every other //, /* */, /** */ and /// comment, a comment after a directive,
                    and #region/#endregion.
           A string literal is not a comment, whatever its form: regular, verbatim, interpolated
@@ -57,6 +62,8 @@ internal static class CheckComments
 
         Exit code 0 when nothing is refused; 1 when something is, or when no file was examined.
         """;
+
+    private static readonly TimeSpan _budget = TimeSpan.FromSeconds(5);
 
     private static readonly string[] _narrativePatterns =
     [
@@ -104,21 +111,25 @@ internal static class CheckComments
 
     private static readonly Regex[] _narrativeRules =
         [.. _narrativePatterns.Select(pattern =>
-            new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))];
+            new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _budget))];
 
-    private static readonly Regex _narrativeMarker = new(@"narrative-ok:\s*\S");
+    private static readonly Regex _narrativeMarker = new(@"narrative-ok:\s*\S", RegexOptions.None, _budget);
 
-    private static readonly Regex _hashMarker = new(@"^#(?:if|elseif|else|endif)\b");
+    private static readonly Regex _hashMarker = new(@"^#(?:if|elseif|else|endif)\b", RegexOptions.None, _budget);
 
-    private static readonly Regex _dockerParserDirective = new(@"^#\s*(?:syntax|escape|check)\s*=", RegexOptions.IgnoreCase);
+    private static readonly Regex _dockerParserDirective = new(@"^#\s*(?:syntax|escape|check)\s*=", RegexOptions.IgnoreCase, _budget);
 
-    private static readonly Regex _xmlElement = new(@"</?([A-Za-z][A-Za-z0-9]*)");
+    private static readonly Regex _xmlElement = new(@"</?([A-Za-z][A-Za-z0-9]*)", RegexOptions.None, _budget);
 
     private static readonly HashSet<string> _documentationElements =
         new(["summary", "param", "response", "c", "see", "paramref", "typeparamref"], StringComparer.Ordinal);
 
-    private static readonly HashSet<string> _skippedDirectoryNames =
-        new(["bin", "obj", ".git", ".vs", "node_modules", "TestResults", "code-templates"], StringComparer.Ordinal);
+    private static readonly HashSet<string> _scratchFolders = new(
+        ["bin", "obj", "node_modules", "dist", "TestResults", "artifacts",
+         ".git", ".claude", ".vs", ".idea", ".vscode", ".nuget", ".sonarqube"],
+        StringComparer.Ordinal);
+
+    private static readonly HashSet<string> _templateText = new(["code-templates"], StringComparer.Ordinal);
 
     private enum Kind
     {
@@ -145,7 +156,7 @@ internal static class CheckComments
 
     private sealed record Finding(int Line, int Lines, string Rule, string Text);
 
-    private sealed record Comment(int Line, int Lines, string Text, bool Documentation);
+    private sealed record Comment(int Line, int Lines, string Text, bool Documentation, bool CatchReason = false);
 
     private sealed record Scan(List<Finding> Findings, int Exemptions);
 
@@ -196,40 +207,39 @@ internal static class CheckComments
             return Syntax.Slash;
         }
 
-        if (Regex.IsMatch(relative, @"(?:^|/)\.gitlab/renovate\.jsonc$"))
+        if (Regex.IsMatch(relative, @"(?:^|/)\.gitlab/renovate\.jsonc$", RegexOptions.None, _budget))
         {
             return Syntax.Slash;
         }
 
-        if (Regex.IsMatch(relative, @"(?:^|/)tests/Load/[^/]+\.js$"))
+        if (Regex.IsMatch(relative, @"(?:^|/)tests/Load/[^/]+\.js$", RegexOptions.None, _budget))
         {
             return Syntax.Slash;
         }
 
-        if (Regex.IsMatch(relative, @"(?:^|/)src/Web/(?:.+/)?[^/]+\.(?:ts|tsx|js|mjs|cjs)$")
+        if (Regex.IsMatch(relative, @"(?:^|/)src/Web/(?:.+/)?[^/]+\.(?:ts|tsx|js|mjs|cjs)$", RegexOptions.None, _budget)
             && !relative.Contains("/generated/", StringComparison.Ordinal))
         {
             return Syntax.Slash;
         }
 
-        if (Regex.IsMatch(relative, @"(?:^|/)src/Web/(?:.+/)?(?:compose[^/]*\.ya?ml|nginx\.conf|pnpm-workspace\.yaml)$"))
+        if (Regex.IsMatch(relative, @"(?:^|/)src/Web/(?:.+/)?(?:compose[^/]*\.ya?ml|nginx\.conf|pnpm-workspace\.yaml)$", RegexOptions.None, _budget))
         {
             return Syntax.Hash;
         }
 
-        if (Regex.IsMatch(name, @"^Directory\..+\.(?:props|targets)$") || name == "coverage.runsettings")
+        if (Regex.IsMatch(name, @"^Directory\..+\.(?:props|targets)$", RegexOptions.None, _budget) || name == "coverage.runsettings")
         {
             return Syntax.Xml;
         }
 
-        if (name is ".env.example" or ".editorconfig" or "coverage.minimum" or "Dockerfile"
-            || name.EndsWith(".Dockerfile", StringComparison.Ordinal)
-            || name.StartsWith("Dockerfile.", StringComparison.Ordinal)
-            || Regex.IsMatch(name, @"^docker-compose.*\.ya?ml$")
-            || Regex.IsMatch(relative, @"(?:^|/)\.github/workflows/[^/]+\.ya?ml$")
-            || Regex.IsMatch(relative, @"(?:^|/)\.github/dependabot\.ya?ml$")
-            || Regex.IsMatch(relative, @"(?:^|/)\.gitlab-ci\.ya?ml$")
-            || Regex.IsMatch(relative, @"(?:^|/)\.gitlab/ci/[^/]+\.ya?ml$"))
+        if (name is ".env.example" or ".editorconfig" or "coverage.minimum"
+            || IsDockerfile(name)
+            || Regex.IsMatch(name, @"^docker-compose.*\.ya?ml$", RegexOptions.None, _budget)
+            || Regex.IsMatch(relative, @"(?:^|/)\.github/workflows/[^/]+\.ya?ml$", RegexOptions.None, _budget)
+            || Regex.IsMatch(relative, @"(?:^|/)\.github/dependabot\.ya?ml$", RegexOptions.None, _budget)
+            || Regex.IsMatch(relative, @"(?:^|/)\.gitlab-ci\.ya?ml$", RegexOptions.None, _budget)
+            || Regex.IsMatch(relative, @"(?:^|/)\.gitlab/ci/[^/]+\.ya?ml$", RegexOptions.None, _budget))
         {
             return Syntax.Hash;
         }
@@ -267,53 +277,60 @@ internal static class CheckComments
 
         var documented = AllowsDocumentation(segments);
 
-        foreach (var comment in lexer.Comments)
-        {
-            var body = comment.Text.Trim();
-
-            if (body.StartsWith("//#", StringComparison.Ordinal)
-                || body.StartsWith("// <auto-generated", StringComparison.Ordinal)
-                || body.StartsWith("// </auto-generated", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (!comment.Documentation)
-            {
-                findings.Add(new Finding(
-                    comment.Line,
-                    comment.Lines,
-                    body.StartsWith("/*", StringComparison.Ordinal) ? "a block comment" : "a comment",
-                    FirstLine(body)));
-                continue;
-            }
-
-            if (!documented)
-            {
-                findings.Add(new Finding(
-                    comment.Line, 1, "XML documentation outside an API controller or contract", body));
-                continue;
-            }
-
-            var element = _xmlElement.Matches(body)
-                .Select(match => match.Groups[1].Value)
-                .FirstOrDefault(name => !_documentationElements.Contains(name));
-
-            if (element is not null)
-            {
-                findings.Add(new Finding(
-                    comment.Line, 1, $"<{element}> is not an element the API documentation uses", body));
-                continue;
-            }
-
-            if (Narrative(body) is { } pattern)
-            {
-                findings.Add(new Finding(comment.Line, 1, $"narrates history, /{pattern}/", body));
-            }
-        }
+        findings.AddRange(lexer.Comments.Select(comment => CommentFinding(comment, documented)).OfType<Finding>());
 
         return [.. findings.OrderBy(finding => finding.Line)];
     }
+
+    private static Finding? CommentFinding(Comment comment, bool documented)
+    {
+        var body = comment.Text.Trim();
+
+        if (IsDirectiveComment(body))
+        {
+            return null;
+        }
+
+        if (comment.CatchReason)
+        {
+            return NarrativeFinding(comment.Line, body);
+        }
+
+        if (!comment.Documentation)
+        {
+            return new Finding(
+                comment.Line,
+                comment.Lines,
+                body.StartsWith("/*", StringComparison.Ordinal) ? "a block comment" : "a comment",
+                FirstLine(body));
+        }
+
+        if (!documented)
+        {
+            return new Finding(comment.Line, 1, "XML documentation outside an API controller or contract", body);
+        }
+
+        return ForeignElementFinding(comment.Line, body) ?? NarrativeFinding(comment.Line, body);
+    }
+
+    private static bool IsDirectiveComment(string body) =>
+        body.StartsWith("//#", StringComparison.Ordinal)
+        || body.StartsWith("// <auto-generated", StringComparison.Ordinal)
+        || body.StartsWith("// </auto-generated", StringComparison.Ordinal);
+
+    private static Finding? ForeignElementFinding(int line, string body)
+    {
+        var element = _xmlElement.Matches(body)
+            .Select(match => match.Groups[1].Value)
+            .FirstOrDefault(name => !_documentationElements.Contains(name));
+
+        return element is null
+            ? null
+            : new Finding(line, 1, $"<{element}> is not an element the API documentation uses", body);
+    }
+
+    private static Finding? NarrativeFinding(int line, string body) =>
+        Narrative(body) is { } pattern ? new Finding(line, 1, $"narrates history, /{pattern}/", body) : null;
 
     private static bool AllowsDocumentation(string[] segments)
     {
@@ -371,19 +388,21 @@ internal static class CheckComments
                     break;
                 }
 
-                var opening = lines[open][start..];
-
-                if (!opening.StartsWith("<!--#", StringComparison.Ordinal))
-                {
-                    findings.Add(new Finding(open + 1, index - open + 1, "a comment in a project file", FirstLine(opening).Trim()));
-                }
-
+                AddUnlessMarker(findings, lines[open][start..], open, index);
                 open = -1;
                 cursor = close + 3;
             }
         }
 
         return findings;
+    }
+
+    private static void AddUnlessMarker(List<Finding> findings, string opening, int open, int close)
+    {
+        if (!opening.StartsWith("<!--#", StringComparison.Ordinal))
+        {
+            findings.Add(new Finding(open + 1, close - open + 1, "a comment in a project file", FirstLine(opening).Trim()));
+        }
     }
 
     private static List<Finding> ConfigurationFindings(string relative, string text)
@@ -442,62 +461,77 @@ internal static class CheckComments
 
     private static LineRole[] Roles(string relative, List<string> lines)
     {
-        var syntax = SyntaxOf(relative) ?? Syntax.Hash;
+        var classifier = ClassifierOf(relative);
+
+        return [.. lines.Select(line => classifier.Classify(line.Trim().TrimStart('\uFEFF').Trim()))];
+    }
+
+    private static ILineClassifier ClassifierOf(string relative)
+    {
         var name = relative[(relative.LastIndexOf('/') + 1)..];
-        var dockerfile = name == "Dockerfile" || name.EndsWith(".Dockerfile", StringComparison.Ordinal)
-                         || name.StartsWith("Dockerfile.", StringComparison.Ordinal);
-        var editorconfig = name == ".editorconfig";
-        var roles = new LineRole[lines.Count];
-        var contentSeen = false;
-        var inComment = false;
-        var inMarker = false;
 
-        for (var index = 0; index < lines.Count; index++)
+        return (SyntaxOf(relative) ?? Syntax.Hash) switch
         {
-            var line = lines[index].Trim().TrimStart('\uFEFF').Trim();
+            Syntax.Slash => new SlashLines(),
+            Syntax.Xml => new XmlLines(),
+            _ => new HashLines(IsDockerfile(name), name == ".editorconfig"),
+        };
+    }
 
-            roles[index] = syntax switch
-            {
-                Syntax.Hash => HashRole(line),
-                Syntax.Slash => SlashRole(line),
-                _ => XmlRole(line),
-            };
+    private static bool IsDockerfile(string name) =>
+        name == "Dockerfile"
+        || name.EndsWith(".Dockerfile", StringComparison.Ordinal)
+        || name.StartsWith("Dockerfile.", StringComparison.Ordinal);
 
-            if (roles[index] == LineRole.Content)
-            {
-                contentSeen = true;
-            }
+    private interface ILineClassifier
+    {
+        LineRole Classify(string line);
+    }
+
+    private sealed class HashLines(bool dockerfile, bool editorconfig) : ILineClassifier
+    {
+        private bool _contentSeen;
+
+        public LineRole Classify(string line)
+        {
+            var role = RoleOf(line);
+            _contentSeen |= role == LineRole.Content;
+
+            return role;
         }
 
-        return roles;
-
-        LineRole HashRole(string line)
+        private LineRole RoleOf(string line)
         {
             if (line.Length == 0)
             {
                 return LineRole.Blank;
             }
 
-            if (line.StartsWith('#'))
+            if (!line.StartsWith('#'))
             {
-                if (_hashMarker.IsMatch(line))
-                {
-                    return LineRole.Marker;
-                }
-
-                return dockerfile && !contentSeen && _dockerParserDirective.IsMatch(line)
-                    ? LineRole.Content
-                    : LineRole.Comment;
+                return editorconfig && line.StartsWith(';') ? LineRole.Comment : LineRole.Content;
             }
 
-            return editorconfig && line.StartsWith(';') ? LineRole.Comment : LineRole.Content;
-        }
-
-        LineRole SlashRole(string line)
-        {
-            if (inComment)
+            if (_hashMarker.IsMatch(line))
             {
-                inComment = !line.Contains("*/", StringComparison.Ordinal);
+                return LineRole.Marker;
+            }
+
+            return dockerfile && !_contentSeen && _dockerParserDirective.IsMatch(line)
+                ? LineRole.Content
+                : LineRole.Comment;
+        }
+    }
+
+    private sealed class SlashLines : ILineClassifier
+    {
+        private bool _inComment;
+
+        public LineRole Classify(string line)
+        {
+            if (_inComment)
+            {
+                _inComment = !line.Contains("*/", StringComparison.Ordinal);
                 return LineRole.Comment;
             }
 
@@ -518,25 +552,31 @@ internal static class CheckComments
 
             if (line.StartsWith("/*", StringComparison.Ordinal))
             {
-                inComment = !line[2..].Contains("*/", StringComparison.Ordinal);
+                _inComment = !line[2..].Contains("*/", StringComparison.Ordinal);
                 return LineRole.Comment;
             }
 
             return LineRole.Content;
         }
+    }
 
-        LineRole XmlRole(string line)
+    private sealed class XmlLines : ILineClassifier
+    {
+        private bool _inComment;
+        private bool _inMarker;
+
+        public LineRole Classify(string line)
         {
-            if (inComment)
+            if (_inComment)
             {
-                inComment = !line.Contains("-->", StringComparison.Ordinal);
+                _inComment = !line.Contains("-->", StringComparison.Ordinal);
                 return LineRole.Comment;
             }
 
-            if (inMarker)
+            if (_inMarker)
             {
-                inMarker = !line.Contains("-->", StringComparison.Ordinal);
-                return inMarker ? LineRole.Content : LineRole.Marker;
+                _inMarker = !line.Contains("-->", StringComparison.Ordinal);
+                return _inMarker ? LineRole.Content : LineRole.Marker;
             }
 
             if (line.Length == 0)
@@ -546,13 +586,13 @@ internal static class CheckComments
 
             if (line.StartsWith("<!--#", StringComparison.Ordinal))
             {
-                inMarker = !line.Contains("-->", StringComparison.Ordinal);
+                _inMarker = !line.Contains("-->", StringComparison.Ordinal);
                 return LineRole.Marker;
             }
 
             if (line.StartsWith("<!--", StringComparison.Ordinal))
             {
-                inComment = !line[4..].Contains("-->", StringComparison.Ordinal);
+                _inComment = !line[4..].Contains("-->", StringComparison.Ordinal);
                 return LineRole.Comment;
             }
 
@@ -661,52 +701,60 @@ internal static class CheckComments
 
             while (_position < text.Length)
             {
+                if (LexedAToken())
+                {
+                    continue;
+                }
+
                 var current = text[_position];
 
-                if (current == '/' && At(1) == '/')
+                if (insideHole && current == '}' && depth == 0)
                 {
-                    LineComment();
+                    return;
                 }
-                else if (current == '/' && At(1) == '*')
-                {
-                    BlockComment();
-                }
-                else if (_inRegion && current == '*' && At(1) == '/')
-                {
-                    _inRegion = false;
-                    _position += 2;
-                }
-                else if (current == '#' && AtLineStart())
-                {
-                    Directive();
-                }
-                else if (current is '"' or '$' or '@' && StringAhead())
-                {
-                    StringLiteral();
-                }
-                else if (current == '\'')
-                {
-                    CharLiteral();
-                }
-                else
-                {
-                    if (insideHole && current == '{')
-                    {
-                        depth++;
-                    }
-                    else if (insideHole && current == '}')
-                    {
-                        if (depth == 0)
-                        {
-                            return;
-                        }
 
-                        depth--;
-                    }
-
-                    _position++;
-                }
+                depth += insideHole ? BraceDepthChange(current) : 0;
+                _position++;
             }
+        }
+
+        private static int BraceDepthChange(char current) => current switch { '{' => 1, '}' => -1, _ => 0 };
+
+        private bool LexedAToken()
+        {
+            var current = text[_position];
+
+            if (current == '/' && At(1) == '/')
+            {
+                LineComment();
+            }
+            else if (current == '/' && At(1) == '*')
+            {
+                BlockComment();
+            }
+            else if (_inRegion && current == '*' && At(1) == '/')
+            {
+                _inRegion = false;
+                _position += 2;
+            }
+            else if (current == '#' && AtLineStart())
+            {
+                Directive();
+            }
+            else if (current is '"' or '$' or '@' && StringAhead())
+            {
+                StringLiteral();
+            }
+            else if (current == '\'')
+            {
+                CharLiteral();
+            }
+            else
+            {
+                return false;
+            }
+
+            return true;
         }
 
         private void LineComment()
@@ -716,8 +764,90 @@ internal static class CheckComments
             var documentation = body.StartsWith("///", StringComparison.Ordinal)
                                 && !body.StartsWith("////", StringComparison.Ordinal);
 
-            Comments.Add(new Comment(LineOf(_position), 1, body, documentation));
+            var catchReason = !body.StartsWith("///", StringComparison.Ordinal) && AtLineStart() && IsTheWholeOfACatchBlock(_position, end);
+
+            Comments.Add(new Comment(LineOf(_position), 1, body, documentation, catchReason));
             _position = end;
+        }
+
+        private bool IsTheWholeOfACatchBlock(int start, int end)
+        {
+            var open = PreviousCode(start - 1);
+            var close = NextCode(end);
+
+            return open >= 0 && text[open] == '{'
+                && close < text.Length && text[close] == '}'
+                && FollowsACatchHeader(open - 1);
+        }
+
+        private bool FollowsACatchHeader(int index)
+        {
+            index = PreviousCode(index);
+
+            if (index >= 0 && text[index] == ')')
+            {
+                index = PreviousCode(OpeningParenthesis(index) - 1);
+
+                if (EndsWithWord(index, "when"))
+                {
+                    index = PreviousCode(index - "when".Length);
+
+                    if (index < 0 || text[index] != ')')
+                    {
+                        return false;
+                    }
+
+                    index = PreviousCode(OpeningParenthesis(index) - 1);
+                }
+            }
+
+            return EndsWithWord(index, "catch");
+        }
+
+        private int OpeningParenthesis(int closing)
+        {
+            var depth = 0;
+
+            for (var index = closing; index >= 0; index--)
+            {
+                depth += text[index] switch { ')' => 1, '(' => -1, _ => 0 };
+
+                if (depth == 0)
+                {
+                    return index;
+                }
+            }
+
+            return -1;
+        }
+
+        private bool EndsWithWord(int index, string word)
+        {
+            var start = index - word.Length + 1;
+
+            return start >= 0
+                && string.CompareOrdinal(text, start, word, 0, word.Length) == 0
+                && (start == 0 || !(char.IsLetterOrDigit(text[start - 1]) || text[start - 1] == '_'));
+        }
+
+        private int PreviousCode(int index)
+        {
+            while (index >= 0 && char.IsWhiteSpace(text[index]))
+            {
+                index--;
+            }
+
+            return index;
+        }
+
+        private int NextCode(int index)
+        {
+            while (index < text.Length && char.IsWhiteSpace(text[index]))
+            {
+                index++;
+            }
+
+            return index;
         }
 
         private void BlockComment()
@@ -783,6 +913,26 @@ internal static class CheckComments
 
         private void StringLiteral()
         {
+            var (dollars, verbatim) = StringPrefix();
+            var quotes = QuotesAhead();
+
+            if (!verbatim && quotes >= 3)
+            {
+                RawString(quotes, dollars);
+                return;
+            }
+
+            _position++;
+            var ended = false;
+
+            while (!ended && _position < text.Length)
+            {
+                ended = StringStep(dollars, verbatim);
+            }
+        }
+
+        private (int Dollars, bool Verbatim) StringPrefix()
+        {
             var dollars = 0;
             var verbatim = false;
 
@@ -800,6 +950,11 @@ internal static class CheckComments
                 _position++;
             }
 
+            return (dollars, verbatim);
+        }
+
+        private int QuotesAhead()
+        {
             var quotes = 0;
 
             while (At(quotes) == '"')
@@ -807,44 +962,82 @@ internal static class CheckComments
                 quotes++;
             }
 
-            if (!verbatim && quotes >= 3)
+            return quotes;
+        }
+
+        private bool StringStep(int dollars, bool verbatim)
+        {
+            var current = text[_position];
+
+            if (current == '"')
             {
-                RawString(quotes, dollars);
+                return Quote(verbatim);
+            }
+
+            if (!verbatim && current == '\n')
+            {
+                return true;
+            }
+
+            if (!verbatim && current == '\\')
+            {
+                _position += 2;
+            }
+            else if (dollars > 0 && current == '{')
+            {
+                Hole();
+            }
+            else
+            {
+                _position++;
+            }
+
+            return false;
+        }
+
+        private bool Quote(bool verbatim)
+        {
+            if (verbatim && At(1) == '"')
+            {
+                _position += 2;
+                return false;
+            }
+
+            _position++;
+            return true;
+        }
+
+        private void Hole()
+        {
+            if (At(1) == '{')
+            {
+                _position += 2;
                 return;
             }
 
             _position++;
+            Code(insideHole: true);
+            _position++;
+        }
+
+        private void RawString(int quotes, int dollars)
+        {
+            var delimiter = new string('"', quotes);
+            _position += quotes;
 
             while (_position < text.Length)
             {
                 var current = text[_position];
 
-                if (verbatim && current == '"' && At(1) == '"')
+                if (current == '"' && string.CompareOrdinal(text, _position, delimiter, 0, quotes) == 0)
                 {
-                    _position += 2;
-                }
-                else if (current == '"')
-                {
-                    _position++;
+                    _position += quotes;
                     return;
                 }
-                else if (!verbatim && current == '\\')
+
+                if (dollars > 0 && current == '{')
                 {
-                    _position += 2;
-                }
-                else if (!verbatim && current == '\n')
-                {
-                    return;
-                }
-                else if (dollars > 0 && current == '{' && At(1) == '{')
-                {
-                    _position += 2;
-                }
-                else if (dollars > 0 && current == '{')
-                {
-                    _position++;
-                    Code(insideHole: true);
-                    _position++;
+                    RawHole(dollars);
                 }
                 else
                 {
@@ -853,44 +1046,26 @@ internal static class CheckComments
             }
         }
 
-        private void RawString(int quotes, int dollars)
+        private void RawHole(int dollars)
         {
-            _position += quotes;
+            var run = 0;
 
-            while (_position < text.Length)
+            while (At(run) == '{')
             {
-                var current = text[_position];
+                run++;
+            }
 
-                if (current == '"' && string.CompareOrdinal(text, _position, new string('"', quotes), 0, quotes) == 0)
-                {
-                    _position += quotes;
-                    return;
-                }
+            _position += run;
 
-                if (dollars > 0 && current == '{')
-                {
-                    var run = 0;
+            if (run < dollars)
+            {
+                return;
+            }
 
-                    while (At(run) == '{')
-                    {
-                        run++;
-                    }
+            Code(insideHole: true);
 
-                    _position += run;
-
-                    if (run >= dollars)
-                    {
-                        Code(insideHole: true);
-
-                        for (var closed = 0; closed < dollars && At(0) == '}'; closed++)
-                        {
-                            _position++;
-                        }
-                    }
-
-                    continue;
-                }
-
+            for (var closed = 0; closed < dollars && At(0) == '}'; closed++)
+            {
                 _position++;
             }
         }
@@ -1018,7 +1193,7 @@ internal static class CheckComments
         {
             if (entry is DirectoryInfo subdirectory)
             {
-                if (entry.LinkTarget is null && !_skippedDirectoryNames.Contains(entry.Name))
+                if (entry.LinkTarget is null && !_scratchFolders.Contains(entry.Name) && !_templateText.Contains(entry.Name))
                 {
                     Walk(subdirectory, collected);
                 }
@@ -1028,6 +1203,29 @@ internal static class CheckComments
                 collected.Add(entry.FullName);
             }
         }
+    }
+
+    private static Process? Git(string workingDirectory, params string[] arguments) =>
+        StartFromPath("git", workingDirectory, arguments);
+
+    private static Process? StartFromPath(string command, string workingDirectory, string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo(command)
+        {
+            WorkingDirectory = workingDirectory,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            StandardInputEncoding = new UTF8Encoding(false),
+        };
+
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        return Process.Start(startInfo);
     }
 
     private static HashSet<string> GitIgnored(string root, List<string> paths)
@@ -1041,20 +1239,7 @@ internal static class CheckComments
 
         try
         {
-            var startInfo = new ProcessStartInfo("git")
-            {
-                WorkingDirectory = root,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                StandardInputEncoding = new UTF8Encoding(false),
-            };
-
-            startInfo.ArgumentList.Add("check-ignore");
-            startInfo.ArgumentList.Add("--stdin");
-
-            using var process = Process.Start(startInfo);
+            using var process = Git(root, "check-ignore", "--stdin");
 
             if (process is null)
             {
@@ -1094,6 +1279,15 @@ internal static class CheckComments
     [
         new("a line comment in a service", _service, "var x = 1;\n// explains x\nvar y = x;\n", 1),
         new("a comment after code", _service, "var x = 1; // explains x\n", 1),
+        new(
+            "a reason that is the whole of a catch block",
+            _service,
+            "try { Go(); }\ncatch (IOException exception) when (exception is { HResult: 32 } && Ready())\n{\n    // another writer holds the file\n}\ncatch\n{\n    // nothing to undo\n}\n",
+            0),
+        new("a reason over two lines in a catch block", _service, "try { Go(); }\ncatch (IOException)\n{\n    // another writer\n    // holds the file\n}\n", 2),
+        new("a comment beside code in a catch block", _service, "try { Go(); }\ncatch (IOException)\n{\n    // another writer holds the file\n    Log();\n}\n", 1),
+        new("a comment as the whole of a block that is not a catch", _service, "if (ready)\n{\n    // nothing to do\n}\n", 1),
+        new("a comment after the brace that opens a catch block", _service, "try { Go(); }\ncatch (IOException) { // another writer\n}\n", 1),
         new("a block comment over two lines", _service, "/* one\n   two */\nvar x = 1;\n", 1),
         new("XML documentation outside the API", _service, "/// <summary>Does it.</summary>\npublic void Do() { }\n", 1),
         new(
@@ -1362,23 +1556,21 @@ internal static class CheckComments
         var lines = new List<string>();
         var start = 0;
 
-        for (var index = 0; index < text.Length; index++)
+        var index = 0;
+
+        while (index < text.Length)
         {
             var current = text[index];
 
             if (!IsLineBoundary(current))
             {
+                index++;
                 continue;
             }
 
             lines.Add(text[start..index]);
-
-            if (current == '\r' && index + 1 < text.Length && text[index + 1] == '\n')
-            {
-                index++;
-            }
-
-            start = index + 1;
+            index += current == '\r' && index + 1 < text.Length && text[index + 1] == '\n' ? 2 : 1;
+            start = index;
         }
 
         if (start < text.Length)

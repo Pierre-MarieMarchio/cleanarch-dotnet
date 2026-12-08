@@ -18,7 +18,7 @@ internal static partial class WebAppScaffold
         {
             Directory.CreateDirectory(scratch);
             RunTheOfficialCli(shell, descriptor, scratch, app);
-            if (!File.Exists(Path.Combine(starter, "package.json")))
+            if (!File.Exists(Path.Combine(starter, Scaffolds.PackageManifest)))
             {
                 throw new InvalidOperationException($"{descriptor.Package} wrote no package.json in {starter}, so src/Web/apps/{app} is left unchanged.");
             }
@@ -39,7 +39,7 @@ internal static partial class WebAppScaffold
 
     public static bool PinInstalledVersions(string folder)
     {
-        string manifest = Path.Combine(folder, "package.json");
+        string manifest = Path.Combine(folder, Scaffolds.PackageManifest);
         JsonObject package = ScaffoldJson.Read(manifest);
         bool changed = false;
         foreach (JsonObject dependencies in new[] { package["dependencies"], package["devDependencies"] }.OfType<JsonObject>())
@@ -94,7 +94,7 @@ internal static partial class WebAppScaffold
 
     private static void TypeNodeAsTheWorkspaceRunsIt(string web, string starter)
     {
-        string manifest = Path.Combine(starter, "package.json");
+        string manifest = Path.Combine(starter, Scaffolds.PackageManifest);
         JsonObject package = ScaffoldJson.Read(manifest);
         JsonObject[] declaring = [.. new[] { package["dependencies"], package["devDependencies"] }
             .OfType<JsonObject>()
@@ -136,7 +136,7 @@ internal static partial class WebAppScaffold
 
     private static string InstalledVersion(string folder, string manifest, string dependency, string declared)
     {
-        string installed = Path.Combine(folder, "node_modules", dependency, "package.json");
+        string installed = Path.Combine(folder, "node_modules", dependency, Scaffolds.PackageManifest);
         return File.Exists(installed)
             ? ScaffoldJson.Text(ScaffoldJson.Read(installed), "version", installed)
             : throw new InvalidOperationException($"{manifest} declares {dependency} {declared}, and pnpm installed no version of it.");

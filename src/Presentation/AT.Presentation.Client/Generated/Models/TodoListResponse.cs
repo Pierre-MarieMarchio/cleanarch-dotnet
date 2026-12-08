@@ -8,7 +8,7 @@ using System;
 namespace AppTemplate.Presentation.Client.Generated.Models
 {
     /// <summary>
-    /// One todo list with all its items.
+    /// One to-do list with all its items.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class TodoListResponse : IAdditionalDataHolder, IParsable

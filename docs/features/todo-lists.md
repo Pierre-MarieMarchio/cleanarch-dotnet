@@ -46,8 +46,8 @@ version the caller sent, which is how every write shares one ownership and versi
 The aggregate raises five events. `TodoItemCompletedDomainEvent` names the list's owner along with
 the list and the item, and is consumed twice: a consumer in this feature logs it, and a consumer in
 [Reminders](reminders.md) cancels the item's pending reminders, so one event reaches two features
-without either naming the other. `TodoItemRemovedDomainEvent`, raised when an item is removed, and
-`TodoListDeletedDomainEvent`, raised when a list is deleted and naming every item it held, carry the
+and TodoLists does not name Reminders. `TodoItemRemovedDomainEvent`, raised when an item is removed,
+and `TodoListDeletedDomainEvent`, raised when a list is deleted and naming every item it held, carry the
 owner too, and Reminders cancels the pending reminders of those items.
 `TodoListCreatedDomainEvent` and `TodoItemReopenedDomainEvent` have no consumer yet, and
 `DomainEventTests` records them as deliberately unconsumed.

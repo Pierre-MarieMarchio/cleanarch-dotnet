@@ -19,9 +19,10 @@ internal sealed class PlaceholderMapper : IPlaceholderMapper
 #if anonymise
             record.OwnerId == UserId.DeletedAccount.Value ? UserId.DeletedAccount : UserId.Create(record.OwnerId),
 #endif
+            new PlaceholderContent(
 //#each field separator ",\n"
-            record.%field.Name%
-//#end ");"
+                record.%field.Name%
+//#end "));"
 
         StoredStamps.ApplyTo(aggregate, record, record.Version, record.Id, "Placeholder");
 

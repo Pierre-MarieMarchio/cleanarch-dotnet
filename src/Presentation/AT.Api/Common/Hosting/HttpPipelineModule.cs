@@ -36,7 +36,7 @@ public static class HttpPipelineModule
         services.AddRequestLanguage();
 
         services.AddTrustedForwardedHeaders(configuration);
-        services.AddSecurityHeaderOptions(configuration);
+        services.AddSecurityHeadersOptions(configuration);
         services.AddApiCors(configuration);
         services.AddApiRateLimiting(configuration);
         services.AddApiConcurrency(configuration);

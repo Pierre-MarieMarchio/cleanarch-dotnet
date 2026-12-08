@@ -188,7 +188,8 @@ This repository is also the `dotnet new` template the project pages describe; pa
 `docs/template/` are about the template and never reach a generated project.
 
 - `verify` also runs the template's gates: `tools/CheckDocPaths.cs`, `tools/CheckComments.cs`,
-  `tools/CheckWorkflows.cs`, `tools/CheckGitLabCi.cs` and `dotnet run tools/WebLockfiles.cs --check`.
+  `tools/CheckWorkflows.cs`, `tools/CheckGitLabCi.cs`, `dotnet run tools/PinnedCopies.cs --check`
+  and `dotnet run tools/WebLockfiles.cs --check`.
   Each runs alone with `dotnet run`; a generated project keeps none of them, and
   `DocumentationCitationTests` holds its citations.
 - This repository runs the tool from its source: where a page says `dotnet cleanarch <command>`, run

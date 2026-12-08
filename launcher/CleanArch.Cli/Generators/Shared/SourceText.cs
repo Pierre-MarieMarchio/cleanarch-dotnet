@@ -4,14 +4,9 @@ namespace CleanArch.Cli.Generators.Shared;
 
 internal static class SourceText
 {
-    private static readonly string[] _generatedFolders = ["obj", "bin", "node_modules"];
-
     internal static string Decode(byte[] bytes) =>
         Encoding.UTF8.GetString(bytes, bytes is [0xEF, 0xBB, 0xBF, ..] ? 3 : 0, bytes.Length - (bytes is [0xEF, 0xBB, 0xBF, ..] ? 3 : 0));
 
     internal static IEnumerable<string> SourceFiles(string folder, string pattern) =>
-        Directory.Exists(folder)
-            ? Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories)
-                .Where(file => !_generatedFolders.Any(generated => file.Contains($"{Path.DirectorySeparatorChar}{generated}{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
-            : [];
+        Directory.Exists(folder) ? TreeWalk.Files(folder, pattern) : [];
 }

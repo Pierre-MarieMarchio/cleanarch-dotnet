@@ -1,4 +1,5 @@
-﻿using AppTemplate.Presentation.Core.Http.Security;
+﻿using System.Globalization;
+using AppTemplate.Presentation.Core.Http.Security;
 using Shouldly;
 using Xunit;
 
@@ -16,7 +17,7 @@ public sealed class RateLimitingOptionsValidatorTests
     [InlineData("1.00:00:00")]
     public void Validate_Succeeds_AtEachWindowBoundary(string window)
     {
-        var options = new RateLimitingOptions { Window = TimeSpan.Parse(window) };
+        var options = new RateLimitingOptions { Window = TimeSpan.Parse(window, CultureInfo.InvariantCulture) };
 
         _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
     }
@@ -27,7 +28,7 @@ public sealed class RateLimitingOptionsValidatorTests
     [InlineData("1.00:00:01")]
     public void Validate_Fails_WhenTheWindowIsOutOfRange(string window)
     {
-        var options = new RateLimitingOptions { Window = TimeSpan.Parse(window) };
+        var options = new RateLimitingOptions { Window = TimeSpan.Parse(window, CultureInfo.InvariantCulture) };
 
         var result = _validator.Validate(name: null, options);
 

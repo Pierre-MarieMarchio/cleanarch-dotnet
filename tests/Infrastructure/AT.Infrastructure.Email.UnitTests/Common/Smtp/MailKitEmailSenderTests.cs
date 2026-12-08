@@ -20,20 +20,11 @@ public sealed class MailKitEmailSenderTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task SendAsync_RejectsABlankRecipientBeforeConnecting(string recipient)
-    {
-        await using var sender = SenderWith(ValidSender());
-
-        await Should.ThrowAsync<ParseException>(
-            () => sender.SendAsync(recipient, _mail, TestContext.Current.CancellationToken));
-    }
-
-    [Theory]
     [InlineData("@example.invalid")]
     [InlineData("someone@")]
     [InlineData("someone@one@two.invalid")]
     [InlineData("some one@example.invalid")]
-    public async Task SendAsync_RejectsAMalformedRecipientBeforeConnecting(string recipient)
+    public async Task SendAsync_RejectsABlankOrMalformedRecipientBeforeConnecting(string recipient)
     {
         await using var sender = SenderWith(ValidSender());
 

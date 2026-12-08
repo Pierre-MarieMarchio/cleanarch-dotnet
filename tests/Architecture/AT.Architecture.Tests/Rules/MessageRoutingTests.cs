@@ -107,9 +107,7 @@ public sealed class MessageRoutingTests
         ProjectReferenceGraph.Hosts
             .Select(ProjectReferenceGraph.RootOf)
             .Concat(StarterHosts())
-            .SelectMany(root => Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
-            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .SelectMany(root => RepositoryTree.SourceFiles(root, "*.cs"))
             .SelectMany(file => SourceSyntax.NamesUsedInCode(File.ReadAllText(file)))
             .ToHashSet(StringComparer.Ordinal);
 

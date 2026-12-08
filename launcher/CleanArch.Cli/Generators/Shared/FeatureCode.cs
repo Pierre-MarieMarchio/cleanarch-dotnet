@@ -6,6 +6,12 @@ namespace CleanArch.Cli.Generators.Shared;
 
 internal static class FeatureCode
 {
+    private const string _aggregate = "aggregate";
+    private const string _delete = "delete";
+    private const string _create = "create";
+    private const string _update = "update";
+    private const string _reads = "reads";
+
     internal const string Generator = "dotnet cleanarch add feature";
 
     internal const string ScriptGenerator = "Tools/NewFeature.cs";
@@ -166,7 +172,7 @@ internal static class FeatureCode
         var flags = new HashSet<string>(spec.Operations, StringComparer.Ordinal)
         {
             spec.Access,
-            IsRecord(spec) ? "record" : "aggregate",
+            IsRecord(spec) ? "record" : _aggregate,
         };
 
         foreach (var (flag, _) in OptionFlags(spec).Concat(OperationFlags(spec)).Concat(FieldFlags(spec)).Where(candidate => candidate.Holds))
@@ -215,7 +221,7 @@ internal static class FeatureCode
     private static (string Flag, bool Holds)[] OptionFlags(FeatureSpec spec) =>
     [
         ("etag", HasEtag(spec)),
-        ("erase", spec.Deletion == "delete"),
+        ("erase", spec.Deletion == _delete),
         ("anonymise", Anonymises(spec)),
         ("prefixedTables", spec.TablePrefixes),
     ];
@@ -223,19 +229,19 @@ internal static class FeatureCode
     private static (string Flag, bool Holds)[] OperationFlags(FeatureSpec spec)
     {
         bool record = IsRecord(spec);
-        bool readsOne = spec.Has("get") || (record && HasAny(spec, "create", "update"));
+        bool readsOne = spec.Has("get") || (record && HasAny(spec, _create, _update));
 
         return
         [
-            ("writes", HasAny(spec, "create", "update", "delete")),
-            ("changesOne", HasAny(spec, "update", "delete")),
-            ("takesContent", HasAny(spec, "create", "update")),
-            ("returnsOne", HasAny(spec, "get", "create", "update")),
+            ("writes", HasAny(spec, _create, _update, _delete)),
+            ("changesOne", HasAny(spec, _update, _delete)),
+            ("takesContent", HasAny(spec, _create, _update)),
+            ("returnsOne", HasAny(spec, "get", _create, _update)),
             ("readsOne", readsOne),
-            ("reads", readsOne || spec.Has("list") || IsOwner(spec)),
-            ("store", record && (HasAny(spec, "create", "update", "delete") || IsOwner(spec))),
-            ("notFound", HasAny(spec, "get", "update", "delete") || (record && spec.Has("create"))),
-            ("stampsTime", record && HasAny(spec, "create", "update")),
+            (_reads, readsOne || spec.Has("list") || IsOwner(spec)),
+            ("store", record && (HasAny(spec, _create, _update, _delete) || IsOwner(spec))),
+            ("notFound", HasAny(spec, "get", _update, _delete) || (record && spec.Has(_create))),
+            ("stampsTime", record && HasAny(spec, _create, _update)),
         ];
     }
 
@@ -246,7 +252,7 @@ internal static class FeatureCode
         return
         [
             ("anonymisedText", Anonymises(spec) && fields.Any(field => field is { Kind: FieldKind.String, Nullable: false })),
-            ("trimsText", HasAny(spec, "create", "update") && fields.Any(field => field.Kind == FieldKind.String)),
+            ("trimsText", HasAny(spec, _create, _update) && fields.Any(field => field.Kind == FieldKind.String)),
             ("constants", fields.Any(FieldCode.HasConstants)),
         ];
     }
@@ -326,7 +332,7 @@ internal static class FeatureCode
         string.Join(
             ", ",
             [
-                .. flags.Contains("reads") ? ["_queries"] : Array.Empty<string>(),
+                .. flags.Contains(_reads) ? ["_queries"] : Array.Empty<string>(),
                 .. flags.Contains("writes") ? ["_store", "_unitOfWork"] : Array.Empty<string>(),
                 .. flags.Contains("stampsTime") ? ["TheClock.Start()"] : Array.Empty<string>(),
                 .. flags.Contains("takesContent") ? [$"new {spec.Type}ContentDtoValidator()"] : Array.Empty<string>(),
@@ -462,6 +468,8 @@ internal static class FeatureCode
             Add($"{_core}/Common/Ports/IUserAccountDirectory.cs");
             Add($"{_core}/Common/Ports/UserContact.cs");
             Add("src/Infrastructure/AT.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/SharedAuthorErasurePolicy.cs");
+            Add("src/Infrastructure/AT.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/IRecordAuthorErasurePolicy.cs");
+            Add("src/Infrastructure/AT.Infrastructure.Persistence/Features/OrphanedUserData/Adapters/Policies/RecordAuthorErasurePolicy.cs");
             Add($"{_core}/Features/OrphanedUserData/UseCases/Commands/SweepOrphanedUserData/SweepOrphanedUserData.cs");
             Add($"{_host}/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepJobs.cs", extra: jobs, host: jobsHost);
             Add($"{_host}/Features/BackgroundJobs/Jobs/OrphanedUserDataSweepOptions.cs", extra: jobs, host: jobsHost);
@@ -472,7 +480,8 @@ internal static class FeatureCode
 
         internal void Domain()
         {
-            Add($"{_domain}/Model/Entities/Placeholder.cs", "aggregate");
+            Add($"{_domain}/Model/Entities/Placeholder.cs", _aggregate);
+            Add($"{_domain}/Model/Entities/PlaceholderContent.cs", _aggregate);
             Add($"{_domain}/Repositories/IPlaceholderRepository.cs", "aggregate && writes");
         }
 
@@ -485,7 +494,7 @@ internal static class FeatureCode
             Add($"{_application}/Model/Errors/PlaceholderErrors.cs", "notFound");
             Add($"{_application}/Model/Policies/PlaceholderCollectionPolicy.cs", "list");
             Add($"{_application}/Model/Policies/PlaceholderInputPolicy.cs", "record && constants");
-            Add($"{_application}/Ports/PlaceholderQueries/IPlaceholderQueries.cs", "reads");
+            Add($"{_application}/Ports/PlaceholderQueries/IPlaceholderQueries.cs", _reads);
             Add($"{_application}/Ports/PlaceholderQueries/PlaceholderFilter.cs", "list");
             Add($"{_application}/Ports/PlaceholderStore/IPlaceholderStore.cs", "record && store");
             Add($"{_application}/Ports/PlaceholderStore/PlaceholderChangeStatus.cs", "record && changesOne");
@@ -515,18 +524,18 @@ internal static class FeatureCode
             Add($"{_persistence}/Rows/Models/PlaceholderRecord.cs");
             Add($"{_persistence}/Rows/Configurations/PlaceholderRecordConfiguration.cs");
             Add($"{_persistence}/Access/Stores/PlaceholderStore.cs", "record && store");
-            Add($"{_persistence}/Rows/Mapping/IPlaceholderMapper.cs", "aggregate");
-            Add($"{_persistence}/Rows/Mapping/PlaceholderMapper.cs", "aggregate");
-            Add($"{_persistence}/Rows/Tracking/PlaceholderTracker.cs", "aggregate");
+            Add($"{_persistence}/Rows/Mapping/IPlaceholderMapper.cs", _aggregate);
+            Add($"{_persistence}/Rows/Mapping/PlaceholderMapper.cs", _aggregate);
+            Add($"{_persistence}/Rows/Tracking/PlaceholderTracker.cs", _aggregate);
             Add($"{_persistence}/Access/Repositories/PlaceholderRepository.cs", "aggregate && writes");
-            Add($"{_persistence}/Access/Queries/PlaceholderQueries.cs", "reads");
+            Add($"{_persistence}/Access/Queries/PlaceholderQueries.cs", _reads);
             Add($"{_persistence}/Access/Queries/PlaceholderSortMap.cs", "list");
         }
 
         internal void Api()
         {
-            Add($"{_api}/Contracts/Requests/CreatePlaceholderRequest.cs", "create");
-            Add($"{_api}/Contracts/Requests/UpdatePlaceholderRequest.cs", "update");
+            Add($"{_api}/Contracts/Requests/CreatePlaceholderRequest.cs", _create);
+            Add($"{_api}/Contracts/Requests/UpdatePlaceholderRequest.cs", _update);
             Add($"{_api}/Contracts/Requests/GetPlaceholdersRequest.cs", "list");
             Add($"{_api}/Contracts/Responses/PlaceholderResponse.cs", "returnsOne");
             Add($"{_api}/Contracts/Responses/PlaceholderSummaryResponse.cs", "list");
@@ -540,14 +549,14 @@ internal static class FeatureCode
             AddTest($"{_applicationTests}/Services/PlaceholderServiceTests.cs", "record");
             AddTest($"{_applicationTests}/UseCases/Commands/CreatePlaceholder/CreatePlaceholderCommandValidatorTests.cs", "aggregate && create");
             AddTest($"{_applicationTests}/UseCases/Commands/UpdatePlaceholder/UpdatePlaceholderCommandValidatorTests.cs", "aggregate && update");
-            AddTest($"{_domainTests}/Model/Entities/PlaceholderTests.cs", "aggregate");
+            AddTest($"{_domainTests}/Model/Entities/PlaceholderTests.cs", _aggregate);
             AddTest($"{_persistenceTests}/Rows/Configurations/PlaceholderRecordConfigurationTests.cs");
-            AddTest($"{_persistenceTests}/PlaceholderMapperFidelityTests.cs", "aggregate");
+            AddTest($"{_persistenceTests}/PlaceholderMapperFidelityTests.cs", _aggregate);
         }
 
         internal void ApiIntegrationTests()
         {
-            if (spec.HasApi && spec.Has("create"))
+            if (spec.HasApi && spec.Has(_create))
             {
                 AddTest($"{_integrationTests}/PlaceholderFieldTests.cs");
                 AddTest($"{_integrationTests}/PlaceholderAnonymisationTests.cs", "anonymise");
@@ -615,7 +624,7 @@ internal static class FeatureCode
             _tokens["FContentValidatorTests"] = FieldCode.ValidatorTests(_fields, $"{_spec.Type}ContentDto", "AValidContentDto", _limits);
             _tokens["FCreateValidatorTests"] = FieldCode.ValidatorTests(_fields, $"Create{_spec.Type}Command", "AValidCommand", _spec.Type);
             _tokens["FUpdateValidatorTests"] = FieldCode.ValidatorTests(_fields, $"Update{_spec.Type}Command", "AValidCommand", _spec.Type);
-            _tokens["FAggregateTests"] = FieldCode.AggregateTests(_fields, _flags.Contains("create"), _flags.Contains("update"));
+            _tokens["FAggregateTests"] = FieldCode.AggregateTests(_fields, _flags.Contains(_create), _flags.Contains(_update));
             _tokens["FConfigurationTests"] = FieldCode.ConfigurationTests(_fields, _limits);
             _tokens["FApiInstants"] = ApiInstants();
             _tokens["FApiRefusal"] = ApiRefusal();

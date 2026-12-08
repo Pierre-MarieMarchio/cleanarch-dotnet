@@ -11,11 +11,11 @@ public static class ProblemDocumentsRegistration
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddOptions<ProblemTypeOptions>()
-            .BindConfiguration(ProblemTypeOptions.SectionName)
+        services.AddOptions<ProblemTypesOptions>()
+            .BindConfiguration(ProblemTypesOptions.SectionName)
             .ValidateOnStart();
 
-        services.AddSingleton<IValidateOptions<ProblemTypeOptions>, ProblemTypeOptionsValidator>();
+        services.AddSingleton<IValidateOptions<ProblemTypesOptions>, ProblemTypesOptionsValidator>();
 
         services.AddProblemDetails(options => options.CustomizeProblemDetails = Customise);
 

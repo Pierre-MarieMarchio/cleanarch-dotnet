@@ -208,12 +208,12 @@ says what the feature does:
 ### Blocks over fields
 
 A block of `add feature` repeats over `field`, the fields of the feature in the order `--fields`
-gives them. This block writes a constructor's parameters, one per line:
+gives them. This block writes the parameters of the aggregate's content record, one per line:
 
 ```text
 //#each field separator ",\n"
-        %field.Type% %field.Parameter%
-//#end ") : base(id)"
+    %field.Type% %field.Name%
+//#end ");"
 ```
 
 | Token | Writes |
@@ -225,8 +225,7 @@ gives them. This block writes a constructor's parameters, one per line:
 | `Configuration` | its EF configuration: column, length, precision, index |
 | `Stored` | the value the store writes into the record |
 | `Trimmed` | the content's value, trimmed |
-| `Required` | the call that checks it in the aggregate, or its parameter when it has no rule |
-| `Validated` | the local that holds it once checked, or its parameter |
+| `Required` | the call that checks its value in the aggregate's content, or that value when it has no rule |
 | `Require` | the aggregate's method that checks it |
 | `Constants` | its limits, as constants |
 | `Ceiling`, `IntegerDigits` | a decimal's ceiling constant and its digits before the point |
@@ -274,6 +273,7 @@ answer's, in a query.
 |---|---|
 | `id` | `id` is in `--input`, as by default: the message carries the id of the feature's aggregate, first. |
 | `parameters` | The message carries a value: the id, an input, or both. |
+| `dtoDeclared` | The query answers a DTO the feature declares already, so its response holds a placeholder rather than the DTO's members. |
 
 ### Blocks over parameters
 
@@ -290,6 +290,7 @@ A block of `add use-case` repeats over `parameter`, the values the message carri
 |---|---|
 | `Name` | the parameter's name, `Reason` |
 | `Type` | its C# type, as `--input` gives it |
+| `WireParameter` | its declaration on a request contract, required on the wire when it is a known value type |
 | `Required` | the message its rule refuses an empty value with, `Reason is required.` |
 | `Valid` | a valid value for a test, `default!` for a type the tool knows no value of |
 | `Empty` | the empty value its rule refuses, where it has a rule |
@@ -456,7 +457,6 @@ It takes the flags of add use-case, those of every report, and these:
 | `handlerTests` | The handler's test is written: the application's tests hold the `ValidatedHandler` double. |
 | `skipped` | The application's test project is not in the tree, so no test is written. |
 | `unknown` | An input is of a type the command knows no rule and no test value for. |
-| `dtoDeclared` | The query answers a DTO the feature declares already. |
 | `manifest` | A feature manifest names the feature, and records the files and the edits. |
 | `page` | The feature has its page under `docs/features`. |
 | `fullRoute` | The route's row is written in full, from `/api`, not relative to its table's prefix. |

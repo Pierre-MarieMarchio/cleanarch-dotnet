@@ -24,6 +24,29 @@ public sealed partial class NewEventTests
     public void Unconsumed() => Expectations.Hold(UnconsumedCases);
 
     [Fact]
+    public void AConsumer_ReleasesThePortsItTakes() => Expectations.Hold(AwaitedPortCases);
+
+    private static void AwaitedPortCases(string scratch, Action<bool, string> expect)
+    {
+        string unconsumed = NewTree(scratch);
+
+        AwaitedPortList.Put(unconsumed, "IUnitOfWork", "IEmailSender");
+        expect(Invoke(unconsumed, "Invoices", "InvoiceVoidedDomainEvent", "--unconsumed", "Nothing reacts yet").Code == 0, "The unconsumed event was refused.");
+        expect(AwaitedPortList.In(unconsumed).SequenceEqual(["IUnitOfWork", "IEmailSender"]), "An event nobody consumes released a port.");
+
+        string consumed = NewTree(scratch);
+
+        AwaitedPortList.Put(consumed, "IUnitOfWork", "IEmailSender");
+        expect(Invoke(consumed, "Invoices", "InvoicePaidDomainEvent", "--consumer", "Reminders:CancelReminders").Code == 0, "The consumed event was refused.");
+        expect(
+            AwaitedPortList.In(consumed).SequenceEqual(["IEmailSender"]),
+            $"A consumer that takes the unit of work left the awaited list as {string.Join(", ", AwaitedPortList.In(consumed))}.");
+        expect(
+            File.ReadAllText(Path.Combine(consumed, ".feature-manifest/Invoices.json")).Contains(AwaitedPortList.Rules, StringComparison.Ordinal),
+            "The manifest of Invoices does not record the edit of the awaited list, so remove feature could not undo it.");
+    }
+
+    [Fact]
     public void Anchor() => Expectations.Hold(AnchorCases);
 
     [Fact]
@@ -86,7 +109,7 @@ public sealed partial class NewEventTests
             }
 
             """);
-        Put(_list, "public sealed class DomainEventTests\n{\n    private static readonly string[] _deliberatelyUnconsumed =\n    [\n        \"InvoiceIssuedDomainEvent\",\n    ];\n\n    [Fact]\n    public void Something()\n    {\n    }\n}\n");
+        Put(_list, "public sealed class DomainEventTests\n{\n    private static readonly Dictionary<string, string> _deliberatelyUnconsumed = new(StringComparer.Ordinal)\n    {\n        [\"InvoiceIssuedDomainEvent\"] = \"Issuing has no reaction\",\n    };\n\n    [Fact]\n    public void Something()\n    {\n    }\n}\n");
         Put(".feature-manifest/Invoices.json", "{\n  \"feature\": \"Invoices\",\n  \"files\": []\n}\n", bom: false);
 
         return root;
@@ -109,40 +132,48 @@ public sealed partial class NewEventTests
 
         foreach (string path in edited)
         {
-            byte[] bytes = File.ReadAllBytes(Path.Combine(root, path));
-            bool bom = bytes is [0xEF, 0xBB, 0xBF, ..];
-            List<string> lines = [.. Encoding.UTF8.GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0)).Split('\n')];
-
-            foreach (var edit in edits.Where(edit => edit.GetProperty("path").GetString() == path).Reverse())
-            {
-                string anchor = edit.GetProperty("anchor").GetString()!;
-                bool preceding = edit.GetProperty("position").GetString() == "before";
-                string[] added = [.. edit.GetProperty("lines").EnumerateArray().Select(line => line.GetString()!)];
-                string[] replaced = edit.TryGetProperty("replaced", out var was) ? [.. was.EnumerateArray().Select(line => line.GetString()!)] : [];
-                int at = Enumerable.Range(0, lines.Count).FirstOrDefault(
-                    index => lines[index] == anchor
-                        && (preceding
-                            ? index >= added.Length && lines.Skip(index - added.Length).Take(added.Length).SequenceEqual(added)
-                            : lines.Skip(index + 1).Take(added.Length).SequenceEqual(added)),
-                    -1);
-
-                expect(at >= 0, $"The manifest records lines {(preceding ? "before" : "after")} '{anchor}' in {path} that are not there.");
-
-                if (at >= 0)
-                {
-                    int start = preceding ? at - added.Length : at + 1;
-
-                    lines.RemoveRange(start, added.Length);
-                    lines.InsertRange(start, replaced);
-                }
-            }
-
-            byte[] undone = [.. bom ? Encoding.UTF8.Preamble : [], .. Encoding.UTF8.GetBytes(string.Join('\n', lines))];
-
-            expect(
-                Convert.ToHexStringLower(SHA256.HashData(undone)) == before[path],
-                $"Undoing the edits the manifest records in {path} does not give back the file as it was.");
+            UndoEditsOf(root, path, edits, before[path], expect);
         }
+    }
+
+    private static int IndexOfEdit(List<string> lines, string anchor, bool preceding, string[] added) =>
+        Enumerable.Range(0, lines.Count).FirstOrDefault(
+            index => lines[index] == anchor
+                && (preceding
+                    ? index >= added.Length && lines.Skip(index - added.Length).Take(added.Length).SequenceEqual(added)
+                    : lines.Skip(index + 1).Take(added.Length).SequenceEqual(added)),
+            -1);
+
+    private static void UndoEditsOf(string root, string path, List<JsonElement> edits, string original, Action<bool, string> expect)
+    {
+        byte[] bytes = File.ReadAllBytes(Path.Combine(root, path));
+        bool bom = bytes is [0xEF, 0xBB, 0xBF, ..];
+        List<string> lines = [.. Encoding.UTF8.GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0)).Split('\n')];
+
+        foreach (var edit in edits.Where(edit => edit.GetProperty("path").GetString() == path).Reverse())
+        {
+            string anchor = edit.GetProperty("anchor").GetString()!;
+            bool preceding = edit.GetProperty("position").GetString() == "before";
+            string[] added = [.. edit.GetProperty("lines").EnumerateArray().Select(line => line.GetString()!)];
+            string[] replaced = edit.TryGetProperty("replaced", out var was) ? [.. was.EnumerateArray().Select(line => line.GetString()!)] : [];
+            int at = IndexOfEdit(lines, anchor, preceding, added);
+
+            expect(at >= 0, $"The manifest records lines {(preceding ? "before" : "after")} '{anchor}' in {path} that are not there.");
+
+            if (at >= 0)
+            {
+                int start = preceding ? at - added.Length : at + 1;
+
+                lines.RemoveRange(start, added.Length);
+                lines.InsertRange(start, replaced);
+            }
+        }
+
+        byte[] undone = [.. bom ? Encoding.UTF8.Preamble : [], .. Encoding.UTF8.GetBytes(string.Join('\n', lines))];
+
+        expect(
+            Convert.ToHexStringLower(SHA256.HashData(undone)) == original,
+            $"Undoing the edits the manifest records in {path} does not give back the file as it was.");
     }
 
     private static Dictionary<string, string> Snapshot(string root) =>
@@ -188,7 +219,8 @@ public sealed partial class NewEventTests
             (["Invoices", "InvoicePaidDomainEvent", "--consumer", "Reminders:CancelConsumer"], "without 'Consumer'"),
             (["Invoices", "InvoicePaidDomainEvent", "--consumer", "Gadgets:Cancel"], "No feature called Gadgets"),
             (["Invoices", "InvoicePaidDomainEvent", "--unconsumed", "no"], "one line of 8 to 120"),
-            (["Invoices", "InvoicePaidDomainEvent", "--unconsumed", "no one reacts // yet"], "no '//' in it"),
+            (["Invoices", "InvoicePaidDomainEvent", "--unconsumed", "no one \"reacts\" yet"], "nor '\\' in it"),
+            (["Invoices", "InvoicePaidDomainEvent", "--unconsumed", "no one reacts \\ yet"], "nor '\\' in it"),
             (["Invoices", "InvoicePaidDomainEvent", "--unconsumed", "no one reacts\nyet"], "one line of 8 to 120"),
             (["Invoices", "InvoiceIssuedDomainEvent", .. consumed], "already exists"),
             (["Memos", "MemoPinnedDomainEvent", .. consumed, "--fields", "MemoId:Guid"], "service over a store"),
@@ -346,7 +378,7 @@ public sealed partial class NewEventTests
         string list = Read(root, _list);
 
         expect(
-            list.Contains("        \"InvoiceIssuedDomainEvent\",\n        // Nothing reacts to a note\n        \"InvoiceNotedDomainEvent\",\n    ];", StringComparison.Ordinal),
+            list.Contains("        [\"InvoiceIssuedDomainEvent\"] = \"Issuing has no reaction\",\n        [\"InvoiceNotedDomainEvent\"] = \"Nothing reacts to a note\",\n    };", StringComparison.Ordinal),
             "The event and its reason did not join the closed list.");
         expect(!Directory.Exists(Path.Combine(root, "src/Application/A.Application/Features/Reminders/Services/Consumers")), "An unconsumed event wrote a consumer.");
         expect(!Read(root, _module).Contains("InvoiceNoted", StringComparison.Ordinal), "An unconsumed event was registered.");
@@ -425,7 +457,7 @@ public sealed partial class NewEventTests
         [
             ("no convention", consumed, _module, text => text.Replace("AddFeatureServices", "AddReminders", StringComparison.Ordinal), "does not call AddFeatureServices, so the consumer would never be registered"),
             ("no list", unconsumed, _list, text => text.Replace("_deliberatelyUnconsumed", "_excused", StringComparison.Ordinal), "the _deliberatelyUnconsumed list of"),
-            ("no list end", unconsumed, _list, text => text.Replace("\n    ];\n", "\n    ] ;\n", StringComparison.Ordinal), "the _deliberatelyUnconsumed list of"),
+            ("no list end", unconsumed, _list, text => text.Replace("\n    };\n", "\n    } ;\n", StringComparison.Ordinal), "the _deliberatelyUnconsumed list of"),
             ("already listed", unconsumed, _list, text => text.Replace("InvoiceIssuedDomainEvent", "InvoicePaidDomainEvent", StringComparison.Ordinal), "the _deliberatelyUnconsumed list of"),
             ("crlf", consumed, _module, text => text.ReplaceLineEndings("\r\n"), "CRLF line endings"),
         ];
@@ -526,10 +558,10 @@ public sealed partial class NewEventTests
 
     private static readonly (string Group, string Digest)[] _outputDigests =
     [
-        ("consumed", "915e60a9eacdc03ac265b9f4c18df5d0bcf8d267544af7df6dd4af4fb27d46dc"),
+        ("consumed", "3f8c577a62fff2dbe6a85a56a7c7a273d4eac15a21b0ac0b25286df2574a4c13"),
         ("consumers of a second feature", "86a028f36f6e9cfa11159344ea079c8dc4be522dbe1eb00f0f18f25eb69ba6a6"),
-        ("unconsumed", "ad0c86329b00a3628268a9b4bb3a4681b4e857e39dcf3b39a475d81920486fb1"),
-        ("refused", "e55f63d9c3130b99653f81570b729cb6f11869f30585584273cba99f5032ba98"),
+        ("unconsumed", "7f9bf209295916933a8d43af8f077a62a2c0bbdae97228b79da9e9196a1870c2"),
+        ("refused", "155ac565692fc0913fbc2a1e784891558aaf6582783862aa07358303cef4a3a3"),
     ];
 
     private static void OutputCases(string scratch, Action<bool, string> expect)

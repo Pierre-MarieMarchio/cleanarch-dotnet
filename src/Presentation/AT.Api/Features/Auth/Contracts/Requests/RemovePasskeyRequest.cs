@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 
@@ -8,9 +7,9 @@ namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 /// <param name="TwoFactorCode">A two-factor or recovery code, when the account has armed the second factor.</param>
 public sealed record RemovePasskeyRequest(string? CurrentPassword, string? TwoFactorCode)
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(RemovePasskeyRequest),
             (nameof(CurrentPassword), RedactedMembers.Mark),
             (nameof(TwoFactorCode), RedactedMembers.Mark));
 }

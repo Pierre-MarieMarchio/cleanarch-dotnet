@@ -43,11 +43,14 @@ internal static class YamlTree
             index++;
             map[entry.Groups["key"].Value] = entry.Groups["value"].Success && entry.Groups["value"].Value.Length > 0
                 ? Scalar(entry.Groups["value"].Value)
-                : index < lines.Count && Indent(lines[index]) > indent ? Block(lines, ref index, Indent(lines[index])) : null;
+                : NestedBlock(lines, ref index, indent);
         }
 
         return map;
     }
+
+    private static JsonNode? NestedBlock(List<string> lines, ref int index, int indent) =>
+        index < lines.Count && Indent(lines[index]) > indent ? Block(lines, ref index, Indent(lines[index])) : null;
 
     private static JsonValue Scalar(string text) => JsonValue.Create(text.Trim().Trim('"'));
 

@@ -35,7 +35,7 @@ public sealed class FeatureFolderVocabularyTests
         ["Models"] = ["Record"],
         ["Observability"] = ["Instruments", "Diagnostics"],
         ["Options"] = ["Options"],
-        ["Policies"] = ["Policy"],
+        ["Policies"] = ["Policy", "Decision"],
         ["Ports"] = [],
         ["Providers"] = ["Provider", "ProviderName"],
         ["Queries"] = ["Queries", "Query", "Map", "Pattern"],
@@ -55,18 +55,6 @@ public sealed class FeatureFolderVocabularyTests
         ["ValueObjects"] = [],
     };
 
-    private static readonly Dictionary<string, string> _exempt = new(StringComparer.Ordinal)
-    {
-        //#if (files)
-        ["ContentDecision.cs"] = "the decision StoredFileContentPolicy returns",
-        //#endif
-        //#if (localAuth)
-        ["ExternalAccountLinkDecision.cs"] = "the decision the external-account policy returns",
-        ["RefreshToken.cs"] = "the row IRefreshTokenTable reads and writes",
-        ["CachedSigningKeys.cs"] = "the cache SigningKeyDirectory reads and fills",
-        //#endif
-    };
-
     [Fact]
     public void EveryFileUnderAFeature_CarriesItsFoldersNatureWord()
     {
@@ -82,7 +70,7 @@ public sealed class FeatureFolderVocabularyTests
 
             checkedFiles++;
 
-            if (suffixes.Length == 0 || _exempt.ContainsKey(file))
+            if (suffixes.Length == 0)
             {
                 continue;
             }
@@ -104,8 +92,7 @@ public sealed class FeatureFolderVocabularyTests
         offenders.Order(StringComparer.Ordinal).ShouldBeEmpty(
             "A folder under Features/<F>/ is the plural of the nature word its files carry, so that a "
             + "type name tells you its folder and a folder tells you what is in it. Rename the type, "
-            + "move it to the folder its word names, or — if it is a type in another thing's "
-            + "signature — add it to the exemption list with the reason.");
+            + "or move it to the folder its word names.");
     }
 
     [Fact]
@@ -121,19 +108,6 @@ public sealed class FeatureFolderVocabularyTests
         undescribed.ShouldBeEmpty(
             "These folders exist under Features/ and no entry here says what nature of thing they "
             + "hold, so nothing checks their contents.");
-    }
-
-    [Fact]
-    public void EveryExemption_StillNamesAFile()
-    {
-        var present = FeatureFiles().Select(found => found.File).ToHashSet(StringComparer.Ordinal);
-
-        var stale = _exempt.Keys
-            .Where(file => !present.Contains(file))
-            .Order(StringComparer.Ordinal)
-            .ToList();
-
-        stale.ShouldBeEmpty("These exemptions name files that are no longer under Features/.");
     }
 
     private static readonly Regex _topLevelTypeDeclaration = new(

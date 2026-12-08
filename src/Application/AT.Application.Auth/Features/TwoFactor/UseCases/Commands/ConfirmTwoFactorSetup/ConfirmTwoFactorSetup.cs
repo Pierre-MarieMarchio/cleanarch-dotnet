@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Auth.Common.Policies;
+﻿using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.TwoFactor.Model.Errors;
@@ -13,9 +12,9 @@ namespace AppTemplate.Application.Auth.Features.TwoFactor.UseCases.Commands.Conf
 
 public sealed record ConfirmTwoFactorSetupCommand(string CurrentPassword, string Code) : ICommand<Result<ConfirmTwoFactorSetupOutcome>>
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(ConfirmTwoFactorSetupCommand),
             (nameof(CurrentPassword), RedactedMembers.Mark),
             (nameof(Code), RedactedMembers.Mark));
 }

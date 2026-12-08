@@ -64,7 +64,8 @@ anonymous too: each is where a caller holding no token of this API arrives.
 <!--#endif-->
 <!--#if (accounts)-->
 `HttpSurfaceTests.EveryAnonymousEndpoint_IsOnTheList` holds the anonymous surface: a new anonymous
-action is a line added to `AnonymousActions.Names`, the list that test reads.
+action is a line added to `AnonymousActions.Names`, and a minimal endpoint opted out with
+`.AllowAnonymous()` a line added to `AnonymousActions.FluentEndpoints`, the two lists that test reads.
 
 The fallback also applies when no endpoint matched, so an unknown route answers `401` to an anonymous
 caller rather than `404`.

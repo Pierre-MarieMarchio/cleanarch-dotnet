@@ -1,4 +1,5 @@
-﻿using AppTemplate.Api.Common.Hosting;
+﻿using System.Globalization;
+using AppTemplate.Api.Common.Hosting;
 using Shouldly;
 using Xunit;
 
@@ -21,7 +22,7 @@ public sealed class ShutdownOptionsValidatorTests
     [InlineData("00:10:00")]
     public void Validate_Succeeds_AtEachBoundary(string timeout)
     {
-        var options = new ShutdownOptions { Timeout = TimeSpan.Parse(timeout) };
+        var options = new ShutdownOptions { Timeout = TimeSpan.Parse(timeout, CultureInfo.InvariantCulture) };
 
         _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
     }

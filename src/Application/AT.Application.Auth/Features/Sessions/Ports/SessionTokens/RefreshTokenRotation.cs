@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 
@@ -15,9 +14,9 @@ public sealed record RefreshTokenRotation(bool Succeeded, Guid? UserId, IssuedRe
     public static RefreshTokenRotation Replayed(Guid userId) =>
         new(false, userId, null) { IsReplay = true };
 
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(RefreshTokenRotation),
             (nameof(Succeeded), Succeeded),
             (nameof(IsReplay), IsReplay),
             (nameof(UserId), UserId),

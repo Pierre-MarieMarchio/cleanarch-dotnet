@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
 
@@ -13,9 +12,9 @@ public sealed record EmailChangeRequestOutcome(EmailChangeRequestStatus Status, 
     public static EmailChangeRequestOutcome Issued(string token) =>
         new(EmailChangeRequestStatus.Requested, token);
 
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(EmailChangeRequestOutcome),
             (nameof(Status), Status),
             (nameof(Token), RedactedMembers.Mark));
 }

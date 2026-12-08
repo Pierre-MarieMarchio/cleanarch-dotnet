@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc.ModelBinding; //?BindRequired
+
 namespace AppTemplate.Api.Features.Placeholders.Contracts.Requests;
 
 #if id
@@ -7,5 +9,5 @@ namespace AppTemplate.Api.Features.Placeholders.Contracts.Requests;
 #endif
 public sealed record GetPlaceholderTotalsRequest(
 //#each parameter where input separator ",\n"
-    %parameter.Type% %parameter.Name%
+    %parameter.WireParameter%
 //#end ");"

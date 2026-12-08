@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
+﻿using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
@@ -9,9 +8,9 @@ namespace AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.Logou
 
 public sealed record LogoutCommand(string RefreshToken) : ICommand<Result>
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(LogoutCommand),
             (nameof(RefreshToken), RedactedMembers.Mark));
 }
 

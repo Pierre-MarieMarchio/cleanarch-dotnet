@@ -57,8 +57,4 @@ public sealed class PasskeyOptionsValidatorTests
 
     private ValidateOptionsResult Validate(PasskeyOptions options) =>
         _validator.Validate(name: null, options);
-
-    private sealed class Never
-    {
-    }
 }

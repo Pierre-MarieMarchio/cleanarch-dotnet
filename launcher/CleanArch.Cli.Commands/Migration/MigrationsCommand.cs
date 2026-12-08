@@ -9,6 +9,8 @@ internal static partial class MigrationsCommand
 {
     public const string Name = "migrations";
 
+    private const string _ef = "migrations";
+
     public static readonly CommandRegistration Registration = new(ProjectCommand.Refusal, Create);
 
     private sealed record AddOptions(Argument<string?> Migration, Option<bool> Check, Option<bool> NoBuild, Option<string?> Context);
@@ -67,7 +69,7 @@ internal static partial class MigrationsCommand
 
         string[] noBuild = parseResult.GetValue(options.NoBuild) ? ["--no-build"] : [];
         return check
-            ? shell.Run(Dotnet.Ef(project.Root, target, ["migrations", "has-pending-model-changes"], noBuild))
+            ? shell.Run(Dotnet.Ef(project.Root, target, [_ef, "has-pending-model-changes"], noBuild))
             : Add(project, shell, target, migration!, noBuild);
     }
 
@@ -77,7 +79,7 @@ internal static partial class MigrationsCommand
         string snapshotPath = Directory.EnumerateFiles(folder, "*ModelSnapshot.cs").Single();
         byte[] snapshot = File.ReadAllBytes(snapshotPath);
         HashSet<string> before = [.. Directory.EnumerateFiles(folder, "*.cs")];
-        int exit = shell.Run(Dotnet.Ef(project.Root, target, ["migrations", "add", migration], noBuild));
+        int exit = shell.Run(Dotnet.Ef(project.Root, target, [_ef, "add", migration], noBuild));
         if (exit != ExitCode.Succeeded)
         {
             return exit;
@@ -138,7 +140,7 @@ internal static partial class MigrationsCommand
         return ExitCode.FirstFailureOf(ProjectLayout.Contexts(project).Select(context => (Func<int>)(() => shell.Run(Dotnet.Ef(
             project.Root,
             context,
-            ["migrations", "bundle"],
+            [_ef, "bundle"],
             ["--configuration", configuration, "--self-contained", .. targetRuntime, "--force", "--output", Path.Combine("artifacts", "migrate", context == auth ? "efbundle-identity" : "efbundle")])))));
     }
 }

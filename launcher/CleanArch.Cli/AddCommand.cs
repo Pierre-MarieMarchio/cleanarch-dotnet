@@ -70,16 +70,17 @@ internal static class AddCommand
     private static Command BuildAddition(CommandContext context, Addition addition, IItemSteps steps)
     {
         var command = new Command(addition.Command, addition.Description);
-        var name = new Option<string>("--name", "-n") { Description = "The name of what to add." };
-        var yes = new Option<bool>("--yes", "-y") { Description = "Use the default for every option you don't pass." };
-        var dryRun = new Option<bool>("--dry-run") { Description = "Print the commands it would run and write nothing." };
-        var templateSource = new Option<string>("--template-source") { Description = "Use a checkout of the template or a .nupkg instead of the published package." };
-        var hive = new Option<string>("--hive") { Description = "Keep the template engine's settings in this folder (dotnet new --debug:custom-hive)." };
-        command.Options.Add(name);
-        command.Options.Add(yes);
-        command.Options.Add(dryRun);
-        command.Options.Add(templateSource);
-        command.Options.Add(hive);
+        var common = new CommonOptions(
+            new Option<string>("--name", "-n") { Description = "The name of what to add." },
+            new Option<bool>("--yes", "-y") { Description = "Use the default for every option you don't pass." },
+            new Option<bool>("--dry-run") { Description = "Print the commands it would run and write nothing." },
+            new Option<string>("--template-source") { Description = "Use a checkout of the template or a .nupkg instead of the published package." },
+            new Option<string>("--hive") { Description = "Keep the template engine's settings in this folder (dotnet new --debug:custom-hive)." });
+        command.Options.Add(common.AddedName);
+        command.Options.Add(common.Yes);
+        command.Options.Add(common.DryRun);
+        command.Options.Add(common.TemplateSource);
+        command.Options.Add(common.Hive);
 
         TemplateManifest manifest = TemplateSource.Embedded(typeof(AddCommand).Assembly).Manifest(addition.Kind);
         List<(string CliName, Option<string[]> Option)> templateOptions = [.. manifest.Options.Select(option => (option.CliName, TemplateOption(option)))];
@@ -90,7 +91,7 @@ internal static class AddCommand
 
         if (context.Project is { } project)
         {
-            command.SetAction(parseResult => Run(context, project, addition, steps, parseResult, name, yes, dryRun, templateSource, hive, templateOptions));
+            command.SetAction(parseResult => Run(context, project, addition, steps, parseResult, common, templateOptions));
         }
 
         return command;
@@ -114,17 +115,20 @@ internal static class AddCommand
         };
     }
 
+    private sealed record CommonOptions(
+        Option<string> AddedName,
+        Option<bool> Yes,
+        Option<bool> DryRun,
+        Option<string> TemplateSource,
+        Option<string> Hive);
+
     private static int Run(
         CommandContext context,
         LocatedProject project,
         Addition addition,
         IItemSteps steps,
         ParseResult parseResult,
-        Option<string> name,
-        Option<bool> yes,
-        Option<bool> dryRun,
-        Option<string> templateSource,
-        Option<string> hive,
+        CommonOptions common,
         IReadOnlyList<(string CliName, Option<string[]> Option)> templateOptions)
     {
         TextWriter output = parseResult.InvocationConfiguration.Output;
@@ -133,14 +137,14 @@ internal static class AddCommand
         bool interactive = ReferenceEquals(output, Console.Out) && !Console.IsInputRedirected && console.Profile.Capabilities.Interactive;
         try
         {
-            string? sourcePath = parseResult.GetValue(templateSource);
+            string? sourcePath = parseResult.GetValue(common.TemplateSource);
             TemplateSource source = sourcePath is null
                 ? TemplateSource.Embedded(typeof(AddCommand).Assembly)
                 : TemplateSource.FromPath(Path.GetFullPath(sourcePath, context.WorkingDirectory));
             string? version = sourcePath is null ? project.File.Template.Version : source.Manifest(TemplateKind.Project).Version;
-            string? hiveFolder = parseResult.GetValue(hive);
+            string? hiveFolder = parseResult.GetValue(common.Hive);
             var processes = new ExternalProcessRunner(context.Processes);
-            var questionnaire = new Questionnaire(console, interactive, parseResult.GetValue(yes));
+            var questionnaire = new Questionnaire(console, interactive, parseResult.GetValue(common.Yes));
             var engine = new TemplateEngine(
                 console,
                 hiveFolder is null ? null : Path.GetFullPath(hiveFolder, context.WorkingDirectory),
@@ -152,10 +156,10 @@ internal static class AddCommand
                 engine,
                 steps,
                 console,
-                new AdditionArguments(parseResult.GetValue(name), GivenTemplateOptions(parseResult, templateOptions), sourcePath, hiveFolder),
+                new AdditionArguments(parseResult.GetValue(common.AddedName), GivenTemplateOptions(parseResult, templateOptions), sourcePath, hiveFolder),
                 version,
                 CleanArchCommand.Name,
-                parseResult.GetValue(dryRun)));
+                parseResult.GetValue(common.DryRun)));
 
             addition.Apply(additions, FactsOf(project));
             return CleanArchCommand.Succeeded;

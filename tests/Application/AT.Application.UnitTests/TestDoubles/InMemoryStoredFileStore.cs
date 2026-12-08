@@ -43,10 +43,10 @@ internal sealed class InMemoryStoredFileStore : IStoredFileRepository, IUnitOfWo
         CancellationToken cancellationToken)
     {
         var deposited = _committed.Values
-            .Where(row => row.Snapshot.State == StoredFileState.Deposited
-                && (row.Snapshot.NextInspectionAt is null || row.Snapshot.NextInspectionAt <= asOf))
-            .OrderBy(row => row.Snapshot.NextInspectionAt ?? row.Snapshot.RegisteredAt)
-            .ThenBy(row => row.Snapshot.Id)
+            .Where(row => row.Stored.State == StoredFileState.Deposited
+                && (row.Stored.NextInspectionAt is null || row.Stored.NextInspectionAt <= asOf))
+            .OrderBy(row => row.Stored.NextInspectionAt ?? row.Stored.RegisteredAt)
+            .ThenBy(row => row.Stored.Id)
             .Take(batchSize)
             .Select(Track)
             .ToList();
@@ -59,10 +59,10 @@ internal sealed class InMemoryStoredFileStore : IStoredFileRepository, IUnitOfWo
         SaveAttempts++;
 
         var changed = _loaded.Values
-            .Where(loaded => Key(Snapshot(loaded.Aggregate)) != Key(_committed[loaded.Aggregate.Id].Snapshot))
+            .Where(loaded => Key(Snapshot(loaded.Instance)) != Key(_committed[loaded.Instance.Id].Stored))
             .ToList();
 
-        if (changed.Any(loaded => loaded.Version != _committed[loaded.Aggregate.Id].Version))
+        if (changed.Any(loaded => loaded.Version != _committed[loaded.Instance.Id].Version))
         {
             throw new ConcurrencyConflictException("A stored file was changed by somebody else.");
         }
@@ -71,8 +71,8 @@ internal sealed class InMemoryStoredFileStore : IStoredFileRepository, IUnitOfWo
         {
             uint version = loaded.Version + 1;
 
-            _committed[loaded.Aggregate.Id] = new Row(Snapshot(loaded.Aggregate), version);
-            ((IVersioned)loaded.Aggregate).SetVersion(version);
+            _committed[loaded.Instance.Id] = new Row(Snapshot(loaded.Instance), version);
+            ((IVersioned)loaded.Instance).SetVersion(version);
             loaded.Version = version;
         }
 
@@ -83,7 +83,7 @@ internal sealed class InMemoryStoredFileStore : IStoredFileRepository, IUnitOfWo
 
     public Task<StoredFile?> GetAsync(UserId ownerId, Guid id, CancellationToken cancellationToken) =>
         Task.FromResult<StoredFile?>(
-            _committed.TryGetValue(id, out var row) && row.Snapshot.OwnerId == ownerId ? Track(row) : null);
+            _committed.TryGetValue(id, out var row) && row.Stored.OwnerId == ownerId ? Track(row) : null);
 
     public Task<StoredFile?> GetReadableAsync(
         UserId readerId,
@@ -107,20 +107,20 @@ internal sealed class InMemoryStoredFileStore : IStoredFileRepository, IUnitOfWo
 
     private StoredFile Track(Row row)
     {
-        if (_loaded.TryGetValue(row.Snapshot.Id, out var existing))
+        if (_loaded.TryGetValue(row.Stored.Id, out var existing))
         {
-            return existing.Aggregate;
+            return existing.Instance;
         }
 
         var aggregate = Load(row);
-        _loaded[row.Snapshot.Id] = new Loaded(aggregate, row.Version);
+        _loaded[row.Stored.Id] = new Loaded(aggregate, row.Version);
 
         return aggregate;
     }
 
     private static StoredFile Load(Row row)
     {
-        var aggregate = StoredFile.Rehydrate(row.Snapshot);
+        var aggregate = StoredFile.Rehydrate(row.Stored);
         ((IVersioned)aggregate).SetVersion(row.Version);
 
         return aggregate;
@@ -151,11 +151,11 @@ internal sealed class InMemoryStoredFileStore : IStoredFileRepository, IUnitOfWo
             snapshot.NextInspectionAt,
             string.Join('\n', snapshot.Tags));
 
-    private sealed record Row(StoredFileSnapshot Snapshot, uint Version);
+    private sealed record Row(StoredFileSnapshot Stored, uint Version);
 
     private sealed class Loaded(StoredFile aggregate, uint version)
     {
-        public StoredFile Aggregate { get; } = aggregate;
+        public StoredFile Instance { get; } = aggregate;
 
         public uint Version { get; set; } = version;
     }

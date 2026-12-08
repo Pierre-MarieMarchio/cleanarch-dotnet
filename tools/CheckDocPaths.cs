@@ -1,29 +1,42 @@
 ﻿#:property UseAppHost=false
 #:property PublishAot=false
+#:package SonarAnalyzer.CSharp
 
 using System.Buffers;
 using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 
+namespace CleanArch.Tools;
+
 internal static class CheckDocPaths
 {
-    private static readonly Regex _codeSpan = new(@"`([^`\n]+)`");
+    private static readonly TimeSpan _budget = TimeSpan.FromSeconds(5);
+
+    private const string _readme = "README.md";
+
+    private const string _present = "src/Application/Present.cs";
+
+    private static readonly Regex _codeSpan = new(@"`([^`\n]+)`", RegexOptions.None, _budget);
 
     private static readonly Regex _candidate = new(
         @"^(?:\./)?"
         + @"(?:src|tests|tools|docs|\.github|\.config)/[\w\-./]+"
-        + @"|^(?:[\w\-.]+\.(?:sln|slnx|props|json|yml|md|ps1|http|runsettings|minimum|csproj|py))$");
+        + @"|^(?:[\w\-.]+\.(?:sln|slnx|props|json|yml|md|ps1|http|runsettings|minimum|csproj|py))$",
+        RegexOptions.None,
+        _budget);
 
     private static readonly Regex _bareFilename = new(
         @"^[\w\-.]+\."
-        + @"(?:sln|slnx|props|json|ya?ml|md|ps1|sh|http|runsettings|minimum|csproj|py|cs)$");
+        + @"(?:sln|slnx|props|json|ya?ml|md|ps1|sh|http|runsettings|minimum|csproj|py|cs)$",
+        RegexOptions.None,
+        _budget);
 
-    private static readonly Regex _trailing = new(@"(?:'s|[.,;:)\]]+)$");
+    private static readonly Regex _trailing = new(@"(?:'s|[.,;:)\]]+)$", RegexOptions.None, _budget);
 
     private const string _docDir = "docs";
 
-    private static readonly Regex _bareDocPath = new($@"(?<![\w`/]){_docDir}/[\w\-./]+");
+    private static readonly Regex _bareDocPath = new($@"(?<![\w`/]){_docDir}/[\w\-./]+", RegexOptions.None, _budget);
 
     private static readonly string[] _commentingSuffixes =
         [".yaml", ".yml", ".http", ".ps1", ".py", ".props", ".cs", ".editorconfig"];
@@ -31,8 +44,12 @@ internal static class CheckDocPaths
     private static readonly SearchValues<char> _notPathCharacters =
         SearchValues.Create("*$<>|(){}\"'");
 
-    private static readonly HashSet<string> _skippedDirectoryNames =
-        new(["bin", "obj", ".git", ".vs", "code-templates"], StringComparer.Ordinal);
+    private static readonly HashSet<string> _scratchFolders = new(
+        ["bin", "obj", "node_modules", "dist", "TestResults", "artifacts",
+         ".git", ".claude", ".vs", ".idea", ".vscode", ".nuget", ".sonarqube"],
+        StringComparer.Ordinal);
+
+    private static readonly HashSet<string> _templateText = new(["code-templates"], StringComparer.Ordinal);
 
     private sealed record Scan(
         IReadOnlyList<string> Problems,
@@ -86,7 +103,7 @@ internal static class CheckDocPaths
         Segments(Relative(repo, fullPath)).Any(_exemptDirectoryNames.Contains);
 
     private static bool UnderSkippedDirectory(string repo, string fullPath) =>
-        Segments(Relative(repo, fullPath)).Any(_skippedDirectoryNames.Contains);
+        Segments(Relative(repo, fullPath)).Any(folder => _scratchFolders.Contains(folder) || _templateText.Contains(folder));
 
     private static string[] Segments(string relativePath) =>
         relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
@@ -125,6 +142,29 @@ internal static class CheckDocPaths
         return collected;
     }
 
+    private static Process? Git(string workingDirectory, params string[] arguments) =>
+        StartFromPath("git", workingDirectory, arguments);
+
+    private static Process? StartFromPath(string command, string workingDirectory, string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo(command)
+        {
+            WorkingDirectory = workingDirectory,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            StandardInputEncoding = new UTF8Encoding(false),
+        };
+
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        return Process.Start(startInfo);
+    }
+
     private static HashSet<string> GitIgnored(string repo, List<string> paths)
     {
         var ignored = new HashSet<string>(StringComparer.Ordinal);
@@ -136,20 +176,7 @@ internal static class CheckDocPaths
 
         try
         {
-            var startInfo = new ProcessStartInfo("git")
-            {
-                WorkingDirectory = repo,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                StandardInputEncoding = new UTF8Encoding(false),
-            };
-
-            startInfo.ArgumentList.Add("check-ignore");
-            startInfo.ArgumentList.Add("--stdin");
-
-            using var process = Process.Start(startInfo);
+            using var process = Git(repo, "check-ignore", "--stdin");
 
             if (process is null)
             {
@@ -220,105 +247,77 @@ internal static class CheckDocPaths
         return Tracked(repo, candidates);
     }
 
+    private sealed record Citation(string Shown, bool Found);
+
     private static Scan ScanTree(string repo)
     {
-        var missing = new List<string>();
-        var checkedPaths = 0;
-
         var entries = Entries(repo);
-
-        var namesInTree = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (var entry in entries)
-        {
-            if (!UnderSkippedDirectory(repo, entry.FullName))
-            {
-                namesInTree.Add(entry.Name);
-            }
-        }
+        var namesInTree = entries
+            .Where(entry => !UnderSkippedDirectory(repo, entry.FullName))
+            .Select(entry => entry.Name)
+            .ToHashSet(StringComparer.Ordinal);
 
         var markdownFiles = CollectMarkdown(repo, entries);
-
-        foreach (var markdown in markdownFiles)
-        {
-            var text = ReadText(markdown);
-            var relativeMarkdown = Relative(repo, markdown);
-
-            foreach (Match span in _codeSpan.Matches(text))
-            {
-                var raw = span.Groups[1].Value.Trim();
-
-                if (raw.AsSpan().IndexOfAny(_notPathCharacters) >= 0 || raw.Contains(' '))
-                {
-                    continue;
-                }
-
-                if (raw.StartsWith("http://", StringComparison.Ordinal)
-                    || raw.StartsWith("https://", StringComparison.Ordinal)
-                    || raw.StartsWith('-')
-                    || raw.StartsWith('/'))
-                {
-                    continue;
-                }
-
-                var cleaned = raw.StartsWith("./", StringComparison.Ordinal) ? raw[2..] : raw;
-
-                if (!cleaned.Contains('/'))
-                {
-                    if (!_bareFilename.IsMatch(cleaned))
-                    {
-                        continue;
-                    }
-
-                    checkedPaths++;
-
-                    if (!namesInTree.Contains(cleaned))
-                    {
-                        missing.Add($"{relativeMarkdown}: `{raw}` (not found anywhere in the tree)");
-                    }
-
-                    continue;
-                }
-
-                if (!_candidate.IsMatch(cleaned))
-                {
-                    continue;
-                }
-
-                checkedPaths++;
-
-                if (!Exists(Path.Combine(repo, cleaned)))
-                {
-                    missing.Add($"{relativeMarkdown}: `{raw}`");
-                }
-            }
-        }
+        var spans = markdownFiles.SelectMany(markdown => SpanCitations(repo, markdown, namesInTree)).ToList();
 
         var commentingFiles = CollectCommenting(repo, entries);
-        var bareChecked = 0;
+        var bare = commentingFiles.SelectMany(source => BareCitations(repo, source)).ToList();
 
-        foreach (var source in commentingFiles)
+        var problems = spans.Concat(bare)
+            .Where(citation => !citation.Found)
+            .Select(citation => citation.Shown)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        return new Scan(problems, markdownFiles.Count, spans.Count, commentingFiles.Count, bare.Count);
+    }
+
+    private static IEnumerable<Citation> SpanCitations(string repo, string markdown, HashSet<string> namesInTree)
+    {
+        var relativeMarkdown = Relative(repo, markdown);
+
+        return _codeSpan.Matches(ReadText(markdown))
+            .Select(span => SpanCitation(repo, relativeMarkdown, span.Groups[1].Value.Trim(), namesInTree))
+            .OfType<Citation>();
+    }
+
+    private static Citation? SpanCitation(string repo, string relativeMarkdown, string raw, HashSet<string> namesInTree)
+    {
+        if (!LooksLikeAPath(raw))
         {
-            var text = ReadText(source);
-            var relativeSource = Relative(repo, source);
-
-            foreach (Match match in _bareDocPath.Matches(text))
-            {
-                var cited = _trailing.Replace(match.Value, string.Empty);
-
-                bareChecked++;
-
-                if (!Exists(Path.Combine(repo, cited)))
-                {
-                    missing.Add($"{relativeSource}: {cited}");
-                }
-            }
+            return null;
         }
 
-        var problems = missing.Distinct(StringComparer.Ordinal).ToList();
-        problems.Sort(StringComparer.Ordinal);
+        var cleaned = raw.StartsWith("./", StringComparison.Ordinal) ? raw[2..] : raw;
 
-        return new Scan(problems, markdownFiles.Count, checkedPaths, commentingFiles.Count, bareChecked);
+        if (!cleaned.Contains('/'))
+        {
+            return _bareFilename.IsMatch(cleaned)
+                ? new Citation($"{relativeMarkdown}: `{raw}` (not found anywhere in the tree)", namesInTree.Contains(cleaned))
+                : null;
+        }
+
+        return _candidate.IsMatch(cleaned)
+            ? new Citation($"{relativeMarkdown}: `{raw}`", Exists(Path.Combine(repo, cleaned)))
+            : null;
+    }
+
+    private static bool LooksLikeAPath(string raw) =>
+        raw.AsSpan().IndexOfAny(_notPathCharacters) < 0
+        && !raw.Contains(' ')
+        && !raw.StartsWith("http://", StringComparison.Ordinal)
+        && !raw.StartsWith("https://", StringComparison.Ordinal)
+        && !raw.StartsWith('-')
+        && !raw.StartsWith('/');
+
+    private static IEnumerable<Citation> BareCitations(string repo, string source)
+    {
+        var relativeSource = Relative(repo, source);
+
+        return _bareDocPath.Matches(ReadText(source))
+            .Select(match => _trailing.Replace(match.Value, string.Empty))
+            .Select(cited => new Citation($"{relativeSource}: {cited}", Exists(Path.Combine(repo, cited))));
     }
 
     private static int Run(string repo)
@@ -366,22 +365,22 @@ internal static class CheckDocPaths
         (
             "a backticked path that resolves to nothing",
             [
-                ("README.md", "The handler lives in `src/Application/Missing.cs`.\n"),
-                ("src/Application/Present.cs", ""),
+                (_readme, "The handler lives in `src/Application/Missing.cs`.\n"),
+                (_present, ""),
             ]
         ),
         (
             "a bare filename that exists nowhere in the tree",
             [
-                ("README.md", "Run `Absent.ps1` first.\n"),
-                ("src/Application/Present.cs", ""),
+                (_readme, "Run `Absent.ps1` first.\n"),
+                (_present, ""),
             ]
         ),
         (
             "a bare documentation path cited from a file that comments rather than documents",
             [
-                ("README.md", "See `src/Application/Present.cs`.\n"),
-                ("src/Application/Present.cs", ""),
+                (_readme, "See `src/Application/Present.cs`.\n"),
+                (_present, ""),
                 ("deploy.yaml", $"# rationale: {_docDir}/nowhere.md\n"),
             ]
         ),
@@ -391,7 +390,7 @@ internal static class CheckDocPaths
         ),
         (
             "a tree whose Markdown cites no checkable path at all",
-            [("README.md", "Prose with no code spans, so nothing is asserted about the tree.\n")]
+            [(_readme, "Prose with no code spans, so nothing is asserted about the tree.\n")]
         ),
     ];
 
@@ -400,22 +399,22 @@ internal static class CheckDocPaths
         (
             "a backticked path that resolves",
             [
-                ("README.md", "The handler lives in `src/Application/Present.cs`.\n"),
-                ("src/Application/Present.cs", ""),
+                (_readme, "The handler lives in `src/Application/Present.cs`.\n"),
+                (_present, ""),
             ]
         ),
         (
             "a bare filename that exists somewhere in the tree",
             [
-                ("README.md", "Run `Present.ps1` first.\n"),
+                (_readme, "Run `Present.ps1` first.\n"),
                 ("src/Application/Present.ps1", ""),
             ]
         ),
         (
             "a bare documentation path that resolves",
             [
-                ("README.md", "See `src/Application/Present.cs`.\n"),
-                ("src/Application/Present.cs", ""),
+                (_readme, "See `src/Application/Present.cs`.\n"),
+                (_present, ""),
                 ($"{_docDir}/architecture/README.md", "`src/Application/Present.cs`\n"),
                 ("deploy.yaml", $"# rationale: {_docDir}/architecture/README.md\n"),
             ]
@@ -424,30 +423,30 @@ internal static class CheckDocPaths
             "prose that mentions a directory without backticks",
             [
                 (
-                    "README.md",
+                    _readme,
                     "Everything under src/Application/Nowhere.cs is prose, not a claim.\n"
                     + "The real one is `src/Application/Present.cs`.\n"
                 ),
-                ("src/Application/Present.cs", ""),
+                (_present, ""),
             ]
         ),
         (
             "an identifier that merely looks like a filename",
             [
                 (
-                    "README.md",
+                    _readme,
                     "`TodoItem.MaxTags` and `net10.0` and `127.0.0.1` name no file.\n"
                     + "This one does: `src/Application/Present.cs`.\n"
                 ),
-                ("src/Application/Present.cs", ""),
+                (_present, ""),
             ]
         ),
         (
             "a changelog citing a path that has since been removed, which is a record and not a claim",
             [
                 ("CHANGELOG.md", "- Added `src/Application/Gone.cs`, later replaced.\n"),
-                ("README.md", "See `src/Application/Present.cs`.\n"),
-                ("src/Application/Present.cs", ""),
+                (_readme, "See `src/Application/Present.cs`.\n"),
+                (_present, ""),
             ]
         ),
     ];
@@ -455,15 +454,15 @@ internal static class CheckDocPaths
     private static readonly (string Path, string Content)[] _ignoredNote =
     [
         (".gitignore", "ignored/\n"),
-        ("README.md", "The handler lives in `src/Application/Present.cs`.\n"),
-        ("src/Application/Present.cs", ""),
+        (_readme, "The handler lives in `src/Application/Present.cs`.\n"),
+        (_present, ""),
         ("ignored/WORKING-NOTE.md", "A scratch note citing `src/Application/Missing.cs`.\n"),
     ];
 
     private static readonly (string Path, string Content)[] _plannedTree =
     [
-        ("README.md", "The handler lives in `src/Application/Present.cs`.\n"),
-        ("src/Application/Present.cs", ""),
+        (_readme, "The handler lives in `src/Application/Present.cs`.\n"),
+        (_present, ""),
         ($"{_docDir}/plans/WAVE-ONE.md", "The handler will live in `src/Application/Planned.cs`.\n"),
         ("NOTES.md", "The handler lives in `src/Application/Absent.cs`.\n"),
     ];
@@ -501,18 +500,7 @@ internal static class CheckDocPaths
     {
         try
         {
-            var startInfo = new ProcessStartInfo("git")
-            {
-                WorkingDirectory = root,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-            };
-
-            startInfo.ArgumentList.Add("init");
-            startInfo.ArgumentList.Add("-q");
-
-            using var process = Process.Start(startInfo);
+            using var process = Git(root, "init", "-q");
 
             process?.WaitForExit();
         }
@@ -528,6 +516,24 @@ internal static class CheckDocPaths
     {
         var failures = new List<string>();
 
+        AddFaultedTreeFailures(failures);
+        AddSoundTreeFailures(failures);
+        var ignoredNoteChecked = TryAddIgnoredNoteFailures(failures);
+        AddPlannedTreeFailures(failures);
+
+        var total = _mustFire.Length + _mustStaySilent.Length + (ignoredNoteChecked ? 1 : 0) + 1;
+
+        Console.WriteLine(
+            $"Self-test: {_mustFire.Length} faulted tree(s), {_mustStaySilent.Length} sound tree(s), "
+            + $"{(ignoredNoteChecked ? "1 ignored-note tree" : "no ignored-note tree (git absent)")}, "
+            + "1 exempt-plan tree.");
+        Console.WriteLine();
+
+        return Report(failures, total);
+    }
+
+    private static void AddFaultedTreeFailures(List<string> failures)
+    {
         foreach (var (label, files) in _mustFire)
         {
             RunInTemporaryTree(files, root =>
@@ -538,7 +544,10 @@ internal static class CheckDocPaths
                 }
             });
         }
+    }
 
+    private static void AddSoundTreeFailures(List<string> failures)
+    {
         foreach (var (label, files) in _mustStaySilent)
         {
             RunInTemporaryTree(files, root =>
@@ -551,7 +560,10 @@ internal static class CheckDocPaths
                 }
             });
         }
+    }
 
+    private static bool TryAddIgnoredNoteFailures(List<string> failures)
+    {
         var ignoredNoteChecked = false;
 
         RunInTemporaryTree(_ignoredNote, root =>
@@ -580,6 +592,11 @@ internal static class CheckDocPaths
             }
         });
 
+        return ignoredNoteChecked;
+    }
+
+    private static void AddPlannedTreeFailures(List<string> failures)
+    {
         RunInTemporaryTree(_plannedTree, root =>
         {
             var result = ScanTree(root);
@@ -598,15 +615,10 @@ internal static class CheckDocPaths
                     + $"expected {Repr(_plannedTreeProblems)}, got {Repr(result.Problems)}");
             }
         });
+    }
 
-        var total = _mustFire.Length + _mustStaySilent.Length + (ignoredNoteChecked ? 1 : 0) + 1;
-
-        Console.WriteLine(
-            $"Self-test: {_mustFire.Length} faulted tree(s), {_mustStaySilent.Length} sound tree(s), "
-            + $"{(ignoredNoteChecked ? "1 ignored-note tree" : "no ignored-note tree (git absent)")}, "
-            + "1 exempt-plan tree.");
-        Console.WriteLine();
-
+    private static int Report(List<string> failures, int total)
+    {
         if (failures.Count > 0)
         {
             Console.WriteLine($"SELF-TEST FAILURES ({failures.Count} of {total}):");
@@ -642,6 +654,7 @@ internal static class CheckDocPaths
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
+                // A temporary tree the system cannot delete yet does not change the self-test's verdict.
             }
         }
     }

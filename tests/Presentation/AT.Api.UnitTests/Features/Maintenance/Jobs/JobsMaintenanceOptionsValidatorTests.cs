@@ -1,4 +1,5 @@
-﻿using AppTemplate.Api.Features.Maintenance.Jobs;
+﻿using System.Globalization;
+using AppTemplate.Api.Features.Maintenance.Jobs;
 using Shouldly;
 using Xunit;
 
@@ -21,7 +22,7 @@ public sealed class JobsMaintenanceOptionsValidatorTests
     [InlineData("1.00:00:00")]
     public void Validate_Succeeds_AtEachBoundary(string interval)
     {
-        var options = new JobsMaintenanceOptions { Interval = TimeSpan.Parse(interval) };
+        var options = new JobsMaintenanceOptions { Interval = TimeSpan.Parse(interval, CultureInfo.InvariantCulture) };
 
         _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
     }

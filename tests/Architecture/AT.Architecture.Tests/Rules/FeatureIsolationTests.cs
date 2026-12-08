@@ -182,7 +182,7 @@ public sealed class FeatureIsolationTests
     public void TheRule_IsSensitive_AndDetectsAFeatureReachingIntoItsOwnNamespaces()
     {
         /*#if (anyFeature)*/
-        string feature = FeaturesIn(ArchitectureAssemblies.Persistence, _persistenceFeatures).First();
+        string feature = FeaturesIn(ArchitectureAssemblies.Persistence, _persistenceFeatures)[0];
         /*#else
         string? feature = FeaturesIn(ArchitectureAssemblies.Persistence, _persistenceFeatures).FirstOrDefault();
 

@@ -86,8 +86,7 @@ public sealed partial class LocalStackCorsTests
 
         var appHostSources = ProjectReferenceGraph.SourceProjects.Values
             .Where(project => project.Name.EndsWith(".AppHost", StringComparison.Ordinal))
-            .SelectMany(project => Directory.EnumerateFiles(ProjectReferenceGraph.RootOf(project), "*.cs", SearchOption.AllDirectories))
-            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+            .SelectMany(project => RepositoryTree.SourceFiles(ProjectReferenceGraph.RootOf(project), "*.cs"));
 
         Directory.EnumerateFiles(root, "docker-compose*.yml")
             .Append(Path.Combine(root, ".env.example"))

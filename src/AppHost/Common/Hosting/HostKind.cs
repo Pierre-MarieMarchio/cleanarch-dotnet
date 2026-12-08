@@ -15,22 +15,22 @@ internal abstract class HostKind
 
     internal static IReadOnlyDictionary<string, HostKind> ByFramework(IEnumerable<HostKind> kinds)
     {
-        var byFramework = new Dictionary<string, HostKind>(StringComparer.Ordinal);
+        var claims = kinds
+            .SelectMany(kind => kind.Frameworks, (kind, framework) => (Framework: framework, Kind: kind))
+            .ToList();
 
-        foreach (var kind in kinds)
+        if (claims.GroupBy(claim => claim.Framework, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1) is { } clash)
         {
-            foreach (string framework in kind.Frameworks)
-            {
-                if (!byFramework.TryAdd(framework, kind))
-                {
-                    throw new InvalidOperationException(
-                        $"{byFramework[framework].GetType().Name} and {kind.GetType().Name} under src/AppHost both list {framework} "
-                        + $"among their frameworks: a host of {framework} starts one way, so keep it in one {nameof(HostKind)}.");
-                }
-            }
+            string framework = clash.Key;
+            string first = clash.First().Kind.GetType().Name;
+            string second = clash.Skip(1).First().Kind.GetType().Name;
+
+            throw new InvalidOperationException(
+                $"{first} and {second} under src/AppHost both list {framework} "
+                + $"among their frameworks: a host of {framework} starts one way, so keep it in one {nameof(HostKind)}.");
         }
 
-        return byFramework;
+        return claims.ToDictionary(claim => claim.Framework, claim => claim.Kind, StringComparer.Ordinal);
     }
 }
 

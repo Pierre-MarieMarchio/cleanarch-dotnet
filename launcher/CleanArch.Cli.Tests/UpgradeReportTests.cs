@@ -339,6 +339,167 @@ public sealed class UpgradeReportTests : IDisposable
         ]);
     }
 
+    [Fact]
+    public void AFeatureGeneratedBeforeTheSharedMechanisms_IsNamedByItsManifest_WithWhatReplacesEachPart_AndWhatIsRequired()
+    {
+        Trees trees = Reducible();
+
+        ReducibleFeatures.In(trees).ShouldBe(
+        [
+            $"Widgets: {_widget}: its constructor, Create, Rehydrate and Update, a parameter per field, over the seven S107 allows; a <Aggregate>Content record of the fields, beside the aggregate, which each of them takes as add feature writes it; required once the newer Directory.Build.props is taken",
+            $"Widgets: {_ownerIdPage}: OwnerIdPage; delete it: Pages.ToOwnerIdPageAsync, which the persistence project's Common/Queries holds, has the same signature; required once the newer Common/Queries/Pages.cs is taken",
+            $"Widgets: {_widgets}/Access/Queries/WidgetQueries.cs: the offset and keyset page methods; ToPageAsync, with the sort table; optional, it only shortens the file",
+            $"Widgets: {_widgets}/Access/Queries/WidgetSortMap.cs: its own cursor keys and ordering; a SortTable, one line per sortable field; optional, it only shortens the file",
+            $"Widgets: {_widgets}/Access/Repositories/WidgetRepository.cs: the repository's own LoadOrTrack; derive from AggregateRepository<<Aggregate>, <Aggregate>Record>, which holds LoadOrTrack and LoadOrTrackAll; optional, it only shortens the file",
+            $"Widgets: {_widgets}/Rows/Tracking/IWidgetTracker.cs: its tracker's interface; delete it, and name IAggregateTracker<<Aggregate>, <Aggregate>Record> where it is named; optional, it only shortens the file",
+            $"Widgets: {_widgets}/Rows/Tracking/WidgetTracker.cs: the tracker's FlushTo; pass mapper.WriteTo as the constructor's second argument, (record => record.Version, mapper.WriteTo), and delete FlushTo unless it writes something WriteTo does not; required once the newer Common/Saving/Tracking/AggregateTracker.cs is taken",
+        ]);
+    }
+
+    [Fact]
+    public void APartTheTargetDoesNotReplace_IsNotNamed()
+    {
+        Trees trees = Reducible();
+
+        File.Delete(Path.Combine(trees.Newer, $"{_persistence}/Common/Queries/Pages.cs"));
+
+        ReducibleFeatures.In(trees).ShouldNotContain(line => line.Contains("Queries.cs:", StringComparison.Ordinal) || line.Contains("OwnerIdPage.cs:", StringComparison.Ordinal));
+        ReducibleFeatures.In(trees).Count.ShouldBe(5);
+    }
+
+    [Fact]
+    public void TheReducibleFeatures_AreASectionOfTheReport_AndAKeyOfItsJson()
+    {
+        string json = Path.Combine(_scratch, "report.json");
+        Comparison comparison = new([], new SortedDictionary<string, List<string>>(StringComparer.Ordinal), [], [], 0, null);
+        var report = new Report("Sample.Shop", "2.0.0", "2.1.0", [], comparison, ReducibleFeatures.In(Reducible()), [], string.Empty, json, null);
+        using var output = new StringWriter();
+
+        ReportWriter.Print(report, output);
+        ReportWriter.WriteJson(report, json);
+
+        output.ToString().ShouldContain(
+            $"Generated features that carry code the generator no longer writes (7){Environment.NewLine}  Widgets: {_widget}: its constructor,");
+        JsonNode.Parse(File.ReadAllText(json))!["reducible"]!.AsArray().Select(line => line!.GetValue<string>()).ShouldBe(report.Reducible);
+    }
+
+    [Fact]
+    public void TheReport_HoldsEverySection_FromTheTreesTheGenerationYields()
+    {
+        string work = Path.Combine(_scratch, "work");
+        string older = Path.Combine(_scratch, "older");
+        string newer = Path.Combine(_scratch, "newer");
+        string project = Path.Combine(_scratch, "generated");
+        foreach (string tree in new[] { older, newer, project })
+        {
+            Write(tree, "Sample.Shop.slnx", "a\n");
+            Write(tree, "src/A/A.csproj", "<Project />\n");
+        }
+
+        Write(older, "merge.md", "a\n");
+        Write(newer, "merge.md", "b\n");
+        Write(project, "merge.md", "c\n");
+        Write(older, "appsettings.json", "{ \"Gone\": { \"Key\": 1 }, \"Kept\": 1 }");
+        Write(newer, "appsettings.json", "{ \"Kept\": 1 }");
+        Write(project, "appsettings.json", "{ \"Gone\": { \"Key\": 2 }, \"Kept\": 1 }");
+        Write(newer, $"{_persistence}/Common/Queries/Pages.cs", "static class Pages { static void ToOwnerIdPageAsync() { } }\n");
+        Manifested(project, "Widgets", [(_ownerIdPage, "internal static class OwnerIdPage;\n")]);
+        TemplatePackage olderContent = Package(new JsonObject { ["auth"] = Choice("local", "local", "external") });
+        TemplatePackage newerContent = Package(new JsonObject { ["auth"] = Choice("external", "local", "external") }) with { Changelog = "## 2.1.0\n\n* entry\n" };
+        Generation Generated(Release release) => release.Version == "2.0.0"
+            ? new Generation(older, olderContent, ["generation note"])
+            : new Generation(newer, newerContent, []);
+        var processes = new ReportProcesses(
+            new FakeProcesses((call, output, _) =>
+            {
+                if (call.Arguments.Contains("diff"))
+                {
+                    output.Write("diff body");
+                    return 1;
+                }
+
+                return CleanArchCommand.Failed;
+            }),
+            TextWriter.Null);
+
+        Report report = new ReportBuilder(processes).Compare(
+            project, Project(), new UpgradeRequest(null, [], null, null), (new Release("2.0.0", null), new Release("2.1.0", null)), work, Generated);
+
+        report.Decisions.ShouldContain(line => line.Contains("changes the default of --auth", StringComparison.Ordinal));
+        report.Decisions.ShouldContain(line => line.Contains("appsettings.json sets Gone:Key", StringComparison.Ordinal));
+        report.Decisions.ShouldContain("generation note");
+        report.Comparison.Findings.ShouldContain(finding => finding.Path == "merge.md" && finding.Kind == FindingKind.Merge);
+        report.Reducible.ShouldContain(line => line.Contains("OwnerIdPage", StringComparison.Ordinal));
+        report.Diffs.ShouldContain("merge.md:\ndiff body");
+        report.Changelog.ShouldContain("* entry");
+    }
+
+    private const string _persistence = "src/Infrastructure/SS.Infrastructure.Persistence";
+
+    private const string _widgets = $"{_persistence}/Features/Widgets";
+
+    private const string _ownerIdPage = $"{_persistence}/Common/Queries/OwnerIdPage.cs";
+
+    private const string _widget = "src/Domain/SS.Domain/Features/Widgets/Model/Entities/Widget.cs";
+
+    private Trees Reducible()
+    {
+        string project = Path.Combine(_scratch, "generated");
+        string newer = Path.Combine(_scratch, "target");
+
+        Manifested(project, "Widgets",
+        [
+            ($"{_widgets}/Rows/Tracking/IWidgetTracker.cs", "internal interface IWidgetTracker;\n"),
+            ($"{_widgets}/Rows/Tracking/WidgetTracker.cs", "internal sealed class WidgetTracker { public override void FlushTo(DbContext context) { } }\n"),
+            ($"{_widgets}/Access/Repositories/WidgetRepository.cs", "internal sealed class WidgetRepository { private Widget LoadOrTrack(WidgetRecord record) => null; }\n"),
+            ($"{_widgets}/Access/Queries/WidgetSortMap.cs", "internal static class WidgetSortMap { public static string KeyOf() => \"\"; }\n"),
+            ($"{_widgets}/Access/Queries/WidgetQueries.cs", "internal sealed class WidgetQueries { Task GetKeysetPageAsync() => null; }\n"),
+            (_ownerIdPage, "internal static class OwnerIdPage;\n"),
+            (_widget, "public sealed class Widget { public static Widget Rehydrate(Guid id, UserId ownerId, string a, string b, int c, int d, bool e, bool f) => null; }\n"),
+        ]);
+        Manifested(project, "Placeholders", AsTheGeneratorWritesIt());
+
+        foreach (string shared in _sharedMechanisms)
+        {
+            Write(newer, shared.Replace("AT.", "SS.", StringComparison.Ordinal), File.ReadAllText(Path.Combine(Repository.Root, shared)));
+        }
+
+        return new Trees(Path.Combine(_scratch, "previous"), newer, project);
+    }
+
+    private static readonly string[] _sharedMechanisms =
+    [
+        "src/Infrastructure/AT.Infrastructure.Core/Common/Saving/Tracking/IAggregateTracker.cs",
+        "src/Infrastructure/AT.Infrastructure.Core/Common/Saving/Tracking/AggregateTracker.cs",
+        "src/Infrastructure/AT.Infrastructure.Core/Common/Saving/Tracking/AggregateRepository.cs",
+        "src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/Pages.cs",
+        "src/Infrastructure/AT.Infrastructure.Persistence/Common/Queries/SortTable.cs",
+        "Directory.Build.props",
+    ];
+
+    private static (string Path, string Text)[] AsTheGeneratorWritesIt()
+    {
+        string templates = Path.Combine(Repository.Root, "launcher/CleanArch.Cli/code-templates/add-feature");
+
+        return
+        [
+            .. Directory.EnumerateFiles(templates, "*.cs.txt", SearchOption.AllDirectories)
+                .Select(file => (Path.GetRelativePath(templates, file).Replace('\\', '/')[..^".txt".Length], File.ReadAllText(file))),
+        ];
+    }
+
+    private static void Manifested(string root, string features, (string Path, string Text)[] files)
+    {
+        foreach ((string path, string text) in files)
+        {
+            Write(root, path, text);
+        }
+
+        string entries = string.Join(",\n", files.Select(file => $"    {{ \"path\": \"{file.Path}\", \"sha256\": \"{Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(file.Text)))}\" }}"));
+
+        Write(root, $".feature-manifest/{features}.json", $"{{\n  \"schemaVersion\": 2,\n  \"generator\": \"Tools/NewFeature.cs\",\n  \"feature\": \"{features}\",\n  \"type\": \"{features[..^1]}\",\n  \"files\": [\n{entries}\n  ]\n}}\n");
+    }
+
     private Comparison Classified()
     {
         string older = Path.Combine(_scratch, "older");

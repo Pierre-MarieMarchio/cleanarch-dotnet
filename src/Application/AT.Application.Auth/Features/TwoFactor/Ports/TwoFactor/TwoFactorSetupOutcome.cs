@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Core.Common.Redaction;
+﻿using AppTemplate.Application.Core.Common.Redaction;
 
 namespace AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 
@@ -17,9 +16,9 @@ public sealed record TwoFactorSetupOutcome(
     public static TwoFactorSetupOutcome Started(string sharedKey, string authenticatorUri) =>
         new(TwoFactorSetupStatus.Started, sharedKey, authenticatorUri);
 
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(TwoFactorSetupOutcome),
             (nameof(Status), Status),
             (nameof(SharedKey), RedactedMembers.Mark),
             (nameof(AuthenticatorUri), AuthenticatorUri));

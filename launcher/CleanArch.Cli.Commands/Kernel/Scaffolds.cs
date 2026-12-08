@@ -2,6 +2,8 @@
 
 internal static class Scaffolds
 {
+    internal const string PackageManifest = "package.json";
+
     private const string _workspaceHelp =
         "The web workspace needs Node.js and pnpm: run `npm install --global corepack` and `corepack enable` once, then `pnpm install` and `pnpm api` in src/Web.";
 
@@ -37,7 +39,7 @@ internal static class Scaffolds
     private static bool CreateWebApps(LocatedProject project, Shell shell, string? only)
     {
         string web = Path.Combine(project.Root, ProjectLayout.Web);
-        if (!File.Exists(Path.Combine(web, "package.json")))
+        if (!File.Exists(Path.Combine(web, PackageManifest)))
         {
             throw new InvalidOperationException(
                 "src/Web holds no package.json, so there is no web workspace to create an app in. "
@@ -45,11 +47,11 @@ internal static class Scaffolds
         }
 
         string apps = Path.Combine(web, "apps");
-        string[] pending = Pending(apps, folder => !File.Exists(Path.Combine(folder, "package.json")));
+        string[] pending = Pending(apps, folder => !File.Exists(Path.Combine(folder, PackageManifest)));
         if (only is not null)
         {
             string folder = Path.Combine(apps, only);
-            bool created = File.Exists(Path.Combine(folder, "package.json"))
+            bool created = File.Exists(Path.Combine(folder, PackageManifest))
                 || (Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.csproj").Any());
             pending = Only(shell, pending, folder, $"src/Web/apps/{only}", created, " dotnet new cleanarch-webapp writes one in the app's folder.");
         }
@@ -82,7 +84,7 @@ internal static class Scaffolds
         Workspace(project, shell, created ? ["install", "--no-frozen-lockfile"] : ["install"]);
         string apps = Path.Combine(project.Root, ProjectLayout.Web, "apps");
         string[] installed = Directory.Exists(apps)
-            ? [.. Directory.GetDirectories(apps).Where(folder => File.Exists(Path.Combine(folder, "package.json")))]
+            ? [.. Directory.GetDirectories(apps).Where(folder => File.Exists(Path.Combine(folder, PackageManifest)))]
             : [];
         bool[] pinned = [.. installed.Select(WebAppScaffold.PinInstalledVersions)];
         if (pinned.Contains(true))

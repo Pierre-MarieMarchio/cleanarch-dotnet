@@ -1,5 +1,4 @@
-﻿using System.Text;
-using AppTemplate.Application.Auth.Common.Policies;
+﻿using AppTemplate.Application.Auth.Common.Policies;
 using AppTemplate.Application.Auth.Features.Passkeys.Model.Errors;
 using AppTemplate.Application.Auth.Features.Passkeys.Ports.Passkeys;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
@@ -17,9 +16,9 @@ public sealed record CompletePasskeyRegistrationCommand(
     string? CurrentPassword,
     string? TwoFactorCode) : ICommand<Result<PasskeyCredential>>
 {
-    private bool PrintMembers(StringBuilder builder) =>
-        RedactedMembers.Print(
-            builder,
+    public override string ToString() =>
+        RedactedMembers.Describe(
+            nameof(CompletePasskeyRegistrationCommand),
             (nameof(Credential), Credential),
             (nameof(RegistrationState), RegistrationState),
             (nameof(Name), Name),

@@ -1,5 +1,6 @@
 ﻿using AppTemplate.Application.Features.Files.Ports.FileContentScanner;
 using AppTemplate.Application.Features.Files.Ports.FileContentStore;
+using AppTemplate.Application.Features.Files.Services;
 using AppTemplate.Application.Features.Files.UseCases.Commands.InspectDepositedFiles;
 using AppTemplate.Application.UnitTests.TestDoubles;
 using AppTemplate.Domain.Core.Common.Primitives;
@@ -188,12 +189,14 @@ public sealed class InspectionRetryTests
 
         var result = await new InspectDepositedFilesCommandHandler(
             _store,
-            _content,
-            _scanner,
+            new DepositedFileInspectionService(
+                _content,
+                _scanner,
+                FilesSettings.Default().AsOptions(),
+                NullLogger<DepositedFileInspectionService>.Instance),
             _store,
             TheClock.At(now),
             new StubLeaderLease(),
-            FilesSettings.Default().AsOptions(),
             NullLogger<InspectDepositedFilesCommandHandler>.Instance).Handle(new InspectDepositedFilesCommand(_batchSize), TestToken);
 
         return result.Value;

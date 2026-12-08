@@ -76,7 +76,7 @@ public sealed class CodeStyleEnforcementTests
             + "no option whose severity the build reads, so without this line dotnet format alone "
             + "reports it. Add the line to the [*.cs] section of .editorconfig with the severity "
             + "'warning'.");
-        severities[0].ShouldBeOneOf(["warning", "error"]);
+        severities[0].ShouldBeOneOf("warning", "error");
     }
 
     [Fact]

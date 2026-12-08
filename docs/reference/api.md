@@ -147,7 +147,7 @@ Under `/api/v1/files`; the flows are in [Files](../features/files.md).
 | GET, HEAD | `/{fileId}` | 200 | Metadata and `ETag`; `304` to a matching `If-None-Match`. |
 | GET | `/{fileId}/content` | 302 | To a signed URL, `no-store`; `200` with the bytes on the `FileSystem` store. |
 | POST | `/` | 201 | Registers a direct upload, returns the grant. `Idempotency-Key` accepted. |
-| POST | `/uploads` | 201 | `multipart/form-data`; registers, stores and confirms. Not idempotent. |
+| POST | `/uploads` | 201 | `multipart/form-data` with one part named `file` (`400` on `file` for none or several); registers, stores and confirms. Not idempotent. |
 | POST | `/{fileId}/confirm` | 200 | Checks the deposit; the file becomes `deposited`. |
 | PUT | `/{fileId}/tags` | 200 | Replaces the tag set; honours `If-Match`. |
 | GET | `/tags` | 200 | The tags the caller used, through a one-minute cache. |

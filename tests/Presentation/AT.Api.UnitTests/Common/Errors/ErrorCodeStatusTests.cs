@@ -70,11 +70,20 @@ public sealed class ErrorCodeStatusTests
         }
     }
 
-    private static object? SampleOf(Type type) =>
-        type == typeof(string) ? "sample"
-        : type == typeof(Guid) ? Guid.CreateVersion7()
-        : type.IsValueType ? Activator.CreateInstance(type)
-        : null;
+    private static object? SampleOf(Type type)
+    {
+        if (type == typeof(string))
+        {
+            return "sample";
+        }
+
+        if (type == typeof(Guid))
+        {
+            return Guid.CreateVersion7();
+        }
+
+        return type.IsValueType ? Activator.CreateInstance(type) : null;
+    }
 
     private static Dictionary<string, string> DocumentedStatuses()
     {

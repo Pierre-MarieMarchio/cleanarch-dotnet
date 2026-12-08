@@ -146,16 +146,16 @@ public sealed class ConditionedUsingTests
     [Fact]
     public void TheAudit_FiresOnTheImportAFilesOnlyProjectKeptUnread_AndStaysSilentOnItsFix()
     {
-        Offenders(_issue250).ShouldBe(
+        OffendersOf(_issue250).ShouldBe(
             [$"{_fixture}: {_registerFile}, read by no line under --examples notes"],
             "The audit does not fire on the import of RegisterFile kept under files alone and read under files && todoLists only.");
-        Offenders(_issue250Fixed).ShouldBeEmpty("The audit fires on an import that follows the condition of the lines that read it.");
+        OffendersOf(_issue250Fixed).ShouldBeEmpty("The audit fires on an import that follows the condition of the lines that read it.");
     }
 
     [Fact]
     public void TheAudit_FiresOnAUsingOutsideEveryBlock_ThatOnlyAnElseifBranchReads()
     {
-        Offenders(_readOnlyByAnElseifBranch).ShouldBe(
+        OffendersOf(_readOnlyByAnElseifBranch).ShouldBe(
             [$"{_fixture}: {_filesOptions}, read by no line under the defaults"],
             "The audit does not take an #elseif branch only when the branches before it are not taken.");
     }
@@ -163,13 +163,13 @@ public sealed class ConditionedUsingTests
     [Fact]
     public void TheAudit_ReadsADelegateAsATypeTheUsingBringsIn()
     {
-        Offenders(_readThroughADelegate).ShouldBeEmpty("The audit does not read a delegate declaration as a type its namespace provides.");
+        OffendersOf(_readThroughADelegate).ShouldBeEmpty("The audit does not read a delegate declaration as a type its namespace provides.");
     }
 
     [Fact]
     public void TheAudit_JudgesOnlyTheFormsTemplateJsonCanGenerate()
     {
-        Offenders(_keptOnlyWhereItsReaderIs).ShouldBeEmpty(
+        OffendersOf(_keptOnlyWhereItsReaderIs).ShouldBeEmpty(
             "reminders holds only where todoLists does, so no generated form keeps this using without the line that reads it; "
             + "the audit judged a form template.json cannot generate.");
     }
@@ -197,7 +197,7 @@ public sealed class ConditionedUsingTests
         Should.Throw<FormatException>(() => Condition.Parse("(files"));
     }
 
-    private static List<string> Offenders(string fixture) =>
+    private static List<string> OffendersOf(string fixture) =>
         UsingAudit.Run(_forms.Value, SourceTree.FromText(new Dictionary<string, string>(_fixtureDeclarations, StringComparer.Ordinal) { [_fixture] = fixture })).Offenders;
 
     private sealed record AuditResult(int FilesWithMarkers, int Judged, List<string> Offenders);
@@ -206,7 +206,7 @@ public sealed class ConditionedUsingTests
     {
         private const string _generated = "Generated";
 
-        private static readonly string[] _skipped = ["bin", "obj", "node_modules", ".git", ".claude", "Migrations", "launcher", "tools", "docs"];
+        private static readonly string[] _alsoSkipped = ["Migrations", "launcher", "tools", "docs"];
 
         private static readonly Regex _dotnetScaffold = new(@"""kind""\s*:\s*""dotnet""", RegexOptions.None, TimeSpan.FromSeconds(1));
 
@@ -249,7 +249,7 @@ public sealed class ConditionedUsingTests
                     read[Relative(root, file)] = File.ReadAllText(file);
                 }
 
-                foreach (string child in Directory.EnumerateDirectories(directory).Where(child => !_skipped.Contains(Path.GetFileName(child), StringComparer.Ordinal)))
+                foreach (string child in Directory.EnumerateDirectories(directory).Where(child => !RepositoryTree.Skips(Path.GetFileName(child), _alsoSkipped)))
                 {
                     pending.Push(child);
                 }

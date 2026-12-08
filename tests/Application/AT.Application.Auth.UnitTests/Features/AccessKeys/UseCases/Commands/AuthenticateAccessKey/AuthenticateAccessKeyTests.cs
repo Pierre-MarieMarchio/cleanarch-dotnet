@@ -69,7 +69,7 @@ public sealed class AuthenticateAccessKeyTests
         GivenTheOwnerMaySignIn(true);
 
         ShouldBeInvalid(await UseCase().Handle(new AuthenticateAccessKeyCommand(_key), TestToken));
-        await _grants.DidNotReceiveWithAnyArgs().RecordUseAsync(default, default, Arg.Any<CancellationToken>());
+        await _grants.DidNotReceiveWithAnyArgs().RecordUseAsync(Guid.Empty, default, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -99,7 +99,7 @@ public sealed class AuthenticateAccessKeyTests
         GivenTheOwnerMaySignIn(false);
 
         ShouldBeInvalid(await UseCase().Handle(new AuthenticateAccessKeyCommand(_key), TestToken));
-        await _grants.DidNotReceiveWithAnyArgs().RecordUseAsync(default, default, Arg.Any<CancellationToken>());
+        await _grants.DidNotReceiveWithAnyArgs().RecordUseAsync(Guid.Empty, default, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class AuthenticateAccessKeyTests
 
         (await UseCase().Handle(new AuthenticateAccessKeyCommand(_key), TestToken)).IsSuccess.ShouldBeTrue();
 
-        await _grants.DidNotReceiveWithAnyArgs().RecordUseAsync(default, default, Arg.Any<CancellationToken>());
+        await _grants.DidNotReceiveWithAnyArgs().RecordUseAsync(Guid.Empty, default, Arg.Any<CancellationToken>());
     }
 
     [Fact]

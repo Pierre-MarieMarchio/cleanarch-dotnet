@@ -18,6 +18,20 @@ charset = utf-8
 [*.cs]
 indent_size = 4
 charset = utf-8-bom
+#if (sonar)
+dotnet_diagnostic.S107.severity = warning
+dotnet_diagnostic.S110.severity = warning
+dotnet_diagnostic.S1192.severity = warning
+dotnet_diagnostic.S1479.severity = warning
+dotnet_diagnostic.S2342.severity = warning
+dotnet_diagnostic.S2436.severity = warning
+dotnet_diagnostic.S3776.severity = warning
+dotnet_diagnostic.S6664.severity = warning
+dotnet_diagnostic.S6669.severity = warning
+#if (templateMaintenance)
+dotnet_diagnostic.S125.severity = none
+#endif
+#endif
 
 #### Language conventions ####
 
@@ -141,3 +155,5 @@ generated_code = true
 
 [tests/**/*.cs]
 dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.S1144.severity = none
+dotnet_diagnostic.S2094.severity = none

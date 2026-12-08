@@ -14,6 +14,8 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class DomainEventTests
 {
+    private const int _shortestReason = 8;
+
     private static readonly Type[] _callerSources =
     [
         typeof(ICurrentUser),
@@ -26,20 +28,20 @@ public sealed class DomainEventTests
         typeof(IMediator),
     ];
 
-    private static readonly string[] _deliberatelyUnconsumed =
-    [
+    private static readonly Dictionary<string, string> _deliberatelyUnconsumed = new(StringComparer.Ordinal)
+    {
         //#if (todoLists)
-        "TodoListCreatedDomainEvent",
-        "TodoItemReopenedDomainEvent",
+        ["TodoListCreatedDomainEvent"] = "Nothing reacts to a list being created yet.",
+        ["TodoItemReopenedDomainEvent"] = "Nothing reacts to an item being reopened yet.",
         //#endif
         //#if (reminders)
-        "ReminderFiredDomainEvent",
+        ["ReminderFiredDomainEvent"] = "The pass has sent the mail; no other feature waits for a reminder to fire.",
         //#endif
         //#if (files)
-        "StoredFileMadeAvailableDomainEvent",
-        "StoredFileQuarantinedDomainEvent",
+        ["StoredFileMadeAvailableDomainEvent"] = "The file's status and availableAt say it is readable; nothing else reacts yet.",
+        ["StoredFileQuarantinedDomainEvent"] = "The file's status says its content was refused; nothing else reacts yet.",
         //#endif
-    ];
+    };
 
     [Fact]
     public void EveryDomainEvent_IsEitherConsumedOrListedAsUnconsumed()
@@ -72,11 +74,11 @@ public sealed class DomainEventTests
             "this rule would be checking a list against nothing.");
 
         //#endif
-        Unaccounted(events.Select(domainEvent => domainEvent.Name), consumed, _deliberatelyUnconsumed).ShouldBeEmpty(
+        Unaccounted(events.Select(domainEvent => domainEvent.Name), consumed, _deliberatelyUnconsumed.Keys).ShouldBeEmpty(
             "An event with no consumer is fine, but it has to be written down as a decision. Add " +
             "a class implementing IDomainEventConsumer<TheEvent> in the application layer, or add " +
-            "the event's name to _deliberatelyUnconsumed in this file with the reason nothing " +
-            "listens to it — and check that no comment anywhere claims a consumer that does not exist.");
+            "the event's name to _deliberatelyUnconsumed in this file, with the reason nothing " +
+            "listens to it as its value — and check that no comment anywhere claims a consumer that does not exist.");
     }
 
     [Fact]
@@ -97,10 +99,31 @@ public sealed class DomainEventTests
             .Select(contract => contract.GetGenericArguments()[0].Name)
             .ToHashSet(StringComparer.Ordinal);
 
-        StaleEntries(_deliberatelyUnconsumed, eventNames, consumed).ShouldBeEmpty(
+        StaleEntries(_deliberatelyUnconsumed.Keys, eventNames, consumed).ShouldBeEmpty(
             "This entry no longer describes anything: the event was renamed or removed, or it " +
             "has gained a consumer. Either way the line is now excusing nothing: delete each name " +
             "listed here from _deliberatelyUnconsumed in this file.");
+    }
+
+    [Fact]
+    public void EveryUnconsumedEvent_GivesItsReason()
+    {
+        WithoutAReason(_deliberatelyUnconsumed).ShouldBeEmpty(
+            "An event listed as unconsumed says why nothing listens to it, in one line of at least " +
+            $"{_shortestReason} characters: the reason is the decision, and a name alone records none. " +
+            "Write it as the entry's value in _deliberatelyUnconsumed in this file.");
+    }
+
+    [Fact]
+    public void TheReasonCheck_IsSensitive_AndSeesAnEmptyShortOrBrokenReason()
+    {
+        WithoutAReason(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Explained"] = "Nothing reacts to it yet.",
+            ["Empty"] = "",
+            ["Short"] = "Unused",
+            ["Broken"] = "Nothing reacts\nto it yet.",
+        }).ShouldBe(["Broken", "Empty", "Short"]);
     }
 
     [Fact]
@@ -168,6 +191,12 @@ public sealed class DomainEventTests
                 .SelectMany(constructor => constructor.GetParameters())
                 .Any(parameter => _callerSources.Contains(parameter.ParameterType)))
             .Select(consumer => consumer.Name)
+            .Order(StringComparer.Ordinal)];
+
+    private static List<string> WithoutAReason(IReadOnlyDictionary<string, string> excused) =>
+        [.. excused
+            .Where(entry => entry.Value.Trim().Length < _shortestReason || entry.Value.Any(char.IsControl))
+            .Select(entry => entry.Key)
             .Order(StringComparer.Ordinal)];
 
     private static List<string> Unaccounted(IEnumerable<string> events, HashSet<string> consumed, IEnumerable<string> excused) =>

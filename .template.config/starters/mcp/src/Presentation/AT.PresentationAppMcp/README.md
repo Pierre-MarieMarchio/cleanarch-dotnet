@@ -263,18 +263,6 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
           await accessKeys.RevokeAllAsync(request.UserId, cancellationToken);
   ```
 
-- in `tests/Architecture/AT.Architecture.Tests/Rules/PortConventionTests.cs`, before the line:
-
-  ```csharp
-          "Accounts: 15",
-  ```
-
-  add:
-
-  ```csharp
-          "AccessKeys: 4",
-  ```
-
 - in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, before the line:
 
   ```csharp
@@ -489,20 +477,21 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   sessions: both take the account back from whoever held it, and a key minted by a thief would
   otherwise outlive the recovery. A password change, a role change, an administrator's two-factor
   reset and a confirmed address change keep the keys, since the holder stays the same. A lockout
-  refuses them while it lasts, and deleting the account deletes them. `AccessKeyManagementTests`
-  holds the bound, the revocations and the role change that keeps a key.
+  refuses them while it lasts, and deleting the account deletes them. A key belongs to no session, so
+  ending sessions, `logout-all` included, keeps it. `AccessKeyManagementTests` holds the bound, the
+  revocations, the role change and the sign-out that keep a key.
 
   This API never accepts an access key: its bearer scheme reads JWTs only. The MCP server validates
   the key by sending `AuthenticateAccessKeyCommand` and acts as its owner. A malformed, unknown,
   revoked or expired key, and one whose account may not sign in, all answer `auth.accessKey.invalid`.
 
   A key is a credential the owner can see and end without touching the password, whose theft costs
-  less than the password's. Longer-lived access tokens would serve these clients but cannot be revoked
-  before they expire, and lengthening every token for a few clients weakens all of them. Keys accepted
-  by this API as well would give every endpoint a second credential that skips the security stamp and
-  the sessions, and a key leaked from a tool would reach the account routes. An OAuth authorisation
-  server with the device flow is the standard answer once third parties act for users, but a whole
-  server and its consent screens for what is still the owner's own credential.
+  less than the password's. Longer-lived access tokens would serve these clients, but each would carry
+  the whole account until its session ended, and lengthening every token for a few clients weakens all
+  of them. Keys accepted by this API as well would give every endpoint a second credential that skips
+  the security stamp and the sessions, and a key leaked from a tool would reach the account routes. An
+  OAuth authorisation server with the device flow is the standard answer once third parties act for
+  users, but a whole server and its consent screens for what is still the owner's own credential.
 
   ```
 
@@ -731,10 +720,11 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   ```
 
 - in `tests/Architecture/AT.Architecture.Tests/Rules/LayoutConventionTests.cs`, after the
-  line:
+  lines:
 
   ```csharp
-          ["src/Infrastructure/AT.Infrastructure.Core"] = null,
+                  "Rows/Configurations", "Rows/Mapping", "Rows/Models", "Rows/Tracking",
+              ],
   ```
 
   add:
@@ -1093,7 +1083,7 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   | The forwarded headers, believed only from the proxies `ReverseProxy` names, applied first | `ReverseProxyOptions`, `AddTrustedForwardedHeaders`, `UseTrustedForwardedHeaders` |
   | Problem documents: one writer, one funnel that gives each its `code`, `traceId` and `type`, the exception handler and what each exception answers | `AddProblemDocuments`, `ProblemResponse`, `ExceptionProblems` |
   | The global limit per client address and its `429`, which a host's own policies join | `RateLimitingOptions`, `AddPerAddressRateLimiting` |
-  | The security headers every response carries, from a default policy each host chooses | `SecurityHeaderOptions`, `AddSecurityHeaderOptions`, `UseSecurityHeaders` |
+  | The security headers every response carries, from a default policy each host chooses | `SecurityHeadersOptions`, `AddSecurityHeadersOptions`, `UseSecurityHeaders` |
 
   `Http/` is why the project declares a `FrameworkReference` to `Microsoft.AspNetCore.App`: the folder
   and the reference come with the first host that serves HTTP, and a project without one has neither.
@@ -1155,16 +1145,17 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   ```
 
 <!--#if (api)-->
-- in `tests/Architecture/AT.Architecture.Tests/Rules/HttpSurfaceTests.cs`, replace the line:
+- in `tests/Architecture/AT.Architecture.Tests/Fixtures/AnonymousActions.cs`, after the line:
 
   ```csharp
-      private const int _mcpFluentlyAnonymousEndpoints = 0;
+          "AT.Api/Program.cs: MapScalarApiReference(...)",
   ```
 
-  with:
+  add:
 
   ```csharp
-      private const int _mcpFluentlyAnonymousEndpoints = 2;
+          "AT.PresentationAppMcp/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(\"/health\")",
+          "AT.PresentationAppMcp/Common/Hosting/HealthEndpoints.cs: MapHealthChecks(\"/health/ready\")",
   ```
 
 <!--#endif-->
@@ -1191,7 +1182,7 @@ dotnet cleanarch migrations add AddAccessKeys --context auth
   add:
 
   ```markdown
-  | `S1075` | `.editorconfig` `src/Presentation/AT.Presentation.Core/Http/Errors/ProblemTypes.cs` | The default problem-type base, on the reserved `.example` domain; `ProblemTypeOptions.BaseUri` replaces it. |
+  | `S1075` | `.editorconfig` `src/Presentation/AT.Presentation.Core/Http/Errors/ProblemTypes.cs` | The default problem-type base, on the reserved `.example` domain; `ProblemTypesOptions.BaseUri` replaces it. |
   ```
 
 - in `docs/reference/configuration.md`, after the lines:

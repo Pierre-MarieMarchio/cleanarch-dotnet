@@ -5,6 +5,7 @@ using AppTemplate.Application.Core.Common.Validation;
 using AppTemplate.Application.Features.Placeholders.Model.Dtos;
 using AppTemplate.Application.Features.Placeholders.Model.Mapping;
 using AppTemplate.Application.Features.Placeholders.Services;
+using AppTemplate.Domain.Features.Placeholders.Model.Entities;
 using Mediator;
 
 namespace AppTemplate.Application.Features.Placeholders.UseCases.Commands.UpdatePlaceholder;
@@ -35,7 +36,7 @@ public sealed class UpdatePlaceholderCommandHandler(
 
         var placeholder = loaded.Value;
 
-        var update = DomainGuard.Try(() => placeholder.Update(/*#each field separator ", "*/command.%field.Name%/*#end*/));
+        var update = DomainGuard.Try(() => placeholder.Update(new PlaceholderContent(/*#each field separator ", "*/command.%field.Name%/*#end*/)));
 
         if (update.IsFailure)
         {

@@ -46,7 +46,7 @@ internal sealed class ConfigureJwtBearerOptions(SessionTokenVerifier tokens)
             {
                 string? rejection = await context.HttpContext.RequestServices
                     .GetRequiredService<SessionPrincipalVerifier>()
-                    .RejectionOfAsync(context.Principal);
+                    .RejectionOfAsync(context.Principal, context.HttpContext.RequestAborted);
 
                 if (rejection is not null)
                 {

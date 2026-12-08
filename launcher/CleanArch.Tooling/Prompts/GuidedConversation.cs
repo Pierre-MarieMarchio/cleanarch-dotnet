@@ -9,6 +9,8 @@ public sealed class GuidedConversation : Conversation
 {
     private const string _eraseBelow = "\u001b[0J";
 
+    private const string _answered = "green";
+
     private static readonly IReadOnlyDictionary<string, string> _accents = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["vite-react"] = "cyan",
@@ -122,7 +124,7 @@ public sealed class GuidedConversation : Conversation
             table.AddRow(new Markup($"[bold]{Markup.Escape(label)}[/]"), new Markup(Markup.Escape(value)));
         }
 
-        Line(Rail.Answered, "green", "[bold]Summary[/]");
+        Line(Rail.Answered, _answered, "[bold]Summary[/]");
         Railed(table);
         Gap();
 
@@ -150,7 +152,7 @@ public sealed class GuidedConversation : Conversation
             work();
             return done;
         });
-        Line(Rail.Answered, "green", Markup.Escape(done));
+        Line(Rail.Answered, _answered, Markup.Escape(done));
         Gap();
     }
 
@@ -164,7 +166,7 @@ public sealed class GuidedConversation : Conversation
     {
         if (succeeded)
         {
-            Line(Rail.Answered, "green", Markup.Escape(text));
+            Line(Rail.Answered, _answered, Markup.Escape(text));
         }
         else
         {
@@ -186,7 +188,7 @@ public sealed class GuidedConversation : Conversation
 
     public override void Equivalents(IReadOnlyList<string> commandLines, bool asked)
     {
-        Line(Rail.Answered, "green", "Next time, skip the questions with");
+        Line(Rail.Answered, _answered, "Next time, skip the questions with");
         foreach (string line in commandLines)
         {
             Railed(new Markup($"[grey]{Markup.Escape(line)}[/]"));
@@ -237,7 +239,7 @@ public sealed class GuidedConversation : Conversation
 
     private void Recall(string label, string value, string? reason)
     {
-        Line(Rail.Answered, "green", Markup.Escape(label));
+        Line(Rail.Answered, _answered, Markup.Escape(label));
         Railed(new Markup(string.IsNullOrEmpty(reason)
             ? $"[grey]{Markup.Escape(value)}[/]"
             : $"[grey]{Markup.Escape(value)}[/] [grey italic]· {Markup.Escape(reason)}[/]"));

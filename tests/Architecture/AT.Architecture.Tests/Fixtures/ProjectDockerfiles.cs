@@ -4,8 +4,6 @@ internal static class ProjectDockerfiles
 {
     private static readonly string[] _roots = ["src", "tools"];
 
-    private static readonly string[] _skippedFolders = ["node_modules", "bin", "obj", "dist"];
-
     internal static List<string> Relative() =>
         [.. Files().Select(file => file.Relative).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
@@ -15,7 +13,7 @@ internal static class ProjectDockerfiles
     private static IEnumerable<string> Under(string root) =>
         _roots.Select(folder => Path.Combine(root, folder))
             .Where(Directory.Exists)
-            .SelectMany(folder => RepositoryTree.SourceFiles(folder, "*", _skippedFolders))
+            .SelectMany(folder => RepositoryTree.SourceFiles(folder, "*"))
             .Where(file => Path.GetFileName(file) is var name && (name == "Dockerfile" || name.EndsWith(".Dockerfile", StringComparison.Ordinal)))
             .Concat(Directory.EnumerateFiles(root, "Dockerfile"));
 }

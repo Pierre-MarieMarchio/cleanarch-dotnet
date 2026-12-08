@@ -117,21 +117,13 @@ public sealed class ContextScopedSavingTests
         var list = (await services.GetRequiredService<ITodoListRepository>().GetAsync(UserId.Create(_caller), listId, Token))!;
         list.CompleteItem(itemId, DateTimeOffset.UtcNow);
 
-        /*#if (tablePrefixes)
-        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"todo_TodoLists\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" + 1", Token);
-        #else*/
-        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"TodoLists\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" + 1", Token);
-        /*#endif*/
+        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"{host.Published.ListsTable}\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" + 1", Token);
 
         await Should.ThrowAsync<ConcurrencyConflictException>(
             () => services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Token));
         host.Published.OfType<TodoItemCompletedDomainEvent>().ShouldBeEmpty();
 
-        /*#if (tablePrefixes)
-        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"todo_TodoLists\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" - 1", Token);
-        #else*/
-        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"TodoLists\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" - 1", Token);
-        /*#endif*/
+        await host.ExecuteOnBusinessStoreAsync($"UPDATE \"{host.Published.ListsTable}\" SET \"{DatabaseProvider.VersionColumnName}\" = \"{DatabaseProvider.VersionColumnName}\" - 1", Token);
         await services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Token);
 
         host.Published.OfType<TodoItemCompletedDomainEvent>().ShouldHaveSingleItem();
@@ -217,9 +209,9 @@ public sealed class ContextScopedSavingTests
         var services = scope.ServiceProvider;
         var database = services.GetRequiredService<AppDbContext>().Database;
 
-        using (var holdingNothing = database.BeginTransaction())
+        await using (var holdingNothing = await database.BeginTransactionAsync(Token))
         {
-            holdingNothing.Commit();
+            Should.NotThrow(() => holdingNothing.Commit());
         }
 
         await using var holdingAnEvent = await database.BeginTransactionAsync(Token);

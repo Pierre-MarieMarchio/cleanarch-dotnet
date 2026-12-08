@@ -60,7 +60,7 @@ public sealed class AccountLockoutTests(ApiFixture fixture) : IntegrationTestBas
 
         var locked = await ReadUserAsync(user.Email);
         locked.LockoutEnd.ShouldNotBeNull();
-        locked.LockoutEnd!.Value.ShouldBeGreaterThan(DateTimeOffset.UtcNow);
+        locked.LockoutEnd.Value.ShouldBeGreaterThan(DateTimeOffset.UtcNow);
         locked.AccessFailedCount.ShouldBe(0);
     }
 

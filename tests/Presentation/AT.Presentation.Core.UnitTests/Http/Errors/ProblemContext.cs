@@ -9,7 +9,7 @@ internal static class ProblemContext
 {
     internal static DefaultHttpContext Create(string? problemTypeBaseUri = null)
     {
-        var problemTypes = new ProblemTypeOptions();
+        var problemTypes = new ProblemTypesOptions();
 
         if (problemTypeBaseUri is not null)
         {

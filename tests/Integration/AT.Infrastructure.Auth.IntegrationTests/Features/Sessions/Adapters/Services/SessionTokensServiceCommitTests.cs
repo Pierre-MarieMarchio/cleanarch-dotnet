@@ -30,7 +30,7 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
         {
             await StageAnUnrelatedChangeAsync(request.ServiceProvider, user.Id);
 
-            await CreateGrants(request.ServiceProvider)
+            await CreateIssuer(request.ServiceProvider)
                 .IssueRefreshTokenAsync(
                     user.Id,
                     Guid.CreateVersion7(),
@@ -54,7 +54,7 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
         {
             var directory = request.ServiceProvider.GetRequiredService<IAppUserDirectory>();
 
-            await CreateGrants(request.ServiceProvider, directory, new FixedLanguage("fr-CA"))
+            await CreateIssuer(request.ServiceProvider, directory, new FixedLanguage("fr-CA"))
                 .IssueRefreshTokenAsync(
                     user.Id,
                     Guid.CreateVersion7(),
@@ -130,7 +130,7 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
     {
         await using var scope = fixture.Services.CreateAsyncScope();
 
-        return await CreateGrants(scope.ServiceProvider)
+        return await CreateIssuer(scope.ServiceProvider)
             .IssueRefreshTokenAsync(
                 user.Id,
                 Guid.CreateVersion7(),
@@ -151,9 +151,12 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
     }
 
     private static SessionTokensService CreateGrants(IServiceProvider request) =>
-        CreateGrants(request, Substitute.For<IAppUserDirectory>(), new FixedLanguage("en"));
+        new(CreateIssuer(request), CreateRotation(request));
 
-    private static SessionTokensService CreateGrants(
+    private static RefreshTokenIssuer CreateIssuer(IServiceProvider request) =>
+        CreateIssuer(request, Substitute.For<IAppUserDirectory>(), new FixedLanguage("en"));
+
+    private static RefreshTokenIssuer CreateIssuer(
         IServiceProvider request,
         IAppUserDirectory directory,
         FixedLanguage language) =>
@@ -161,10 +164,17 @@ public sealed class SessionTokensServiceCommitTests(GrantTableFixture fixture) :
             request.GetRequiredService<IRefreshTokenTable>(),
             request.GetRequiredService<IRefreshTokenFamilyTable>(),
             Substitute.For<IFirstAccessTokenIssuer>(),
-            directory,
+            new SignInLanguageService(directory, language),
+            request.GetRequiredService<IContextUnitOfWork<AuthDbContext>>(),
+            request.GetRequiredService<TimeProvider>(),
+            new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()));
+
+    private static RefreshTokenRotationService CreateRotation(IServiceProvider request) =>
+        new(
+            request.GetRequiredService<IRefreshTokenTable>(),
+            request.GetRequiredService<IRefreshTokenFamilyTable>(),
             request.GetRequiredService<IContextUnitOfWork<AuthDbContext>>(),
             request.GetRequiredService<AuthDbContext>(),
             request.GetRequiredService<TimeProvider>(),
-            language,
             new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()));
 }

@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Features.Files.Configuration.Options;
+﻿using System.Globalization;
+using AppTemplate.Application.Features.Files.Configuration.Options;
 using AppTemplate.Domain.Features.Files.Model.ValueObjects;
 using Shouldly;
 using Xunit;
@@ -18,8 +19,8 @@ public sealed class FilesOptionsValidatorTests
     [InlineData("1.00:00:01")]
     public void AWindowOutsideItsBounds_IsRefused(string window)
     {
-        Refused(options => options.UploadWindow = TimeSpan.Parse(window), "Files:UploadWindow");
-        Refused(options => options.DownloadWindow = TimeSpan.Parse(window), "Files:DownloadWindow");
+        Refused(options => options.UploadWindow = TimeSpan.Parse(window, CultureInfo.InvariantCulture), "Files:UploadWindow");
+        Refused(options => options.DownloadWindow = TimeSpan.Parse(window, CultureInfo.InvariantCulture), "Files:DownloadWindow");
     }
 
     [Fact]

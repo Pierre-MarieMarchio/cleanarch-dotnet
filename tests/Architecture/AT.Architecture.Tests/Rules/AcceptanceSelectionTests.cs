@@ -69,6 +69,30 @@ public sealed class AcceptanceSelectionTests
     }
 
     [Fact]
+    public void AWasmApp_TakesTheProjectsValue_OfEveryOptionBothTemplatesHave()
+    {
+        string[] shared = [.. Parameters(Path.Combine(TemplateConfig, "template.json"))
+            .Intersect(Parameters(Path.Combine(TemplateConfig, "webapp", ".template.config", "template.json")), StringComparer.Ordinal)
+            .Select(name => $"--{KebabCase(name)}")];
+
+        string[] mismatches = [.. Legs()
+            .Where(leg => leg.Entry["wasm_app"] is not null)
+            .SelectMany(leg =>
+            {
+                string[] project = Words(leg.Entry["options"]?.GetValue<string>());
+                string[] app = Words(leg.Entry["wasm_app"]!.GetValue<string>());
+                return project.Zip(project.Skip(1))
+                    .Where(pair => shared.Contains(pair.First, StringComparer.Ordinal) && !Chooses(app, pair.First, pair.Second))
+                    .Select(pair => $"{leg.Name}: {pair.First} {pair.Second}");
+            })];
+
+        shared.ShouldContain("--files", "The comparison reads no parameter both templates take.");
+        mismatches.ShouldBeEmpty(
+            "A leg's wasm_app leaves out a value its project chose: the Blazor WebAssembly app then renders for another project, " +
+            "such as an nginx body limit for a Files module the project does not have. Pass the same value in wasm_app.");
+    }
+
+    [Fact]
     public void EveryLeg_RunsOnARunnerAJobServes()
     {
         var legs = Legs();
@@ -369,6 +393,14 @@ public sealed class AcceptanceSelectionTests
 
     private static bool Chooses(string[] words, string option, string value) =>
         words.Zip(words.Skip(1)).Any(pair => pair.First == option && pair.Second == value);
+
+    private static IEnumerable<string> Parameters(string templateJson) =>
+        JsonNode.Parse(File.ReadAllText(templateJson))!["symbols"]!.AsObject()
+            .Where(symbol => symbol.Value?["type"]?.GetValue<string>() == "parameter")
+            .Select(symbol => symbol.Key);
+
+    private static string KebabCase(string name) =>
+        Regex.Replace(name, "[A-Z]", upper => $"-{char.ToLowerInvariant(upper.Value[0])}", RegexOptions.None, TimeSpan.FromSeconds(1));
 
     private sealed record Rule(string[] Paths, string[] Tags);
 

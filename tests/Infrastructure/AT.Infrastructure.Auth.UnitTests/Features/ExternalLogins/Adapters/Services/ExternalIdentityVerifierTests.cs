@@ -93,7 +93,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        var identity = await Verify(Token(signedWith: _rotatedKey, keyId: _currentKeyId));
+        var identity = await Verify(Token(credentials: Signing(_rotatedKey, _currentKeyId)));
 
         identity.ShouldBeRefusedAsInvalid();
     }
@@ -147,7 +147,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        var identity = await Verify(Token(algorithm: SecurityAlgorithms.RsaSha512));
+        var identity = await Verify(Token(credentials: Signing(algorithm: SecurityAlgorithms.RsaSha512)));
 
         identity.ShouldBeRefusedAsInvalid();
     }
@@ -168,7 +168,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        (await Verify(Token(subject: null))).ShouldBeRefusedAsInvalid();
+        (await Verify(Token(new(Subject: null)))).ShouldBeRefusedAsInvalid();
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        var identity = await Verify(Token(emailVerified: "true"));
+        var identity = await Verify(Token(new(EmailVerified: "true")));
 
         identity.ShouldNotBeNull();
         identity.EmailVerified.ShouldBeTrue();
@@ -191,7 +191,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        var identity = await Verify(Token(emailVerified: emailVerified));
+        var identity = await Verify(Token(new(EmailVerified: emailVerified)));
 
         identity.ShouldNotBeNull();
         identity.EmailVerified.ShouldBeFalse();
@@ -203,7 +203,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
         var identity = await Verify(
-            Token(withEmailVerified: false, extraClaims: new() { [_entraVerificationClaim] = true }),
+            Token(new(WithEmailVerified: false, Extra: new() { [_entraVerificationClaim] = true })),
             emailVerifiedClaim: _entraVerificationClaim);
 
         identity.ShouldNotBeNull();
@@ -226,7 +226,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        var identity = await Verify(Token(withEmailVerified: false));
+        var identity = await Verify(Token(new(WithEmailVerified: false)));
 
         identity.ShouldNotBeNull();
         identity.EmailVerified.ShouldBeFalse();
@@ -237,7 +237,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        var identity = await Verify(Token(email: null));
+        var identity = await Verify(Token(new(Email: null)));
 
         identity.ShouldNotBeNull();
         identity.Email.ShouldBeNull();
@@ -250,7 +250,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
         _signingKeys.RefreshAsync(Arg.Any<ExternalIdentityProviderOptions>(), Arg.Any<CancellationToken>())
             .Returns([PublicKey(_rotatedKey, _rotatedKeyId)]);
 
-        var identity = await Verify(Token(signedWith: _rotatedKey, keyId: _rotatedKeyId));
+        var identity = await Verify(Token(credentials: Signing(_rotatedKey, _rotatedKeyId)));
 
         identity.ShouldNotBeNull();
         await _signingKeys.Received(1)
@@ -262,7 +262,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        var identity = await Verify(Token(signedWith: _rotatedKey, keyId: _currentKeyId));
+        var identity = await Verify(Token(credentials: Signing(_rotatedKey, _currentKeyId)));
 
         identity.ShouldBeRefusedAsInvalid();
         await _signingKeys.DidNotReceive()
@@ -291,7 +291,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        (await Verify(Token(nonceClaim: _nonce))).ShouldBeRefusedAsInvalid();
+        (await Verify(Token(new(Nonce: _nonce)))).ShouldBeRefusedAsInvalid();
     }
 
     [Fact]
@@ -299,7 +299,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        (await Verify(Token(nonceClaim: null))).ShouldBeRefusedAsInvalid();
+        (await Verify(Token(new(Nonce: null)))).ShouldBeRefusedAsInvalid();
     }
 
     [Fact]
@@ -307,7 +307,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        (await Verify(Token(nonceClaim: null), nonce: null)).ShouldBeRefusedAsInvalid();
+        (await Verify(Token(new(Nonce: null)), nonce: null)).ShouldBeRefusedAsInvalid();
     }
 
     [Fact]
@@ -315,7 +315,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
 
-        (await Verify(Token(nonceClaim: null), nonce: null, requireNonce: false)).ShouldNotBeNull();
+        (await Verify(Token(new(Nonce: null)), nonce: null, requireNonce: false)).ShouldNotBeNull();
     }
 
     [Fact]
@@ -330,7 +330,7 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     public async Task VerifyAsync_AcceptsATokenOnce_EvenWhenTheProviderDoesNotRequireANonce()
     {
         GivenTheProviderPublishes(PublicKey(_currentKey, _currentKeyId));
-        string idToken = Token(nonceClaim: null);
+        string idToken = Token(new(Nonce: null));
 
         (await Verify(idToken, nonce: null, requireNonce: false)).ShouldNotBeNull();
         (await Verify(idToken, nonce: null, requireNonce: false)).ShouldBeRefusedAsInvalid();
@@ -377,10 +377,10 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
         var expires = DateTimeOffset.FromUnixTimeSeconds(_clock.GetUtcNow().AddMinutes(5).ToUnixTimeSeconds());
 
         _clock.SetUtcNow(expires.AddSeconds(30));
-        (await Verify(Token(subject: "on-time", expires: expires.UtcDateTime))).ShouldNotBeNull();
+        (await Verify(Token(new(Subject: "on-time"), expires: expires.UtcDateTime))).ShouldNotBeNull();
 
         _clock.SetUtcNow(expires.AddSeconds(31));
-        (await Verify(Token(subject: "late", expires: expires.UtcDateTime))).ShouldBeRefusedAsInvalid();
+        (await Verify(Token(new(Subject: "late"), expires: expires.UtcDateTime))).ShouldBeRefusedAsInvalid();
     }
 
     [Fact]
@@ -391,10 +391,10 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
         var expires = notBefore.AddMinutes(5).UtcDateTime;
 
         _clock.SetUtcNow(notBefore.AddSeconds(-31));
-        (await Verify(Token(subject: "early", notBefore: notBefore.UtcDateTime, expires: expires))).ShouldBeRefusedAsInvalid();
+        (await Verify(Token(new(Subject: "early"), notBefore: notBefore.UtcDateTime, expires: expires))).ShouldBeRefusedAsInvalid();
 
         _clock.SetUtcNow(notBefore.AddSeconds(-30));
-        (await Verify(Token(subject: "on-time", notBefore: notBefore.UtcDateTime, expires: expires))).ShouldNotBeNull();
+        (await Verify(Token(new(Subject: "on-time"), notBefore: notBefore.UtcDateTime, expires: expires))).ShouldNotBeNull();
     }
 
     [Fact]
@@ -413,11 +413,11 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
             "one clock skew past its expiry the token still passes the lifetime check, so only its entry refuses it.");
 
         _clock.SetUtcNow(expires.AddSeconds(59));
-        (await Verify(Token(subject: "second", expires: later))).ShouldNotBeNull();
+        (await Verify(Token(new(Subject: "second"), expires: later))).ShouldNotBeNull();
         _spentTokens.Count.ShouldBe(2, "an instance whose clock runs one skew behind could still accept the first token.");
 
         _clock.SetUtcNow(expires.AddSeconds(60));
-        (await Verify(Token(subject: "third", expires: later))).ShouldNotBeNull();
+        (await Verify(Token(new(Subject: "third"), expires: later))).ShouldNotBeNull();
         _spentTokens.Count.ShouldBe(2, "two clock skews past its expiry no instance accepts the first token, so its entry goes.");
     }
 
@@ -469,22 +469,32 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
     private static RsaSecurityKey PublicKey(RSA key, string keyId) =>
         new(key.ExportParameters(includePrivateParameters: false)) { KeyId = keyId };
 
-    private string Token(
-        RSA? signedWith = null,
+    private static ECDsaSecurityKey PublicKey(ECDsa key, string keyId) =>
+        new(ECDsa.Create(key.ExportParameters(includePrivateParameters: false))) { KeyId = keyId };
+
+    private sealed record TokenClaims(
+        string? Subject = _subject,
+        string? Email = "someone@example.com",
+        object? EmailVerified = null,
+        bool WithEmailVerified = true,
+        string? Nonce = "",
+        Dictionary<string, object>? Extra = null);
+
+    private SigningCredentials Signing(
+        RSA? key = null,
         string keyId = _currentKeyId,
+        string algorithm = SecurityAlgorithms.RsaSha256) =>
+        new(new RsaSecurityKey(key ?? _currentKey) { KeyId = keyId }, algorithm);
+
+    private string Token(
+        TokenClaims? presented = null,
         string issuer = _issuer,
         string audience = _audience,
-        string? subject = _subject,
-        string? email = "someone@example.com",
-        object? emailVerified = null,
-        bool withEmailVerified = true,
-        string algorithm = SecurityAlgorithms.RsaSha256,
         DateTime? notBefore = null,
         DateTime? expires = null,
-        string? nonceClaim = "",
-        Dictionary<string, object>? extraClaims = null,
         SigningCredentials? credentials = null)
     {
+        var (subject, email, emailVerified, withEmailVerified, nonceClaim, extraClaims) = presented ?? new TokenClaims();
         var claims = new Dictionary<string, object>(extraClaims ?? [], StringComparer.Ordinal);
 
         if (nonceClaim is not null)
@@ -514,14 +524,9 @@ public sealed class ExternalIdentityVerifierTests : IDisposable
             NotBefore = notBefore ?? DateTime.UtcNow.AddMinutes(-1),
             Expires = expires ?? DateTime.UtcNow.AddMinutes(5),
             Claims = claims,
-            SigningCredentials = credentials ?? new SigningCredentials(
-                new RsaSecurityKey(signedWith ?? _currentKey) { KeyId = keyId },
-                algorithm),
+            SigningCredentials = credentials ?? Signing(),
         });
     }
-
-    private static ECDsaSecurityKey PublicKey(ECDsa key, string keyId) =>
-        new(ECDsa.Create(key.ExportParameters(includePrivateParameters: false))) { KeyId = keyId };
 
     private string EcToken() =>
         Token(credentials: new SigningCredentials(
