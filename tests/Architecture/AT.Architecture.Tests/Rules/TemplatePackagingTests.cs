@@ -10,6 +10,11 @@ namespace AppTemplate.Architecture.Tests.Rules;
 
 public sealed class TemplatePackagingTests
 {
+    private static readonly Regex _releaseHeading = new(
+        @"^##+ \[?(?<version>\d+\.\d+\.\d+)\]?(?:\([^)]*\))? \(\d{4}-\d{2}-\d{2}\)",
+        RegexOptions.Multiline,
+        TimeSpan.FromSeconds(2));
+
     private static readonly string[] _projectTypeGuids =
     [
         "FAE04EC0-301F-11D3-BF4B-00C04F79EFBC",
@@ -2284,7 +2289,7 @@ public sealed class TemplatePackagingTests
     }
 
     [Fact]
-    public void AReleaseAs_IsAboveTheLastRelease()
+    public void AReleaseAs_IsNotBelowTheLastRelease()
     {
         string root = ProjectReferenceGraph.RepositoryRoot;
         using JsonDocument config = ReleasePleaseConfig(root);
@@ -2294,9 +2299,23 @@ public sealed class TemplatePackagingTests
             return;
         }
 
-        Version.Parse(releaseAs.GetString()!).ShouldBeGreaterThan(
+        Version.Parse(releaseAs.GetString()!).ShouldBeGreaterThanOrEqualTo(
             LastReleasedVersion(root),
-            "release-as is not above manifest.json: that release is out, so remove release-as in the next commit.");
+            "release-as is below manifest.json: a later release is out, so remove release-as.");
+    }
+
+    [Fact]
+    public void TheChangelog_DatesEachReleaseOnce()
+    {
+        string changelog = File.ReadAllText(Path.Combine(ProjectReferenceGraph.RepositoryRoot, "CHANGELOG.md"));
+
+        string[] releasedTwice = [.. _releaseHeading.Matches(changelog)
+            .GroupBy(heading => heading.Groups["version"].Value)
+            .Where(headings => headings.Count() > 1)
+            .Select(headings => headings.Key)];
+
+        releasedTwice.ShouldBeEmpty(
+            "CHANGELOG.md dates these versions twice: a release-as left in .github/release-please/config.json after its release asks release-please for that version again, so remove it.");
     }
 
     [Fact]
