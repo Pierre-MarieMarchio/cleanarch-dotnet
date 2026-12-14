@@ -73,6 +73,11 @@ The refresh token is an opaque 32-byte random value, of which only a SHA-256 has
 `POST /api/v1/auth/refresh` consumes it and returns a new pair. Presenting a token that was already
 consumed is treated as theft: every session of the account is revoked.
 
+A refresh token lives `RefreshToken:LifetimeInDays`, 7 days by default, from the instant it is
+issued, and each rotation issues the next one with a full lifetime: the lifetime slides. A session
+refreshed at least once within that lifetime therefore never ends on its own; it ends at a sign-out,
+a credential change, a replay or an administrator's lock.
+
 A token carries no key id, and no JWKS document publishes the keys: validation tries `Jwt:Key`,
 then each of `Jwt:PreviousKeys`, all read from configuration, since every host that validates a
 token already holds the secret and trying one or two HS256 keys costs nothing. An asymmetric key

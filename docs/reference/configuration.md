@@ -88,7 +88,7 @@ its settings, and its deployment no key.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `LifetimeInDays` | int | `7` | 1–90. |
+| `LifetimeInDays` | int | `7` | 1–90. Counted from each rotation, not from the sign-in: the lifetime slides, so a session refreshed within it never ends on its own. |
 | `RetentionInDays` | int | `7` | 1–90. How long an expired grant's row is kept, so a late replay is still recognised, before the maintenance job purges it. |
 
 <!--#if (accessKeys)-->
