@@ -6,11 +6,11 @@ internal static class ParameterBlocks
 {
     internal static TemplateList For(UseCaseSpec spec)
     {
-        string? malformed = spec.Ruled.FirstOrDefault()?.Name;
+        string? malformed = spec.Ruled().FirstOrDefault()?.Name;
 
         return TemplateList.Of(
             "parameter",
-            spec.Parameters,
+            spec.Parameters(),
             new Dictionary<string, Func<Parameter, string>>(StringComparer.Ordinal)
             {
                 ["Name"] = parameter => parameter.Name,

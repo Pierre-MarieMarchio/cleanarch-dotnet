@@ -54,7 +54,7 @@ internal static class RemovalManifest
             return null;
         }
 
-        return new Manifest(type, files, shared, consumers, read.Page, read.Edits, read.AddedFields);
+        return new Manifest(type, files, shared, consumers, read.Page, read.Edits, read.AddedFields());
     }
 
     private static bool ReadEntries(FeatureManifest read, string features, List<Entry> files, List<string> shared, List<string> consumers, List<string> blockers)

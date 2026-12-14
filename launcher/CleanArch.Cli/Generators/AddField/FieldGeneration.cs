@@ -32,10 +32,10 @@ internal sealed class FieldGeneration(Addition addition, GenerationContext conte
 
     protected override IReadOnlyList<string> EditFailures => _failures;
 
-    protected override IReadOnlyList<(string Path, byte[] Bytes)> Created =>
+    protected override IReadOnlyList<(string Path, byte[] Bytes)> Created() =>
         [.. _changes.Where(change => change.Original is null).Select(change => (change.Path, change.Bytes))];
 
-    protected override IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced =>
+    protected override IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced() =>
         [
             .. _changes.Where(change => change.Original is not null).Select(change => (change.Path, change.Original!, change.Bytes)),
             (ManifestPath(addition.After), File.ReadAllBytes(System.IO.Path.Combine(Root, ManifestPath(addition.After))), _manifest),
@@ -162,7 +162,7 @@ internal sealed class FieldGeneration(Addition addition, GenerationContext conte
             manifest.Record(change.Path, change.Bytes);
         }
 
-        manifest.RecordTemplates(addition.Templates.Used);
+        manifest.RecordTemplates(addition.Templates.Used());
         manifest.RecordAddition(
             string.Join(", ", addition.Added.Select(field => field.Declared)),
             addition.Migration,

@@ -27,7 +27,7 @@ internal static class UseCaseFlags
             flags.Add("dtoDeclared");
         }
 
-        if (spec.Parameters.Count > 0)
+        if (spec.Parameters().Count > 0)
         {
             flags.Add("parameters");
         }

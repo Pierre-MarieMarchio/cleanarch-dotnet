@@ -17,9 +17,9 @@ internal sealed class Removal(Analysis analysis, GenerationContext context) : Ge
 
     protected override IReadOnlyList<string> EditFailures => analysis.Blockers;
 
-    protected override IReadOnlyList<(string Path, byte[] Bytes)> Created => [];
+    protected override IReadOnlyList<(string Path, byte[] Bytes)> Created() => [];
 
-    protected override IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced =>
+    protected override IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced() =>
         [.. analysis.Undone.Select(pair => (pair.Key, pair.Value.Original, pair.Value.After))];
 
     protected override int? Concluded()
@@ -68,7 +68,7 @@ internal sealed class Removal(Analysis analysis, GenerationContext context) : Ge
             ? MigrationCheck.Refusal(Root, Output, Context.Executor, $"The migration that removes {analysis.Features}")
             : null;
 
-    protected override void Commit() => TextEdits.Commit(Root, Created, Replaced, _deleted);
+    protected override void Commit() => TextEdits.Commit(Root, Created(), Replaced(), _deleted);
 
     protected override void Report(ReportMode mode) =>
         Output.WriteLine(

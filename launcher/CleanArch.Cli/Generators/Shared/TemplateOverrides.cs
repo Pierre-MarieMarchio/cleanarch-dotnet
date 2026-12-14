@@ -31,7 +31,7 @@ internal sealed class TemplateOverrides
 
     private string Spoken => ToolTemplates.Spoken(_generator);
 
-    internal IReadOnlyList<UsedTemplate> Used => [.. _used.Select(used => new UsedTemplate(used.Key, used.Value))];
+    internal IReadOnlyList<UsedTemplate> Used() => [.. _used.Select(used => new UsedTemplate(used.Key, used.Value))];
 
     internal IReadOnlyList<string> Problems => _problems;
 

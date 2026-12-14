@@ -33,9 +33,9 @@ internal static class WebJoin
 
     private static void JoinPackage(LocatedProject project, string name, WebJoinOptions options, TextWriter output)
     {
-        if (options.Given.Count > 0)
+        if (options.Given().Count > 0)
         {
-            throw new JoinRefusedException($"src/Web/packages/{name} is a package: {string.Join(", ", options.Given)} belong to an app.");
+            throw new JoinRefusedException($"src/Web/packages/{name} is a package: {string.Join(", ", options.Given())} belong to an app.");
         }
 
         ProjectRecord.Read(project.Root, output).RecordWebPackage(name, Scope(project.Root));

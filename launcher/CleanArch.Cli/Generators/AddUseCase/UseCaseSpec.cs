@@ -26,16 +26,16 @@ internal sealed record UseCaseSpec(
 
     internal string Namespace => $"{Prefix}.Application.Features.{Features}.UseCases.{Folder}.{Name}";
 
-    internal IReadOnlyList<Parameter> Parameters =>
+    internal IReadOnlyList<Parameter> Parameters() =>
         Aggregate is null ? Inputs : [new Parameter($"{Aggregate}Id", "Guid", $"{Subject(Aggregate)} id is required."), .. Inputs];
 
-    internal Parameter[] Ruled => [.. Parameters.Where(parameter => parameter.Empty is not null)];
+    internal Parameter[] Ruled() => [.. Parameters().Where(parameter => parameter.Empty is not null)];
 
-    internal bool HasValidator => Ruled.Length > 0;
+    internal bool HasValidator => Ruled().Length > 0;
 
     internal bool HasRequest => Inputs.Count > 0;
 
-    internal Parameter[] Unknown => [.. Inputs.Where(parameter => !parameter.IsKnown)];
+    internal Parameter[] Unknown() => [.. Inputs.Where(parameter => !parameter.IsKnown)];
 
     private static string Subject(string pascal)
     {

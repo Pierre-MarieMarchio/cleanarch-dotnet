@@ -73,9 +73,9 @@ internal abstract class Generation(GenerationContext context)
 
     protected abstract IReadOnlyList<string> EditFailures { get; }
 
-    protected abstract IReadOnlyList<(string Path, byte[] Bytes)> Created { get; }
+    protected abstract IReadOnlyList<(string Path, byte[] Bytes)> Created();
 
-    protected abstract IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced { get; }
+    protected abstract IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced();
 
     protected virtual int? Concluded() => null;
 
@@ -85,7 +85,7 @@ internal abstract class Generation(GenerationContext context)
 
     protected virtual string? Preconditions() => null;
 
-    protected virtual void Commit() => TextEdits.Commit(Root, Created, Replaced);
+    protected virtual void Commit() => TextEdits.Commit(Root, Created(), Replaced());
 
     protected abstract void Report(ReportMode mode);
 
