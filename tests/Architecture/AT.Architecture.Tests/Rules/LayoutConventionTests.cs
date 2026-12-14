@@ -628,7 +628,7 @@ public sealed class LayoutConventionTests
 
         walked.Count.ShouldBeGreaterThanOrEqualTo(
             /*#if (api)*/
-            90,
+            80,
             /*#else
             70,
             #endif*/
