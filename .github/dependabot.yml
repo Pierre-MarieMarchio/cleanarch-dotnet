@@ -30,6 +30,9 @@ updates:
       - dependency-name: Microsoft.Extensions.*
         update-types:
           - version-update:semver-major
+      - dependency-name: Microsoft.Bcl.Cryptography
+        update-types:
+          - version-update:semver-major
       - dependency-name: Asp.Versioning.*
         update-types:
           - version-update:semver-major
