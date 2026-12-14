@@ -150,7 +150,9 @@ page to learn whether another follows, and mints the next cursor from the last r
 
 The feature writes only its sort table, a `SortTable` in `Access/Queries/<Feature>SortMap.cs`. For
 each sortable field it gives the column to order by and, for a keyset field, the comparison that
-resumes after a cursor in each direction, written in LINQ. Building that comparison from the column
+resumes after a cursor in each direction, written in LINQ in a method of its own: the table's
+initializer then holds no condition, which S3776 would count against the property whatever the
+number of fields. Building that comparison from the column
 would take rewriting expression trees, which costs more to read than the few lines it saves. The
 table closes every order with `Id` in the last term's direction and refuses a field it does not hold.
 `PagesTests` holds the paging, `SortTableTests` the table, and each feature's `…SortMapTests` the SQL

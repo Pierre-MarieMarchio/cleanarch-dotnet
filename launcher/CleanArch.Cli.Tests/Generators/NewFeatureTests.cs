@@ -1995,17 +1995,33 @@ public sealed partial class NewFeatureTests
 
     private static readonly (string Group, string Digest)[] _withoutFieldsDigests =
     [
-        ("record, owner, delete", "b65e58bb33985956c399f2658cdd73c76ea1876e10e104537323e7f6b76e0b92"),
-        ("record, owner, anonymise", "8cdf1294e7fe8e5f6ef7fc1ac4875d351b28ddcc7f9d7fde54e27cb763a74abe"),
-        ("record, shared", "62a9492df8e48d00236e480e56105c97ea24003d760985fb4776bc8ae86fddf9"),
-        ("aggregate, owner, delete", "7a1d7be8c83c6649af3334a4746cde2b22b1e64bf2e50de201facd7c02eb3d0c"),
-        ("aggregate, owner, anonymise", "c33ee3f1d45334119850b1aefbbfaa0c69fe9cf102d9a0e4caa96aeb86c1a141"),
-        ("aggregate, shared", "bbd947d59bb12f22f8aec947bc38b16baf081e93fe3d299a3638934e4f18a750"),
-        ("record, owner, delete, the project's first owner feature", "71e1cafe178b8ca1088b130a1b43e3642d115d02f5954932d36b4bd7031d3f41"),
-        ("record, owner, delete, on SQL Server", "b65e58bb33985956c399f2658cdd73c76ea1876e10e104537323e7f6b76e0b92"),
-        ("record, owner, delete, on SQLite", "f4238d0377c8af9f6cbbdd4b2820521b6146d31c5db68239d434b3bc3afa861f"),
-        ("record, owner, delete, without the API", "d3811eb9a2e7cd33764dc592c9d414e9c87159e2a8b119831a09610bfdfab61b"),
+        ("record, owner, delete", "2d8e005c919932d93082967a9431d74872da0ef64f6d6ccb496d671de73cdf33"),
+        ("record, owner, anonymise", "2e0e6b9116d4244e157b39c1238666ea1f4c9536178bb6dd355093df2d1de22f"),
+        ("record, shared", "7234931f506c502e80ea75eb9ed4fb66214b066333e59b2640c8ef845ebee1f4"),
+        ("aggregate, owner, delete", "113b4d41e7099842d4455a87fc0f0d61e818f2ea27f94449a583084808793509"),
+        ("aggregate, owner, anonymise", "d1320c01e36b20168e80f0f78bedc3cfe46538a15bf25ff8bcb5fdae1e86cceb"),
+        ("aggregate, shared", "67e1e536b7e0234ce0ffd91ce908cafbe2816c517891d21ddf6551a682137af9"),
+        ("record, owner, delete, the project's first owner feature", "2aa345bce8df0be654297529df4ec9f1074ce86acdfcf98bf579f49e8284b1d7"),
+        ("record, owner, delete, on SQL Server", "2d8e005c919932d93082967a9431d74872da0ef64f6d6ccb496d671de73cdf33"),
+        ("record, owner, delete, on SQLite", "6470f6efeac74ec427f18b0315191c05151f1f95d70fa452cbe663cfc6c04b27"),
+        ("record, owner, delete, without the API", "0d99a4ea911e4583e92857e0353c732f84e263c4966f4c83a0f64f950b73e161"),
     ];
+
+    private static bool ConditionFreeTable(string sortMap)
+    {
+        const string opening = "Table { get; } =";
+        int start = sortMap.IndexOf(opening, StringComparison.Ordinal);
+        int end = start < 0 ? -1 : sortMap.IndexOf(';', start + opening.Length);
+
+        if (end < 0)
+        {
+            return false;
+        }
+
+        string initializer = sortMap[start..end];
+
+        return !initializer.Contains("||", StringComparison.Ordinal) && !initializer.Contains("&&", StringComparison.Ordinal);
+    }
 
     private static void InstantCases(string scratch, Action<bool, string> expect)
     {
@@ -2031,6 +2047,11 @@ public sealed partial class NewFeatureTests
                 && !invoiceMap.Contains(".OffsetOnly(InvoiceCollectionPolicy.StartsAtField", StringComparison.Ordinal)
                 && !invoiceMap.Contains("TryParse", StringComparison.Ordinal),
             $"A cursor key of a DateTimeOffset field or of the creation instant is not left to SortTable: {invoices.Error}");
+        expect(
+            ConditionFreeTable(widgetMap) && ConditionFreeTable(invoiceMap)
+                && invoiceMap.Contains("after: AfterStartsAt,", StringComparison.Ordinal)
+                && invoiceMap.Contains("private static Expression<Func<InvoiceRecord, bool>> BeforeTitle(string key, Guid id) =>", StringComparison.Ordinal),
+            "A keyset comparison is written in the sort table's initializer, where S3776 counts its conditions against the property whatever the number of fields.");
         expect(
             apiTests.Contains("ACursorKey_SentWithANonZeroOffset_ResumesAfterTheSameInstant()", StringComparison.Ordinal)
                 && apiTests.Contains("first.ToOffset(TimeSpan.FromHours(2))", StringComparison.Ordinal)

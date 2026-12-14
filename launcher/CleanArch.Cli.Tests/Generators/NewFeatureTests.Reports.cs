@@ -10,7 +10,7 @@ public sealed partial class NewFeatureTests
     [
         ("add feature, applied", "0dc2613ec8d5a3cf5b21f39bcd5d9924a5c084114918cd9590bf5afee41a11ed"),
         ("add feature, refused", "1f963cdd224cfc9bccadeed3dfc706e4298895479bed591fb3938da9e4c409bc"),
-        ("add field, refused", "fd30de14518a64ea57f30d9d4b57a28a2589a9419f82e73a2893581c7bcfe713"),
+        ("add field, refused", "b565bfef3bca0cdae323759ab09d709848f179f9b4de09ddb12d9d7147c525e2"),
     ];
 
     [Fact]
