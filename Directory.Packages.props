@@ -119,7 +119,7 @@
   <!--#if (files)-->
   <!-- AWSSDK.S3 only: the client is built from the module's own validated options. -->
   <ItemGroup Label="Object storage">
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.4" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.3" />
   </ItemGroup>
 
   <!--#endif-->
@@ -128,13 +128,13 @@
     <PackageVersion Include="Asp.Versioning.Mvc.ApiExplorer" Version="10.2.1" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
-    <PackageVersion Include="MailKit" Version="5.0.0" />
+    <PackageVersion Include="MailKit" Version="5.1.0" />
     <PackageVersion Include="Mediator.Abstractions" Version="3.0.2" />
     <PackageVersion Include="Mediator.SourceGenerator" Version="3.0.2" />
     <!--#if (postgreSql)-->
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <!--#endif-->
-    <PackageVersion Include="Scalar.AspNetCore" Version="3.4.3" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.5.0" />
     <PackageVersion Include="Scrutor" Version="7.0.0" />
   </ItemGroup>
 
