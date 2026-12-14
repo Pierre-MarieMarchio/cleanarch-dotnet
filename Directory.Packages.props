@@ -157,7 +157,7 @@
   <!--#endif-->
   <!--#if (sonar)-->
   <ItemGroup Label="Analysis">
-    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.36.0.15337" />
+    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
   </ItemGroup>
   <!--#endif-->
 
