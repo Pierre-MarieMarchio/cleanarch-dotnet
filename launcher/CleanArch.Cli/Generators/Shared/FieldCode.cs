@@ -449,12 +449,23 @@ internal static class FieldCode
                                 %A%CollectionPolicy.{{field.Name}}Field,
                                 record => record.{{field.Name}},
                                 summary => summary.{{field.Name}},
-                                after: (key, id) => record =>
-                                    record.{{field.Name}}.CompareTo(key) > 0 || (record.{{field.Name}} == key && record.Id.CompareTo(id) > 0),
-                                before: (key, id) => record =>
-                                    record.{{field.Name}}.CompareTo(key) < 0 || (record.{{field.Name}} == key && record.Id.CompareTo(id) < 0))
+                                after: After{{field.Name}},
+                                before: Before{{field.Name}})
                 """
             : $"            .OffsetOnly(%A%CollectionPolicy.{field.Name}Field, record => record.{field.Name})";
+
+    internal static string SortPredicates(Field field)
+    {
+        string key = field.Kind == FieldKind.DateTimeOffset ? "DateTimeOffset" : "string";
+
+        return $$"""
+                private static Expression<Func<%A%Record, bool>> After{{field.Name}}({{key}} key, Guid id) =>
+                    record => record.{{field.Name}}.CompareTo(key) > 0 || (record.{{field.Name}} == key && record.Id.CompareTo(id) > 0);
+
+                private static Expression<Func<%A%Record, bool>> Before{{field.Name}}({{key}} key, Guid id) =>
+                    record => record.{{field.Name}}.CompareTo(key) < 0 || (record.{{field.Name}} == key && record.Id.CompareTo(id) < 0);
+            """;
+    }
 
     internal static (decimal Low, decimal High) Range(Field field)
     {

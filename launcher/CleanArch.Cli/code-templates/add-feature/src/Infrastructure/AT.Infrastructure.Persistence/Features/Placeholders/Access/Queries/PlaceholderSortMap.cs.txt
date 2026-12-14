@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using AppTemplate.Application.Features.Placeholders.Model.Dtos;
 using AppTemplate.Application.Features.Placeholders.Model.Policies;
 using AppTemplate.Infrastructure.Persistence.Common.Queries;
@@ -16,8 +17,16 @@ internal static class PlaceholderSortMap
                 PlaceholderCollectionPolicy.CreatedAtField,
                 record => record.CreatedAt,
                 summary => summary.CreatedAt,
-                after: (key, id) => record =>
-                    record.CreatedAt.CompareTo(key) > 0 || (record.CreatedAt == key && record.Id.CompareTo(id) > 0),
-                before: (key, id) => record =>
-                    record.CreatedAt.CompareTo(key) < 0 || (record.CreatedAt == key && record.Id.CompareTo(id) < 0));
+                after: AfterCreatedAt,
+                before: BeforeCreatedAt);
+//#each field where keyset
+
+%field.SortPredicates%
+//#end
+
+    private static Expression<Func<PlaceholderRecord, bool>> AfterCreatedAt(DateTimeOffset key, Guid id) =>
+        record => record.CreatedAt.CompareTo(key) > 0 || (record.CreatedAt == key && record.Id.CompareTo(id) > 0);
+
+    private static Expression<Func<PlaceholderRecord, bool>> BeforeCreatedAt(DateTimeOffset key, Guid id) =>
+        record => record.CreatedAt.CompareTo(key) < 0 || (record.CreatedAt == key && record.Id.CompareTo(id) < 0);
 }

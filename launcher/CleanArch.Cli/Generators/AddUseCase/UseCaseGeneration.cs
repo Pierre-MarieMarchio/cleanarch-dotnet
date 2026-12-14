@@ -24,9 +24,9 @@ internal sealed class UseCaseGeneration(UseCaseSpec spec, GenerationContext cont
 
     protected override IReadOnlyList<string> EditFailures => _editor.Failures;
 
-    protected override IReadOnlyList<(string Path, byte[] Bytes)> Created => [.. _plan.Concat(_contracts).Select(emission => (emission.Path, emission.Bytes()))];
+    protected override IReadOnlyList<(string Path, byte[] Bytes)> Created() => [.. _plan.Concat(_contracts).Select(emission => (emission.Path, emission.Bytes()))];
 
-    protected override IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced => _replaced;
+    protected override IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced() => _replaced;
 
     protected override bool Draft(List<string> problems)
     {

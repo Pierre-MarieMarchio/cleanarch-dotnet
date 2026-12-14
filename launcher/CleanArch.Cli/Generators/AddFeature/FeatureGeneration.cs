@@ -29,10 +29,10 @@ internal sealed class FeatureGeneration(FeatureSpec spec, IReadOnlyList<string> 
 
     protected override IReadOnlyList<string> EditFailures => _editor.Failures;
 
-    protected override IReadOnlyList<(string Path, byte[] Bytes)> Created =>
+    protected override IReadOnlyList<(string Path, byte[] Bytes)> Created() =>
         [.. _plan.Select(Written), .. _page is null ? Array.Empty<(string, byte[])>() : [Written(_page)], Written(_manifest!)];
 
-    protected override IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced => [.. TextEdits.Replacements(_editor)];
+    protected override IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced() => [.. TextEdits.Replacements(_editor)];
 
     protected override int? Concluded()
     {
@@ -62,7 +62,7 @@ internal sealed class FeatureGeneration(FeatureSpec spec, IReadOnlyList<string> 
 
         _page = FeaturePage.PageOf(Root, spec, _plan, out _unwritten);
         _editor = FeatureEdits.Edits(Root, spec, _plan);
-        _manifest = ManifestOf(spec, _plan, _page, _editor, version, Templates.Used);
+        _manifest = ManifestOf(spec, _plan, _page, _editor, version, Templates.Used());
 
         return true;
     }

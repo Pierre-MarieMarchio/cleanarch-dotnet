@@ -1,6 +1,8 @@
 ﻿using System.Globalization;
 using AppTemplate.Application.Core.Common.Collections;
+using AppTemplate.Application.Features.Files.Model.Dtos;
 using AppTemplate.Application.Features.Files.Model.Policies;
+using AppTemplate.Domain.Features.Files.Model.ValueObjects;
 using AppTemplate.Infrastructure.Core.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Common.Contexts;
 using AppTemplate.Infrastructure.Persistence.Features.Files.Access.Queries;
@@ -15,6 +17,8 @@ public sealed class StoredFileSortMapTests
 {
     private static readonly StoredFileCollectionPolicy _policy = StoredFileCollectionPolicy.Instance;
 
+    private static readonly DateTimeOffset _registeredAt = new(2026, 3, 14, 9, 30, 0, TimeSpan.Zero);
+
     public static TheoryData<string> WhitelistedFieldNames()
     {
         var names = _policy.SortableFields.Select(field => field.Name).ToList();
@@ -25,6 +29,28 @@ public sealed class StoredFileSortMapTests
             "pass for the wrong reason.");
 
         return [.. names];
+    }
+
+    public static TheoryData<string> KeysetFieldNames()
+    {
+        var names = _policy.SortableFields.Where(field => field.SupportsKeyset).Select(field => field.Name).ToList();
+
+        names.ShouldNotBeEmpty("a policy without keyset fields would run these theories zero times and pass.");
+
+        return [.. names];
+    }
+
+    public static TheoryData<string, string, string> KeysetFieldsInBothDirections()
+    {
+        var data = new TheoryData<string, string, string>();
+
+        foreach (string field in KeysetFieldNames())
+        {
+            data.Add(field, "asc", ">");
+            data.Add(field, "desc", "<");
+        }
+
+        return data;
     }
 
     [Theory]
@@ -79,33 +105,52 @@ public sealed class StoredFileSortMapTests
     private static string ColumnOf(string field) =>
         char.ToUpperInvariant(field[0]) + field[1..];
 
-    [Fact]
-    public void ApplyKeyset_Ascending_IsAGreaterThanComparisonWithTheIdTiebreak()
+    [Theory]
+    [MemberData(nameof(KeysetFieldsInBothDirections))]
+    public void ApplyKeyset_FromASummarysCursor_ComparesTheFieldThenTheIdTiebreakInTheTermsDirection(
+        string field,
+        string direction,
+        string comparison)
     {
         using var context = AProbeContext();
-        var term = SortOrder.Parse("name:asc", _policy).Value.Terms[0];
-        var cursor = ACursor(term, "quarterly-report.pdf");
+        var term = SortOrder.Parse($"{field}:{direction}", _policy).Value.Terms[0];
+        var cursor = StoredFileSortMap.Table.CursorAfter(ASummary(), term);
+        string column = ColumnOf(field);
 
         string sql = StoredFileSortMap.Table.ApplyKeyset(context.Set<StoredFileRecord>(), term, cursor).ToQueryString();
 
         sql.ShouldContain(
-            "WHERE \"f\".\"Name\" > @name OR (\"f\".\"Name\" = @name AND \"f\".\"Id\" > @id)");
+            $"WHERE \"f\".\"{column}\" {comparison} @{field} OR "
+            + $"(\"f\".\"{column}\" = @{field} AND \"f\".\"Id\" {comparison} @id)");
     }
 
-    [Fact]
-    public void ApplyKeyset_Descending_IsALessThanComparisonWithTheIdTiebreak()
+    [Theory]
+    [MemberData(nameof(KeysetFieldNames))]
+    public void CursorAfter_KeysTheCursorOnTheSummarysValueForTheField(string field)
     {
-        using var context = AProbeContext();
-        var term = SortOrder.Parse("registeredAt:desc", _policy).Value.Terms[0];
-        var cursor = ACursor(term, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        var summary = ASummary();
+        var term = SortOrder.Parse(field, _policy).Value.Terms[0];
 
-        string sql = StoredFileSortMap.Table.ApplyKeyset(context.Set<StoredFileRecord>(), term, cursor).ToQueryString();
+        var cursor = StoredFileSortMap.Table.CursorAfter(summary, term);
 
-        sql.ShouldContain("WHERE \"f\".\"RegisteredAt\" < @registeredAt OR (\"f\".\"RegisteredAt\" = @registeredAt AND \"f\".\"Id\" < @id)");
+        cursor.Key.ShouldBe(field == StoredFileCollectionPolicy.NameField
+            ? "quarterly-report.pdf"
+            : _registeredAt.ToString("O", CultureInfo.InvariantCulture));
+        cursor.Id.ShouldBe(summary.Id);
     }
 
-    private static Cursor ACursor(SortTerm term, string key) =>
-        Cursor.After(term, key, Guid.CreateVersion7());
+    private static StoredFileDto ASummary() =>
+        new(
+            Guid.CreateVersion7(),
+            "documents",
+            "quarterly-report.pdf",
+            "application/pdf",
+            SizeInBytes: 1024,
+            "sha256",
+            StoredFileState.Available,
+            _registeredAt,
+            AvailableAt: null,
+            Tags: []);
 
     private static AppDbContext AProbeContext() =>
         new(new DbContextOptionsBuilder<AppDbContext>()

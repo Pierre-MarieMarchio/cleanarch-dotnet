@@ -135,7 +135,7 @@ internal static class UseCaseHttp
     internal static string Letters(string text) => new([.. text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant)]);
 
     internal static string Construction(UseCaseSpec spec) =>
-        $"new {spec.Input}({string.Join(", ", spec.Parameters.Select(parameter => parameter.Argument))})";
+        $"new {spec.Input}({string.Join(", ", spec.Parameters().Select(parameter => parameter.Argument))})";
 
     internal static IEnumerable<string> Hosts(string root)
     {

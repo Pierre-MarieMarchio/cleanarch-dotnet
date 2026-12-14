@@ -89,10 +89,10 @@ internal sealed class UseCaseReport
 
     private void Inputs()
     {
-        _tokens["Unknown"] = ReportLines.Of(_spec.Unknown.Select(parameter => $"{parameter.Name}  {parameter.Type}"));
+        _tokens["Unknown"] = ReportLines.Of(_spec.Unknown().Select(parameter => $"{parameter.Name}  {parameter.Type}"));
         Hold("validator", _spec.HasValidator);
         Hold("request", _spec.HasRequest);
-        Hold("unknown", _spec.Unknown.Length > 0);
+        Hold("unknown", _spec.Unknown().Length > 0);
     }
 
     private void Http()

@@ -70,7 +70,7 @@ internal sealed class FeatureManifest
             .DistinctBy(template => Text(template["path"]), StringComparer.Ordinal)
             .ToDictionary(template => Text(template["path"])!, template => Text(template[_sha256Key])!, StringComparer.Ordinal);
 
-    internal IReadOnlyList<(string Declaration, string Migration, string[] Paths)> AddedFields =>
+    internal IReadOnlyList<(string Declaration, string Migration, string[] Paths)> AddedFields() =>
         [
             .. (_top["addedFields"] as JsonArray ?? [])
                 .OfType<JsonObject>()
@@ -191,7 +191,7 @@ internal sealed class FeatureManifest
             }
         }
 
-        _edits.AddRange(editor.Applied.Where(edit => !_files.ContainsKey(edit.Path)));
+        _edits.AddRange(editor.Applied().Where(edit => !_files.ContainsKey(edit.Path)));
     }
 
     internal void RecordTemplates(IReadOnlyList<UsedTemplate> used)

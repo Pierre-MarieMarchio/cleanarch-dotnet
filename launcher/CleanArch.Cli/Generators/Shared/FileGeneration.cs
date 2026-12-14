@@ -10,9 +10,9 @@ internal abstract class FileGeneration(GenerationContext context, string feature
 
     protected override IReadOnlyList<string> EditFailures => Editor.Failures;
 
-    protected override IReadOnlyList<(string Path, byte[] Bytes)> Created => [.. Emissions.Select(emission => (emission.Path, emission.Bytes()))];
+    protected override IReadOnlyList<(string Path, byte[] Bytes)> Created() => [.. Emissions.Select(emission => (emission.Path, emission.Bytes()))];
 
-    protected override IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced => _replaced;
+    protected override IReadOnlyList<(string Path, byte[] Original, byte[] Bytes)> Replaced() => _replaced;
 
     protected abstract IReadOnlyList<Emission> Plan();
 

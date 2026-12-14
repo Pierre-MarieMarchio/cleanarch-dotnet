@@ -118,7 +118,7 @@ internal static class NewField
         var (root, features, manifest, templates, added, migration) = change;
         var existing = before.Fields;
         string declared = string.Join(", ", added.Select(field => field.Declared));
-        bool recorded = manifest.AddedFields.Any(entry => entry.Declaration == declared && entry.Migration == migration);
+        bool recorded = manifest.AddedFields().Any(entry => entry.Declaration == declared && entry.Migration == migration);
         var after = before with { Fields = existing };
 
         if (recorded && !Migrated(root, after, migration, added))

@@ -144,7 +144,7 @@ internal static class TextEdits
 
         internal string Step { get; set; } = string.Empty;
 
-        internal IReadOnlyList<Edit> Applied =>
+        internal IReadOnlyList<Edit> Applied() =>
             _sheets.Values.OfType<Sheet>().Any(sheet => sheet.EndingChanged)
                 ? throw new InvalidOperationException("An edit that adds or removes the newline that ends a file cannot be recorded to be undone.")
                 : [.. _sheets.Values.OfType<Sheet>().SelectMany(sheet => sheet.Edits())];

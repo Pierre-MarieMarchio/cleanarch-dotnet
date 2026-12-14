@@ -28,21 +28,13 @@ public sealed class EmailOptionsValidatorTests
     [InlineData("@example.invalid")]
     [InlineData("no-reply@one@two.invalid")]
     [InlineData("no reply@example.invalid")]
+    [InlineData("no-reply")]
     public void Validate_RejectsAFromAddressThatIsNotAnAddress(string fromAddress)
     {
         var options = Valid();
         options.FromAddress = fromAddress;
 
         RejectionMessageFor(options).ShouldContain("not a valid email address");
-    }
-
-    [Fact]
-    public void Validate_AcceptsAFromAddressWithNoDomainBecauseTheParserReadsItAsAMailbox()
-    {
-        var options = Valid();
-        options.FromAddress = "no-reply";
-
-        _validator.Validate(name: null, options).Succeeded.ShouldBeTrue();
     }
 
     private static string RejectionMessageFor(EmailOptions options)
