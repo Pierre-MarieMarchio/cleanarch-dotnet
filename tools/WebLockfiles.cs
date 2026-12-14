@@ -1,7 +1,7 @@
 ﻿#:property UseAppHost=false
 #:property PublishAot=false
 #:property ManagePackageVersionsCentrally=false
-#:package SonarAnalyzer.CSharp@10.36.0.15337
+#:package SonarAnalyzer.CSharp@10.38.0.16364
 
 using System.ComponentModel;
 using System.Diagnostics;
