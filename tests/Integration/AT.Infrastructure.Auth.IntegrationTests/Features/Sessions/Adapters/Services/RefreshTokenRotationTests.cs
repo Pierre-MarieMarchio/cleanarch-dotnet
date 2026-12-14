@@ -10,6 +10,7 @@ using AppTemplate.Infrastructure.Auth.IntegrationTests.Fixtures;
 using AppTemplate.Infrastructure.Core.Common.Saving;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -206,6 +207,76 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
         await Should.ThrowAsync<InvalidOperationException>(() => IssueAccessTokenAsync(owner, Guid.CreateVersion7()));
     }
 
+    [Fact]
+    public async Task WithoutAMaximumSessionLifetime_ASessionRefreshedWithinItsLifetime_NeverEnds()
+    {
+        var user = await fixture.CreateUserAsync(TestToken);
+        var clock = StartClock();
+        var unbounded = new RefreshTokenOptions();
+        var token = await IssueAsync(user.Id, clock, unbounded);
+
+        for (int refresh = 0; refresh < 10; refresh++)
+        {
+            clock.Advance(TimeSpan.FromDays(unbounded.LifetimeInDays - 1));
+
+            var rotated = await PresentAsync(token.Value, clock, unbounded);
+
+            rotated.Succeeded.ShouldBeTrue("the default keeps the sliding session: no bound counts from the sign-in.");
+            rotated.Token!.ExpiresAt.ShouldBe(clock.GetUtcNow().AddDays(unbounded.LifetimeInDays));
+            token = rotated.Token;
+        }
+    }
+
+    [Fact]
+    public async Task WithinTheMaximumSessionLifetime_ASessionRotates_AndItsGrantEndsWithTheSession()
+    {
+        var user = await fixture.CreateUserAsync(TestToken);
+        var clock = StartClock();
+        var signedInAt = clock.GetUtcNow();
+        var bounded = new RefreshTokenOptions { LifetimeInDays = 7, MaximumSessionLifetimeInDays = 10 };
+        var issued = await IssueAsync(user.Id, clock, bounded);
+
+        clock.Advance(TimeSpan.FromDays(6));
+        var rotated = await PresentAsync(issued.Value, clock, bounded);
+
+        rotated.Succeeded.ShouldBeTrue();
+        rotated.Token!.ExpiresAt.ShouldBe(
+            signedInAt.AddDays(10),
+            "a full lifetime would outlive the session: the grant, and the browser cookie that copies its expiry, end with it.");
+    }
+
+    [Fact]
+    public async Task PastTheMaximumSessionLifetime_AnUnexpiredGrantIsRejected_WithoutEndingAnySession()
+    {
+        var user = await fixture.CreateUserAsync(TestToken);
+        var clock = StartClock();
+        var unbounded = new RefreshTokenOptions { LifetimeInDays = 7 };
+        var issued = await IssueAsync(user.Id, clock, unbounded);
+        await IssueAsync(user.Id, clock, unbounded);
+        clock.Advance(TimeSpan.FromDays(6));
+        var slid = (await PresentAsync(issued.Value, clock, unbounded)).Token!;
+
+        clock.Advance(TimeSpan.FromDays(5));
+        var bounded = new RefreshTokenOptions { LifetimeInDays = 7, MaximumSessionLifetimeInDays = 10 };
+        var refused = await PresentAsync(slid.Value, clock, bounded);
+
+        refused.Succeeded.ShouldBeFalse("the session began eleven days ago, past its ten-day bound, though its grant is live.");
+        refused.IsReplay.ShouldBeFalse("a session that ran its course is no sign of theft.");
+        refused.Token.ShouldBeNull();
+        (await fixture.CountLiveGrantsAsync(user.Id, TestToken)).ShouldBe(
+            2,
+            "an ended session is refused as an expired grant is, and revokes nothing, the other session's included.");
+        (await PresentAsync(slid.Value, clock, unbounded)).Succeeded.ShouldBeTrue(
+            "the refusal consumed nothing: without the bound, the same grant still rotates.");
+    }
+
+    private static FakeTimeProvider StartClock()
+    {
+        var now = DateTimeOffset.UtcNow;
+
+        return new FakeTimeProvider(new DateTimeOffset(now.Ticks - (now.Ticks % TimeSpan.TicksPerMillisecond), TimeSpan.Zero));
+    }
+
     private async Task<IssuedAccessToken> IssueAccessTokenAsync(AppUser user, Guid sessionId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
@@ -230,17 +301,34 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
             .IssueAsync(user.Id, sessionId, TestToken);
     }
 
-    private async Task<IssuedRefreshToken> IssueAsync(Guid userId)
+    private async Task<IssuedRefreshToken> IssueAsync(
+        Guid userId,
+        TimeProvider? clock = null,
+        RefreshTokenOptions? options = null)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
+        var now = clock ?? scope.ServiceProvider.GetRequiredService<TimeProvider>();
 
-        return await CreateIssuer(scope.ServiceProvider)
+        return await CreateIssuer(scope.ServiceProvider, clock: now, options: options)
             .IssueRefreshTokenAsync(
                 userId,
                 Guid.CreateVersion7(),
-                scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow(),
+                now.GetUtcNow(),
                 SessionClient.Unknown,
                 TestToken);
+    }
+
+    private async Task<RefreshTokenRotation> PresentAsync(
+        string presentedToken,
+        TimeProvider clock,
+        RefreshTokenOptions options)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+
+        return await new SessionTokensService(
+                CreateIssuer(scope.ServiceProvider, clock: clock, options: options),
+                CreateRotation(scope.ServiceProvider, clock: clock, options: options))
+            .RotateRefreshTokenAsync(presentedToken, SessionClient.Unknown, TestToken);
     }
 
     private async Task<RefreshTokenRotation> PresentAsync(
@@ -272,26 +360,30 @@ public sealed class RefreshTokenRotationTests(GrantTableFixture fixture) : IClas
 
     private static RefreshTokenIssuer CreateIssuer(
         IServiceProvider scoped,
-        IRefreshTokenTable? table = null) =>
+        IRefreshTokenTable? table = null,
+        TimeProvider? clock = null,
+        RefreshTokenOptions? options = null) =>
         new(
             table ?? scoped.GetRequiredService<IRefreshTokenTable>(),
             scoped.GetRequiredService<IRefreshTokenFamilyTable>(),
             Substitute.For<IFirstAccessTokenIssuer>(),
             new SignInLanguageService(Substitute.For<IAppUserDirectory>(), new FixedLanguage("en")),
             scoped.GetRequiredService<IContextUnitOfWork<AuthDbContext>>(),
-            scoped.GetRequiredService<TimeProvider>(),
-            new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()));
+            clock ?? scoped.GetRequiredService<TimeProvider>(),
+            new OptionsWrapper<RefreshTokenOptions>(options ?? new RefreshTokenOptions()));
 
     private static RefreshTokenRotationService CreateRotation(
         IServiceProvider scoped,
-        IRefreshTokenTable? table = null) =>
+        IRefreshTokenTable? table = null,
+        TimeProvider? clock = null,
+        RefreshTokenOptions? options = null) =>
         new(
             table ?? scoped.GetRequiredService<IRefreshTokenTable>(),
             scoped.GetRequiredService<IRefreshTokenFamilyTable>(),
             scoped.GetRequiredService<IContextUnitOfWork<AuthDbContext>>(),
             scoped.GetRequiredService<AuthDbContext>(),
-            scoped.GetRequiredService<TimeProvider>(),
-            new OptionsWrapper<RefreshTokenOptions>(new RefreshTokenOptions()));
+            clock ?? scoped.GetRequiredService<TimeProvider>(),
+            new OptionsWrapper<RefreshTokenOptions>(options ?? new RefreshTokenOptions()));
 
     private sealed class RendezvousBeforeTheRotation(IRefreshTokenTable inner, Rendezvous? rendezvous) : IRefreshTokenTable
     {

@@ -73,6 +73,20 @@ The refresh token is an opaque 32-byte random value, of which only a SHA-256 has
 `POST /api/v1/auth/refresh` consumes it and returns a new pair. Presenting a token that was already
 consumed is treated as theft: every session of the account is revoked.
 
+A refresh token lives `RefreshToken:LifetimeInDays`, 7 days by default, from the instant it is
+issued, and each rotation issues the next one with a full lifetime: the lifetime slides. A session
+refreshed at least once within that lifetime therefore never ends on its own; it ends at a sign-out,
+a credential change, a replay or an administrator's lock.
+
+`RefreshToken:MaximumSessionLifetimeInDays` bounds a session from its sign-in, the `CreatedAt` of its
+family; unset, the default, nothing does. A rotation past the bound is refused with the answer an
+expired token gets, `auth.refreshToken.invalid`, and the caller signs in again. The refusal revokes
+nothing: a session that ran its course is no sign of theft, unlike a replay, so the account's other
+sessions go on, and the refused grant expires on its own. A rotation within the bound issues a token
+that expires at the bound at the latest, so the browser cookie, which copies that expiry, ends with
+the session. `RefreshTokenRotationTests` and `MaximumSessionLifetimeTests` hold both sides of the
+bound and the default without one.
+
 A token carries no key id, and no JWKS document publishes the keys: validation tries `Jwt:Key`,
 then each of `Jwt:PreviousKeys`, all read from configuration, since every host that validates a
 token already holds the secret and trying one or two HS256 keys costs nothing. An asymmetric key
@@ -465,7 +479,7 @@ again ([Request pipeline](../architecture/request-pipeline.md#authorisation)).
 | Section | What it sets |
 |---|---|
 | [`Jwt`](../reference/configuration.md#jwt) | the signing key (a secret, 32 bytes at least), issuer, audience, access-token lifetime |
-| [`RefreshToken`](../reference/configuration.md#refreshtoken) | refresh-token lifetime and how long expired rows are kept |
+| [`RefreshToken`](../reference/configuration.md#refreshtoken) | refresh-token lifetime, the bound on a session and how long expired rows are kept |
 | [`Identity`](../reference/configuration.md#identity) | password policy and lockout |
 | [`TwoFactor`](../reference/configuration.md#twofactor) | challenge lifetime, wrong codes allowed, recovery codes, the label an authenticator app shows |
 | [`Passkey`](../reference/configuration.md#passkey) | the relying-party domain and the ceremony lifetime |

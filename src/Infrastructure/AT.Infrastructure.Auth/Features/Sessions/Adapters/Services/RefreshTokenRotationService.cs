@@ -44,12 +44,22 @@ internal sealed class RefreshTokenRotationService(
             return RefreshTokenRotation.Replayed(grant.UserId);
         }
 
-        if (!grant.IsActiveAt(timeProvider.GetUtcNow()))
+        var now = timeProvider.GetUtcNow();
+
+        if (!grant.IsActiveAt(now))
         {
             return RefreshTokenRotation.Rejected;
         }
 
-        var (replacementValue, replacementExpiresAt) = RefreshTokenIssuer.CreateSecret(timeProvider.GetUtcNow(), options.Value);
+        var sessionEndsAt = await FindSessionEndAsync(grant, cancellationToken);
+
+        if (sessionEndsAt <= now)
+        {
+            return RefreshTokenRotation.Rejected;
+        }
+
+        var (replacementValue, secretExpiresAt) = RefreshTokenIssuer.CreateSecret(now, options.Value);
+        var replacementExpiresAt = sessionEndsAt < secretExpiresAt ? sessionEndsAt.Value : secretExpiresAt;
         string replacementHash = RefreshTokenIssuer.ComputeHash(replacementValue);
 
         bool rotated = await context.Database.CreateExecutionStrategy().ExecuteInTransactionAsync(
@@ -96,6 +106,18 @@ internal sealed class RefreshTokenRotationService(
         await families.PurgeChildlessAsync(cancellationToken);
 
         return purged;
+    }
+
+    private async Task<DateTimeOffset?> FindSessionEndAsync(RefreshTokenGrant grant, CancellationToken cancellationToken)
+    {
+        if (options.Value.MaximumSessionLifetimeInDays is not { } maximum)
+        {
+            return null;
+        }
+
+        var signedInAt = await families.FindCreatedAtAsync(grant.UserId, grant.FamilyId, cancellationToken);
+
+        return signedInAt?.AddDays(maximum) ?? DateTimeOffset.MinValue;
     }
 
     private async Task<bool> RotateAsync(

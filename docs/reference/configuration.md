@@ -88,7 +88,8 @@ its settings, and its deployment no key.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `LifetimeInDays` | int | `7` | 1–90. |
+| `LifetimeInDays` | int | `7` | 1–90. Counted from each rotation, not from the sign-in: the lifetime slides, so a session refreshed within it never ends on its own unless `MaximumSessionLifetimeInDays` bounds it. |
+| `MaximumSessionLifetimeInDays` | int | — | From `LifetimeInDays` to 365; unset, no bound. The longest a session lives from its sign-in: past it, a refresh is refused as an expired token is and the caller signs in again, and a rotation never issues a token that outlives it. |
 | `RetentionInDays` | int | `7` | 1–90. How long an expired grant's row is kept, so a late replay is still recognised, before the maintenance job purges it. |
 
 <!--#if (accessKeys)-->
