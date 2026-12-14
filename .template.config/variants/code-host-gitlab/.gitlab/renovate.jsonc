@@ -254,6 +254,7 @@
         "Microsoft.AspNetCore.*",
         "Microsoft.EntityFrameworkCore*",
         "Microsoft.Extensions.*",
+        "Microsoft.Bcl.Cryptography",
         "Asp.Versioning.*",
         //#if (postgreSql)
         "Npgsql.EntityFrameworkCore.PostgreSQL",
@@ -270,6 +271,7 @@
         "Microsoft.AspNetCore.*",
         "Microsoft.EntityFrameworkCore*",
         "Microsoft.Extensions.*",
+        "Microsoft.Bcl.Cryptography",
         "Asp.Versioning.*",
         //#if (postgreSql)
         "Npgsql.EntityFrameworkCore.PostgreSQL",
