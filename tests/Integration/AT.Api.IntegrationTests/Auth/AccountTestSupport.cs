@@ -2,6 +2,7 @@
 using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
 using AppTemplate.Infrastructure.Auth.Common.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -17,6 +18,31 @@ internal static class AccountTestSupport
         return await scope.ServiceProvider.GetRequiredService<AuthDbContext>().Users
             .AsNoTracking()
             .SingleOrDefaultAsync(row => row.Email == email, cancellationToken);
+    }
+
+    public static async Task<Guid> SeedUnconfirmedAccountAsync(
+        ApiFixture fixture,
+        string email,
+        string password,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await using var scope = fixture.Factory.Services.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var user = new AppUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = false,
+            CreatedAt = fixture.Clock.GetUtcNow(),
+        };
+
+        var created = await userManager.CreateAsync(user, password);
+
+        created.Succeeded.ShouldBeTrue(string.Join(" ", created.Errors.Select(error => error.Description)));
+
+        return user.Id;
     }
 
     public static async Task GrantRoleAsync(

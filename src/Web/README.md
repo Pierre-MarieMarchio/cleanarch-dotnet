@@ -525,7 +525,7 @@ its `pnpm-lock.yaml`.
 - in `docs/features/accounts.md`, after the lines:
 
   ```markdown
-  Route names are free: the settings take any absolute page URL.
+  one through `/api/v1/auth/register/resend`.
 
   ```
 

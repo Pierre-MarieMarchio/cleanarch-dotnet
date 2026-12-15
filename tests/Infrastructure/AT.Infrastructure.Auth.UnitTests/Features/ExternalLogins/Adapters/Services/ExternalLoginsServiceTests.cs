@@ -1,4 +1,6 @@
-﻿using AppTemplate.Infrastructure.Auth.Common.Identity;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.PendingRegistrations;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;
 using Microsoft.AspNetCore.Identity;
@@ -18,6 +20,7 @@ public sealed class ExternalLoginsServiceTests : IDisposable
 
     private readonly AccountRows _rows = new();
     private readonly IAppUserDirectory _directory = Substitute.For<IAppUserDirectory>();
+    private readonly IPendingRegistrations _pendingRegistrations = Substitute.For<IPendingRegistrations>();
     private readonly IdentityOptions _identityOptions = new()
     {
         User = { RequireUniqueEmail = true, AllowedUserNameCharacters = string.Empty },
@@ -104,79 +107,51 @@ public sealed class ExternalLoginsServiceTests : IDisposable
     [Fact]
     public async Task ProvisionAsync_CreatesAnAccountAndAttachesTheProviderIdentityToIt()
     {
-        var account = await CreateService().ProvisionAsync(
-            "someone@example.com",
-            _provider,
-            _subject,
-            TestToken);
+        var creation = await CreateService().ProvisionAsync("someone@example.com", _provider, _subject, TestToken);
 
-        account.ShouldNotBeNull();
+        var account = creation.Account.ShouldNotBeNull();
         account.Email.ShouldBe("someone@example.com");
         _rows.IsLinked(account.UserId, _provider, _subject).ShouldBeTrue();
     }
 
     [Fact]
-    public async Task ProvisionAsync_StoresTheAddressAsAlreadyConfirmed()
-    {
-        var account = await CreateService().ProvisionAsync(
-            "someone@example.com",
-            _provider,
-            _subject,
-            TestToken);
-
-        account.ShouldNotBeNull();
-        _rows.Users.ShouldHaveSingleItem().EmailConfirmed.ShouldBeTrue();
-    }
-
-    [Fact]
-    public async Task ProvisionAsync_CreatesAnAccountWithNoPassword()
+    public async Task ProvisionAsync_EnrolsAConfirmedPasswordlessAccount_InTheLanguageOfTheRequest()
     {
         await CreateService().ProvisionAsync("someone@example.com", _provider, _subject, TestToken);
 
-        _rows.Users.ShouldHaveSingleItem().PasswordHash.ShouldBeNull();
+        var user = _rows.Users.ShouldHaveSingleItem();
+        user.EmailConfirmed.ShouldBeTrue();
+        user.PasswordHash.ShouldBeNull();
+        user.Language.ShouldBe("fr");
+        user.CreatedAt.ShouldBe(_clock.GetUtcNow());
     }
 
     [Fact]
     public async Task ProvisionAsync_UsesTheAddressAsTheUserName()
     {
-        var account = await CreateService().ProvisionAsync(
-            "rené.dupont+news@example.com",
-            _provider,
-            _subject,
-            TestToken);
+        await CreateService().ProvisionAsync("rené.dupont+news@example.com", _provider, _subject, TestToken);
 
-        account.ShouldNotBeNull();
         _rows.Users.ShouldHaveSingleItem().UserName.ShouldBe("rené.dupont+news@example.com");
     }
 
     [Fact]
-    public async Task ProvisionAsync_RefusesWhenTheAddressWasTakenInTheMeantime()
-    {
-        _rows.Add("first", "someone@example.com", emailConfirmed: true);
-
-        var account = await CreateService().ProvisionAsync(
-            "someone@example.com",
-            _provider,
-            _subject,
-            TestToken);
-
-        account.ShouldBeNull();
-    }
-
-    [Fact]
-    public async Task ProvisionAsync_DeletesTheAccountItJustCreatedWhenTheLinkIsRefused()
+    public async Task ProvisionAsync_ReportsARefusedLink_SoTheEnrolmentIsAbandoned()
     {
         var other = _rows.Add("first", "first@example.com", emailConfirmed: true);
         _rows.Link(other.Id, _provider, _subject);
 
-        var account = await CreateService().ProvisionAsync(
-            "someone@example.com",
-            _provider,
-            _subject,
-            TestToken);
+        var creation = await CreateService().ProvisionAsync("someone@example.com", _provider, _subject, TestToken);
 
-        account.ShouldBeNull();
-        _rows.Users.ShouldHaveSingleItem().Id.ShouldBe(other.Id);
+        creation.Status.ShouldBe(AccountCreationStatus.Rejected);
+        await _pendingRegistrations.DidNotReceiveWithAnyArgs().DeleteForAddressAsync(default!, TestToken);
+    }
+
+    [Fact]
+    public async Task ProvisionAsync_EndsThePendingRegistrationsOfTheAddress()
+    {
+        await CreateService().ProvisionAsync("someone@example.com", _provider, _subject, TestToken);
+
+        await _pendingRegistrations.Received(1).DeleteForAddressAsync("someone@example.com", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -198,8 +173,18 @@ public sealed class ExternalLoginsServiceTests : IDisposable
         return user;
     }
 
-    private ExternalLoginsService CreateService() =>
-        new(CreateUserManager(), _directory, _clock);
+    private ExternalLoginsService CreateService()
+    {
+        var userManager = CreateUserManager();
+
+        return new(
+            userManager,
+            _directory,
+            new EnrolmentWithoutTransaction(userManager),
+            _pendingRegistrations,
+            new FixedLanguage("fr"),
+            _clock);
+    }
 
     private UserManager<AppUser> CreateUserManager() =>
         new(
@@ -212,4 +197,22 @@ public sealed class ExternalLoginsServiceTests : IDisposable
             new IdentityErrorDescriber(),
             Substitute.For<IServiceProvider>(),
             NullLogger<UserManager<AppUser>>.Instance);
+
+    private sealed class EnrolmentWithoutTransaction(UserManager<AppUser> userManager) : IConfirmedAccountEnrolment
+    {
+        public async Task<EnrolmentOutcome> EnrolAsync(
+            Func<AppUser> newAccount,
+            Func<AppUser, Task<bool>> completeAsync,
+            CancellationToken cancellationToken = default)
+        {
+            var account = newAccount();
+
+            if (!(await userManager.CreateAsync(account)).Succeeded)
+            {
+                return EnrolmentOutcome.AddressTaken;
+            }
+
+            return await completeAsync(account) ? EnrolmentOutcome.Created(account, null) : EnrolmentOutcome.Rejected;
+        }
+    }
 }

@@ -58,8 +58,8 @@ that does not opt out, without a token and with a garbage one.
 
 <!--#endif-->
 <!--#if (localAuth)-->
-The sign-in, registration, refresh, logout, email confirmation and password reset actions are
-anonymous too: each is where a caller holding no token of this API arrives.
+The sign-in, registration and its code, refresh, logout and password reset actions are anonymous
+too: each is where a caller holding no token of this API arrives.
 
 <!--#endif-->
 <!--#if (accounts)-->

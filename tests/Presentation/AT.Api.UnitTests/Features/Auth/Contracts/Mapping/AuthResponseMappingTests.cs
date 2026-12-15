@@ -19,10 +19,15 @@ namespace AppTemplate.Api.UnitTests.Features.Auth.Contracts.Mapping;
 public sealed class AuthResponseMappingTests
 {
     [Fact]
-    public void RegisterResponse_CarriesNothingButItsStatus()
+    public void RegisterResponse_CarriesNothingButItsStatusAndTheRegistrationId()
     {
-        typeof(RegisterResponse).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => property.Name).ShouldBe(["Status"]);
-        RegisterResponse.Pending.Status.ShouldBe("pending");
+        typeof(RegisterResponse).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => property.Name)
+            .ShouldBe(["Status", "RegistrationId"], ignoreOrder: true);
+
+        var pending = RegisterResponse.Pending("an-identifier");
+        pending.Status.ShouldBe("pending");
+        pending.RegistrationId.ShouldBe("an-identifier");
+        pending.ToString().ShouldNotContain("an-identifier");
     }
 
     [Fact]

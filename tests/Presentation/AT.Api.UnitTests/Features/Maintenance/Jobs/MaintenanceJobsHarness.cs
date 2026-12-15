@@ -4,6 +4,8 @@ using AppTemplate.Api.Features.Auth.Jobs;
 using AppTemplate.Api.Features.Maintenance.Jobs;
 using AppTemplate.Api.UnitTests.Features.BackgroundJobs.Jobs;
 //#if (localAuth)
+using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.PurgeExpiredPendingRegistrations;
+using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.PurgeUnconfirmedAccounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.UseCases.Commands.PurgeExpiredSecurityEvents;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.PurgeExpiredRefreshTokens;
 //#endif
@@ -33,7 +35,56 @@ internal static class MaintenanceJobsHarness
         bool refreshTokensEnabled = true,
         bool securityEventsEnabled = true,
         //#endif
-        ILogger<MaintenanceBackgroundService>? logger = null)
+        ILogger<MaintenanceBackgroundService>? logger = null) =>
+        Build(
+            idempotency,
+            options,
+            logger,
+            services =>
+            {
+                //#if (localAuth)
+                services.AddScoped(_ => refreshTokens);
+                services.AddScoped(_ => securityEvents);
+                services.AddSingleton(Options.Create(new AuthPurgeOptions
+                {
+                    PurgeExpiredRefreshTokensEnabled = refreshTokensEnabled,
+                    PurgeExpiredSecurityEventsEnabled = securityEventsEnabled,
+                    PurgeExpiredPendingRegistrationsEnabled = false,
+                    PurgeUnconfirmedAccountsEnabled = false,
+                }));
+                //#endif
+            });
+    //#if (localAuth)
+
+    internal static MaintenanceBackgroundService CreateWithRegistrationPurges(
+        ICommandHandler<PurgeExpiredIdempotencyKeysCommand, Result<int>> idempotency,
+        ICommandHandler<PurgeExpiredPendingRegistrationsCommand, Result<int>> pendingRegistrations,
+        ICommandHandler<PurgeUnconfirmedAccountsCommand, Result<int>> unconfirmedAccounts,
+        JobsMaintenanceOptions options,
+        bool registrationPurgesEnabled) =>
+        Build(
+            idempotency,
+            options,
+            logger: null,
+            services =>
+            {
+                services.AddScoped(_ => pendingRegistrations);
+                services.AddScoped(_ => unconfirmedAccounts);
+                services.AddSingleton(Options.Create(new AuthPurgeOptions
+                {
+                    PurgeExpiredRefreshTokensEnabled = false,
+                    PurgeExpiredSecurityEventsEnabled = false,
+                    PurgeExpiredPendingRegistrationsEnabled = registrationPurgesEnabled,
+                    PurgeUnconfirmedAccountsEnabled = registrationPurgesEnabled,
+                }));
+            });
+    //#endif
+
+    private static MaintenanceBackgroundService Build(
+        ICommandHandler<PurgeExpiredIdempotencyKeysCommand, Result<int>> idempotency,
+        JobsMaintenanceOptions options,
+        ILogger<MaintenanceBackgroundService>? logger,
+        Action<IServiceCollection> addAuthenticationPurges)
     {
         var configuration = new ConfigurationBuilder().Build();
 
@@ -42,22 +93,12 @@ internal static class MaintenanceJobsHarness
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ISender, RoutingSender>();
         services.AddScoped(_ => idempotency);
-        //#if (localAuth)
-        services.AddScoped(_ => refreshTokens);
-        services.AddScoped(_ => securityEvents);
-        //#endif
         new MaintenanceJobs().Add(services, configuration);
         //#if (localAuth)
         new AuthJobs().Add(services, configuration);
         //#endif
         services.AddSingleton(Options.Create(options));
-        //#if (localAuth)
-        services.AddSingleton(Options.Create(new AuthPurgeOptions
-        {
-            PurgeExpiredRefreshTokensEnabled = refreshTokensEnabled,
-            PurgeExpiredSecurityEventsEnabled = securityEventsEnabled,
-        }));
-        //#endif
+        addAuthenticationPurges(services);
         services.AddSingleton(logger ?? NullLogger<MaintenanceBackgroundService>.Instance);
 
         var provider = services.BuildServiceProvider();

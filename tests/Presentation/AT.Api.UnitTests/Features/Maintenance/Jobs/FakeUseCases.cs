@@ -1,4 +1,6 @@
 ﻿//#if (localAuth)
+using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.PurgeExpiredPendingRegistrations;
+using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.PurgeUnconfirmedAccounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.UseCases.Commands.PurgeExpiredSecurityEvents;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.PurgeExpiredRefreshTokens;
 //#endif
@@ -100,6 +102,44 @@ internal sealed class FakeSecurityEventPurge : ICommandHandler<PurgeExpiredSecur
         {
             return ValueTask.FromException<Result<int>>(_failure);
         }
+
+        return ValueTask.FromResult(Result.Success(_count));
+    }
+}
+
+internal sealed class FakePendingRegistrationPurge : ICommandHandler<PurgeExpiredPendingRegistrationsCommand, Result<int>>
+{
+    private readonly int _count;
+
+    public FakePendingRegistrationPurge(int count = 2)
+    {
+        _count = count;
+    }
+
+    public int CallCount { get; private set; }
+
+    public ValueTask<Result<int>> Handle(PurgeExpiredPendingRegistrationsCommand command, CancellationToken cancellationToken)
+    {
+        CallCount++;
+
+        return ValueTask.FromResult(Result.Success(_count));
+    }
+}
+
+internal sealed class FakeUnconfirmedAccountPurge : ICommandHandler<PurgeUnconfirmedAccountsCommand, Result<int>>
+{
+    private readonly int _count;
+
+    public FakeUnconfirmedAccountPurge(int count = 1)
+    {
+        _count = count;
+    }
+
+    public int CallCount { get; private set; }
+
+    public ValueTask<Result<int>> Handle(PurgeUnconfirmedAccountsCommand command, CancellationToken cancellationToken)
+    {
+        CallCount++;
 
         return ValueTask.FromResult(Result.Success(_count));
     }

@@ -10,6 +10,8 @@ using AppTemplate.Api.Features.Maintenance.Jobs;
 using AppTemplate.Api.Features.Reminders.Jobs;
 //#endif
 //#if (localAuth)
+using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.PurgeExpiredPendingRegistrations;
+using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.PurgeUnconfirmedAccounts;
 using AppTemplate.Application.Auth.Features.SecurityEvents.UseCases.Commands.PurgeExpiredSecurityEvents;
 using AppTemplate.Application.Auth.Features.Sessions.UseCases.Commands.PurgeExpiredRefreshTokens;
 //#endif
@@ -133,6 +135,8 @@ public sealed class BackgroundJobsModuleTests
         //#if (localAuth)
         var refreshTokens = Substitute.For<ICommandHandler<PurgeExpiredRefreshTokensCommand, Result<int>>>();
         var securityEvents = Substitute.For<ICommandHandler<PurgeExpiredSecurityEventsCommand, Result<int>>>();
+        var pendingRegistrations = Substitute.For<ICommandHandler<PurgeExpiredPendingRegistrationsCommand, Result<int>>>();
+        var unconfirmedAccounts = Substitute.For<ICommandHandler<PurgeUnconfirmedAccountsCommand, Result<int>>>();
         //#endif
         //#if (reminders)
         var reminders = Substitute.For<ICommandHandler<FireDueRemindersCommand, Result<int>>>();
@@ -147,6 +151,8 @@ public sealed class BackgroundJobsModuleTests
         //#if (localAuth)
         refreshTokens.Handle(Arg.Any<PurgeExpiredRefreshTokensCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(0));
         securityEvents.Handle(Arg.Any<PurgeExpiredSecurityEventsCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(0));
+        pendingRegistrations.Handle(Arg.Any<PurgeExpiredPendingRegistrationsCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(0));
+        unconfirmedAccounts.Handle(Arg.Any<PurgeUnconfirmedAccountsCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(0));
         //#endif
         //#if (reminders)
         reminders.Handle(Arg.Any<FireDueRemindersCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(0));
@@ -166,6 +172,8 @@ public sealed class BackgroundJobsModuleTests
                 //#if (localAuth)
                 services.AddScoped(_ => refreshTokens);
                 services.AddScoped(_ => securityEvents);
+                services.AddScoped(_ => pendingRegistrations);
+                services.AddScoped(_ => unconfirmedAccounts);
                 //#endif
                 //#if (reminders)
                 services.AddScoped(_ => reminders);
@@ -185,6 +193,8 @@ public sealed class BackgroundJobsModuleTests
             //#if (localAuth)
             () => Received(refreshTokens),
             () => Received(securityEvents),
+            () => Received(pendingRegistrations),
+            () => Received(unconfirmedAccounts),
             //#endif
             //#if (reminders)
             () => Received(reminders),

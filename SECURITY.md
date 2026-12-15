@@ -36,7 +36,7 @@ Each row links to the page that describes it.
 | Sessions an owner can list and end; a credential change ends the others | [Authentication › Sessions](docs/features/authentication.md#sessions) |
 | Two-factor sign-in and passkeys | [Authentication › Two-factor](docs/features/authentication.md#two-factor), [Authentication › Passkeys](docs/features/authentication.md#passkeys) |
 | A browser's refresh token in an `HttpOnly`, `SameSite=Strict` cookie, read only beside its header | [Authentication › Browsers](docs/features/authentication.md#browsers-the-refresh-token-cookie) |
-| Registration and recovery reveal nothing about which addresses exist | [Accounts](docs/features/accounts.md#registration-and-email-confirmation) |
+| An account exists only once its address proves a code mailed to it; registration and recovery reveal nothing about which addresses exist | [Accounts](docs/features/accounts.md#registration-and-email-confirmation) |
 | Password policy and lockout | [Authentication › Configure](docs/features/authentication.md#configure) |
 | A security log of sign-ins and credential changes, naming no address | [Accounts › The security log](docs/features/accounts.md#the-security-log) |
 | <!--#endif--> |
@@ -124,9 +124,9 @@ Recommended:
 ## Known gaps
 
 <!--#if (localAuth)-->
-- **Mail sent inside the request leaks, by timing, which addresses exist** on forgot-password and
-  resend-confirmation: only the branch that owes a mail waits for the relay. Closing it means a
-  durable queue.
+- **Account mails wait in memory**: register, its resend and forgot-password answer before their
+  mail leaves, so the relay's round trip stays out of their timing, but a mail still queued when the
+  process stops is lost and its caller asks again. Closing it means a durable queue.
 - **Nothing bounds distributed credential stuffing.** Lockout is per account and the rate limit per
   address; one password against many accounts from many addresses trips neither.
 - **Lockout is itself a denial of service**: with the defaults, five failures lock an account for

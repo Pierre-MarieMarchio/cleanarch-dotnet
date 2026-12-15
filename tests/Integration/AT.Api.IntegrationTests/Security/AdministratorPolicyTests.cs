@@ -10,6 +10,8 @@ public sealed class AdministratorPolicyTests(ApiFixture fixture) : IntegrationTe
     [Theory]
     [InlineData("/api/v1/maintenance/idempotency-keys/expired")]
     [InlineData("/api/v1/maintenance/refresh-tokens/expired")]
+    [InlineData("/api/v1/maintenance/pending-registrations/expired")]
+    [InlineData("/api/v1/maintenance/accounts/unconfirmed")]
     public async Task AnOrdinaryAuthenticatedUser_Gets403WithACode(string route)
     {
         var (client, _, _) = await SignInAsync();
@@ -25,6 +27,8 @@ public sealed class AdministratorPolicyTests(ApiFixture fixture) : IntegrationTe
     [Theory]
     [InlineData("/api/v1/maintenance/idempotency-keys/expired")]
     [InlineData("/api/v1/maintenance/refresh-tokens/expired")]
+    [InlineData("/api/v1/maintenance/pending-registrations/expired")]
+    [InlineData("/api/v1/maintenance/accounts/unconfirmed")]
     public async Task AnUnauthenticatedCaller_Gets401(string route)
     {
         var client = CreateClient();

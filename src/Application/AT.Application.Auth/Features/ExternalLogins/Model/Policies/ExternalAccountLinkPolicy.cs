@@ -6,10 +6,8 @@ public static class ExternalAccountLinkPolicy
 {
     public static ExternalAccountLinkDecision Decide(LocalAccountMatch? match) => match switch
     {
-        null => ExternalAccountLinkDecision.Provision,
-
         { EmailConfirmed: true } => ExternalAccountLinkDecision.Link,
 
-        _ => ExternalAccountLinkDecision.Refuse,
+        _ => ExternalAccountLinkDecision.Provision,
     };
 }

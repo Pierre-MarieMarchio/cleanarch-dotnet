@@ -5,6 +5,4 @@ public enum ExternalAccountLinkDecision
     Provision,
 
     Link,
-
-    Refuse,
 }

@@ -320,36 +320,32 @@ curl -s http://localhost:8080/health/ready    # http://localhost:5187 on the hos
 ```
 
 <!--#if (localAuth)-->
-Then register, confirm the address, sign in, and read your own profile. The sign-in reads the token with
-`jq`; without it, copy `tokens.accessToken` from the response into `TOKEN` by hand.
+Then register, prove the address with the mailed code, which signs you in, and read your own
+profile. The commands read the registration and the token with `jq`; without it, copy
+`registrationId` into `REGISTRATION` and `tokens.accessToken` into `TOKEN` by hand.
 
 ```bash
 API=http://localhost:8080    # http://localhost:5187 on the host
 
-curl -s -X POST "$API/api/v1/auth/register" \
+REGISTRATION=$(curl -s -X POST "$API/api/v1/auth/register" \
   -H 'Content-Type: application/json' \
-  -d '{"email":"alice@example.com","password":"Passw0rd!x"}'                  # 202
+  -d '{"email":"alice@example.com","password":"Passw0rd!x"}' | jq -r .registrationId)   # 202
 ```
 
-Open Mailpit at <http://localhost:8025> and the confirmation mail. Its link ends with
-`#email=…&token=…`; the token is percent-encoded there, so decode it before posting it:
+Open Mailpit at <http://localhost:8025> and the registration mail: it holds an eight-digit code. The
+account is created, confirmed and signed in when that code comes back with the registration's
+identifier:
 
 ```bash
-python3 -c 'import sys, urllib.parse as u; print(u.unquote(sys.argv[1]))' '<token from the link>'
-
-curl -s -X POST "$API/api/v1/auth/confirm-email" \
+TOKEN=$(curl -s -X POST "$API/api/v1/auth/register/verify" \
   -H 'Content-Type: application/json' \
-  -d '{"email":"alice@example.com","token":"<the decoded token>"}'            # 204
-
-TOKEN=$(curl -s -X POST "$API/api/v1/auth/login" \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"alice@example.com","password":"Passw0rd!x"}' | jq -r .tokens.accessToken)
+  -d "{\"registrationId\":\"$REGISTRATION\",\"code\":\"<the code>\"}" | jq -r .tokens.accessToken)  # 200
 
 curl -s -H "Authorization: Bearer $TOKEN" "$API/api/v1/auth/me"            # 200
 ```
 
-A sign-in before the confirmation fails with `auth.login.invalidCredentials`: an unconfirmed account
-answers exactly like a wrong password. `AppTemplate.Api.http` holds the same sequence and the
+Until the code is verified no account exists, so a sign-in fails with `auth.login.invalidCredentials`,
+exactly like a wrong password. `AppTemplate.Api.http` holds the same sequence and the
 requests that follow it, for the VS Code REST Client or Visual Studio.
 <!--#endif-->
 <!--#if (externalAuth)-->

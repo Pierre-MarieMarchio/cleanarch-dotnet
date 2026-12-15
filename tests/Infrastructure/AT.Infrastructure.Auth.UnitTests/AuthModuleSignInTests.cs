@@ -11,13 +11,13 @@ namespace AppTemplate.Infrastructure.Auth.UnitTests;
 public sealed class AuthModuleSignInTests
 {
     [Fact]
-    public void AddAccountsCore_RequiresAConfirmedEmailToSignIn_SoConfirmingOneHasNoSessionToRevoke()
+    public void AddAccountsCore_RequiresAConfirmedEmailToSignIn_SoAnUnconfirmedAccountHoldsNoSession()
     {
         using var provider = BuildProvider();
 
         provider.GetRequiredService<IOptions<IdentityOptions>>().Value.SignIn.RequireConfirmedEmail.ShouldBeTrue(
-            "ConfirmEmailUseCase revokes no refresh token on the strength of this setting: an " +
-            "unconfirmed account cannot sign in, so it holds no session for a confirmation to end.");
+            "an unconfirmed account left from before the mailed code cannot sign in, so it holds no " +
+            "session for the verified registration that replaces it to end.");
     }
 
     [Fact]

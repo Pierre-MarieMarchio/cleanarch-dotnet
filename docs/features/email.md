@@ -67,14 +67,15 @@ the outbound policy retries safe verbs only.
 
 ## Account mails leave after the answer
 
-`register`, `forgot-password` and `resend-confirmation-email` mail only some addresses, so a mail
-sent during the request would make the answer slower for an address that has an account. Their
-handler writes the mail in the request, in the request's language, and hands it to
+`register`, `register/resend` and `forgot-password` mail only some addresses, so a mail sent
+during the request would make the answer slower for an address that has an account. Their
+handler writes the mail in the request, in the request's language, `register/resend` in that of
+the `register` it resends, whatever the resend asks for, and hands it to
 `IBackgroundEmailSender`
 (`src/Application/AT.Application.Core/Common/Ports/IBackgroundEmailSender.cs`); the answer leaves
 at once, and `EmailDelivery` sends the mail through `IEmailSender` from a background scope.
 `AccountMailDeliveryTests` holds both: the answer comes while the relay still holds the mail, and
-the mail is in the language the request asked for.
+a resent mail is in the language its registration asked for, not in the background's.
 
 The queue is in memory and holds 1,000 mails. A full queue drops the new mail and logs a warning
 rather than make the request wait, which would bring the timing back
@@ -83,8 +84,8 @@ shutdown timeout; what is still queued when that timeout elapses, the mail the r
 included, is lost and counted in a warning, and what is queued when the process crashes is lost.
 A mail that fails while the host runs, a send cancelled by its own timeout included, is logged and
 the next one still leaves (`EmailDeliveryTests`). There is no outbox: a caller who missed an
-account mail asks for it again with `resend-confirmation-email` or `forgot-password`, and
-registration answers the same whether or not the mail left.
+account mail asks for it again with `register/resend` or `forgot-password`, and registration
+answers the same whether or not the mail left.
 
 Every host that composes local accounts (the API, and the portal, the MCP server and the worker
 where they exist) registers the queue and drains its own: a mail queued in one process cannot leave
@@ -159,10 +160,11 @@ languages of one mail sharing a subject, and markup a mail client would drop: a 
 
 | Mail | Sent when | Template folder |
 |---|---|---|
-| `Register` | a new or unconfirmed address registers | `src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Resources/Templates/` |
-| `AlreadyRegistered` | a confirmed address registers again, or is named by an address change | same |
+| `RegistrationCode` | an address no account holds registers, or asks for a fresh code | `src/Infrastructure/AT.Infrastructure.Auth/Features/Accounts/Resources/Templates/` |
+| `AlreadyRegistered` | an address an account holds registers, is named by an address change, or is taken once its code was mailed | same |
 | `PasswordReset` | `forgot-password` names an account | same |
 | `EmailChange` | `change-email` names a free address | same |
+| `AddressChanged` | an address change is confirmed, to the previous address | same |
 <!--#endif-->
 <!--#if (reminders)-->
 

@@ -106,6 +106,10 @@ internal sealed partial class SecurityEventLog(
                 LogRegistered(logger, securityEvent.UserId);
                 break;
 
+            case SecurityEventKind.RegistrationCodeWithheld:
+                LogRegistrationCodeWithheld(logger, securityEvent.UserId);
+                break;
+
             case SecurityEventKind.LoggedOut:
                 LogLoggedOut(logger, securityEvent.UserId);
                 break;
@@ -225,6 +229,11 @@ internal sealed partial class SecurityEventLog(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} registered.")]
     private static partial void LogRegistered(ILogger logger, Guid? userId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "A registration code was withheld: its address spent its budget. Account at the address: {UserId}.")]
+    private static partial void LogRegistrationCodeWithheld(ILogger logger, Guid? userId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} logged out.")]
     private static partial void LogLoggedOut(ILogger logger, Guid? userId);

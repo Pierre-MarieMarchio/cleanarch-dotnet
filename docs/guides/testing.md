@@ -92,7 +92,7 @@ integration suite grows too slow to run on every change.
 | <!--#endif--> |
 | <!--#if (localAuth)--> |
 | Sign-in, sessions, two-factor, passkeys, lockout | integration; unit for each use case's refusals | the `Security/` and `Auth/` integration folders, `tests/Integration/AT.Infrastructure.Auth.IntegrationTests` |
-| Anonymous routes reveal nothing ([registration](../features/accounts.md#registration-and-email-confirmation)) | integration | `LoginUniformityTests` and the "answers as a missing one" tests |
+| Anonymous routes reveal nothing ([registration](../features/accounts.md#registration-and-email-confirmation)) | integration | `LoginUniformityTests`, `RegistrationFlowTests` and the "answers as a missing one" tests |
 | <!--#endif--> |
 | Optimistic concurrency | integration where two writers meet; unit for the precondition decision | each feature's concurrency tests, `ApiControllerBaseTests` |
 | Idempotency | integration for the lease; architecture for the opt-in to `POST` | `IdempotencyLeaseTests`, `IdempotentActionTests` |
@@ -262,7 +262,7 @@ It sets the file inspection to run every ten seconds, so a deposit becomes reada
 |---|---|
 | `StackTests` | the stack starts, migrates and reports ready; an unmapped route is refused with the API's problem code |
 | <!--#if (localAuth)--> |
-| `SessionTests` | the confirmation mail reaches Mailpit with a link that confirms the address; sign-in, `/auth/me`, refresh and sign-out work on the real stack, and the refresh token is refused after sign-out |
+| `SessionTests` | the registration mail reaches Mailpit with a code that creates the account; sign-in, `/auth/me`, refresh and sign-out work on the real stack, and the refresh token is refused after sign-out |
 | <!--#endif--> |
 | <!--#if (localAuth && files)--> |
 | `FileTransferTests` | a deposit on the signed grant reaches the object store, the inspection pass runs, and the content comes back through its signed URL |
@@ -284,12 +284,12 @@ CI runs the command in the `end-to-end` job, and fails on a red test.
 describe a broken system: fewer than 1% of requests failed, 99% of checks passed, and the 95th
 percentile under ten seconds.
 <!--#if (localAuth && (todoLists || notes || files))-->
-Its setup registers an account, confirms it from the mail mailpit holds, through mailpit's API, as a
-user confirms it, and signs in; each user then reads the health endpoints and a page of the first
-example feature the project holds, to-do lists, notes or files. A `429` there counts as an answer:
-every user sends from one address, past the rate limiter's permits for it. The limiter answers
-before the token and the route are checked, so the setup reads one page first and stops the run
-unless it gets a `200`.
+Its setup registers an account, verifies it with the code of the mail mailpit holds, read through
+mailpit's API as a user reads it, and signs in; each user then reads the health endpoints and a page
+of the first example feature the project holds, to-do lists, notes or files. A `429` there counts as
+an answer: every user sends from one address, past the rate limiter's permits for it. The limiter
+answers before the token and the route are checked, so the setup reads one page first and stops the
+run unless it gets a `200`.
 
 ```bash
 k6 run -e BASE_URL=http://localhost:8080 -e MAILPIT_URL=http://localhost:8025 tests/Load/smoke.js

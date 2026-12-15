@@ -1,12 +1,13 @@
 ﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using AppTemplate.Api.Features.Auth.Contracts.Requests;
 using AppTemplate.Api.Features.Auth.Contracts.Responses;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
+using AppTemplate.Application.Core.Common.Events;
 using AppTemplate.Infrastructure.Auth.Common.Contexts;
-using AppTemplate.Infrastructure.Auth.Common.Identity;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -14,10 +15,12 @@ using Xunit;
 
 namespace AppTemplate.Api.IntegrationTests.Auth;
 
-public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestBase(fixture)
+public sealed partial class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestBase(fixture)
 {
+    private const string _otherPassword = "Other!Chosen1";
+
     [Fact]
-    public async Task TheWholeFlow_RegisterThenConfirmThenLogIn()
+    public async Task TheWholeFlow_RegisterThenVerify_SignsTheAccountIn()
     {
         var client = CreateClient();
         string email = $"newcomer-{Guid.CreateVersion7():N}@integration.test";
@@ -28,48 +31,29 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
             TestToken);
 
         registered.StatusCode.ShouldBe(HttpStatusCode.Accepted);
-        (await ApiJson.ReadAsync<RegisterResponse>(registered, TestToken)).ShouldBe(RegisterResponse.Pending);
+        var pending = await ApiJson.ReadAsync<RegisterResponse>(registered, TestToken);
+        pending.Status.ShouldBe("pending");
+        RegistrationIdShape().IsMatch(pending.RegistrationId).ShouldBeTrue(pending.RegistrationId);
 
         var sent = await RequireLastEmailToAsync(email);
         Emails.Snapshot().Count.ShouldBe(1);
-        sent.Subject.ShouldBe("Confirm your email address");
-        sent.SentAt.ShouldBe(Clock.GetUtcNow());
+        sent.Subject.ShouldBe("Your registration code");
+        sent.HtmlBody.ShouldNotContain("href", Case.Insensitive);
+        (await CountAccountsAsync(email)).ShouldBe(0, "no account exists before the address is proven");
 
         using var tooEarly = await client.PostAsJsonAsync(
             $"{AuthRoute}/login",
             new LoginRequest(email, ValidPassword),
             TestToken);
         tooEarly.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await ApiJson.ReadProblemAsync(tooEarly, TestToken)).Code.ShouldBe("auth.login.invalidCredentials");
 
-        var (confirmedEmail, token) = ReadEmailLink(sent);
-        confirmedEmail.ShouldBe(email);
-        token.ShouldNotBeNullOrWhiteSpace();
+        using var verified = await VerifyAsync(client, pending.RegistrationId, ReadRegistrationCode(sent));
+        verified.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        using var confirmed = await client.PostAsJsonAsync(
-            $"{AuthRoute}/confirm-email",
-            new ConfirmEmailRequest(confirmedEmail, token),
-            TestToken);
-        confirmed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-
-        (await EmailConfirmedAsync(email)).ShouldBeTrue();
-
-        using var loggedIn = await client.PostAsJsonAsync(
-            $"{AuthRoute}/login",
-            new LoginRequest(email, ValidPassword),
-            TestToken);
-        loggedIn.StatusCode.ShouldBe(HttpStatusCode.OK);
-
-        var authenticated = (await ApiJson.ReadAsync<LoginResponse>(loggedIn, TestToken))
+        var authenticated = (await ApiJson.ReadAsync<LoginResponse>(verified, TestToken))
             .ShouldBeOfType<LoginResponse.Authenticated>();
         authenticated.Tokens.AccessToken.ShouldNotBeNullOrWhiteSpace();
-
-        using var protectedRequest = new HttpRequestMessage(HttpMethod.Get, ProtectedRoute);
-        protectedRequest.Headers.Authorization =
-            new AuthenticationHeaderValue("Bearer", authenticated.Tokens.AccessToken);
-
-        using var reached = await client.SendAsync(protectedRequest, TestToken);
-        reached.StatusCode.ShouldBe(HttpStatusCode.OK);
+        authenticated.Tokens.RefreshToken.ShouldNotBeNullOrWhiteSpace();
 
         using var profileRequest = new HttpRequestMessage(HttpMethod.Get, $"{AuthRoute}/me");
         profileRequest.Headers.Authorization =
@@ -79,185 +63,311 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
         profileResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var profile = await ApiJson.ReadAsync<CurrentUserResponse>(profileResponse, TestToken);
-        profile.UserId.ShouldNotBe(Guid.Empty);
         profile.Email.ShouldBe(email);
         profile.EmailConfirmed.ShouldBeTrue();
-    }
 
-    [Fact]
-    public async Task TheConfirmationLink_CarriesItsSecretInTheFragment()
-    {
-        var client = CreateClient();
-        var user = await RegisterUserAsync(client, "fragment");
-
-        var sent = await RequireLastEmailToAsync(user.Email);
-        var (_, token) = ReadEmailLink(sent);
-
-        string href = sent.HtmlBody[(sent.HtmlBody.IndexOf("href=\"", StringComparison.Ordinal) + 6)..];
-        href = href[..href.IndexOf('"', StringComparison.Ordinal)];
-        string decoded = WebUtility.HtmlDecode(href);
-        var uri = new Uri(decoded, UriKind.Absolute);
-
-        uri.Query.ShouldBeEmpty();
-        uri.Fragment.ShouldNotBeEmpty();
-        uri.GetLeftPart(UriPartial.Path).ShouldBe("https://client.integration.test/confirm-email");
-
-        uri.GetLeftPart(UriPartial.Query).ShouldNotContain(token);
-    }
-
-    [Fact]
-    public async Task ATamperedConfirmationToken_IsRejected()
-    {
-        var client = CreateClient();
-        var user = await RegisterUserAsync(client, "tampered");
-        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
-
-        using var response = await client.PostAsJsonAsync(
-            $"{AuthRoute}/confirm-email",
-            new ConfirmEmailRequest(email, token + "x"),
+        using var loggedIn = await client.PostAsJsonAsync(
+            $"{AuthRoute}/login",
+            new LoginRequest(email, ValidPassword),
             TestToken);
-
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await ApiJson.ReadProblemAsync(response, TestToken)).Code.ShouldBe("auth.confirmEmail.invalid");
-
-        (await EmailConfirmedAsync(user.Email)).ShouldBeFalse();
+        loggedIn.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task AnUnknownAddress_AndAWrongToken_AreIndistinguishable()
+    public async Task TheAccount_TakesTheLanguageOfTheRegistration()
     {
         var client = CreateClient();
-        var user = await RegisterUserAsync(client, "known");
-        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("fr");
 
-        using var wrongToken = await client.PostAsJsonAsync(
-            $"{AuthRoute}/confirm-email",
-            new ConfirmEmailRequest(email, token + "x"),
-            TestToken);
+        var registration = await StartRegistrationAsync(client, "francophone");
+        var sent = await RequireLastEmailToAsync(registration.User.Email);
+        sent.Subject.ShouldBe("Votre code d'inscription");
 
-        using var unknownAddress = await client.PostAsJsonAsync(
-            $"{AuthRoute}/confirm-email",
-            new ConfirmEmailRequest("nobody-at-all@integration.test", token),
-            TestToken);
+        using var verified = await VerifyAsync(client, registration.RegistrationId, ReadRegistrationCode(sent));
+        verified.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        wrongToken.StatusCode.ShouldBe(unknownAddress.StatusCode);
-
-        var first = await ApiJson.ReadProblemAsync(wrongToken, TestToken);
-        var second = await ApiJson.ReadProblemAsync(unknownAddress, TestToken);
-
-        first.BodyWithoutTraceId.ShouldBe(second.BodyWithoutTraceId);
+        (await AccountTestSupport.FindAsync(Fixture, registration.User.Email, TestToken))!.Language.ShouldBe("fr");
     }
 
     [Fact]
-    public async Task AResentLink_Confirms()
+    public async Task AWrongCode_IsRefused_AndCreatesNothing()
     {
         var client = CreateClient();
-        var user = await RegisterUserAsync(client, "resend");
+        var registration = await StartRegistrationAsync(client, "wrong-code");
+        string code = ReadRegistrationCode(await RequireLastEmailToAsync(registration.User.Email));
 
-        await Fixture.SettleMailAsync();
+        using var refused = await VerifyAsync(client, registration.RegistrationId, AnotherCode(code));
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ApiJson.ReadProblemAsync(refused, TestToken)).Code.ShouldBe("auth.registration.invalid");
+        (await CountAccountsAsync(registration.User.Email)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task AnUnknownRegistration_AndAWrongCode_AreIndistinguishable()
+    {
+        var client = CreateClient();
+        var registration = await StartRegistrationAsync(client, "known");
+        string code = ReadRegistrationCode(await RequireLastEmailToAsync(registration.User.Email));
+
+        using var wrongCode = await VerifyAsync(client, registration.RegistrationId, AnotherCode(code));
+        using var unknownRegistration = await VerifyAsync(
+            client,
+            $"{Guid.CreateVersion7():N}.AAAAAAAAAAAAAAAAAAAAAA",
+            code);
+        using var malformedRegistration = await VerifyAsync(client, "not-a-registration", code);
+
+        var first = await ApiJson.ReadProblemAsync(wrongCode, TestToken);
+        var second = await ApiJson.ReadProblemAsync(unknownRegistration, TestToken);
+        var third = await ApiJson.ReadProblemAsync(malformedRegistration, TestToken);
+
+        first.Code.ShouldBe("auth.registration.invalid");
+        second.BodyWithoutTraceId.ShouldBe(first.BodyWithoutTraceId);
+        third.BodyWithoutTraceId.ShouldBe(first.BodyWithoutTraceId);
+    }
+
+    [Fact]
+    public async Task AResentCode_Verifies_AndTheCodeItReplacedNoLongerDoes()
+    {
+        var client = CreateClient();
+        var registration = await StartRegistrationAsync(client, "resend");
+        string first = ReadRegistrationCode(await RequireLastEmailToAsync(registration.User.Email));
         Emails.Clear();
 
         using var resent = await client.PostAsJsonAsync(
-            $"{AuthRoute}/resend-confirmation-email",
-            new ResendConfirmationEmailRequest(user.Email),
+            $"{AuthRoute}/register/resend",
+            new ResendRegistrationCodeRequest(registration.RegistrationId),
             TestToken);
-        resent.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        resent.StatusCode.ShouldBe(HttpStatusCode.Accepted);
 
-        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
+        string second = ReadRegistrationCode(await RequireLastEmailToAsync(registration.User.Email));
 
-        using var confirmed = await client.PostAsJsonAsync(
-            $"{AuthRoute}/confirm-email",
-            new ConfirmEmailRequest(email, token),
-            TestToken);
+        if (first != second)
+        {
+            using var stale = await VerifyAsync(client, registration.RegistrationId, first);
+            stale.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
 
-        confirmed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await EmailConfirmedAsync(user.Email)).ShouldBeTrue();
+        using var verified = await VerifyAsync(client, registration.RegistrationId, second);
+        verified.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task AConfirmationLink_IsRedeemedOnce()
+    public async Task ACode_IsRedeemedOnce()
     {
         var client = CreateClient();
-        var user = await RegisterUserAsync(client, "once");
-        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
+        var registration = await StartRegistrationAsync(client, "once");
+        string code = ReadRegistrationCode(await RequireLastEmailToAsync(registration.User.Email));
 
-        using var confirmed = await client.PostAsJsonAsync(
-            $"{AuthRoute}/confirm-email", new ConfirmEmailRequest(email, token), TestToken);
-        confirmed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        using var verified = await VerifyAsync(client, registration.RegistrationId, code);
+        verified.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        using var replayed = await client.PostAsJsonAsync(
-            $"{AuthRoute}/confirm-email", new ConfirmEmailRequest(email, token), TestToken);
+        using var replayed = await VerifyAsync(client, registration.RegistrationId, code);
         replayed.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await ApiJson.ReadProblemAsync(replayed, TestToken)).Code.ShouldBe("auth.confirmEmail.invalid");
+        (await ApiJson.ReadProblemAsync(replayed, TestToken)).Code.ShouldBe("auth.registration.invalid");
     }
 
     [Fact]
-    public async Task ConfirmingAnAddress_EndsEverySessionOfTheAccount()
+    public async Task AnAddressRegisteredFirstBySomeoneElse_StillBelongsToItsOwner_WithTheOwnersPassword()
     {
-        var (client, user, session) = await SignInAsync("sessions");
-        string token = await IssueConfirmationTokenAsync(user.Email);
+        string address = $"shared-{Guid.CreateVersion7():N}@integration.test";
+        var someoneElse = CreateClient();
+        var owner = CreateClient();
 
-        using var confirmed = await CreateClient().PostAsJsonAsync(
-            $"{AuthRoute}/confirm-email", new ConfirmEmailRequest(user.Email, token), TestToken);
-        confirmed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var other = await StartRegistrationAsync(someoneElse, email: address, password: _otherPassword);
+        var own = await StartRegistrationAsync(owner, email: address);
 
-        using var refreshed = await client.PostAsJsonAsync(
-            $"{AuthRoute}/refresh", new RefreshAccessTokenRequest(session.Tokens.RefreshToken), TestToken);
-        refreshed.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        var codes = await CodesMailedToAsync(address);
+        codes.Count.ShouldBe(2, "each registration mails its own code to the address");
+        string ownCode = codes[^1];
+
+        using var crossed = await VerifyAsync(someoneElse, other.RegistrationId, ownCode);
+        crossed.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            "a code proves the address for the registration it was mailed for, and no other");
+
+        using var verified = await VerifyAsync(owner, own.RegistrationId, ownCode);
+        verified.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var withTheOtherPassword = await someoneElse.PostAsJsonAsync(
+            $"{AuthRoute}/login",
+            new LoginRequest(address, _otherPassword),
+            TestToken);
+        withTheOtherPassword.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        using var withTheOwnersPassword = await owner.PostAsJsonAsync(
+            $"{AuthRoute}/login",
+            new LoginRequest(address, ValidPassword),
+            TestToken);
+        withTheOwnersPassword.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var otherLater = await VerifyAsync(someoneElse, other.RegistrationId, codes[0]);
+        otherLater.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            "proving the address ends every other registration of it");
+        (await CountAccountsAsync(address)).ShouldBe(1);
     }
 
     [Fact]
-    public async Task EveryStateOfTheAddress_GetsAByteIdenticalAnswer_AndItsOwnMail()
+    public async Task AnUnconfirmedAccountLeftFromBefore_IsReplacedByTheVerifiedRegistration()
+    {
+        string email = $"legacy-{Guid.CreateVersion7():N}@integration.test";
+        var legacy = await AccountTestSupport.SeedUnconfirmedAccountAsync(Fixture, email, _otherPassword, TestToken);
+
+        var client = CreateClient();
+        var registration = await StartRegistrationAsync(client, email: email);
+        string code = ReadRegistrationCode(await RequireLastEmailToAsync(email));
+
+        using var verified = await VerifyAsync(client, registration.RegistrationId, code);
+        verified.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var account = await AccountTestSupport.FindAsync(Fixture, email, TestToken);
+        account.ShouldNotBeNull();
+        account.Id.ShouldNotBe(legacy);
+        account.EmailConfirmed.ShouldBeTrue();
+        Fixture.DomainEvents.Of<UserAccountDeleted>().ShouldContain(deleted => deleted.UserId.Value == legacy);
+
+        using var withTheFormerPassword = await client.PostAsJsonAsync(
+            $"{AuthRoute}/login",
+            new LoginRequest(email, _otherPassword),
+            TestToken);
+        withTheFormerPassword.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task AnAddressTakenOnceTheCodeWasMailed_IsAConflict_AndItsOwnerIsTold()
     {
         var client = CreateClient();
+        var registration = await StartRegistrationAsync(client, "overtaken");
+        string code = ReadRegistrationCode(await RequireLastEmailToAsync(registration.User.Email));
+        await AccountTestSupport.SeedUnconfirmedAccountAsync(Fixture, registration.User.Email, ValidPassword, TestToken);
+        await ConfirmAsync(registration.User.Email);
+        Emails.Clear();
+
+        using var conflicted = await VerifyAsync(client, registration.RegistrationId, code);
+
+        conflicted.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ApiJson.ReadProblemAsync(conflicted, TestToken)).Code.ShouldBe("auth.registration.alreadyRegistered");
+        (await RequireLastEmailToAsync(registration.User.Email)).Subject.ShouldBe("You already have an account");
+        (await CountAccountsAsync(registration.User.Email)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task SimultaneousVerifications_OfOneAddress_CreateOneAccount()
+    {
+        string email = $"racing-{Guid.CreateVersion7():N}@integration.test";
+        var first = await StartRegistrationAsync(CreateClient(), email: email);
+        var second = await StartRegistrationAsync(CreateClient(), email: email);
+        var codes = await CodesMailedToAsync(email);
+
+        var answers = await Task.WhenAll(
+            VerifyAsync(CreateClient(), first.RegistrationId, codes[0]),
+            VerifyAsync(CreateClient(), second.RegistrationId, codes[1]));
+
+        try
+        {
+            answers.Count(answer => answer.StatusCode == HttpStatusCode.OK).ShouldBe(1);
+            answers.ShouldAllBe(answer => answer.StatusCode == HttpStatusCode.OK
+                || answer.StatusCode == HttpStatusCode.BadRequest
+                || answer.StatusCode == HttpStatusCode.Conflict);
+            (await CountAccountsAsync(email)).ShouldBe(1);
+        }
+        finally
+        {
+            foreach (var answer in answers)
+            {
+                answer.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task EveryStateOfTheAddress_GetsAnAnswerOfTheSameShapeAndLength_AndItsOwnMail()
+    {
         string email = $"probed-{Guid.CreateVersion7():N}@integration.test";
 
-        var unknown = await RegisterAsync(client, email);
-        var firstMail = await RequireLastEmailToAsync(email);
+        var free = await RegisterAsync(CreateClient(), email);
+        var freeMail = await RequireLastEmailToAsync(email);
         Emails.Clear();
 
-        var takenUnconfirmed = await RegisterAsync(client, email);
-        var secondMail = await RequireLastEmailToAsync(email);
+        using (var verified = await VerifyAsync(CreateClient(), free.RegistrationId, ReadRegistrationCode(freeMail)))
+        {
+            verified.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        await Fixture.SettleMailAsync();
         Emails.Clear();
 
-        var (confirmedEmail, token) = ReadEmailLink(secondMail);
-        using var confirmed = await client.PostAsJsonAsync(
-            $"{AuthRoute}/confirm-email",
-            new ConfirmEmailRequest(confirmedEmail, token),
-            TestToken);
-        confirmed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        Emails.Clear();
+        var taken = await RegisterAsync(CreateClient(), email);
+        var takenMail = await RequireLastEmailToAsync(email);
 
-        var takenConfirmed = await RegisterAsync(client, email);
-        var thirdMail = await RequireLastEmailToAsync(email);
+        takenMail.Subject.ShouldBe("You already have an account");
+        takenMail.HtmlBody.ShouldNotContain("href", Case.Insensitive);
+        taken.ShouldBeShapedAs(free);
 
-        takenUnconfirmed.ShouldBe(unknown);
-        takenConfirmed.ShouldBe(unknown);
-        unknown.Status.ShouldBe(HttpStatusCode.Accepted);
-        unknown.Body.ShouldBe("""{"status":"pending"}""");
+        var answers = new List<RegistrationAnswer>();
 
-        firstMail.Subject.ShouldBe("Confirm your email address");
-        secondMail.Subject.ShouldBe("Confirm your email address");
-        thirdMail.Subject.ShouldBe("You already have an account");
-        thirdMail.HtmlBody.ShouldNotContain("href", Case.Insensitive);
-        Emails.Snapshot().ShouldHaveSingleItem();
+        for (int attempt = 0; attempt < 6; attempt++)
+        {
+            answers.Add(await RegisterAsync(CreateClient(), email));
+        }
 
-        (await Database.CountAsync($"""SELECT count(*) FROM {DatabaseServer.Table("identity", "User")} """, TestToken)).ShouldBe(1);
+        answers.ShouldAllBe(answer => answer.HasTheShapeOf(free), "past the address budget the answer keeps its shape");
+        answers.Select(answer => answer.RegistrationId).Distinct().Count().ShouldBe(answers.Count);
+        (await CountAccountsAsync(email)).ShouldBe(1);
     }
 
-    [Fact]
-    public async Task SimultaneousRegistrations_OfOneAddress_CreateOneAccount_AndAllAnswerTheSame()
+    [Theory]
+    [InlineData("confirm-email", """{"email":"someone@integration.test","token":"a-token"}""")]
+    [InlineData("resend-confirmation-email", """{"email":"someone@integration.test"}""")]
+    public async Task TheRetiredConfirmationRoutes_AnswerGone_AndDoNothing(string route, string body)
     {
         var client = CreateClient();
-        string email = $"racing-{Guid.CreateVersion7():N}@integration.test";
 
-        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => RegisterAsync(client, email)));
+        using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+        using var response = await client.PostAsync(new Uri($"{AuthRoute}/{route}", UriKind.Relative), content, TestToken);
 
-        answers.ShouldAllBe(answer => answer == answers[0]);
-        answers[0].Status.ShouldBe(HttpStatusCode.Accepted);
-        (await Database.CountAsync($"""SELECT count(*) FROM {DatabaseServer.Table("identity", "User")} """, TestToken)).ShouldBe(1);
+        response.StatusCode.ShouldBe(HttpStatusCode.Gone);
+        (await ApiJson.ReadProblemAsync(response, TestToken)).Code.ShouldBe("auth.emailConfirmation.retired");
+        response.Headers.Contains("Deprecation").ShouldBeFalse();
+        response.Headers.Contains("Sunset").ShouldBeFalse();
         await Fixture.SettleMailAsync();
-        Emails.Snapshot().ShouldAllBe(sent => sent.Recipient == email);
+        Emails.Snapshot().ShouldBeEmpty();
+    }
+
+    private static async Task<HttpResponseMessage> VerifyAsync(HttpClient client, string registrationId, string code) =>
+        await client.PostAsJsonAsync(
+            $"{AuthRoute}/register/verify",
+            new VerifyRegistrationRequest(registrationId, code),
+            TestToken);
+
+    private static string AnotherCode(string code) =>
+        string.Concat(code.Select(digit => (char)('0' + ((digit - '0' + 1) % 10))));
+
+    private async Task<List<string>> CodesMailedToAsync(string email)
+    {
+        await Fixture.SettleMailAsync();
+
+        return [.. Emails.Snapshot().Where(sent => sent.Recipient == email).Select(ReadRegistrationCode)];
+    }
+
+    private async Task<int> CountAccountsAsync(string email)
+    {
+        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
+
+        return await scope.ServiceProvider.GetRequiredService<AuthDbContext>().Users
+            .AsNoTracking()
+            .CountAsync(user => user.Email == email, TestToken);
+    }
+
+    private async Task ConfirmAsync(string email)
+    {
+        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+
+        await context.Users
+            .Where(user => user.Email == email)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.EmailConfirmed, true), TestToken);
     }
 
     private static async Task<RegistrationAnswer> RegisterAsync(HttpClient client, string email)
@@ -267,33 +377,46 @@ public sealed class RegistrationFlowTests(ApiFixture fixture) : IntegrationTestB
             new RegisterRequest(email, ValidPassword),
             TestToken);
 
+        string body = await response.Content.ReadAsStringAsync(TestToken);
+        using var json = JsonDocument.Parse(body);
+
         return new RegistrationAnswer(
             response.StatusCode,
             response.Content.Headers.ContentType?.ToString(),
             response.Headers.Location,
-            await response.Content.ReadAsStringAsync(TestToken));
+            [.. json.RootElement.EnumerateObject().Select(property => property.Name)],
+            json.RootElement.GetProperty("status").GetString(),
+            json.RootElement.GetProperty("registrationId").GetString() ?? string.Empty,
+            body.Length);
     }
 
-    private sealed record RegistrationAnswer(HttpStatusCode Status, string? ContentType, Uri? Location, string Body);
+    [GeneratedRegex("^[0-9a-f]{32}\\.[A-Za-z0-9_-]{22}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex RegistrationIdShape();
 
-    private async Task<string> IssueConfirmationTokenAsync(string email)
+    private sealed record RegistrationAnswer(
+        HttpStatusCode Status,
+        string? ContentType,
+        Uri? Location,
+        string[] Properties,
+        string? State,
+        string RegistrationId,
+        int Length)
     {
-        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
-        var user = await userManager.FindByEmailAsync(email) ?? throw new InvalidOperationException($"No account for {email}.");
+        public bool HasTheShapeOf(RegistrationAnswer other) =>
+            Status == other.Status
+            && ContentType == other.ContentType
+            && Location == other.Location
+            && Properties.SequenceEqual(other.Properties)
+            && State == other.State
+            && RegistrationIdShape().IsMatch(RegistrationId)
+            && Length == other.Length;
 
-        return await userManager.GenerateEmailConfirmationTokenAsync(user);
-    }
-
-    private async Task<bool> EmailConfirmedAsync(string email)
-    {
-        await using var scope = Fixture.Factory.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
-
-        return await context.Users
-            .AsNoTracking()
-            .Where(user => user.Email == email)
-            .Select(user => user.EmailConfirmed)
-            .SingleAsync(TestToken);
+        public void ShouldBeShapedAs(RegistrationAnswer other)
+        {
+            Status.ShouldBe(HttpStatusCode.Accepted);
+            State.ShouldBe("pending");
+            HasTheShapeOf(other).ShouldBeTrue($"{this} differs from {other}");
+            RegistrationId.ShouldNotBe(other.RegistrationId);
+        }
     }
 }

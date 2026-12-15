@@ -9,4 +9,8 @@ internal sealed class AuthPurgeOptions
     public bool PurgeExpiredRefreshTokensEnabled { get; set; } = true;
 
     public bool PurgeExpiredSecurityEventsEnabled { get; set; } = true;
+
+    public bool PurgeExpiredPendingRegistrationsEnabled { get; set; } = true;
+
+    public bool PurgeUnconfirmedAccountsEnabled { get; set; } = true;
 }

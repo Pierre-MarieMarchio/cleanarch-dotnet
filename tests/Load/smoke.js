@@ -75,23 +75,23 @@ function requireAPage(token) {
 
 const json = { headers: { 'Content-Type': 'application/json' } };
 
-// An unconfirmed account cannot sign in, so the address is confirmed from the mail the API sends, as a user confirms it.
-function confirmation(email) {
+// No account exists until the address is proven, so the code is read from the mail the API sends, as a user reads it.
+function registrationCode(email) {
   for (let attempt = 0; attempt < 30; attempt++) {
     const found = http.get(`${mailpitUrl}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`);
     const messages = found.status === 200 ? found.json('messages') : [];
     if (messages.length > 0) {
-      const text = http.get(`${mailpitUrl}/api/v1/message/${messages[0].ID}`).json('Text');
-      const link = /#email=([^&\s]+)&token=([^\s)"<>]+)/.exec(text);
-      if (link) {
-        return JSON.stringify({ email: decodeURIComponent(link[1]), token: decodeURIComponent(link[2]) });
+      const html = http.get(`${mailpitUrl}/api/v1/message/${messages[0].ID}`).json('HTML');
+      const code = /class="code">\s*([0-9]+)\s*</.exec(html);
+      if (code) {
+        return code[1];
       }
     }
 
     sleep(1);
   }
 
-  throw new Error(`No confirmation mail reached ${email} through ${mailpitUrl}.`);
+  throw new Error(`No registration code reached ${email} through ${mailpitUrl}.`);
 }
 
 export function setup() {
@@ -110,9 +110,11 @@ export function setup() {
     throw new Error(`The account could not register: ${registered.status} ${registered.body}`);
   }
 
-  const confirmed = http.post(`${baseUrl}/api/v1/auth/confirm-email`, confirmation(email), json);
-  if (confirmed.status !== 204) {
-    throw new Error(`The address could not be confirmed: ${confirmed.status} ${confirmed.body}`);
+  const registrationId = registered.json('registrationId');
+  const verification = JSON.stringify({ registrationId, code: registrationCode(email) });
+  const verified = http.post(`${baseUrl}/api/v1/auth/register/verify`, verification, json);
+  if (verified.status !== 200) {
+    throw new Error(`The registration could not be verified: ${verified.status} ${verified.body}`);
   }
 
   const login = http.post(`${baseUrl}/api/v1/auth/login`, account, json);

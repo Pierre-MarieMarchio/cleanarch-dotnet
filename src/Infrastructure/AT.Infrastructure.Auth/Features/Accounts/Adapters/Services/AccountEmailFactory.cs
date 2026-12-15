@@ -9,14 +9,13 @@ using Microsoft.Extensions.Options;
 namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
 
 internal sealed class AccountEmailFactory(
-    IOptions<EmailConfirmationOptions> confirmationOptions,
     IOptions<PasswordResetOptions> passwordResetOptions,
     IOptions<EmailChangeOptions> emailChangeOptions,
     ICurrentLanguage currentLanguage) : IAccountEmailFactory
 {
-    private static readonly EmailTemplate _confirmationTemplate = new(
+    private static readonly EmailTemplate _registrationCodeTemplate = new(
         typeof(AccountEmailFactory).Assembly,
-        "RegisterEmailTemplate");
+        "RegistrationCodeEmailTemplate");
 
     private static readonly EmailTemplate _passwordResetTemplate = new(
         typeof(AccountEmailFactory).Assembly,
@@ -34,13 +33,16 @@ internal sealed class AccountEmailFactory(
         typeof(AccountEmailFactory).Assembly,
         "AddressChangedEmailTemplate");
 
-    public EmailMessage CreateConfirmation(string email, string token)
+    public EmailMessage CreateRegistrationCode(string code, string? language = null)
     {
-        var page = confirmationOptions.Value.ConfirmEmailUrl
-            ?? throw new InvalidOperationException(
-                $"'{EmailConfirmationOptions.SectionName}:ConfirmEmailUrl' is not configured.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
 
-        return Render(_confirmationTemplate, "ConfirmationLink", page, email, token);
+        return _registrationCodeTemplate.Render(
+            language ?? currentLanguage.Tag,
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["Code"] = code,
+            });
     }
 
     public EmailMessage CreatePasswordReset(string email, string token)
@@ -61,8 +63,10 @@ internal sealed class AccountEmailFactory(
         return Render(_emailChangeTemplate, "ConfirmationLink", page, newEmail, token);
     }
 
-    public EmailMessage CreateAlreadyRegistered(string email) =>
-        _alreadyRegisteredTemplate.Render(currentLanguage.Tag, new Dictionary<string, string>(StringComparer.Ordinal));
+    public EmailMessage CreateAlreadyRegistered(string email, string? language = null) =>
+        _alreadyRegisteredTemplate.Render(
+            language ?? currentLanguage.Tag,
+            new Dictionary<string, string>(StringComparer.Ordinal));
 
     public EmailMessage CreateAddressChanged(DateTimeOffset changedAt) =>
         _addressChangedTemplate.Render(

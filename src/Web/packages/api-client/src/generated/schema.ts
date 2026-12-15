@@ -1268,7 +1268,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirms an email address. */
+        /** Retired: an address is now proven by the code `POST /auth/register/verify` takes. */
         post: {
             parameters: {
                 query?: never;
@@ -1276,28 +1276,15 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/*+json": components["schemas"]["ConfirmEmailRequest"];
-                    "application/json": components["schemas"]["ConfirmEmailRequest"];
-                    "text/json": components["schemas"]["ConfirmEmailRequest"];
-                };
-            };
+            requestBody?: never;
             responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Bad Request */
-                400: {
+                /** @description Gone */
+                410: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
                 /** @description Payload Too Large */
@@ -3051,7 +3038,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Requests an account for an address and mails the address what happened. */
+        /**
+         * Starts a registration and mails the address a code, or a notice when an account already holds
+         *     it.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3131,7 +3121,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/resend-confirmation-email": {
+    "/api/v1/auth/register/resend": {
         parameters: {
             query?: never;
             header?: never;
@@ -3140,7 +3130,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Re-sends the confirmation email. */
+        /** Mails a fresh code for a registration, within its limits; the answer never says whether. */
         post: {
             parameters: {
                 query?: never;
@@ -3150,14 +3140,14 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/*+json": components["schemas"]["ResendConfirmationEmailRequest"];
-                    "application/json": components["schemas"]["ResendConfirmationEmailRequest"];
-                    "text/json": components["schemas"]["ResendConfirmationEmailRequest"];
+                    "application/*+json": components["schemas"]["ResendRegistrationCodeRequest"];
+                    "application/json": components["schemas"]["ResendRegistrationCodeRequest"];
+                    "text/json": components["schemas"]["ResendRegistrationCodeRequest"];
                 };
             };
             responses: {
-                /** @description No Content */
-                204: {
+                /** @description Accepted */
+                202: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3170,6 +3160,193 @@ export interface paths {
                     };
                     content: {
                         "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unsupported Media Type */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchanges the code mailed to the address for the account, created then, and signs it in as
+         *     `POST /auth/login` does.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send 'cookie' to receive the refresh token in the 'refresh_token' cookie (HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth) instead of the body, which then omits refreshToken. */
+                    "X-Refresh-Token-Mode"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/*+json": components["schemas"]["VerifyRegistrationRequest"];
+                    "application/json": components["schemas"]["VerifyRegistrationRequest"];
+                    "text/json": components["schemas"]["VerifyRegistrationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description In cookie mode, sets or clears the 'refresh_token' cookie (HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth), expiring with the refresh token. */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LoginResponse"];
+                        "text/json": components["schemas"]["LoginResponse"];
+                        "text/plain": components["schemas"]["LoginResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unsupported Media Type */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/resend-confirmation-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retired: `POST /auth/register/resend` mails a fresh code. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Gone */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
                 /** @description Payload Too Large */
@@ -4897,6 +5074,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/accounts/unconfirmed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Deletes every account whose address was never confirmed and that has no external sign-in, as an
+         *     administrator's deletion does.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PurgeResponse"];
+                        "text/json": components["schemas"]["PurgeResponse"];
+                        "text/plain": components["schemas"]["PurgeResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unsupported Media Type */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/idempotency-keys/expired": {
         parameters: {
             query?: never;
@@ -4908,6 +5180,101 @@ export interface paths {
         put?: never;
         post?: never;
         /** Deletes every idempotency key whose retention window has passed. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PurgeResponse"];
+                        "text/json": components["schemas"]["PurgeResponse"];
+                        "text/plain": components["schemas"]["PurgeResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unsupported Media Type */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/pending-registrations/expired": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Deletes every pending registration past its lifetime whose last code is more than a day old, the
+         *     window over which an address's codes are counted.
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -8142,14 +8509,12 @@ export interface components {
             /** @description A two-factor or recovery code, when the account has armed the second factor. */
             twoFactorCode: null | string;
         };
-        /** @description The new address and the token mailed to it, sent in the body as ConfirmEmailRequest is. */
+        /**
+         * @description The new address and the token mailed to it, sent in the body so the token stays out of logs and
+         *     URLs.
+         */
         ConfirmEmailChangeRequest: {
             newEmail: string;
-            token: string;
-        };
-        /** @description The address and its single-use token, sent in the body so the token stays out of logs and URLs. */
-        ConfirmEmailRequest: {
-            email: string;
             token: string;
         };
         /** @description Carries no identity: the pending secret is the authenticated caller's own. */
@@ -8462,6 +8827,11 @@ export interface components {
         };
         /** @description The one answer a well-formed registration gets, whatever the state of the address. */
         RegisterResponse: {
+            /**
+             * @description Identifies this registration for `POST /auth/register/verify` and
+             *     `POST /auth/register/resend`; only the client that started it holds it.
+             */
+            registrationId: string;
             status: string;
         };
         /** @description One reminder, also the body of every write that addresses it. */
@@ -8531,10 +8901,11 @@ export interface components {
              */
             dueAt: string;
         };
-        ResendConfirmationEmailRequest: {
-            email: string;
+        /** @description The identifier `POST /auth/register` answered, for a fresh code. */
+        ResendRegistrationCodeRequest: {
+            registrationId: string;
         };
-        /** @description The reset token mailed to the address and the new password, sent in the body as ConfirmEmailRequest is. */
+        /** @description The reset token mailed to the address and the new password, sent in the body as ConfirmEmailChangeRequest is. */
         ResetPasswordRequest: {
             email: string;
             newPassword: string;
@@ -8734,6 +9105,14 @@ export interface components {
             title?: null | string;
             traceId: string;
             type: string;
+        };
+        /**
+         * @description The identifier `POST /auth/register` answered and the code mailed to the address, sent in the
+         *     body so neither reaches a log or a URL.
+         */
+        VerifyRegistrationRequest: {
+            code: string;
+            registrationId: string;
         };
         VerifyTwoFactorRequest: {
             challengeToken: string;

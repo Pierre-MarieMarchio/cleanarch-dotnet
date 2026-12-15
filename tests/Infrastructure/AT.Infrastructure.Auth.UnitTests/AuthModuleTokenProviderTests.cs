@@ -23,7 +23,6 @@ public sealed class AuthModuleTokenProviderTests
         registered.ShouldBe(
             new Dictionary<string, Type>(StringComparer.Ordinal)
             {
-                [TokenOptions.DefaultProvider] = typeof(DataProtectorTokenProvider<AppUser>),
                 [TokenOptions.DefaultAuthenticatorProvider] = typeof(AuthenticatorTokenProvider<AppUser>),
                 [PasswordResetTokenProviderName.Value] = typeof(PasswordResetTokenProvider),
                 [EmailChangeTokenProviderName.Value] = typeof(EmailChangeTokenProvider),

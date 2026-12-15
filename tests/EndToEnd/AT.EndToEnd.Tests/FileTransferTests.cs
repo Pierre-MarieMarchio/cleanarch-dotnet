@@ -20,7 +20,7 @@ public sealed class FileTransferTests
         var account = Accounts.New();
         byte[] payload = Encoding.UTF8.GetBytes($"end-to-end {Guid.NewGuid():N}\n");
 
-        await Accounts.RegisterAndConfirmAsync(api, account, cancellationToken);
+        await Accounts.RegisterAndVerifyAsync(api, account, cancellationToken);
         string bearer = (await Accounts.SignInAsync(api, account, cancellationToken)).AccessToken;
 
         JsonElement registration;

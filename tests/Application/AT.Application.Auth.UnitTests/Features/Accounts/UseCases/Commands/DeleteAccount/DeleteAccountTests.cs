@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
+﻿using AppTemplate.Application.Auth.Common.Policies;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountAdministration;
 using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.DeleteAccount;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
@@ -116,7 +117,10 @@ public sealed class DeleteAccountTests
         _administration.DeleteAsync(_targetId, Arg.Any<CancellationToken>()).Returns(outcome);
 
     private ValidatedHandler<DeleteAccountCommand, Result> UseCaseFor(ICurrentUser currentUser) =>
-        new(new DeleteAccountCommandHandler(_administration, _securityEventLog, _domainEvents, currentUser, _timeProvider).Handle, new DeleteAccountCommandValidator());
+        new(new DeleteAccountCommandHandler(
+            _administration,
+            new AccountDeletionPolicy(_securityEventLog, _domainEvents, _timeProvider),
+            currentUser).Handle, new DeleteAccountCommandValidator());
 
     private ValidatedHandler<DeleteAccountCommand, Result> UseCase() => UseCaseFor(StubCurrentUser.WithId(_callerId));
 }

@@ -10,6 +10,8 @@ public enum SecurityEventKind
 
     Registered,
 
+    RegistrationCodeWithheld,
+
     LoggedOut,
 
     RefreshTokenRevoked,

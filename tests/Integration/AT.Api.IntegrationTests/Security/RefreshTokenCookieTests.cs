@@ -221,6 +221,7 @@ public sealed class RefreshTokenCookieTests(ApiFixture fixture) : IntegrationTes
     {
         var client = CreateClient();
         var user = await RegisterConfirmedUserAsync(client);
+        int issuedBefore = await CountIssuedGrantsAsync();
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{AuthRoute}/login")
         {
@@ -234,8 +235,9 @@ public sealed class RefreshTokenCookieTests(ApiFixture fixture) : IntegrationTes
         (await ApiJson.ReadProblemAsync(response, TestToken)).Code.ShouldBe("request.validationFailed");
         response.Headers.Contains(HeaderNames.SetCookie).ShouldBeFalse();
 
-        int issued = await Database.CountAsync($"""SELECT count(*) FROM {DatabaseServer.Table("identity", "RefreshTokens")} """, TestToken);
-        issued.ShouldBe(0, "a refused mode must refuse the sign-in, not fall back to answering in the body.");
+        (await CountIssuedGrantsAsync()).ShouldBe(
+            issuedBefore,
+            "a refused mode must refuse the sign-in, not fall back to answering in the body.");
     }
 
     [Fact]
@@ -327,6 +329,9 @@ public sealed class RefreshTokenCookieTests(ApiFixture fixture) : IntegrationTes
             .ShouldNotBeNull()
             .ShouldContain(_cookieName);
     }
+
+    private Task<int> CountIssuedGrantsAsync() =>
+        Database.CountAsync($"""SELECT count(*) FROM {DatabaseServer.Table("identity", "RefreshTokens")}""", TestToken);
 
     private async Task<(HttpClient Client, string RefreshCookie)> SignInWithCookieAsync()
     {

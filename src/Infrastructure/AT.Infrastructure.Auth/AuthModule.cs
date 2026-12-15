@@ -55,6 +55,7 @@ public static class AuthModule
 
         services.TryAddScoped<IIdentitySeeder, IdentitySeeder>();
         services.TryAddScoped<IAppUserDirectory, AppUserDirectory>();
+        services.TryAddScoped<IConfirmedAccountEnrolment, ConfirmedAccountEnrolment>();
 
         services.AddScoped<SecondFactorVerifier>();
         services.AddScoped<PasskeyCeremonyStateIssuer>();
@@ -137,15 +138,10 @@ public static class AuthModule
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<RefreshTokenOptions>, RefreshTokenOptionsValidator>();
 
-        services.AddOptions<EmailConfirmationOptions>()
-            .Bind(configuration.GetSection(EmailConfirmationOptions.SectionName))
+        services.AddOptions<RegistrationOptions>()
+            .Bind(configuration.GetSection(RegistrationOptions.SectionName))
             .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<EmailConfirmationOptions>, EmailConfirmationOptionsValidator>();
-
-        services.AddOptions<IdentityTokenOptions>()
-            .Bind(configuration.GetSection(IdentityTokenOptions.SectionName))
-            .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<IdentityTokenOptions>, IdentityTokenOptionsValidator>();
+        services.AddSingleton<IValidateOptions<RegistrationOptions>, RegistrationOptionsValidator>();
 
         services.AddOptions<PasswordResetOptions>()
             .Bind(configuration.GetSection(PasswordResetOptions.SectionName))
@@ -192,7 +188,6 @@ public static class AuthModule
             .AddRoles<AppRole>()
             .AddSignInManager()
             .AddEntityFrameworkStores<AuthDbContext>()
-            .AddTokenProvider<DataProtectorTokenProvider<AppUser>>(TokenOptions.DefaultProvider)
             .AddTokenProvider<AuthenticatorTokenProvider<AppUser>>(TokenOptions.DefaultAuthenticatorProvider)
             .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProviderName.Value)
             .AddTokenProvider<EmailChangeTokenProvider>(EmailChangeTokenProviderName.Value);
@@ -222,10 +217,6 @@ public static class AuthModule
 
                 identity.Tokens.ChangeEmailTokenProvider = EmailChangeTokenProviderName.Value;
             });
-
-        services.AddOptions<DataProtectionTokenProviderOptions>()
-            .Configure<IOptions<IdentityTokenOptions>>(
-                (tokenOptions, identityTokenOptions) => tokenOptions.TokenLifespan = identityTokenOptions.Value.Lifespan);
 
         services.AddOptions<PasswordResetTokenProviderOptions>()
             .Configure<IOptions<PasswordResetOptions>>(

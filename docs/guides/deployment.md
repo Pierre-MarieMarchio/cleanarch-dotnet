@@ -352,8 +352,8 @@ holds the proxies alone, never a network that other callers share.
 
 ## The key ring at rest
 
-The Data Protection key ring signs the password-reset, email-confirmation and email-change tokens
-and the passkey ceremony states. It lives in the `DataProtectionKeys` table, and every host that
+The Data Protection key ring signs the password-reset and email-change tokens and the passkey
+ceremony states. It lives in the `DataProtectionKeys` table, and every host that
 composes the identity module reads and writes it. Without `DataProtection:CertificatePath`, each key
 is stored in clear, and ASP.NET Core logs `No XML encryptor configured` as it creates one: whoever
 reads that table, from a backup or a read-only account, forges those tokens for any account until

@@ -8,7 +8,7 @@ using System;
 namespace AppTemplate.Presentation.Client.Generated.Models
 {
     /// <summary>
-    /// The new address and the token mailed to it, sent in the body as ConfirmEmailRequest is.
+    /// The new address and the token mailed to it, sent in the body so the token stays out of logs andURLs.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class ConfirmEmailChangeRequest : IAdditionalDataHolder, IParsable

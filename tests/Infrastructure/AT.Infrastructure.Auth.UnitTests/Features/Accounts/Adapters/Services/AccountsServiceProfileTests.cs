@@ -1,6 +1,6 @@
-﻿using AppTemplate.Infrastructure.Auth.Common.Identity;
+﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.PendingRegistrations;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
-using AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -89,7 +89,8 @@ public sealed class AccountsServiceProfileTests
             userManager,
             signInManager,
             _directory,
-            new FixedLanguage("en"),
+            Substitute.For<IConfirmedAccountEnrolment>(),
+            Substitute.For<IPendingRegistrations>(),
             new FakeTimeProvider());
     }
 }

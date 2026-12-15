@@ -370,18 +370,18 @@ The API authenticates nobody, so `createApiClient()` with no option calls every 
 
 ## The pages the mailed links open
 
-The confirmation, password-reset and email-change mails link to `/confirm-email`,
-`/reset-password` and `/confirm-email-change`. The starter app has none of these pages, so the
-links keep naming the API's origin. To move them to an app:
+The password-reset and email-change mails link to `/reset-password` and `/confirm-email-change`.
+The starter app has neither page, so the links keep naming the API's origin. To move them to an app:
 
-1. Add the three pages, each following the contract in
+1. Add the two pages, each following the contract in
    [Accounts](accounts.md#the-pages-the-mailed-links-open): read the fragment, drop it, post it.
-2. Point `EmailConfirmation:ConfirmEmailUrl`, `PasswordReset:ResetPasswordUrl` and
-   `EmailChange:ConfirmEmailChangeUrl` at the app: its development server's origin in
-   `appsettings.Development.json`, `CONFIRM_EMAIL_URL`, `RESET_PASSWORD_URL` and
+2. Point `PasswordReset:ResetPasswordUrl` and `EmailChange:ConfirmEmailChangeUrl` at the app: its
+   development server's origin in `appsettings.Development.json`, `RESET_PASSWORD_URL` and
    `CONFIRM_EMAIL_CHANGE_URL` in `.env` under Compose, its public origin in a deployment.
 
-The app's relay forwards each page's `POST /api/...` to the API.
+The registration mail links nowhere: it carries a code, which the app's registration page asks for
+once `register` has answered, and posts with the `registrationId` that answer holds, as the same
+contract says. The app's relay forwards each page's `POST /api/...` to the API.
 <!--#endif-->
 <!--#if (accounts)-->
 

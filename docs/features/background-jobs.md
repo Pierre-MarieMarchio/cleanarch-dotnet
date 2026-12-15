@@ -16,6 +16,7 @@ work twice.
 | Maintenance | purges expired idempotency keys | 1 hour |
 | <!--#if (localAuth)--> |
 | Maintenance | purges expired refresh tokens, and security events past their retention | 1 hour |
+| Maintenance | purges dead pending registrations, and deletes the accounts never confirmed | 1 hour |
 | <!--#endif--> |
 | <!--#if (anyFeature)--> |
 | Maintenance | sweeps the data deleted accounts still own ([Accounts](accounts.md#deleting-an-account)) | 1 hour |
@@ -149,6 +150,20 @@ erases a deleted account from those columns, so a row no account owns keeps no a
 A pass converges: a deleting policy leaves no row of the owner, an anonymising one hands the rows to
 `UserId.DeletedAccount`, which no feature lists among its owners, and the author policy leaves null
 where the id was, so the next pass sweeps nothing.
+<!--#endif-->
+<!--#if (localAuth)-->
+The pending registration purge deletes a registration once it is past its lifetime and its last code
+was mailed more than a day ago, not at its expiry: the codes mailed to one address are counted over
+the last day from the rows that remain, so a row deleted sooner would hand its address back the
+codes it spent. The unconfirmed account purge deletes every account whose address was never
+confirmed, whatever its age, since nothing can confirm it any more. One with an external sign-in
+goes too: no path creates such an account now, and one left from before signs in by no method, the
+provider's included, nor is linked to an identity. Deleting it frees that identity: its next sign-in
+creates a confirmed account, as an external sign-in at the address of an unconfirmed account does.
+Each goes as an administrator's deletion does: an `AccountDeleted` security event, then
+`UserAccountDeleted` published once the account is gone, for the other features to erase their data.
+It re-reads each account before deleting it, so a pass run twice, or on two instances at once,
+deletes and announces each account once.
 <!--#endif-->
 
 ## Leases

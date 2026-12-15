@@ -20,9 +20,9 @@
 #endif
 #if (localAuth)
 # Run the requests top to bottom. Every value a later request needs is captured from an earlier
-# response, except the email confirmation token: it arrives by mail, and this file format has no way
-# to pull a substring out of a message body. Request 4 fetches the mail so you can read the token;
-# paste it into @confirmationToken and carry on. That step is marked MANUAL below.
+# response, except the registration code: it arrives by mail, and this file format has no way
+# to pull a substring out of a message body. Request 4 fetches the mail so you can read the code;
+# paste it into @registrationCode and carry on. That step is marked MANUAL below.
 #elseif (externalAuth)
 # Run the requests top to bottom. Callers are authenticated by an external identity provider, which
 # issues the tokens: this API issues none. Paste an access token the provider issued for this API's
@@ -61,7 +61,8 @@
 @newEmail = ada.new@localhost
 
 ###
-# 1. Register. 202 {"status":"pending"}; the confirmation link arrives in Mailpit.
+# 1. Register. 202 {"status":"pending","registrationId":"..."}; the code arrives in Mailpit. No
+#    account exists until step 5 proves the address.
 # @name register
 POST {{api}}/auth/register
 Content-Type: application/json
@@ -72,9 +73,12 @@ Content-Type: application/json
 }
 
 ###
-# 2. Registering the same address again answers exactly as step 1 did: the response never says
-#    whether an address is taken. Mailpit shows what happened — a fresh confirmation link while
-#    the address is unconfirmed, a "you already have an account" notice once it is.
+@registrationId = {{register.response.body.$.registrationId}}
+
+###
+# 2. Registering the same address again answers exactly as step 1 did, with an identifier of its
+#    own: the response never says whether an address is taken. Mailpit shows what happened: a
+#    code of its own while the address is free, a "you already have an account" notice once it is.
 POST {{api}}/auth/register
 Content-Type: application/json
 
@@ -84,7 +88,7 @@ Content-Type: application/json
 }
 
 ###
-# 3. Logging in before confirmation is refused: Identity:RequireConfirmedEmail is true.
+# 3. Logging in before the code is verified is refused: the account does not exist yet.
 POST {{api}}/auth/login
 Content-Type: application/json
 
@@ -94,38 +98,37 @@ Content-Type: application/json
 }
 
 ###
-# 4. MANUAL STEP. Read the confirmation mail out of mailpit and copy the `token` fragment
-#    parameter of the confirm-email link into @confirmationToken below, URL-decoded: the link
-#    carries it percent-encoded (%2B for +, %2F for /), and the encoded form answers 400
-#    auth.confirmEmail.invalid, which reads as an expired link and is not one.
+# 4. MANUAL STEP. Read the code mailed for step 1 out of Mailpit (the eight digits under
+#    "Your registration code") and paste it into @registrationCode below. Step 2 mailed a code of
+#    its own: only the code of step 1 verifies step 1's identifier.
 #    The browser UI at http://localhost:8025 shows the same message.
-# @name confirmationMail
-GET {{mailpit}}/api/v1/message/latest
+# @name registrationMail
+GET {{mailpit}}/api/v1/messages?limit=2
 Accept: application/json
 
 ###
-# Paste the token from request 4 here.
-@confirmationToken = paste-the-token-from-request-4
+# Paste the code from request 4 here.
+@registrationCode = paste-the-code-from-request-4
 
 ###
-# 5. Confirm the address. POST with a JSON body, deliberately not GET with a query string:
-#    a single-use token must not land in access logs, browser history or a Referer header.
-POST {{api}}/auth/confirm-email
+# 5. Verify. Creates the confirmed account and signs it in: it answers as login does (step 7).
+#    The code stays in the body, out of access logs and browser history.
+POST {{api}}/auth/register/verify
 Content-Type: application/json
 
 {
-  "email": "{{email}}",
-  "token": "{{confirmationToken}}"
+  "registrationId": "{{registrationId}}",
+  "code": "{{registrationCode}}"
 }
 
 ###
-# 6. Resend the confirmation mail. Answers 204 even for an address that does not exist,
-#    so the endpoint cannot be used to enumerate accounts.
-POST {{api}}/auth/resend-confirmation-email
+# 6. Ask for a fresh code. Answers 202 whatever the identifier, so the endpoint tells nothing;
+#    once step 5 succeeded the registration is gone and nothing is mailed.
+POST {{api}}/auth/register/resend
 Content-Type: application/json
 
 {
-  "email": "{{email}}"
+  "registrationId": "{{registrationId}}"
 }
 
 ###
@@ -541,7 +544,7 @@ Content-Type: application/json
 @resetToken = paste-the-token-from-request-33c
 
 ###
-# 33d. Finish the reset. POST with a JSON body for the same reason as confirm-email: a single-use
+# 33d. Finish the reset. POST with a JSON body for the same reason as register/verify: a single-use
 #      token must not land in access logs, browser history or a Referer header.
 POST {{api}}/auth/reset-password
 Content-Type: application/json
@@ -856,6 +859,18 @@ Authorization: Bearer {{accessToken}}
 # 38b. The same, for the security-event trail. What "expired" means is
 #      SecurityEventLog:RetentionInDays, not a parameter a caller may choose.
 DELETE {{api}}/maintenance/security-events/expired
+Authorization: Bearer {{accessToken}}
+
+###
+# 38c. The same, for pending registrations: one past its lifetime goes once its last code is a day
+#      old, since an address's codes are counted over a day.
+DELETE {{api}}/maintenance/pending-registrations/expired
+Authorization: Bearer {{accessToken}}
+
+###
+# 38d. Accounts whose address was never confirmed and that have no external sign-in, which nothing
+#      can confirm any more. Each goes as an administrator's deletion does, its data with it.
+DELETE {{api}}/maintenance/accounts/unconfirmed
 Authorization: Bearer {{accessToken}}
 
 #endif

@@ -36,7 +36,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.ResetPassword
         /// <summary>
         /// Sets a new password from a reset token.
         /// </summary>
-        /// <param name="body">The reset token mailed to the address and the new password, sent in the body as ConfirmEmailRequest is.</param>
+        /// <param name="body">The reset token mailed to the address and the new password, sent in the body as ConfirmEmailChangeRequest is.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::AppTemplate.Presentation.Client.Generated.Models.ValidationProblemDetails">When receiving a 400 status code</exception>
@@ -69,7 +69,7 @@ namespace AppTemplate.Presentation.Client.Generated.Api.V1.Auth.ResetPassword
         /// Sets a new password from a reset token.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
-        /// <param name="body">The reset token mailed to the address and the new password, sent in the body as ConfirmEmailRequest is.</param>
+        /// <param name="body">The reset token mailed to the address and the new password, sent in the body as ConfirmEmailChangeRequest is.</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable

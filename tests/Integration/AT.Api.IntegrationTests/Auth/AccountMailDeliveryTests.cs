@@ -19,7 +19,7 @@ public sealed class AccountMailDeliveryTests(ApiFixture fixture) : IntegrationTe
     [Fact]
     public async Task ResendAndForgotPassword_AnswerWhileTheRelayStillHoldsTheirMail()
     {
-        var pending = await RegisterUserAsync(CreateClient(), "held");
+        var pending = await StartRegistrationAsync(CreateClient(), "held");
         var relay = new HeldRelay();
         await using var host = HostSendingThrough(relay);
         using var client = ClientOf(host);
@@ -28,14 +28,14 @@ public sealed class AccountMailDeliveryTests(ApiFixture fixture) : IntegrationTe
         {
             using var resent = await PostWithinPatienceAsync(
                 client,
-                "resend-confirmation-email",
-                new ResendConfirmationEmailRequest(pending.Email));
+                "register/resend",
+                new ResendRegistrationCodeRequest(pending.RegistrationId));
             using var forgot = await PostWithinPatienceAsync(
                 client,
                 "forgot-password",
-                new RequestPasswordResetRequest(pending.Email));
+                new RequestPasswordResetRequest(pending.User.Email));
 
-            resent.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+            resent.StatusCode.ShouldBe(HttpStatusCode.Accepted);
             forgot.StatusCode.ShouldBe(HttpStatusCode.NoContent);
             await relay.Reached.WaitAsync(_patience, TestToken);
             relay.Delivered.ShouldBe(0, "the answers left before the relay let a single mail through.");
@@ -47,24 +47,26 @@ public sealed class AccountMailDeliveryTests(ApiFixture fixture) : IntegrationTe
     }
 
     [Fact]
-    public async Task AQueuedMail_IsWrittenInTheLanguageOfTheRequestThatQueuedIt()
+    public async Task AResentMail_IsWrittenInTheLanguageOfTheRegistration_NotOfTheResendNorOfTheBackground()
     {
-        var pending = await RegisterUserAsync(CreateClient(), "francophone");
+        var francophone = CreateClient();
+        francophone.DefaultRequestHeaders.AcceptLanguage.ParseAdd("fr");
+        var pending = await StartRegistrationAsync(francophone, "francophone");
         await Fixture.SettleMailAsync();
         Emails.Clear();
 
         var client = CreateClient();
-        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("fr");
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
         using var resent = await client.PostAsJsonAsync(
-            $"{AuthRoute}/resend-confirmation-email",
-            new ResendConfirmationEmailRequest(pending.Email),
+            $"{AuthRoute}/register/resend",
+            new ResendRegistrationCodeRequest(pending.RegistrationId),
             TestToken);
 
-        resent.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await RequireLastEmailToAsync(pending.Email)).Subject.ShouldBe(
-            "Confirmez votre adresse e-mail",
-            "the mail leaves from a background scope, which answers the configured English: only a " +
-            "mail written in the request can carry the language the caller asked for.");
+        resent.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await RequireLastEmailToAsync(pending.User.Email)).Subject.ShouldBe(
+            "Votre code d'inscription",
+            "a resend writes its mail in the language the registration holds, while the background scope " +
+            "the mail leaves from answers the configured English.");
     }
 
     private WebApplicationFactory<Program> HostSendingThrough(IEmailSender relay) =>

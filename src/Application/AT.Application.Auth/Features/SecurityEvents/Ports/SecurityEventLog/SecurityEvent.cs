@@ -20,6 +20,9 @@ public sealed record SecurityEvent(
     public static SecurityEvent Registered(Guid userId) =>
         new(SecurityEventKind.Registered, userId);
 
+    public static SecurityEvent RegistrationCodeWithheld(Guid? userId) =>
+        new(SecurityEventKind.RegistrationCodeWithheld, userId);
+
     public static SecurityEvent LoggedOut(Guid userId) =>
         new(SecurityEventKind.LoggedOut, userId);
 

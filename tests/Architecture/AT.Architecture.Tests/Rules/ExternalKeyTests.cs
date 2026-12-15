@@ -11,7 +11,6 @@ public sealed class ExternalKeyTests
     {
         //#if (localAuth)
         ["IdentityPolicyOptions"] = "Identity",
-        ["IdentityTokenOptions"] = "IdentityTokens",
         //#endif
     };
 

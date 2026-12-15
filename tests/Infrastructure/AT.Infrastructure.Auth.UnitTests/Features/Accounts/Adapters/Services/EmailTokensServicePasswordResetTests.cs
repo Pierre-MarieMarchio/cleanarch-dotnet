@@ -32,12 +32,24 @@ public sealed class EmailTokensServicePasswordResetTests
     public async Task AKnownAddress_IssuesATokenFromTheNamedProvider()
     {
         var store = Substitute.For<IUserEmailStore<AppUser>, IUserPasswordStore<AppUser>>();
-        var user = new AppUser { Id = Guid.CreateVersion7(), UserName = "someone" };
+        var user = new AppUser { Id = Guid.CreateVersion7(), UserName = "someone", EmailConfirmed = true };
         store.FindByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(user);
 
         string? token = await CreateTokens(store, out _).IssuePasswordResetAsync(_knownEmail, TestToken);
 
         token.ShouldBe(StubTokenProvider.Token);
+    }
+
+    [Fact]
+    public async Task AnUnconfirmedAddress_IssuesNothing()
+    {
+        var store = Substitute.For<IUserEmailStore<AppUser>, IUserPasswordStore<AppUser>>();
+        var user = new AppUser { Id = Guid.CreateVersion7(), UserName = "someone", EmailConfirmed = false };
+        store.FindByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(user);
+
+        string? token = await CreateTokens(store, out _).IssuePasswordResetAsync(_knownEmail, TestToken);
+
+        token.ShouldBeNull("an address nobody proved receives no reset link: the account is not its owner's yet");
     }
 
     [Fact]

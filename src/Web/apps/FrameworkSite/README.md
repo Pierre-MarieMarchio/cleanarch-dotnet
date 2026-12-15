@@ -419,10 +419,12 @@ export const api = createApiClient();
 
 ### The pages the mailed links open
 
-Confirmation, password-reset and email-change mails link to pages this app does not have yet. Add
-`/confirm-email`, `/reset-password` and `/confirm-email-change` as the contract in `docs/features/accounts.md`
-("The pages the mailed links open") describes, then point `EmailConfirmation:ConfirmEmailUrl`,
-`PasswordReset:ResetPasswordUrl` and `EmailChange:ConfirmEmailChangeUrl` at this app's origin.
+Password-reset and email-change mails link to pages this app does not have yet. Add
+`/reset-password` and `/confirm-email-change` as the contract in `docs/features/accounts.md`
+("The pages the mailed links open") describes, then point `PasswordReset:ResetPasswordUrl` and
+`EmailChange:ConfirmEmailChangeUrl` at this app's origin. The registration mail carries a code
+rather than a link: a registration page asks for it and posts it with the `registrationId` that
+`register` answered, as the same contract describes.
 <!--#endif-->
 
 ## Run it

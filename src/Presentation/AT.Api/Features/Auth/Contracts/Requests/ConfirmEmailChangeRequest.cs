@@ -3,8 +3,8 @@
 namespace AppTemplate.Api.Features.Auth.Contracts.Requests;
 
 /// <summary>
-/// The new address and the token mailed to it, sent in the body as <see
-/// cref="ConfirmEmailRequest"/> is.
+/// The new address and the token mailed to it, sent in the body so the token stays out of logs and
+/// URLs.
 /// </summary>
 public sealed record ConfirmEmailChangeRequest(string NewEmail, string Token)
 {

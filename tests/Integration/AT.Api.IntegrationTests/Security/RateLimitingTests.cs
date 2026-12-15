@@ -79,7 +79,7 @@ public sealed class RateLimitingTests(ApiFixture fixture) : IntegrationTestBase(
     public async Task TheAuthenticationPolicy_SharesItsBudget_BetweenTwoSignedInCallersOnTheSameAddress()
     {
         const string sharedAddress = "10.20.30.40";
-        const int registerAndConfirm = 2;
+        const int registerVerifyAndLogout = 3;
         const int login = 1;
         int permitsSpent = 0;
 
@@ -87,13 +87,13 @@ public sealed class RateLimitingTests(ApiFixture fixture) : IntegrationTestBase(
         var second = CreateClientWithAddress(sharedAddress);
 
         var firstUser = await RegisterConfirmedUserAsync(first, "shared-addr-first");
-        permitsSpent += registerAndConfirm;
+        permitsSpent += registerVerifyAndLogout;
 
         await LoginAsync(first, firstUser);
         permitsSpent += login;
 
         await RegisterConfirmedUserAsync(second, "shared-addr-second");
-        permitsSpent += registerAndConfirm;
+        permitsSpent += registerVerifyAndLogout;
 
         for (; permitsSpent < _permitsPerMinute; permitsSpent++)
         {

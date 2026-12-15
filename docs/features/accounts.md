@@ -16,45 +16,78 @@ in [Authentication](authentication.md); every route named here is in the
 The email address is an account's only identifier: there is no user name, and Identity's
 `UserName` is kept equal to the address. A unique index on the normalised address holds it.
 
-`POST /api/v1/auth/register` takes `email` and `password` and always answers `202`
-`{"status":"pending"}`. The address learns by mail what happened: a confirmation link for a new
-account, a fresh link for one still unconfirmed, a notice with sign-in and reset hints for one
-already confirmed. A `400` only ever concerns the submitted values (address format, password
-policy), never whether the address is taken.
+An account exists only once its address proves a code mailed to it. `POST /api/v1/auth/register`
+takes `email` and `password`, creates no account, and always answers `202`
+`{"status":"pending","registrationId":"…"}`. The registration waits, holding the password's hash and
+the request's language, until `POST /api/v1/auth/register/verify` brings back its `registrationId`
+with the eight-digit code mailed to the address. The account is then created with its address
+confirmed and the password of that registration, every other registration of the address ends, and
+the answer is that of `login`. A code proves the address for the registration it was mailed for
+only: the code of one registration verifies no other, even for the same address.
+`POST /api/v1/auth/register/resend` takes the `registrationId`, mails a fresh code that replaces the
+previous one, in the language the registration holds rather than the resend's, and always answers
+`202`. The mail carries the code and no link, so the client that
+registered keeps the `registrationId` and asks for the code on its own page. `confirm-email` and
+`resend-confirmation-email` answer `410` `auth.emailConfirmation.retired` and do nothing.
+
+The address learns by mail what happened: a code for a free address, a notice with sign-in and reset
+hints for one an account holds. Every refusal of `register/verify` is the one `400`
+`auth.registration.invalid`, whatever the reason: a wrong, expired or spent code, an unknown
+registration, or a registration for an address already held, which no code verifies. Only the holder
+of the mailbox reaches `409` `auth.registration.alreadyRegistered`, when an account took the address
+after the code was mailed; the notice goes to the address. A proven code whose new account may not
+sign in at once, locked out in between, answers `403` `auth.registration.signInRequired` rather
+than the `400`: the account exists and the code is spent, so asking for it again would lead nowhere,
+and `login` is the next step. A `400` from `register` only ever
+concerns the submitted values (address format, password policy), never whether the address is taken.
+
+The `Registration` section of the [configuration](../reference/configuration.md) bounds each
+registration: by default a code is accepted for fifteen minutes and five tries, a registration lives
+an hour from its start, resends included, and is resent three times at most. A try is spent before
+the code is compared, in one conditional update, so guesses sent together spend no more tries than a
+code allows. One address is mailed at most five codes an hour and twenty a day, across every
+registration and every client. Past that budget a registration answers as usual and nothing is
+mailed, so whoever spends an address's budget delays its holder's registration for a day at most.
+Each registration or resend held back that way records a `RegistrationCodeWithheld` security event,
+the answer unchanged; like every event it names no address, only the account that holds the address
+if there is one ([the security log](#the-security-log)).
+The stored registration keeps a hash of its identifier's secret and of its code, never either one.
+`PendingRegistrationsServiceTests` holds each limit, and `RegistrationFlowTests` the flow over HTTP.
 
 Every anonymous route follows one rule: its answer never tells whether an address has an account
 here, since that answer is the first step of credential stuffing and of targeted phishing.
 Registration and an address change answer alike for every well-formed request, and the mail tells
-the address's holder, the only person entitled to know. A refused sign-in answers one error whatever
-the reason, down to the message, and spends one password-key derivation whatever the reason too: an
-unknown address, a locked or unconfirmed account and one without a password, created by an external
-provider, each derive a decoy key where Identity would derive none (`AccountsServiceTests`). Reset
-and resend answer identically whether the address exists, and as fast: registration, reset and
-resend write their mail in the request but send it after the answer, so the relay's round trip never
-reaches the response ([Email](email.md#account-mails-leave-after-the-answer)). A process that stops
-abruptly loses the mails still queued; `resend-confirmation-email` and `forgot-password` are how a
-caller gets one again.
-The `400`s about the submitted values are judged before the address is looked up, so their order
-reveals nothing either, and the anonymous routes are rate-limited per client address, so the uniform
-answers are slow to probe. A client therefore cannot say "that address is taken" inline.
-`RegisterTests` and `RegistrationFlowTests` hold registration; `LoginUniformityTests` and
+the address's holder, the only person entitled to know. A registration for an address already held
+takes the same shape and does the same work, a password-key derivation included, and stores no
+password; the identifier is random, so every answer has the same shape and length. A refused sign-in
+answers one error whatever the reason, down to the message, and spends one password-key derivation
+whatever the reason too: an unknown address, a locked or unconfirmed account and one without a
+password, created by an external provider, each derive a decoy key where Identity would derive none
+(`AccountsServiceTests`). Reset answers identically whether the address exists, and as fast:
+registration, its resend and reset write their mail in the request but send it after the answer, so
+the relay's round trip never reaches the response
+([Email](email.md#account-mails-leave-after-the-answer)). A process that stops abruptly loses the
+mails still queued; `register/resend` and `forgot-password` are how a caller gets one again. The
+`400`s about the submitted values are judged before the address is looked up, so their order reveals
+nothing either, and the anonymous routes are rate-limited per client address, so the uniform answers
+are slow to probe. A client therefore cannot say "that address is taken" inline. `RegisterTests`,
+`VerifyRegistrationTests` and `RegistrationFlowTests` hold registration; `LoginUniformityTests` and
 `LoginTests` assert every refusal against a literal and against each other, so a change that moves
 them all and one that splits them both fail. The rule protects nothing once the product makes
 addresses public anyway.
 
-An account signs in only once its address is confirmed. The link's page posts the address and the
-token to `POST /api/v1/auth/confirm-email`; `resend-confirmation-email` mails a fresh link and
-answers `204` whether or not the address exists. A confirmation token lives one day
-(`IdentityTokens:Lifespan`), since it waits for someone to open their mail. Confirming the address
-ends every session of the account, as a credential change does, and the link works once: two
-redemptions of it at the same instant both pass and record the rotation twice
-([sessions](authentication.md#sessions)).
+An account whose address is not confirmed cannot be confirmed: no route does it. Such an account
+signs in no more than an unknown address, a password reset ignores it, and a verified registration
+or an [external sign-in](authentication.md#signing-in-with-google-microsoft-or-apple) at its address
+replaces it, the replaced account recorded and announced as a deleted one. The maintenance purge
+deletes those accounts whatever their age, the same rule for one holding an external sign-in, which
+signs in by no method either, and the dead registrations a day after their last code
+([Background jobs](background-jobs.md)).
 
 An account keeps a language: that of the request that registered it, then of each sign-in, as
 `ICurrentLanguage` reads it ([Email](email.md#templates-and-languages)). A mail written outside a
 request has no request to read it from, and `IUserAccountDirectory` hands this language with the
-address.
-`AccountsServiceRegisterTests` and `SessionTokensServiceCommitTests` hold both writes.
+address. `ConfirmedAccountEnrolmentTests` and `SessionTokensServiceCommitTests` hold both writes.
 
 ## Password reset and email change
 
@@ -78,8 +111,9 @@ reset now goes to the new address. A notice that fails to send is logged, and th
 
 ## The pages the mailed links open
 
-Three mails carry a link to a page, which reads it and posts it back to the API. Whatever serves
-those pages implements this contract:
+Two mails carry a link to a page, which reads it and posts it back to the API; the registration mail
+carries a code instead, which the page that registered asks for. Whatever serves those pages
+implements this contract:
 
 - the link is the configured URL followed by `#email=<address>&token=<token>`, both values
   percent-encoded;
@@ -90,16 +124,21 @@ those pages implements this contract:
 
 | Setting | Default route | The page then posts |
 |---|---|---|
-| `EmailConfirmation:ConfirmEmailUrl` | `/confirm-email` | `{ "email", "token" }` to `/api/v1/auth/confirm-email`, anonymously; `204`, or `400` `auth.confirmEmail.invalid` |
 | `PasswordReset:ResetPasswordUrl` | `/reset-password` | `{ "email", "token", "newPassword" }` to `/api/v1/auth/reset-password`, anonymously, after asking for the new password; `204`, or `400` `auth.resetPassword.invalid` or a password-policy refusal |
 | `EmailChange:ConfirmEmailChangeUrl` | `/confirm-email-change` | `{ "newEmail", "token" }` to `/api/v1/auth/confirm-email-change`, the fragment's `email` being the new address; authenticated, so the page signs its holder in first; `204`, or `400` `auth.changeEmail.invalid` |
 
-The three settings are required, absolute and without a fragment, and must be reachable from a
+The two settings are required, absolute and without a fragment, and must be reachable from a
 browser. Their defaults name the API's own origin (`http://localhost:5187` in
-`appsettings.Development.json`, `http://localhost:8080` under Compose through `CONFIRM_EMAIL_URL`,
-`RESET_PASSWORD_URL` and `CONFIRM_EMAIL_CHANGE_URL`), where no page answers: the links stay there
-until a front end has the three pages. Then point the three settings at that front end's origin.
-Route names are free: the settings take any absolute page URL.
+`appsettings.Development.json`, `http://localhost:8080` under Compose through `RESET_PASSWORD_URL`
+and `CONFIRM_EMAIL_CHANGE_URL`), where no page answers: the links stay there until a front end has
+the two pages. Then point the two settings at that front end's origin. Route names are free: the
+settings take any absolute page URL.
+
+The page that registers needs no setting. It posts `{ "email", "password" }` to
+`/api/v1/auth/register`, keeps the `registrationId` of the `202`, then asks for the mailed code and
+posts `{ "registrationId", "code" }` to `/api/v1/auth/register/verify`, anonymously; `200` signs the
+account in as `login` does, `400` `auth.registration.invalid` asks for the code again or for a new
+one through `/api/v1/auth/register/resend`.
 
 <!--#if (anyWeb)-->
 For a web app of this project, the steps are in
@@ -191,9 +230,10 @@ its rows ([Adding a feature](../guides/adding-a-feature.md)).
 ## The security log
 
 Every sign-in attempt, lockout, logout, refresh-token revocation or replay, stamp rotation,
-second-factor and passkey change, role change and deletion is recorded with its time, the client
-address and the user agent. The holder reads theirs with `GET /api/v1/auth/me/security-events`, an
-administrator any account's with `GET /api/v1/auth/accounts/{userId}/security-events`. Recording
+second-factor and passkey change, role change and deletion, and every registration code held back
+for its address's budget, is recorded with its time, the client address and the user agent. The
+holder reads theirs with `GET /api/v1/auth/me/security-events`, an administrator any account's with
+`GET /api/v1/auth/accounts/{userId}/security-events`. Recording
 an event takes no cancellation token, so it is stored even when the caller gives up, and it is
 awaited on its own context, so a failed operation does not take it back and a database that is down
 only costs the row, never the sign-in.
@@ -214,7 +254,11 @@ address a person types.
 ```
 
 Set `IdentitySeed:AdminPassword` with `dotnet user-secrets`; a blank password fails start-up, and
-`Enabled` outside Development throws rather than seeding.
+`Enabled` outside Development throws rather than seeding. A confirmed account at `AdminEmail` is
+kept as it is. An unconfirmed one carries a password someone else chose, so the seed does not take it
+over: it deletes it as an administrator's deletion does, an `AccountDeleted` security event and
+`UserAccountDeleted` for the other features, then creates the administrator with `AdminPassword`
+(`IdentitySeederTests`).
 
 <!--#endif-->
 ## Decisions

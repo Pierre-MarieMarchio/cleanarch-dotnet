@@ -1,4 +1,5 @@
-﻿using AppTemplate.Infrastructure.Auth.Common.Identity;
+﻿using AppTemplate.Application.Auth.Common.Policies;
+using AppTemplate.Infrastructure.Auth.Common.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -9,6 +10,7 @@ namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Configuration.Seedin
 internal sealed class IdentitySeeder(
     UserManager<AppUser> userManager,
     RoleManager<AppRole> roleManager,
+    AccountDeletionPolicy deletion,
     IOptions<IdentitySeedOptions> options,
     IHostEnvironment environment,
     TimeProvider timeProvider,
@@ -44,7 +46,7 @@ internal sealed class IdentitySeeder(
         cancellationToken.ThrowIfCancellationRequested();
 
         await EnsureAdminRoleAsync();
-        var user = await EnsureAdminUserAsync(settings);
+        var user = await EnsureAdminUserAsync(settings, cancellationToken);
         await EnsureAdminRoleAssignedAsync(user);
 
         logger.LogWarning(
@@ -67,12 +69,19 @@ internal sealed class IdentitySeeder(
         }
     }
 
-    private async Task<AppUser> EnsureAdminUserAsync(IdentitySeedOptions settings)
+    private async Task<AppUser> EnsureAdminUserAsync(
+        IdentitySeedOptions settings,
+        CancellationToken cancellationToken)
     {
         var existing = await userManager.FindByEmailAsync(settings.AdminEmail);
-        if (existing is not null)
+        if (existing is { EmailConfirmed: true })
         {
             return existing;
+        }
+
+        if (existing is not null)
+        {
+            await ReplaceUnconfirmedAsync(existing, cancellationToken);
         }
 
         var user = new AppUser
@@ -91,6 +100,23 @@ internal sealed class IdentitySeeder(
         }
 
         return user;
+    }
+
+    private async Task ReplaceUnconfirmedAsync(AppUser unconfirmed, CancellationToken cancellationToken)
+    {
+        var result = await userManager.DeleteAsync(unconfirmed);
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"Failed to delete the unconfirmed account {unconfirmed.Id} that holds the seeded " +
+                $"administrator's address: {Describe(result)}");
+        }
+
+        await deletion.AnnounceAsync(unconfirmed.Id, cancellationToken);
+
+        logger.LogWarning(
+            "Deleted the unconfirmed account {UserId} that held the Development administrator address.",
+            unconfirmed.Id);
     }
 
     private async Task EnsureAdminRoleAssignedAsync(AppUser user)

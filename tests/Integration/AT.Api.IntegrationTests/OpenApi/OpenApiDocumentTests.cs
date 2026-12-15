@@ -218,7 +218,7 @@ public sealed class OpenApiDocumentTests(ApiFixture fixture) : IntegrationTestBa
             .GetString();
 
         description.ShouldNotBeNull();
-        description.ShouldContain("ConfirmEmailRequest");
+        description.ShouldContain("ConfirmEmailChangeRequest");
     }
 
     [Theory]

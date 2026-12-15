@@ -40,7 +40,6 @@ public sealed class AccountEmailFactoryPasswordResetTests
 
     private static AccountEmailFactory CreateFactory() =>
         new(
-            new OptionsWrapper<EmailConfirmationOptions>(new EmailConfirmationOptions()),
             new OptionsWrapper<PasswordResetOptions>(new PasswordResetOptions
             {
                 ResetPasswordUrl = new Uri(_resetPage, UriKind.Absolute),

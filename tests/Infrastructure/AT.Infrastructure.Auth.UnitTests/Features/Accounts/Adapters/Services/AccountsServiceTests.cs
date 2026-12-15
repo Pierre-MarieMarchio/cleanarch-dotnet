@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.PendingRegistrations;
 using AppTemplate.Infrastructure.Auth.Common.Identity;
 using AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
 using AppTemplate.Infrastructure.Auth.UnitTests.Fixtures;
@@ -23,6 +24,9 @@ public sealed class AccountsServiceTests : IDisposable
     private readonly OptionsWrapper<IdentityOptions> _options = new(new IdentityOptions());
     private readonly UserManager<AppUser> _userManager;
     private readonly SignInManager<AppUser> _signInManager;
+    private readonly IConfirmedAccountEnrolment _enrolment = Substitute.For<IConfirmedAccountEnrolment>();
+    private readonly IPendingRegistrations _pendingRegistrations = Substitute.For<IPendingRegistrations>();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 8, 3, 12, 0, 0, TimeSpan.Zero));
 
     public AccountsServiceTests()
     {
@@ -151,11 +155,39 @@ public sealed class AccountsServiceTests : IDisposable
         return user;
     }
 
+    [Fact]
+    public async Task CreateConfirmedAsync_EnrolsAConfirmedAccount_WithTheHashAndLanguageOfTheRegistration()
+    {
+        AppUser? enrolled = null;
+        bool attached = false;
+        _enrolment.EnrolAsync(Arg.Any<Func<AppUser>>(), Arg.Any<Func<AppUser, Task<bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                enrolled = call.Arg<Func<AppUser>>()();
+                attached = await call.Arg<Func<AppUser, Task<bool>>>()(enrolled);
+
+                return EnrolmentOutcome.Rejected;
+            });
+
+        await CreateAccounts().CreateConfirmedAsync("newcomer@identity.test", "the-registration-hash", "fr", TestContext.Current.CancellationToken);
+
+        enrolled.ShouldNotBeNull();
+        enrolled.Email.ShouldBe("newcomer@identity.test");
+        enrolled.UserName.ShouldBe("newcomer@identity.test");
+        enrolled.EmailConfirmed.ShouldBeTrue();
+        enrolled.PasswordHash.ShouldBe("the-registration-hash");
+        enrolled.Language.ShouldBe("fr");
+        enrolled.CreatedAt.ShouldBe(_clock.GetUtcNow());
+        attached.ShouldBeTrue();
+        await _pendingRegistrations.Received(1).DeleteForAddressAsync("newcomer@identity.test", Arg.Any<CancellationToken>());
+    }
+
     private AccountsService CreateAccounts() =>
         new(
             _userManager,
             _signInManager,
             Substitute.For<IAppUserDirectory>(),
-            new FixedLanguage("en"),
-            new FakeTimeProvider());
+            _enrolment,
+            _pendingRegistrations,
+            _clock);
 }

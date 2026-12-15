@@ -8561,7 +8561,7 @@
         "tags": [
           "Registration"
         ],
-        "summary": "Requests an account for an address and mails the address what happened.",
+        "summary": "Starts a registration and mails the address a code, or a notice when an account already holds\nit.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8656,27 +8656,38 @@
         }
       }
     },
-    "/api/v1/auth/confirm-email": {
+    "/api/v1/auth/register/verify": {
       "post": {
         "tags": [
           "Registration"
         ],
-        "summary": "Confirms an email address.",
+        "summary": "Exchanges the code mailed to the address for the account, created then, and signs it in as\n`POST /auth/login` does.",
+        "parameters": [
+          {
+            "name": "X-Refresh-Token-Mode",
+            "in": "header",
+            "description": "Send 'cookie' to receive the refresh token in the 'refresh_token' cookie (HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth) instead of the body, which then omits refreshToken.",
+            "schema": {
+              "pattern": "^cookie$",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmEmailRequest"
+                "$ref": "#/components/schemas/VerifyRegistrationRequest"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmEmailRequest"
+                "$ref": "#/components/schemas/VerifyRegistrationRequest"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmEmailRequest"
+                "$ref": "#/components/schemas/VerifyRegistrationRequest"
               }
             }
           },
@@ -8723,8 +8734,136 @@
               }
             }
           },
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "description": "In cookie mode, sets or clears the 'refresh_token' cookie (HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth), expiring with the refresh token.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register/resend": {
+      "post": {
+        "tags": [
+          "Registration"
+        ],
+        "summary": "Mails a fresh code for a registration, within its limits; the answer never says whether.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendRegistrationCodeRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendRegistrationCodeRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendRegistrationCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted"
           },
           "400": {
             "description": "Bad Request",
@@ -8739,32 +8878,12 @@
         }
       }
     },
-    "/api/v1/auth/resend-confirmation-email": {
+    "/api/v1/auth/confirm-email": {
       "post": {
         "tags": [
           "Registration"
         ],
-        "summary": "Re-sends the confirmation email.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResendConfirmationEmailRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResendConfirmationEmailRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResendConfirmationEmailRequest"
-              }
-            }
-          },
-          "required": true
-        },
+        "summary": "Retired: an address is now proven by the code `POST /auth/register/verify` takes.",
         "responses": {
           "413": {
             "description": "Payload Too Large",
@@ -8806,20 +8925,267 @@
               }
             }
           },
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
+          "410": {
+            "description": "Gone",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
           }
         }
+      }
+    },
+    "/api/v1/auth/resend-confirmation-email": {
+      "post": {
+        "tags": [
+          "Registration"
+        ],
+        "summary": "Retired: `POST /auth/register/resend` mails a fresh code.",
+        "responses": {
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/pending-registrations/expired": {
+      "delete": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Deletes every pending registration past its lifetime whose last code is more than a day old, the\nwindow over which an address's codes are counted.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/maintenance/accounts/unconfirmed": {
+      "delete": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Deletes every account whose address was never confirmed and that has no external sign-in, as an\nadministrator's deletion does.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/v1/maintenance/security-events/expired": {
@@ -10427,23 +10793,7 @@
             "type": "string"
           }
         },
-        "description": "The new address and the token mailed to it, sent in the body as ConfirmEmailRequest is."
-      },
-      "ConfirmEmailRequest": {
-        "required": [
-          "email",
-          "token"
-        ],
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "token": {
-            "type": "string"
-          }
-        },
-        "description": "The address and its single-use token, sent in the body so the token stays out of logs and URLs."
+        "description": "The new address and the token mailed to it, sent in the body so the token stays out of logs and\nURLs."
       },
       "ConfirmTwoFactorSetupRequest": {
         "required": [
@@ -11458,12 +11808,17 @@
       },
       "RegisterResponse": {
         "required": [
-          "status"
+          "status",
+          "registrationId"
         ],
         "type": "object",
         "properties": {
           "status": {
             "type": "string"
+          },
+          "registrationId": {
+            "type": "string",
+            "description": "Identifies this registration for `POST /auth/register/verify` and\n`POST /auth/register/resend`; only the client that started it holds it."
           }
         },
         "description": "The one answer a well-formed registration gets, whatever the state of the address."
@@ -11649,16 +12004,17 @@
         },
         "description": "Carries no reminder id: that travels in the route."
       },
-      "ResendConfirmationEmailRequest": {
+      "ResendRegistrationCodeRequest": {
         "required": [
-          "email"
+          "registrationId"
         ],
         "type": "object",
         "properties": {
-          "email": {
+          "registrationId": {
             "type": "string"
           }
-        }
+        },
+        "description": "The identifier `POST /auth/register` answered, for a fresh code."
       },
       "ResetPasswordRequest": {
         "required": [
@@ -11678,7 +12034,7 @@
             "type": "string"
           }
         },
-        "description": "The reset token mailed to the address and the new password, sent in the body as ConfirmEmailRequest is."
+        "description": "The reset token mailed to the address and the new password, sent in the body as ConfirmEmailChangeRequest is."
       },
       "ScheduleReminderRequest": {
         "required": [
@@ -12229,6 +12585,22 @@
             "type": "string"
           }
         }
+      },
+      "VerifyRegistrationRequest": {
+        "required": [
+          "registrationId",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "description": "The identifier `POST /auth/register` answered and the code mailed to the address, sent in the\nbody so neither reaches a log or a URL."
       },
       "VerifyTwoFactorRequest": {
         "required": [

@@ -116,6 +116,19 @@ its settings, and its deployment no key.
 | `RequireConfirmedEmail` | bool | `true` | `false` is refused. |
 | `RequireUniqueEmail` | bool | `true` | `false` is refused: the address is the identifier. |
 
+### `Registration`
+
+A registration waits, without an account, until the code mailed to its address comes back.
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `CodeLifetime` | timespan | `00:15:00` | 1 minute–1 hour. How long a mailed code is accepted; a resent code never outlives its registration. |
+| `AttemptLifetime` | timespan | `01:00:00` | 5 minutes–1 day, at least `CodeLifetime`. How long a registration lives from its start, resends included. |
+| `MaxFailedAttempts` | int | `5` | 1–10. Tries per code; a registration whose code has used them all is over. |
+| `MaxResends` | int | `3` | 0–10. New codes per registration. |
+| `MaxCodesPerHour` | int | `5` | 1–20. Codes issued to one address in the last hour, across every registration; past it a registration is answered as usual and no code is issued. |
+| `MaxCodesPerDay` | int | `20` | 1–100, at least `MaxCodesPerHour`. The same over the last day. |
+
 ### `TwoFactor`
 
 | Key | Type | Default | Notes |
@@ -143,12 +156,6 @@ its settings, and its deployment no key.
 | `Providers:<n>:MetadataAddress` | string | — | Absolute `https`. OpenID Connect discovery; a `jwks_uri` it names that is not absolute `https` is refused, and no key is fetched. |
 | `Providers:<n>:EmailVerifiedClaim` | string | `email_verified` | The claim that proves the address, `true` or `"true"`. `xms_edov` for Entra ID, which the app registration adds as an optional claim. |
 | `Providers:<n>:RequireNonce` | bool | `true` | `false` lets a sign-in through this provider omit `nonce`, for an SDK that cannot set it; a token is still spent once, but one taken before its holder uses it signs in for whoever presents it. |
-
-### `IdentityTokens`
-
-| Key | Type | Default | Notes |
-|---|---|---|---|
-| `Lifespan` | timespan | `1.00:00:00` | 5 minutes–30 days. The email-confirmation token. |
 
 ### `SecurityEventLog`
 
@@ -438,17 +445,11 @@ and sending nowhere.
 | `DefaultCulture` | string | `en` | A language tag: the language of a mail when no request names one, and of every mail a job sends. Read by every host. |
 
 <!--#if (localAuth)-->
-### `EmailConfirmation`
-
-| Key | Type | Default | Notes |
-|---|---|---|---|
-| `ConfirmEmailUrl` | URI | — | **Required.** The confirmation page: absolute, no fragment, reachable from a browser, `https` outside Development. |
-
 ### `PasswordReset`
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `ResetPasswordUrl` | URI | — | **Required.** The reset page, same rules. |
+| `ResetPasswordUrl` | URI | — | **Required.** The reset page: absolute, no fragment, reachable from a browser, `https` outside Development. |
 | `TokenLifespan` | timespan | `01:00:00` | 5 minutes–1 day. |
 
 ### `EmailChange`
@@ -458,7 +459,7 @@ and sending nowhere.
 | `ConfirmEmailChangeUrl` | URI | — | **Required.** The page confirming a new address, same rules. |
 | `TokenLifespan` | timespan | `01:00:00` | 5 minutes–1 day. |
 
-The three pages follow the contract in [Accounts](../features/accounts.md#the-pages-the-mailed-links-open).
+The two pages follow the contract in [Accounts](../features/accounts.md#the-pages-the-mailed-links-open).
 
 <!--#endif-->
 ## The HTTP boundary
@@ -612,6 +613,18 @@ composes, with the same keys as the API.
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `PurgeExpiredSecurityEventsEnabled` | bool | `true` | A key of `Jobs:Maintenance`, read by authentication's own options. |
+
+### `Jobs:Maintenance:PurgeExpiredPendingRegistrationsEnabled`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `PurgeExpiredPendingRegistrationsEnabled` | bool | `true` | A key of `Jobs:Maintenance`, read by authentication's own options. |
+
+### `Jobs:Maintenance:PurgeUnconfirmedAccountsEnabled`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `PurgeUnconfirmedAccountsEnabled` | bool | `true` | A key of `Jobs:Maintenance`, read by authentication's own options. Deletes accounts no one can confirm any more. |
 
 <!--#endif-->
 <!--#if (anyFeature)-->

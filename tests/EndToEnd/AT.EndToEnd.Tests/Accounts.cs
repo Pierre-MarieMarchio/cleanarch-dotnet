@@ -10,38 +10,42 @@ internal sealed record SignedIn(string AccessToken, string RefreshToken);
 
 internal static class Accounts
 {
-    private static readonly Regex _confirmationLink = new(
-        "#email=(?<email>[^&\\s]+)&token=(?<token>[^\\s\"<>]+)",
+    private static readonly Regex _registrationCode = new(
+        "class=\"code\">\\s*(?<code>[0-9]+)\\s*<",
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
     internal static Account New() =>
         new($"end-to-end-{Guid.NewGuid():N}@example.com", Guid.NewGuid().ToString("N"));
 
-    internal static async Task RegisterAndConfirmAsync(HttpClient api, Account account, CancellationToken cancellationToken)
+    internal static async Task RegisterAndVerifyAsync(HttpClient api, Account account, CancellationToken cancellationToken)
     {
+        string registrationId;
+
         using (var registered = await Wire.SendAsync(
             api, HttpMethod.Post, "api/v1/auth/register", cancellationToken, new { email = account.Email, password = account.Password }))
         {
-            await Wire.ExpectAsync(registered, HttpStatusCode.Accepted, cancellationToken);
+            registrationId = Wire.Text(
+                await Wire.ExpectJsonAsync(registered, HttpStatusCode.Accepted, cancellationToken),
+                "registrationId");
         }
 
         string mail = await Mailbox.ReadHtmlAsync(account.Email, cancellationToken);
-        var link = _confirmationLink.Match(mail);
+        var code = _registrationCode.Match(mail);
 
-        if (!link.Success)
+        if (!code.Success)
         {
-            throw new InvalidOperationException($"The mail to {account.Email} holds no confirmation link: {mail}");
+            throw new InvalidOperationException($"The mail to {account.Email} holds no registration code: {mail}");
         }
 
-        using var confirmed = await Wire.SendAsync(
+        using var verified = await Wire.SendAsync(
             api,
             HttpMethod.Post,
-            "api/v1/auth/confirm-email",
+            "api/v1/auth/register/verify",
             cancellationToken,
-            new { email = account.Email, token = Uri.UnescapeDataString(link.Groups["token"].Value) });
+            new { registrationId, code = code.Groups["code"].Value });
 
-        await Wire.ExpectAsync(confirmed, HttpStatusCode.NoContent, cancellationToken);
+        await Wire.ExpectAsync(verified, HttpStatusCode.OK, cancellationToken);
     }
 
     internal static async Task<SignedIn> SignInAsync(HttpClient api, Account account, CancellationToken cancellationToken)

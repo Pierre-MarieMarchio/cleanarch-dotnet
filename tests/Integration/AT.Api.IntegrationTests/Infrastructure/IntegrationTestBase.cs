@@ -47,6 +47,8 @@ namespace AppTemplate.Api.IntegrationTests.Infrastructure;
 public sealed record TestUser(string Email, string Password);
 
 public sealed record TestSession(Guid UserId, TokenResponse Tokens);
+
+public sealed record PendingRegistration(TestUser User, string RegistrationId);
 //#endif
 /*#if (externalAuth)
 
@@ -155,32 +157,58 @@ public abstract class IntegrationTestBase : IAsyncLifetime
 
     protected async Task<TestUser> RegisterConfirmedUserAsync(HttpClient client, string? label = null)
     {
-        ArgumentNullException.ThrowIfNull(client);
-
-        var user = await RegisterUserAsync(client, label);
-        var (email, token) = ReadEmailLink(await RequireLastEmailToAsync(user.Email));
+        var (user, tokens) = await RegisterAndVerifyAsync(client, label);
 
         using var response = await client.PostAsJsonAsync(
-            $"{AuthRoute}/confirm-email",
-            new ConfirmEmailRequest(email, token),
+            $"{AuthRoute}/logout",
+            new LogoutRequest(tokens.RefreshToken),
             TestToken);
 
         if (response.StatusCode != HttpStatusCode.NoContent)
         {
             throw new InvalidOperationException(
-                $"Confirming {user.Email} failed with {(int)response.StatusCode}: " +
+                $"Ending the session {user.Email} verified in failed with {(int)response.StatusCode}: " +
                 await response.Content.ReadAsStringAsync(TestToken));
         }
 
         return user;
     }
 
-    protected static async Task<TestUser> RegisterUserAsync(HttpClient client, string? label = null)
+    private async Task<(TestUser User, TokenResponse Tokens)> RegisterAndVerifyAsync(HttpClient client, string? label)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+
+        var registration = await StartRegistrationAsync(client, label);
+        string code = ReadRegistrationCode(await RequireLastEmailToAsync(registration.User.Email));
+
+        using var response = await client.PostAsJsonAsync(
+            $"{AuthRoute}/register/verify",
+            new VerifyRegistrationRequest(registration.RegistrationId, code),
+            TestToken);
+
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            throw new InvalidOperationException(
+                $"Verifying {registration.User.Email} failed with {(int)response.StatusCode}: " +
+                await response.Content.ReadAsStringAsync(TestToken));
+        }
+
+        var tokens = (await ApiJson.ReadAsync<LoginResponse>(response, TestToken) as LoginResponse.Authenticated)?.Tokens
+            ?? throw new InvalidOperationException($"Verifying {registration.User.Email} did not sign it in.");
+
+        return (registration.User, tokens);
+    }
+
+    protected static async Task<PendingRegistration> StartRegistrationAsync(
+        HttpClient client,
+        string? label = null,
+        string? email = null,
+        string password = ValidPassword)
     {
         ArgumentNullException.ThrowIfNull(client);
 
         string suffix = Guid.NewGuid().ToString("N")[..12];
-        var request = new RegisterRequest($"{label ?? "user"}-{suffix}@integration.test", ValidPassword);
+        var request = new RegisterRequest(email ?? $"{label ?? "user"}-{suffix}@integration.test", password);
 
         using var response = await client.PostAsJsonAsync($"{AuthRoute}/register", request, TestToken);
 
@@ -191,7 +219,9 @@ public abstract class IntegrationTestBase : IAsyncLifetime
                 await response.Content.ReadAsStringAsync(TestToken));
         }
 
-        return new TestUser(request.Email, ValidPassword);
+        var pending = await ApiJson.ReadAsync<RegisterResponse>(response, TestToken);
+
+        return new PendingRegistration(new TestUser(request.Email, password), pending.RegistrationId);
     }
 
     protected static async Task<TokenResponse> LoginAsync(HttpClient client, TestUser user)
@@ -218,8 +248,7 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     protected async Task<(HttpClient Client, TestUser User, TestSession Session)> SignInAsync(string? label = null)
     {
         var client = CreateClient();
-        var user = await RegisterConfirmedUserAsync(client, label);
-        var tokens = await LoginAsync(client, user);
+        var (user, tokens) = await RegisterAndVerifyAsync(client, label);
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
 
@@ -282,6 +311,23 @@ public abstract class IntegrationTestBase : IAsyncLifetime
                 string.Join(", ", Emails.Snapshot().Select(sent => sent.Recipient)));
     }
 
+    protected static string ReadRegistrationCode(SentEmail email)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+
+        const string marker = "<p class=\"code\">";
+
+        int start = email.HtmlBody.IndexOf(marker, StringComparison.Ordinal);
+        if (start < 0)
+        {
+            throw new InvalidOperationException($"No code in the registration email: {email.HtmlBody}");
+        }
+
+        start += marker.Length;
+
+        return email.HtmlBody[start..email.HtmlBody.IndexOf('<', start)].Trim();
+    }
+
     protected static (string Email, string Token) ReadEmailLink(SentEmail email)
     {
         ArgumentNullException.ThrowIfNull(email);
@@ -291,7 +337,7 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         int start = email.HtmlBody.IndexOf(marker, StringComparison.Ordinal);
         if (start < 0)
         {
-            throw new InvalidOperationException($"No link in the confirmation email: {email.HtmlBody}");
+            throw new InvalidOperationException($"No link in the email: {email.HtmlBody}");
         }
 
         start += marker.Length;

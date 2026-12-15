@@ -8,44 +8,6 @@ internal sealed class EmailTokensService(
     UserManager<AppUser> userManager,
     IAppUserDirectory directory) : IEmailTokensService
 {
-    public async Task<string?> IssueEmailConfirmationAsync(
-        string email,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(email);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var user = await userManager.FindByEmailAsync(email);
-
-        if (user is not { EmailConfirmed: false })
-        {
-            return null;
-        }
-
-        return await userManager.GenerateEmailConfirmationTokenAsync(user);
-    }
-
-    public async Task<Guid?> ConfirmEmailAsync(
-        string email,
-        string token,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(email);
-        ArgumentNullException.ThrowIfNull(token);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var user = await userManager.FindByEmailAsync(email);
-
-        if (user is null)
-        {
-            return null;
-        }
-
-        var result = await userManager.ConfirmEmailAsync(user, token);
-
-        return result.Succeeded ? user.Id : null;
-    }
-
     public async Task<string?> IssuePasswordResetAsync(
         string email,
         CancellationToken cancellationToken = default)
@@ -55,7 +17,7 @@ internal sealed class EmailTokensService(
 
         var user = await userManager.FindByEmailAsync(email);
 
-        if (user is null)
+        if (user is not { EmailConfirmed: true })
         {
             return null;
         }

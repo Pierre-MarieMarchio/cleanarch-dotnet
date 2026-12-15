@@ -17,7 +17,7 @@ public sealed class SecretPrintingTests
     private const BindingFlags _declared = _printed | BindingFlags.NonPublic;
 
     private static readonly Regex _secretName = new(
-        "^(.*Password|.*Token|.+Codes?|Key|SharedKey|IdToken|.*Nonce)$",
+        "^(.*Password|PasswordHash|.*Token|.+Codes?|Key|SharedKey|IdToken|.*Nonce|RegistrationId)$",
         RegexOptions.None,
         TimeSpan.FromSeconds(5));
 
@@ -70,7 +70,8 @@ public sealed class SecretPrintingTests
     [Fact]
     public void TheSecretRule_IsSensitive_AndTellsAGeneratedToStringFromAWrittenOne()
     {
-        SecretMembersOf(typeof(GeneratedPrinting)).ShouldBe(["Password", "RefreshToken", "TwoFactorCode", "RecoveryCodes", "Key", "Nonce"]);
+        SecretMembersOf(typeof(GeneratedPrinting)).ShouldBe(
+            ["Password", "PasswordHash", "RefreshToken", "TwoFactorCode", "RecoveryCodes", "Key", "Nonce", "RegistrationId"]);
         SecretMembersOf(typeof(Error)).ShouldBeEmpty();
         SecretMembersOf(typeof(VerifyTwoFactorProbe)).ShouldBe(["ChallengeToken", "Code"]);
         SecretMembersOf(typeof(InvoiceProbe)).ShouldBeEmpty();
@@ -161,12 +162,15 @@ public sealed class SecretPrintingTests
         string Email,
         bool HasPassword,
         string Password,
+        string PasswordHash,
         string RefreshToken,
         string? TwoFactorCode,
         IReadOnlyList<string> RecoveryCodes,
         string Key,
         string KeyPrefix,
-        string Nonce);
+        string Nonce,
+        string RegistrationId,
+        Guid UserId);
 
     private sealed record VerifyTwoFactorProbe(string ChallengeToken, string Code);
 

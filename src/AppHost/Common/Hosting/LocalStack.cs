@@ -258,7 +258,6 @@ internal sealed partial class LocalStack
         var address = pages.GetEndpoint("http");
 
         host
-            .WithEnvironment("EmailConfirmation__ConfirmEmailUrl", $"{address}/confirm-email")
             .WithEnvironment("PasswordReset__ResetPasswordUrl", $"{address}/reset-password")
             .WithEnvironment("EmailChange__ConfirmEmailChangeUrl", $"{address}/confirm-email-change");
     }

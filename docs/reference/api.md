@@ -37,9 +37,11 @@ five minutes old instead.
 
 | Method | Route | Success | Notes |
 |---|---|---|---|
-| POST | `/register` † | 202 | Anonymous. Always `{"status":"pending"}`; the address learns by mail what happened. |
-| POST | `/confirm-email` † | 204 | Anonymous. `email` and `token` from the mailed link. |
-| POST | `/resend-confirmation-email` † | 204 | Anonymous. Same answer whether or not the address exists. |
+| POST | `/register` † | 202 | Anonymous. Always `{"status":"pending","registrationId":"…"}`; the address learns by mail what happened, a code when it is free. No account exists yet. |
+| POST | `/register/verify` † | 200 | Anonymous. `registrationId` and the mailed `code`; creates the confirmed account and answers as `login`. |
+| POST | `/register/resend` † | 202 | Anonymous. `registrationId`; mails a fresh code within the registration's limits, the same answer either way. |
+| POST | `/confirm-email` † | 410 | Anonymous. Retired: answers `auth.emailConfirmation.retired` and does nothing. |
+| POST | `/resend-confirmation-email` † | 410 | Anonymous. Retired: answers `auth.emailConfirmation.retired` and does nothing. |
 | POST | `/login` † | 200 | Anonymous. `status` is `authenticated` (with `tokens`) or `twoFactorRequired` (with `challengeToken`). |
 | POST | `/login/two-factor` † | 200 | Anonymous. The challenge and a code or recovery code; answers as `login`. |
 | POST | `/login/external` † | 200 | Anonymous. `provider`, `idToken` and the `nonce` whose SHA-256 the token carries, optional for a provider whose `RequireNonce` is `false`; answers as `login`, plus `accountCreated`. |
@@ -179,6 +181,8 @@ Under `/api/v1/maintenance`, `Administrator` policy; each answers `200` and the 
 | <!--#if (localAuth)--> |
 | DELETE | `/refresh-tokens/expired` | refresh-token rows past `RefreshToken:RetentionInDays` |
 | DELETE | `/security-events/expired` | security events past `SecurityEventLog:RetentionInDays` |
+| DELETE | `/pending-registrations/expired` | pending registrations past their lifetime whose last code is over a day old |
+| DELETE | `/accounts/unconfirmed` | accounts never confirmed, with an external sign-in or not, as an administrator's deletion does |
 <!--#endif-->
 
 <!--#endif-->
@@ -209,7 +213,11 @@ carries once one does.
 | `auth.refreshToken.invalid` | 401 | Unknown, expired, revoked or replayed; in cookie mode, no cookie |
 | `auth.externalSignIn.refused` | 401 | An unknown provider or a token that did not verify |
 | `auth.passkeySignIn.invalid` | 401 | Any passkey sign-in refusal |
-| `auth.confirmEmail.invalid`, `auth.resetPassword.invalid`, `auth.changeEmail.invalid` | 400 | The token is unknown, spent or expired |
+| `auth.registration.invalid` | 400 | One answer for a wrong, expired or spent code, an unknown registration and one for an address already held |
+| `auth.registration.alreadyRegistered` | 409 | A proven code whose address an account took since it was mailed; the address is told by mail |
+| `auth.registration.signInRequired` | 403 | A proven code created the account, but the account may not sign in now, locked out since; the client sends its holder to `login` |
+| `auth.emailConfirmation.retired` | 410 | `confirm-email` or `resend-confirmation-email`, retired in favour of the mailed code |
+| `auth.resetPassword.invalid`, `auth.changeEmail.invalid` | 400 | The token is unknown, spent or expired |
 | `auth.account.lockedOut` | 403 | A route that re-authenticates, `two-factor/confirm` or `change-password`, called by an account locked out by its failures or by an administrator |
 | `auth.account.reAuthenticationRequired` | 401 | A route that re-authenticates, called by an account without a password whose sign-in is over five minutes old; it carries `WWW-Authenticate: Bearer error="insufficient_user_authentication", max_age=300`, which a new sign-in satisfies and a refresh does not |
 | `auth.account.notFound` | 404 | An administration action naming no account |

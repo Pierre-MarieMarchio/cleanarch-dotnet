@@ -62,8 +62,6 @@ internal static class HostComposition
             #endif*/
 
             //#if (localAuth)
-            ["EmailConfirmation:ConfirmEmailUrl"] = "https://localhost:5001/confirm-email",
-
             ["EmailChange:ConfirmEmailChangeUrl"] = "https://localhost:5001/confirm-email-change",
             ["PasswordReset:ResetPasswordUrl"] = "https://localhost:5001/reset-password",
 

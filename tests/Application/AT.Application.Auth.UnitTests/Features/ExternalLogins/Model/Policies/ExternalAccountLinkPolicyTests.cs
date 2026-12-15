@@ -23,9 +23,9 @@ public sealed class ExternalAccountLinkPolicyTests
             .ShouldBe(ExternalAccountLinkDecision.Link);
 
     [Fact]
-    public void AnUnconfirmedLocalAccount_IsRefused() =>
+    public void AnUnconfirmedLocalAccount_IsReplacedByAProvisionedOne() =>
         ExternalAccountLinkPolicy.Decide(new LocalAccountMatch(_account, EmailConfirmed: false))
-            .ShouldBe(ExternalAccountLinkDecision.Refuse);
+            .ShouldBe(ExternalAccountLinkDecision.Provision);
 
     [Fact]
     public void EveryDecision_IsReachable()

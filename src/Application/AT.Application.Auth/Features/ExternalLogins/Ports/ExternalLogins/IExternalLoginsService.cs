@@ -17,7 +17,7 @@ public interface IExternalLoginsService
         string subject,
         CancellationToken cancellationToken = default);
 
-    Task<AccountIdentity?> ProvisionAsync(
+    Task<AccountCreationOutcome> ProvisionAsync(
         string email,
         string provider,
         string subject,

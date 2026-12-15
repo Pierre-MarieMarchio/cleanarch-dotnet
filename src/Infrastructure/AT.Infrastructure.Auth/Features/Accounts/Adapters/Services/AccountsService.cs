@@ -1,10 +1,8 @@
 ﻿using System.Security.Cryptography;
 using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Core.Common.Localization;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.PendingRegistrations;
 using AppTemplate.Infrastructure.Auth.Common.Identity;
-using AppTemplate.Infrastructure.Core.Common.Contexts;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Auth.Features.Accounts.Adapters.Services;
 
@@ -12,7 +10,8 @@ internal sealed class AccountsService(
     UserManager<AppUser> userManager,
     SignInManager<AppUser> signInManager,
     IAppUserDirectory directory,
-    ICurrentLanguage currentLanguage,
+    IConfirmedAccountEnrolment enrolment,
+    IPendingRegistrations pendingRegistrations,
     TimeProvider timeProvider) : IAccountsService
 {
     private static string? _decoyPasswordHash;
@@ -23,94 +22,35 @@ internal sealed class AccountsService(
             new AppUser(),
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))));
 
-    public async Task<AccountRegistrationOutcome> RegisterAsync(
+    public async Task<AccountCreationOutcome> CreateConfirmedAsync(
         string email,
-        string password,
+        string passwordHash,
+        string language,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        ArgumentNullException.ThrowIfNull(language);
 
-        var user = new AppUser
-        {
-            UserName = email,
-            Email = email,
-            CreatedAt = timeProvider.GetUtcNow(),
-            Language = currentLanguage.Tag,
-        };
+        var enrolled = await enrolment.EnrolAsync(
+            () => new AppUser
+            {
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true,
+                PasswordHash = passwordHash,
+                CreatedAt = timeProvider.GetUtcNow(),
+                Language = language,
+            },
+            async _ =>
+            {
+                await pendingRegistrations.DeleteForAddressAsync(email, cancellationToken);
 
-        var refusals = await RefusalsOfTheSubmittedValuesAsync(user, password);
+                return true;
+            },
+            cancellationToken);
 
-        if (refusals.Count > 0)
-        {
-            return Rejected(refusals);
-        }
-
-        var existing = await userManager.FindByEmailAsync(email);
-
-        if (existing is not null)
-        {
-            userManager.PasswordHasher.HashPassword(existing, password);
-
-            return AccountRegistrationOutcome.AlreadyRegistered(existing.EmailConfirmed);
-        }
-
-        IdentityResult result;
-
-        try
-        {
-            result = await userManager.CreateAsync(user, password);
-        }
-        catch (DbUpdateException exception)
-            when (DatabaseProvider.IsUniqueViolation(exception))
-        {
-            return await AlreadyRegisteredAfterALostRaceAsync(email);
-        }
-
-        if (result.Succeeded)
-        {
-            return AccountRegistrationOutcome.Created(user.Id);
-        }
-
-        return result.Errors.Any(IsDuplicate)
-            ? await AlreadyRegisteredAfterALostRaceAsync(email)
-            : Rejected([.. result.Errors]);
-    }
-
-    private async Task<List<IdentityError>> RefusalsOfTheSubmittedValuesAsync(AppUser candidate, string password)
-    {
-        var refusals = new List<IdentityError>();
-
-        foreach (var validator in userManager.PasswordValidators)
-        {
-            refusals.AddRange((await validator.ValidateAsync(userManager, candidate, password)).Errors);
-        }
-
-        foreach (var validator in userManager.UserValidators)
-        {
-            refusals.AddRange((await validator.ValidateAsync(userManager, candidate)).Errors.Where(error => !IsDuplicate(error)));
-        }
-
-        return refusals;
-    }
-
-    private async Task<AccountRegistrationOutcome> AlreadyRegisteredAfterALostRaceAsync(string email)
-    {
-        var winner = await userManager.FindByEmailAsync(email);
-
-        return AccountRegistrationOutcome.AlreadyRegistered(winner?.EmailConfirmed ?? false);
-    }
-
-    private static bool IsDuplicate(IdentityError error) =>
-        error.Code is nameof(IdentityErrorDescriber.DuplicateUserName) or nameof(IdentityErrorDescriber.DuplicateEmail);
-
-    private static AccountRegistrationOutcome Rejected(IReadOnlyCollection<IdentityError> refusals)
-    {
-        var byField = refusals.ToLookup(
-            error => error.Code is nameof(IdentityErrorDescriber.InvalidUserName)
-                or nameof(IdentityErrorDescriber.InvalidEmail),
-            error => error.Description);
-
-        return AccountRegistrationOutcome.Rejected(JoinOrNull(byField[true]), JoinOrNull(byField[false]));
+        return ToCreationOutcome(enrolled);
     }
 
     public async Task<CredentialCheckOutcome> VerifyCredentialAsync(
@@ -244,6 +184,12 @@ internal sealed class AccountsService(
     private void SpendADecoyKeyDerivation(AppUser user, string password) =>
         userManager.PasswordHasher.VerifyHashedPassword(user, user.PasswordHash ?? DecoyPasswordHash, password);
 
-    private static string? JoinOrNull(IEnumerable<string> descriptions) =>
-        descriptions.Any() ? string.Join(" ", descriptions) : null;
+    private static AccountCreationOutcome ToCreationOutcome(EnrolmentOutcome enrolled) => enrolled switch
+    {
+        { Status: EnrolmentStatus.Created, Account: { } account } => AccountCreationOutcome.Created(
+            new AccountIdentity(account.Id, account.Email ?? string.Empty, account.TwoFactorEnabled),
+            enrolled.ReplacedUserId),
+        { Status: EnrolmentStatus.AddressTaken } => AccountCreationOutcome.AddressTaken,
+        _ => AccountCreationOutcome.Rejected,
+    };
 }

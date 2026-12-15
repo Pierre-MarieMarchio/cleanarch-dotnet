@@ -19,6 +19,7 @@ export const grantPaths = [
   '/api/v1/auth/login/two-factor',
   '/api/v1/auth/login/external',
   '/api/v1/auth/passkeys/sign-in',
+  '/api/v1/auth/register/verify',
 ] as const;
 
 export const refreshPath = '/api/v1/auth/refresh';

@@ -63,8 +63,8 @@ Identity derives codes from. The stamp is 160 random bits, so its hash cannot be
 would only hide it from someone who already holds the stamp, at the price of a secret to rotate.
 `SecurityStampVerifier` compares the hash of the current stamp in constant time; a token issued
 before a rotation, or for an account since deleted, is refused. The module registers only the token
-providers it uses: data protection for the email confirmation, the authenticator, and its own
-`PasswordResetTokenProvider` and `EmailChangeTokenProvider`. Identity's Email and Phone providers,
+providers it uses: the authenticator, and its own `PasswordResetTokenProvider` and
+`EmailChangeTokenProvider`. Identity's Email and Phone providers,
 whose codes derive from the stamp, are not registered: a feature that mails a code registers the one
 it needs. The module composes the Identity core rather than `AddIdentity` and registers no scheme of
 its own, so none of Identity's cookie schemes is registered: a bearer API reads no cookie.
@@ -128,12 +128,12 @@ issued before `auth_time` existed carries none and counts as an old sign-in.
 `RecentSignInTests` refreshes a session past five minutes and is asked to sign in again.
 
 A credential change (password, second factor, passkey removal) ends every other session; a
-password reset or an address confirmation through the mailed link ends them all.
+password reset or a confirmed address change ends them all.
 
 Which sessions end depends on where the change came from. Made from a session, a password change,
 arming or dropping the second factor, or removing a passkey spares that session, which has just
-proved the new posture; a reset or a confirmation through a mailed link comes from no session and
-spares none, nor does an administrator's lock or role change, nor a token that names no session.
+proved the new posture; a reset comes from no session and spares none, nor does a confirmed
+address change, an administrator's lock or role change, nor a token that names no session.
 The security stamp fails every access token at its next validation, but refresh tokens are this
 project's own and outlive a stamp rotation, so every credential change goes through
 `CredentialInvalidationPolicy`, which revokes the grants, rotates the stamp through
@@ -145,9 +145,7 @@ not recorded either, as `SecurityStampServiceTests` shows. A use case that revok
 credential as well does so before calling the policy, for the same reason. Identity rotates the
 stamp on its own for some of these changes, so the stamp turns twice there; no use case issues a
 token between the two. A new operation that takes access away calls the policy rather than rotating
-the stamp itself. Confirming an address does too: the rotation is what makes its link work once,
-since Identity binds the confirmation token to the stamp, as `ConfirmEmailTests` and
-`RegistrationFlowTests` show.
+the stamp itself.
 `logout-all` revokes every grant and rotates nothing: the access token that asked ends with its
 session all the same.
 
@@ -302,8 +300,11 @@ The client runs the provider's authorisation flow with PKCE and posts the `id_to
 mints its own tokens, with the same `status` shapes as `login` plus `accountCreated`. One adapter
 serves every OpenID Connect provider: adding one is an entry under `ExternalIdentity:Providers`,
 with no secret. An identity is linked on (provider, subject); an existing account is linked
-automatically only when both the provider and the account have proved the address. An armed second
-factor still applies.
+automatically only when both the provider and the account have proved the address. An identity
+whose proved address an unconfirmed account holds creates an account in its place, the replaced one
+recorded and announced as a deleted account, and ends the address's pending registrations
+([registration](accounts.md#registration-and-email-confirmation)). An armed second factor still
+applies.
 
 The provider proves the address with the claim its entry names in `EmailVerifiedClaim`,
 `email_verified` by default, read as the JSON boolean `true` or the string `"true"`. Any other value,
@@ -337,7 +338,7 @@ signature, the lifetime's bounds and the purge;
 ### Browsers: the refresh-token cookie
 
 A client sending `X-Refresh-Token-Mode: cookie` on `login`, `login/two-factor`, `login/external`,
-`passkeys/sign-in`, `refresh` and `logout` receives the refresh token as the `refresh_token`
+`passkeys/sign-in`, `register/verify`, `refresh` and `logout` receives the refresh token as the `refresh_token`
 cookie (`HttpOnly`, `Secure`, `SameSite=Strict`) instead of in the body. Its path is the auth routes
 of the version the request came in on, `/api/v1/auth` for version 1, so a client of a later version
 refreshes under that version's routes. The cookie is read only beside that header, which is the defence against cross-site requests;

@@ -1,12 +1,11 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+﻿using AppTemplate.Application.Auth.Common.Policies;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Model.Errors;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Model.Policies;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalIdentity;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalLogins;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
-using AppTemplate.Application.Auth.Features.Sessions.Ports.CurrentSession;
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
-using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Core.Common.Redaction;
 using AppTemplate.Application.Core.Common.Results;
 using Mediator;
@@ -26,11 +25,9 @@ public sealed record SignInWithExternalProviderCommand(string Provider, string I
 public sealed class SignInWithExternalProviderCommandHandler(
     IExternalIdentityVerifier verifier,
     IExternalLoginsService externalLogins,
-    IAccountsService accounts,
-    ISessionTokensService sessionTokens,
-    ITwoFactorService twoFactor,
     ISecurityEventLog securityEventLog,
-    ICurrentSession currentSession) : ICommandHandler<SignInWithExternalProviderCommand, Result<SignInWithExternalProviderOutcome>>
+    AccountEnrolmentPolicy enrolment,
+    SignInCompletionPolicy signIn) : ICommandHandler<SignInWithExternalProviderCommand, Result<SignInWithExternalProviderOutcome>>
 {
     public async ValueTask<Result<SignInWithExternalProviderOutcome>> Handle(
         SignInWithExternalProviderCommand request,
@@ -72,16 +69,9 @@ public sealed class SignInWithExternalProviderCommandHandler(
 
         var match = await externalLogins.FindByEmailAsync(identity.Email, cancellationToken);
 
-        return ExternalAccountLinkPolicy.Decide(match) switch
-        {
-            ExternalAccountLinkDecision.Provision =>
-                await ProvisionAsync(identity, cancellationToken),
-
-            ExternalAccountLinkDecision.Link =>
-                await LinkAsync(match!.Account, identity, cancellationToken),
-
-            _ => await RefuseUnconfirmedLinkAsync(match!.Account),
-        };
+        return ExternalAccountLinkPolicy.Decide(match) is ExternalAccountLinkDecision.Link
+            ? await LinkAsync(match!.Account, identity, cancellationToken)
+            : await ProvisionAsync(identity, cancellationToken);
     }
 
     private static Result<SignInWithExternalProviderOutcome> Refused() =>
@@ -91,18 +81,18 @@ public sealed class SignInWithExternalProviderCommandHandler(
         VerifiedExternalIdentity identity,
         CancellationToken cancellationToken)
     {
-        var account = await externalLogins.ProvisionAsync(
+        var creation = await externalLogins.ProvisionAsync(
             identity.Email!,
             identity.Provider,
             identity.Subject,
             cancellationToken);
 
-        if (account is null)
+        if (creation is not { Status: AccountCreationStatus.Created, Account: { } account })
         {
             return Refused();
         }
 
-        await securityEventLog.RecordAsync(SecurityEvent.Registered(account.UserId));
+        await enrolment.RecordAsync(account, creation.ReplacedUserId, cancellationToken);
 
         return await CompleteSignInAsync(account, accountCreated: true, cancellationToken);
     }
@@ -126,47 +116,27 @@ public sealed class SignInWithExternalProviderCommandHandler(
         return await CompleteSignInAsync(account, accountCreated: false, cancellationToken);
     }
 
-    private async Task<Result<SignInWithExternalProviderOutcome>> RefuseUnconfirmedLinkAsync(AccountIdentity account)
-    {
-        await securityEventLog.RecordAsync(
-            SecurityEvent.AuthenticationFailed(account.UserId, CredentialCheckStatus.EmailNotConfirmed));
-
-        return Refused();
-    }
-
     private async Task<Result<SignInWithExternalProviderOutcome>> CompleteSignInAsync(
         AccountIdentity account,
         bool accountCreated,
         CancellationToken cancellationToken)
     {
-        if (!await accounts.CanSignInAsync(account.UserId, cancellationToken))
+        return await signIn.CompleteAsync(account, cancellationToken) switch
         {
-            await securityEventLog.RecordAsync(
-                SecurityEvent.AuthenticationFailed(account.UserId, CredentialCheckStatus.LockedOut));
+            LoginOutcome.Authenticated session => Result.Success<SignInWithExternalProviderOutcome>(
+                new SignInWithExternalProviderOutcome.Authenticated(
+                    session.UserId,
+                    session.Email,
+                    session.AccessToken,
+                    session.AccessTokenExpiresAt,
+                    session.RefreshToken,
+                    session.RefreshTokenExpiresAt,
+                    accountCreated)),
 
-            return Refused();
-        }
+            LoginOutcome.TwoFactorRequired challenge => Result.Success<SignInWithExternalProviderOutcome>(
+                new SignInWithExternalProviderOutcome.TwoFactorRequired(challenge.ChallengeToken)),
 
-        if (account.TwoFactorEnabled)
-        {
-            var challenge = await twoFactor.IssueChallengeAsync(account.UserId, cancellationToken);
-
-            return Result.Success<SignInWithExternalProviderOutcome>(
-                new SignInWithExternalProviderOutcome.TwoFactorRequired(challenge.ChallengeToken));
-        }
-
-        await securityEventLog.RecordAsync(SecurityEvent.LoginSucceeded(account.UserId));
-
-        var session = await sessionTokens.StartSessionAsync(account, currentSession.Client, cancellationToken);
-
-        return Result.Success<SignInWithExternalProviderOutcome>(
-            new SignInWithExternalProviderOutcome.Authenticated(
-                session.UserId,
-                session.Email,
-                session.AccessToken,
-                session.AccessTokenExpiresAt,
-                session.RefreshToken,
-                session.RefreshTokenExpiresAt,
-                accountCreated));
+            _ => Refused(),
+        };
     }
 }

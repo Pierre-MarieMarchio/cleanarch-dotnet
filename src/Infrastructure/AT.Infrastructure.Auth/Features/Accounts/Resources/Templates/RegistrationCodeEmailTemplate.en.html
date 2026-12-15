@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your registration code</title>
+    <style>
+      * {
+        font-family: Arial, sans-serif;
+      }
+
+      body,
+      table {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        background-color: #f4f4f4;
+      }
+
+      .email-container {
+        padding: 20px;
+        background-color: #ffffff;
+        border-radius: 8px;
+        text-align: center;
+        box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
+      }
+
+      h2 {
+        color: #333;
+      }
+
+      p {
+        color: #555;
+        font-size: 16px;
+      }
+
+      .code {
+        color: #333;
+        font-size: 28px;
+        font-weight: bold;
+        letter-spacing: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <table role="presentation" class="email-container">
+      <tr>
+        <td>
+          <h2>Welcome</h2>
+          <p>
+            Enter this code where you signed up to confirm your email address
+            and finish creating your account.
+          </p>
+          <p class="code">{{Code}}</p>
+          <p>
+            Never share this code with anyone: nobody will ever ask you for it.
+          </p>
+          <p>
+            If you did not ask to create an account, ignore this email; no
+            account is created without this code.
+          </p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

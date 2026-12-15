@@ -36,7 +36,6 @@ public sealed class GrantTableFixture : IAsyncLifetime
                 ["ConnectionStrings:Default"] = _server.ConnectionString,
 
                 ["IdentitySeed:Enabled"] = "false",
-                ["EmailConfirmation:ConfirmEmailUrl"] = "https://app.example.test/confirm-email",
                 ["PasswordReset:ResetPasswordUrl"] = "https://app.example.test/reset-password",
                 ["EmailChange:ConfirmEmailChangeUrl"] = "https://app.example.test/confirm-email-change",
             })

@@ -1,4 +1,5 @@
-﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+﻿using AppTemplate.Application.Auth.Common.Policies;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalIdentity;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalLogins;
 using AppTemplate.Application.Auth.Features.ExternalLogins.UseCases.Commands.SignInWithExternalProvider;
@@ -6,7 +7,10 @@ using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLo
 using AppTemplate.Application.Auth.Features.Sessions.Ports.SessionTokens;
 using AppTemplate.Application.Auth.Features.TwoFactor.Ports.TwoFactor;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
+using AppTemplate.Application.Core.Common.Events;
+using AppTemplate.Application.Core.Common.Ports;
 using AppTemplate.Application.Core.Common.Results;
+using AppTemplate.Domain.Core.Common.Primitives;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -34,6 +38,7 @@ public sealed class SignInWithExternalProviderTests
     private readonly ISessionTokensService _sessionTokens = Substitute.For<ISessionTokensService>();
     private readonly ITwoFactorService _twoFactor = Substitute.For<ITwoFactorService>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
+    private readonly IDomainEventPublisher _domainEvents = Substitute.For<IDomainEventPublisher>();
     private readonly ValidatedHandler<SignInWithExternalProviderCommand, Result<SignInWithExternalProviderOutcome>> _useCase;
 
     public SignInWithExternalProviderTests()
@@ -42,11 +47,16 @@ public sealed class SignInWithExternalProviderTests
             new SignInWithExternalProviderCommandHandler(
                 _verifier,
                 _externalLogins,
-                _accounts,
-                _sessionTokens,
-                _twoFactor,
                 _securityEventLog,
-                new StubCurrentSession(null, _client)).Handle,
+                new AccountEnrolmentPolicy(
+                    new AccountDeletionPolicy(_securityEventLog, _domainEvents, TheClock.Start()),
+                    _securityEventLog),
+                new SignInCompletionPolicy(
+                    _accounts,
+                    _twoFactor,
+                    _sessionTokens,
+                    _securityEventLog,
+                    new StubCurrentSession(null, _client))).Handle,
             new SignInWithExternalProviderCommandValidator());
 
         _sessionTokens.StartEachSessionWith("access-token", _accessTokenExpiry, "refresh-token", _refreshTokenExpiry);
@@ -140,7 +150,7 @@ public sealed class SignInWithExternalProviderTests
 
         var provisioned = AnAccount();
         _externalLogins.ProvisionAsync(_email, _provider, "a-different-subject", Arg.Any<CancellationToken>())
-            .Returns(provisioned);
+            .Returns(AccountCreationOutcome.Created(provisioned, replacedUserId: null));
 
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
@@ -175,7 +185,7 @@ public sealed class SignInWithExternalProviderTests
 
         GivenTheToken(AVerifiedIdentity());
         _externalLogins.ProvisionAsync(_email, _provider, _subject, Arg.Any<CancellationToken>())
-            .Returns(provisioned);
+            .Returns(AccountCreationOutcome.Created(provisioned, replacedUserId: null));
 
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
@@ -197,7 +207,7 @@ public sealed class SignInWithExternalProviderTests
 
         GivenTheToken(AVerifiedIdentity());
         _externalLogins.ProvisionAsync(_email, _provider, _subject, Arg.Any<CancellationToken>())
-            .Returns(provisioned);
+            .Returns(AccountCreationOutcome.Created(provisioned, replacedUserId: null));
 
         await _useCase.Handle(AValidRequest(), TestToken);
 
@@ -210,7 +220,7 @@ public sealed class SignInWithExternalProviderTests
     {
         GivenTheToken(AVerifiedIdentity());
         _externalLogins.ProvisionAsync(_email, _provider, _subject, Arg.Any<CancellationToken>())
-            .Returns((AccountIdentity?)null);
+            .Returns(AccountCreationOutcome.AddressTaken);
 
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
@@ -261,38 +271,44 @@ public sealed class SignInWithExternalProviderTests
     }
 
     [Fact]
-    public async Task AnUnconfirmedLocalAccount_IsNeitherLinkedNorSignedIn()
+    public async Task AnUnconfirmedLocalAccount_IsReplacedByAProvisionedOne_AndNeverLinked()
     {
-        var account = AnAccount();
+        var unconfirmed = AnAccount();
+        var provisioned = AnAccount();
 
         GivenTheToken(AVerifiedIdentity());
         _externalLogins.FindByEmailAsync(_email, Arg.Any<CancellationToken>())
-            .Returns(new LocalAccountMatch(account, EmailConfirmed: false));
+            .Returns(new LocalAccountMatch(unconfirmed, EmailConfirmed: false));
+        _externalLogins.ProvisionAsync(_email, _provider, _subject, Arg.Any<CancellationToken>())
+            .Returns(AccountCreationOutcome.Created(provisioned, unconfirmed.UserId));
 
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.ShouldBe(_refusal);
+        var authenticated = result.Value.ShouldBeOfType<SignInWithExternalProviderOutcome.Authenticated>();
+        authenticated.UserId.ShouldBe(provisioned.UserId);
+        authenticated.AccountCreated.ShouldBeTrue();
         await _externalLogins.DidNotReceive()
             .LinkAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _externalLogins.DidNotReceive()
-            .ProvisionAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        _sessionTokens.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
-    public async Task ARefusedLink_IsRecordedAgainstTheAccountItWasRefusedFor()
+    public async Task AReplacedAccount_IsRecordedAndAnnouncedAsADeletedAccount()
     {
-        var account = AnAccount();
+        var unconfirmed = AnAccount();
+        var provisioned = AnAccount();
 
         GivenTheToken(AVerifiedIdentity());
         _externalLogins.FindByEmailAsync(_email, Arg.Any<CancellationToken>())
-            .Returns(new LocalAccountMatch(account, EmailConfirmed: false));
+            .Returns(new LocalAccountMatch(unconfirmed, EmailConfirmed: false));
+        _externalLogins.ProvisionAsync(_email, _provider, _subject, Arg.Any<CancellationToken>())
+            .Returns(AccountCreationOutcome.Created(provisioned, unconfirmed.UserId));
 
         await _useCase.Handle(AValidRequest(), TestToken);
 
-        await _securityEventLog.Received(1).RecordAsync(
-            SecurityEvent.AuthenticationFailed(account.UserId, CredentialCheckStatus.EmailNotConfirmed));
+        await _securityEventLog.Received(1).RecordAsync(SecurityEvent.AccountDeleted(unconfirmed.UserId));
+        await _domainEvents.Received(1).PublishAsync(
+            Arg.Is<UserAccountDeleted>(deleted => deleted.UserId == UserId.Create(unconfirmed.UserId)),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -307,8 +323,8 @@ public sealed class SignInWithExternalProviderTests
             await RefusalFrom(() =>
             {
                 GivenTheToken(AVerifiedIdentity());
-                _externalLogins.FindByEmailAsync(_email, Arg.Any<CancellationToken>())
-                    .Returns(new LocalAccountMatch(AnAccount(), EmailConfirmed: false));
+                _externalLogins.ProvisionAsync(_email, _provider, _subject, Arg.Any<CancellationToken>())
+                    .Returns(AccountCreationOutcome.AddressTaken);
             }),
 
             await RefusalFrom(() =>

@@ -8,7 +8,7 @@ using System;
 namespace AppTemplate.Presentation.Client.Generated.Models
 {
     /// <summary>
-    /// The reset token mailed to the address and the new password, sent in the body as ConfirmEmailRequest is.
+    /// The reset token mailed to the address and the new password, sent in the body as ConfirmEmailChangeRequest is.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class ResetPasswordRequest : IAdditionalDataHolder, IParsable

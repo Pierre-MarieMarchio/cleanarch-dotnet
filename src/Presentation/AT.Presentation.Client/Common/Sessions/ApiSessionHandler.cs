@@ -12,6 +12,7 @@ internal sealed class ApiSessionHandler(ApiSession session, Uri baseAddress) : D
         "/api/v1/auth/login/two-factor",
         "/api/v1/auth/login/external",
         "/api/v1/auth/passkeys/sign-in",
+        "/api/v1/auth/register/verify",
         ApiSession.RefreshPath,
         ApiSession.LogoutPath,
     ];

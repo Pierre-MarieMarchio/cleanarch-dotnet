@@ -1,5 +1,7 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.PendingRegistrations;
 using AppTemplate.Application.Auth.Features.ExternalLogins.Ports.ExternalLogins;
+using AppTemplate.Application.Core.Common.Localization;
 using AppTemplate.Infrastructure.Auth.Common.Identity;
 using Microsoft.AspNetCore.Identity;
 
@@ -8,6 +10,9 @@ namespace AppTemplate.Infrastructure.Auth.Features.ExternalLogins.Adapters.Servi
 internal sealed class ExternalLoginsService(
     UserManager<AppUser> userManager,
     IAppUserDirectory directory,
+    IConfirmedAccountEnrolment enrolment,
+    IPendingRegistrations pendingRegistrations,
+    ICurrentLanguage currentLanguage,
     TimeProvider timeProvider) : IExternalLoginsService
 {
     public async Task<AccountIdentity?> FindByExternalLoginAsync(
@@ -53,7 +58,7 @@ internal sealed class ExternalLoginsService(
         return result.Succeeded;
     }
 
-    public async Task<AccountIdentity?> ProvisionAsync(
+    public async Task<AccountCreationOutcome> ProvisionAsync(
         string email,
         string provider,
         string subject,
@@ -61,36 +66,40 @@ internal sealed class ExternalLoginsService(
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var user = new AppUser
-        {
-            UserName = email,
-            Email = email,
-            EmailConfirmed = true,
-            CreatedAt = timeProvider.GetUtcNow(),
-        };
+        var enrolled = await enrolment.EnrolAsync(
+            () => new AppUser
+            {
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true,
+                CreatedAt = timeProvider.GetUtcNow(),
+                Language = currentLanguage.Tag,
+            },
+            async user =>
+            {
+                if (!(await userManager.AddLoginAsync(user, new UserLoginInfo(provider, subject, provider))).Succeeded)
+                {
+                    return false;
+                }
 
-        var created = await userManager.CreateAsync(user);
+                await pendingRegistrations.DeleteForAddressAsync(email, cancellationToken);
 
-        return created.Succeeded ? await LinkNewAccountAsync(user, provider, subject) : null;
-    }
+                return true;
+            },
+            cancellationToken);
 
-    private async Task<AccountIdentity?> LinkNewAccountAsync(
-        AppUser user,
-        string provider,
-        string subject)
-    {
-        var linked = await userManager.AddLoginAsync(user, new UserLoginInfo(provider, subject, provider));
-
-        if (!linked.Succeeded)
-        {
-            await userManager.DeleteAsync(user);
-
-            return null;
-        }
-
-        return ToAccountIdentity(user);
+        return ToCreationOutcome(enrolled);
     }
 
     private static AccountIdentity ToAccountIdentity(AppUser user) =>
         new(user.Id, user.Email ?? string.Empty, user.TwoFactorEnabled);
+
+    private static AccountCreationOutcome ToCreationOutcome(EnrolmentOutcome enrolled) => enrolled switch
+    {
+        { Status: EnrolmentStatus.Created, Account: { } account } => AccountCreationOutcome.Created(
+            new AccountIdentity(account.Id, account.Email ?? string.Empty, account.TwoFactorEnabled),
+            enrolled.ReplacedUserId),
+        { Status: EnrolmentStatus.AddressTaken } => AccountCreationOutcome.AddressTaken,
+        _ => AccountCreationOutcome.Rejected,
+    };
 }

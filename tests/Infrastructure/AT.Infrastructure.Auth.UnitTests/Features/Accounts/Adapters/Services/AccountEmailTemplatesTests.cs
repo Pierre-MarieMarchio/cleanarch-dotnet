@@ -14,11 +14,12 @@ public sealed class AccountEmailTemplatesTests
     {
         ["ConfirmationLink"] = "https://localhost/x",
         ["ResetLink"] = "https://localhost/x",
+        ["Code"] = "12345678",
     };
 
     [Theory]
-    [InlineData("RegisterEmailTemplate", "en", "Confirm your email address")]
-    [InlineData("RegisterEmailTemplate", "fr", "Confirmez votre adresse e-mail")]
+    [InlineData("RegistrationCodeEmailTemplate", "en", "Your registration code")]
+    [InlineData("RegistrationCodeEmailTemplate", "fr", "Votre code d'inscription")]
     [InlineData("PasswordResetEmailTemplate", "en", "Reset your password")]
     [InlineData("PasswordResetEmailTemplate", "fr", "Réinitialisez votre mot de passe")]
     [InlineData("EmailChangeEmailTemplate", "en", "Confirm your new email address")]
@@ -33,18 +34,18 @@ public sealed class AccountEmailTemplatesTests
     [Fact]
     public void TheSubjectAndTheBody_AreAlwaysInTheSameLanguage()
     {
-        var french = new EmailTemplate(_module, "RegisterEmailTemplate").Render("fr", _placeholders);
+        var french = new EmailTemplate(_module, "RegistrationCodeEmailTemplate").Render("fr", _placeholders);
 
-        french.Subject.ShouldBe("Confirmez votre adresse e-mail");
+        french.Subject.ShouldBe("Votre code d'inscription");
         french.HtmlBody.ShouldContain("Bienvenue");
         french.HtmlBody.ShouldNotContain(
-            "Thank you for signing up",
+            "Enter this code",
             Case.Sensitive,
             "a French subject over an English body is the defect this arrangement exists to prevent");
     }
 
     [Theory]
-    [InlineData("RegisterEmailTemplate")]
+    [InlineData("RegistrationCodeEmailTemplate")]
     [InlineData("PasswordResetEmailTemplate")]
     [InlineData("EmailChangeEmailTemplate")]
     [InlineData("AlreadyRegisteredEmailTemplate")]

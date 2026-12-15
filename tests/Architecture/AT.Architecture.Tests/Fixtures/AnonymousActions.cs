@@ -16,7 +16,9 @@ internal static class AnonymousActions
         "Register",
         "RequestPasswordReset",
         "ResendConfirmationEmail",
+        "ResendRegistrationCode",
         "ResetPassword",
+        "VerifyRegistration",
         //#endif
     ];
 

@@ -2,9 +2,10 @@
 
 public interface IAccountsService
 {
-    Task<AccountRegistrationOutcome> RegisterAsync(
+    Task<AccountCreationOutcome> CreateConfirmedAsync(
         string email,
-        string password,
+        string passwordHash,
+        string language,
         CancellationToken cancellationToken = default);
 
     Task<CredentialCheckOutcome> VerifyCredentialAsync(

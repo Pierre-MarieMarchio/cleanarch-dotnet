@@ -1,6 +1,5 @@
 ﻿using AppTemplate.Application.Auth.Features.Accounts.Ports.AccountEmails;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.Accounts;
-using AppTemplate.Application.Auth.Features.Accounts.Ports.EmailTokens;
+using AppTemplate.Application.Auth.Features.Accounts.Ports.PendingRegistrations;
 using AppTemplate.Application.Auth.Features.Accounts.UseCases.Commands.Register;
 using AppTemplate.Application.Auth.Features.SecurityEvents.Ports.SecurityEventLog;
 using AppTemplate.Application.Auth.UnitTests.TestDoubles;
@@ -18,165 +17,128 @@ public sealed class RegisterTests
 {
     private const string _email = "someone@example.com";
     private const string _password = "correct horse battery";
-    private const string _token = "confirmation-token";
+    private const string _registrationId = "0190a3b1c2d34e5f8a9b0c1d2e3f4a5b.c2VjcmV0LXNlY3JldC0xMg";
+    private const string _code = "04812736";
 
-    private static readonly EmailMessage _confirmation = new("Confirm your email address", "<html>confirm</html>", "the text");
+    private static readonly EmailMessage _codeMail = new("Your registration code", "<html>code</html>", "the text");
     private static readonly EmailMessage _notice = new("You already have an account", "<html>notice</html>", "the text");
 
-    private readonly IAccountsService _accounts = Substitute.For<IAccountsService>();
-    private readonly IEmailTokensService _emailTokens = Substitute.For<IEmailTokensService>();
+    private readonly IPendingRegistrations _pendingRegistrations = Substitute.For<IPendingRegistrations>();
     private readonly IAccountEmailFactory _emailFactory = Substitute.For<IAccountEmailFactory>();
     private readonly IBackgroundEmailSender _emails = Substitute.For<IBackgroundEmailSender>();
     private readonly ISecurityEventLog _securityEventLog = Substitute.For<ISecurityEventLog>();
-    private readonly ValidatedHandler<RegisterCommand, Result> _useCase;
+    private readonly Guid _holderId = Guid.CreateVersion7();
+    private readonly ValidatedHandler<RegisterCommand, Result<string>> _useCase;
 
     public RegisterTests()
     {
         _useCase = new(
             new RegisterCommandHandler(
-                _accounts,
-                _emailTokens,
+                _pendingRegistrations,
                 _emailFactory,
                 _emails,
                 _securityEventLog,
                 NullLogger<RegisterCommandHandler>.Instance).Handle,
             new RegisterCommandValidator());
 
-        _emailTokens.IssueEmailConfirmationAsync(_email, Arg.Any<CancellationToken>()).Returns(_token);
-        _emailFactory.CreateConfirmation(_email, _token).Returns(_confirmation);
+        _emailFactory.CreateRegistrationCode(_code).Returns(_codeMail);
         _emailFactory.CreateAlreadyRegistered(_email).Returns(_notice);
     }
 
-    public enum AddressState
-    {
-        Unknown,
-        TakenAndConfirmed,
-        TakenAndUnconfirmed,
-    }
-
-    public static TheoryData<AddressState> EveryState => [.. Enum.GetValues<AddressState>()];
+    public static TheoryData<RegistrationStartStatus> EveryAcceptedStatus =>
+    [
+        RegistrationStartStatus.CodeIssued,
+        RegistrationStartStatus.AddressTaken,
+        RegistrationStartStatus.Withheld,
+    ];
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task AnUnknownAddress_CreatesTheAccountAndMailsAConfirmationLink()
+    public async Task AFreeAddress_MailsTheCode_AndAnswersTheRegistrationId()
     {
-        var userId = GivenTheAddressIs(AddressState.Unknown);
+        GivenTheRegistrationIs(RegistrationStartStatus.CodeIssued);
 
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        await _securityEventLog.Received(1).RecordAsync(SecurityEvent.Registered(userId));
-        _emails.Received(1).Enqueue(_email, _confirmation);
+        result.Value.ShouldBe(_registrationId);
+        _emails.Received(1).Enqueue(_email, _codeMail);
         _emailFactory.DidNotReceive().CreateAlreadyRegistered(Arg.Any<string>());
     }
 
     [Fact]
-    public async Task ATakenConfirmedAddress_MailsANoticeAndNoToken()
+    public async Task ATakenAddress_MailsANotice_AndNoCode()
     {
-        GivenTheAddressIs(AddressState.TakenAndConfirmed);
+        GivenTheRegistrationIs(RegistrationStartStatus.AddressTaken);
 
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBe(_registrationId);
         _emails.Received(1).Enqueue(_email, _notice);
-        _emailTokens.ReceivedCalls().ShouldBeEmpty();
-        _securityEventLog.ReceivedCalls().ShouldBeEmpty();
+        _emailFactory.DidNotReceive().CreateRegistrationCode(Arg.Any<string>());
     }
 
     [Fact]
-    public async Task ATakenUnconfirmedAddress_MailsAFreshConfirmationLink()
+    public async Task AWithheldRegistration_MailsNothing()
     {
-        GivenTheAddressIs(AddressState.TakenAndUnconfirmed);
+        GivenTheRegistrationIs(RegistrationStartStatus.Withheld);
 
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        _emails.Received(1).Enqueue(_email, _confirmation);
-        _emailFactory.DidNotReceive().CreateAlreadyRegistered(Arg.Any<string>());
-        _securityEventLog.ReceivedCalls().ShouldBeEmpty();
+        result.Value.ShouldBe(_registrationId);
+        _emails.ReceivedCalls().ShouldBeEmpty();
     }
 
-    [Theory]
-    [MemberData(nameof(EveryState))]
-    public async Task EveryState_SendsExactlyOneMail_ToTheSubmittedAddress(AddressState state)
+    [Fact]
+    public async Task AWithheldRegistration_IsRecordedAsASecurityEvent_NamingTheAccountAtTheAddress()
     {
-        GivenTheAddressIs(state);
+        GivenTheRegistrationIs(RegistrationStartStatus.Withheld);
 
         await _useCase.Handle(AValidRequest(), TestToken);
 
-        _emails.ReceivedCalls().Count().ShouldBe(1);
-        _emails.Received(1).Enqueue(_email, Arg.Any<EmailMessage>());
-    }
-
-    [Fact]
-    public async Task EveryState_IsAnsweredIdentically()
-    {
-        var answers = new List<Result>();
-
-        foreach (var state in Enum.GetValues<AddressState>())
-        {
-            GivenTheAddressIs(state);
-            answers.Add(await _useCase.Handle(AValidRequest(), TestToken));
-        }
-
-        answers.ShouldAllBe(answer => answer.IsSuccess && answer.Error == null);
+        await _securityEventLog.Received(1).RecordAsync(SecurityEvent.RegistrationCodeWithheld(_holderId));
     }
 
     [Theory]
-    [MemberData(nameof(EveryState))]
-    public async Task AFailureWhileComposingTheMessage_NeverChangesTheAnswer(AddressState state)
+    [InlineData(RegistrationStartStatus.CodeIssued)]
+    [InlineData(RegistrationStartStatus.AddressTaken)]
+    public async Task ARegistrationWithinTheBudget_RecordsNoSecurityEvent(RegistrationStartStatus status)
     {
-        GivenTheAddressIs(state);
-        _emailFactory.CreateConfirmation(Arg.Any<string>(), Arg.Any<string>())
+        GivenTheRegistrationIs(status);
+
+        await _useCase.Handle(AValidRequest(), TestToken);
+
+        _securityEventLog.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task EveryAcceptedRegistration_IsAnsweredIdentically()
+    {
+        var answers = new List<Result<string>>();
+
+        foreach (var status in EveryAcceptedStatus)
+        {
+            GivenTheRegistrationIs(status);
+            answers.Add(await _useCase.Handle(AValidRequest(), TestToken));
+        }
+
+        answers.ShouldAllBe(answer => answer.IsSuccess && answer.Value == _registrationId);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryAcceptedStatus))]
+    public async Task AFailureWhileComposingTheMessage_NeverChangesTheAnswer(RegistrationStartStatus status)
+    {
+        GivenTheRegistrationIs(status);
+        _emailFactory.CreateRegistrationCode(Arg.Any<string>())
             .Throws(new InvalidOperationException("The template is missing."));
         _emailFactory.CreateAlreadyRegistered(Arg.Any<string>())
             .Throws(new InvalidOperationException("The template is missing."));
 
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBe(_registrationId);
         _emails.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task NoIssuedToken_SendsNothing_AndStillSucceeds()
-    {
-        GivenTheAddressIs(AddressState.TakenAndUnconfirmed);
-        _emailTokens.IssueEmailConfirmationAsync(_email, Arg.Any<CancellationToken>()).Returns((string?)null);
-
-        var result = await _useCase.Handle(AValidRequest(), TestToken);
-
-        result.IsSuccess.ShouldBeTrue();
-        _emails.ReceivedCalls().ShouldBeEmpty();
-    }
-
-    [Theory]
-    [InlineData(AddressState.Unknown)]
-    [InlineData(AddressState.TakenAndUnconfirmed)]
-    public async Task ACancelledTokenIssue_Propagates(AddressState state)
-    {
-        GivenTheAddressIs(state);
-        _emailTokens.IssueEmailConfirmationAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new OperationCanceledException());
-
-        await Should.ThrowAsync<OperationCanceledException>(() => _useCase.Handle(AValidRequest(), TestToken).AsTask());
-    }
-
-    [Fact]
-    public async Task TheConfirmationToken_IsIssuedAfterTheAccountExists()
-    {
-        GivenTheAddressIs(AddressState.Unknown);
-
-        await _useCase.Handle(AValidRequest(), TestToken);
-
-        Received.InOrder(() =>
-        {
-            _accounts.RegisterAsync(_email, _password, Arg.Any<CancellationToken>());
-            _emailTokens.IssueEmailConfirmationAsync(_email, Arg.Any<CancellationToken>());
-            _emailFactory.CreateConfirmation(_email, _token);
-            _emails.Enqueue(_email, Arg.Any<EmailMessage>());
-        });
     }
 
     [Theory]
@@ -190,7 +152,7 @@ public sealed class RegisterTests
 
         result.Error!.Type.ShouldBe(ErrorType.Validation);
         result.Error.Code.ShouldBe("request.validationFailed");
-        _accounts.ReceivedCalls().ShouldBeEmpty();
+        _pendingRegistrations.ReceivedCalls().ShouldBeEmpty();
         _emails.ReceivedCalls().ShouldBeEmpty();
     }
 
@@ -202,7 +164,7 @@ public sealed class RegisterTests
             TestToken);
 
         result.Error!.Type.ShouldBe(ErrorType.Validation);
-        _accounts.ReceivedCalls().ShouldBeEmpty();
+        _pendingRegistrations.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -216,8 +178,8 @@ public sealed class RegisterTests
     [Fact]
     public async Task AStoreRefusal_CarriesEachExplanationOnItsFieldAndSendsNothing()
     {
-        _accounts.RegisterAsync(_email, _password, Arg.Any<CancellationToken>())
-            .Returns(AccountRegistrationOutcome.Rejected("Email 'x' is invalid.", "Passwords must have at least one digit."));
+        _pendingRegistrations.StartAsync(_email, _password, Arg.Any<CancellationToken>())
+            .Returns(RegistrationStartOutcome.Rejected("Email 'x' is invalid.", "Passwords must have at least one digit."));
 
         var result = await _useCase.Handle(AValidRequest(), TestToken);
 
@@ -225,22 +187,15 @@ public sealed class RegisterTests
         result.Error.Details!["email"].ShouldBe(["Email 'x' is invalid."]);
         result.Error.Details["password"].ShouldBe(["Passwords must have at least one digit."]);
         _emails.ReceivedCalls().ShouldBeEmpty();
-        _securityEventLog.ReceivedCalls().ShouldBeEmpty();
     }
 
     private static RegisterCommand AValidRequest() => new(_email, _password);
 
-    private Guid GivenTheAddressIs(AddressState state)
-    {
-        var userId = Guid.CreateVersion7();
-
-        _accounts.RegisterAsync(_email, _password, Arg.Any<CancellationToken>()).Returns(state switch
+    private void GivenTheRegistrationIs(RegistrationStartStatus status) =>
+        _pendingRegistrations.StartAsync(_email, _password, Arg.Any<CancellationToken>()).Returns(status switch
         {
-            AddressState.Unknown => AccountRegistrationOutcome.Created(userId),
-            AddressState.TakenAndConfirmed => AccountRegistrationOutcome.AlreadyRegistered(emailConfirmed: true),
-            _ => AccountRegistrationOutcome.AlreadyRegistered(emailConfirmed: false),
+            RegistrationStartStatus.CodeIssued => RegistrationStartOutcome.CodeIssued(_registrationId, _code),
+            RegistrationStartStatus.AddressTaken => RegistrationStartOutcome.AddressTaken(_registrationId),
+            _ => RegistrationStartOutcome.Withheld(_registrationId, _holderId),
         });
-
-        return userId;
-    }
 }

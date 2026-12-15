@@ -25,6 +25,9 @@ public static class ApplicationAuthModule
 
         services.AddScoped<ReAuthenticationPolicy>();
         services.AddScoped<CredentialInvalidationPolicy>();
+        services.AddScoped<AccountDeletionPolicy>();
+        services.AddScoped<AccountEnrolmentPolicy>();
+        services.AddScoped<SignInCompletionPolicy>();
         //#if (accessKeys)
 
         services.AddOptions<AccessKeysOptions>()

@@ -169,10 +169,6 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             [$"{EmailOptions.SectionName}__FromName"] = "AppTemplate (integration tests)",
 
             //#if (localAuth)
-            [$"{EmailConfirmationOptions.SectionName}__ConfirmEmailUrl"] =
-                "https://client.integration.test/confirm-email",
-            [$"{EmailConfirmationOptions.SectionName}__Subject"] = "Confirm your email address",
-
             [$"{PasswordResetOptions.SectionName}__ResetPasswordUrl"] =
                 "https://client.integration.test/reset-password",
             [$"{PasswordResetOptions.SectionName}__Subject"] = "Reset your password",

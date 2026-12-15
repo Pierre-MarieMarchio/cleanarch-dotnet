@@ -7,13 +7,13 @@ namespace AppTemplate.EndToEnd.Tests;
 public sealed class SessionTests
 {
     [Fact]
-    public async Task ASession_RunsFromTheMailedLinkToSignOut()
+    public async Task ASession_RunsFromTheMailedCodeToSignOut()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var api = Stack.Client(Stack.Api);
         var account = Accounts.New();
 
-        await Accounts.RegisterAndConfirmAsync(api, account, cancellationToken);
+        await Accounts.RegisterAndVerifyAsync(api, account, cancellationToken);
         var signedIn = await Accounts.SignInAsync(api, account, cancellationToken);
 
         using (var me = await Wire.SendAsync(api, HttpMethod.Get, "api/v1/auth/me", cancellationToken, bearer: signedIn.AccessToken))

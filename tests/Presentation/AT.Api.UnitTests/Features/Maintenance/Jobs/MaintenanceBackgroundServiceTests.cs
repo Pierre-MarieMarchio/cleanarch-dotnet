@@ -71,6 +71,43 @@ public sealed class MaintenanceBackgroundServiceTests
         idempotency.CallCount.ShouldBe(0);
     }
 
+    [Fact]
+    public async Task Loop_RunsBothRegistrationPurges_OnEveryPass()
+    {
+        var idempotency = new FakeIdempotencyPurge();
+        var pendingRegistrations = new FakePendingRegistrationPurge();
+        var unconfirmedAccounts = new FakeUnconfirmedAccountPurge();
+
+        using var service = MaintenanceJobsHarness.CreateWithRegistrationPurges(
+            idempotency, pendingRegistrations, unconfirmedAccounts, EnabledOptions(), registrationPurgesEnabled: true);
+
+        await service.StartAsync(CancellationToken.None);
+        await BackgroundServiceProbe.WaitUntilAsync(
+            () => pendingRegistrations.CallCount >= 3 && unconfirmedAccounts.CallCount >= 3,
+            "both registration purges to have run three times");
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Loop_NeverCallsARegistrationPurge_WhenItIsDisabled()
+    {
+        var idempotency = new FakeIdempotencyPurge();
+        var pendingRegistrations = new FakePendingRegistrationPurge();
+        var unconfirmedAccounts = new FakeUnconfirmedAccountPurge();
+
+        using var service = MaintenanceJobsHarness.CreateWithRegistrationPurges(
+            idempotency, pendingRegistrations, unconfirmedAccounts, EnabledOptions(), registrationPurgesEnabled: false);
+
+        await service.StartAsync(CancellationToken.None);
+        await BackgroundServiceProbe.WaitUntilAsync(
+            () => idempotency.CallCount >= 3,
+            "the idempotency purge to have run three times");
+        await service.StopAsync(CancellationToken.None);
+
+        pendingRegistrations.CallCount.ShouldBe(0);
+        unconfirmedAccounts.CallCount.ShouldBe(0);
+    }
+
     //#endif
     [Fact]
     public async Task StopAsync_ReturnsPromptly_InsteadOfWaitingOutTheInterval()

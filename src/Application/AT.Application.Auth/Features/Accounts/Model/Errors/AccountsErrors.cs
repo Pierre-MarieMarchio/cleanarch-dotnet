@@ -24,9 +24,17 @@ public static class AccountsErrors
 
     public static Error PasswordChangeRejected(string message) => ValidationError.ForField("newPassword", message);
 
-    public static Error InvalidEmailConfirmation { get; } = Error.Validation(
-        "auth.confirmEmail.invalid",
-        "The confirmation link is invalid or has expired.");
+    public static Error InvalidRegistration { get; } = Error.Validation(
+        "auth.registration.invalid",
+        "The registration code is invalid or has expired.");
+
+    public static Error AlreadyRegistered { get; } = Error.Conflict(
+        "auth.registration.alreadyRegistered",
+        "An account already uses this address.");
+
+    public static Error SignInRequired { get; } = Error.Forbidden(
+        "auth.registration.signInRequired",
+        "The account was created, but it may not sign in now; sign in through the login route.");
 
     public static Error InvalidPasswordReset { get; } = Error.Validation(
         "auth.resetPassword.invalid",

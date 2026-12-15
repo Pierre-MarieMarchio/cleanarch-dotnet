@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using AppTemplate.Api.Features.Auth.Contracts.Requests;
 using AppTemplate.Api.Features.Auth.Contracts.Responses;
+using AppTemplate.Api.IntegrationTests.Auth;
 using AppTemplate.Api.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
@@ -36,13 +37,13 @@ public sealed class LoginUniformityTests(ApiFixture fixture) : IntegrationTestBa
     [Fact]
     public async Task AnUnconfirmedAccount_IsIndistinguishableFromAnUnknownOne()
     {
-        var setup = CreateClient();
-        var unconfirmed = await RegisterUserAsync(setup, "unconfirmed");
+        string unconfirmed = $"unconfirmed-{Guid.CreateVersion7():N}@integration.test";
+        await AccountTestSupport.SeedUnconfirmedAccountAsync(Fixture, unconfirmed, ValidPassword, TestToken);
 
         var attempts = CreateClient();
 
         var unknownEmail = await AttemptAsync(attempts, "nobody-at-all@integration.test", ValidPassword);
-        var notConfirmed = await AttemptAsync(attempts, unconfirmed.Email, unconfirmed.Password);
+        var notConfirmed = await AttemptAsync(attempts, unconfirmed, ValidPassword);
 
         notConfirmed.Status.ShouldBe(401);
         notConfirmed.BodyWithoutTraceId.ShouldBe(unknownEmail.BodyWithoutTraceId);
@@ -75,30 +76,31 @@ public sealed class LoginUniformityTests(ApiFixture fixture) : IntegrationTestBa
     }
 
     [Fact]
-    public async Task ResendingConfirmation_AnswersTheSameForEveryKindOfAddress()
+    public async Task ResendingACode_AnswersTheSameForAKnownAndAnUnknownRegistration()
     {
         var client = CreateClient();
-        var unconfirmed = await RegisterUserAsync(client, "pending");
+        var pending = await StartRegistrationAsync(client, "pending");
 
         await Fixture.SettleMailAsync();
         Emails.Clear();
 
         using var forUnknown = await client.PostAsJsonAsync(
-            $"{AuthRoute}/resend-confirmation-email",
-            new ResendConfirmationEmailRequest("nobody-at-all@integration.test"),
+            $"{AuthRoute}/register/resend",
+            new ResendRegistrationCodeRequest($"{Guid.CreateVersion7():N}.AAAAAAAAAAAAAAAAAAAAAA"),
             TestToken);
-        forUnknown.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        forUnknown.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         await Fixture.SettleMailAsync();
-        Emails.LastTo("nobody-at-all@integration.test").ShouldBeNull();
+        Emails.Snapshot().ShouldBeEmpty();
 
-        using var forUnconfirmed = await client.PostAsJsonAsync(
-            $"{AuthRoute}/resend-confirmation-email",
-            new ResendConfirmationEmailRequest(unconfirmed.Email),
+        using var forKnown = await client.PostAsJsonAsync(
+            $"{AuthRoute}/register/resend",
+            new ResendRegistrationCodeRequest(pending.RegistrationId),
             TestToken);
-        forUnconfirmed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        await RequireLastEmailToAsync(unconfirmed.Email);
+        forKnown.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        await RequireLastEmailToAsync(pending.User.Email);
 
-        forUnconfirmed.StatusCode.ShouldBe(forUnknown.StatusCode);
+        (await forKnown.Content.ReadAsStringAsync(TestToken))
+            .ShouldBe(await forUnknown.Content.ReadAsStringAsync(TestToken));
     }
 
     private static async Task<ProblemResponse> AttemptAsync(HttpClient client, string email, string password)

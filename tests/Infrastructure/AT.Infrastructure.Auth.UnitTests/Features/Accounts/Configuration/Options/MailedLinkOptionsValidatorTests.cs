@@ -9,13 +9,11 @@ namespace AppTemplate.Infrastructure.Auth.UnitTests.Features.Accounts.Configurat
 
 public sealed class MailedLinkOptionsValidatorTests
 {
-    private const string _confirmEmailKey = $"{EmailConfirmationOptions.SectionName}:ConfirmEmailUrl";
-
     private const string _resetPasswordKey = $"{PasswordResetOptions.SectionName}:ResetPasswordUrl";
 
     private const string _confirmEmailChangeKey = $"{EmailChangeOptions.SectionName}:ConfirmEmailChangeUrl";
 
-    public static TheoryData<string> LinkKeys => [_confirmEmailKey, _resetPasswordKey, _confirmEmailChangeKey];
+    public static TheoryData<string> LinkKeys => [_resetPasswordKey, _confirmEmailChangeKey];
 
     [Theory]
     [MemberData(nameof(LinkKeys))]
@@ -41,8 +39,6 @@ public sealed class MailedLinkOptionsValidatorTests
 
     private static ValidateOptionsResult Validate(string key, Uri link, IHostEnvironment environment) => key switch
     {
-        _confirmEmailKey => new EmailConfirmationOptionsValidator(environment)
-            .Validate(name: null, new EmailConfirmationOptions { ConfirmEmailUrl = link }),
         _resetPasswordKey => new PasswordResetOptionsValidator(environment)
             .Validate(name: null, new PasswordResetOptions { ResetPasswordUrl = link }),
         _confirmEmailChangeKey => new EmailChangeOptionsValidator(environment)
