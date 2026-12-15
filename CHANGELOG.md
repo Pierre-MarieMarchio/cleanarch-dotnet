@@ -23,14 +23,33 @@ project file, code templates and commands break only at a major.
 ## [10.1.0](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/compare/v10.0.0...v10.1.0) (2026-12-15)
 
 
+### ⚠ BREAKING CHANGES
+
+* **auth:** POST /auth/confirm-email and POST /auth/resend-confirmation-email answer 410 with code auth.emailConfirmation.retired and do nothing. RegisterResponse carries registrationId. The error code auth.confirmEmail.invalid is gone; auth.registration.invalid (400), auth.registration.signInRequired (403) and auth.registration.alreadyRegistered (409) are new. ConfirmEmail and ResendConfirmationEmail use cases are removed, along with IEmailTokensService.IssueEmailConfirmationAsync and ConfirmEmailAsync, AccountsService.RegisterAsync, AccountRegistrationOutcome and AccountsErrors.InvalidEmailConfirmation. IAccountsService gains CreateConfirmedAsync; IExternalLoginsService.ProvisionAsync returns an AccountCreationOutcome; IAccountEmailFactory.CreateConfirmation becomes CreateRegistrationCode, and it and CreateAlreadyRegistered take an optional language; RegisterEmailTemplate becomes RegistrationCodeEmailTemplate. ExternalAccountLinkDecision.Refuse is gone. A client registers, then verifies the mailed code. ([d713a0a](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/d713a0a96755d7b2190fef52576233284db0bb08))
+* **auth:** the settings EmailConfirmation:ConfirmEmailUrl and IdentityTokens:Lifespan, the variable CONFIRM_EMAIL_URL of docker-compose.yml and .env.example, and the types EmailConfirmationOptions and IdentityTokenOptions are removed; a value still set is ignored. UserManager no longer has a Default token provider, so GenerateEmailConfirmationTokenAsync throws. ([d713a0a](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/d713a0a96755d7b2190fef52576233284db0bb08))
+
+
 ### Features
 
+* **auth:** purge dead registrations and unconfirmed accounts ([d713a0a](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/d713a0a96755d7b2190fef52576233284db0bb08))
+* **auth:** store pending registrations behind a mailed code ([d713a0a](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/d713a0a96755d7b2190fef52576233284db0bb08))
 * **auth:** bound a session from its sign-in when configured ([#246](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/issues/246)) ([b16f931](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/b16f931fd812faf1423c96e60a2a254324e8da65)), closes [#242](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/issues/242)
 
 
 ### Bug fixes
 
+* **auth:** announce every account deleted on someone else's behalf alike ([d713a0a](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/d713a0a96755d7b2190fef52576233284db0bb08))
+* **auth:** create an account only once its address proves a mailed code ([d713a0a](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/d713a0a96755d7b2190fef52576233284db0bb08))
+* **auth:** drop the settings only the confirmation link read ([d713a0a](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/d713a0a96755d7b2190fef52576233284db0bb08))
+* **auth:** replace an unconfirmed account at the seeded admin address ([d713a0a](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/d713a0a96755d7b2190fef52576233284db0bb08))
 * **docs:** keep the registration upgrade's API steps under the API ([#249](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/issues/249)) ([dfbe37e](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/dfbe37ebbb84d8d4f56ead63c8cb54c680b32cf1))
+
+
+### Documentation
+
+* **auth:** describe registration by mailed code ([d713a0a](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/d713a0a96755d7b2190fef52576233284db0bb08))
+* **auth:** list the address-changed mail among the account mails ([d713a0a](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/d713a0a96755d7b2190fef52576233284db0bb08))
+
 
 ## [10.0.0](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/compare/v1.0.0...v10.0.0) (2026-12-08)
 
