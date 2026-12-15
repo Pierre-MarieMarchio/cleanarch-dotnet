@@ -20,6 +20,13 @@ manual work — a renamed configuration section, a moved namespace, a new mandat
 can come in a minor version, under its breaking changes. The project's tool is the exception: its
 project file, code templates and commands break only at a major.
 
+## [10.2.0](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/compare/v10.1.0...v10.2.0) (2026-12-15)
+
+
+### Bug fixes
+
+* **launcher:** give the web schema check an absolute reference ([#251](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/issues/251)) ([39f3a6b](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/39f3a6beaf0b552bb494bd6610b1339baa13d4e1)), closes [#250](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/issues/250)
+
 ## [10.1.0](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/compare/v10.0.0...v10.1.0) (2026-12-15)
 
 
