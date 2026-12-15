@@ -20,6 +20,18 @@ manual work — a renamed configuration section, a moved namespace, a new mandat
 can come in a minor version, under its breaking changes. The project's tool is the exception: its
 project file, code templates and commands break only at a major.
 
+## [10.1.0](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/compare/v10.0.0...v10.1.0) (2026-12-15)
+
+
+### Features
+
+* **auth:** bound a session from its sign-in when configured ([#246](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/issues/246)) ([b16f931](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/b16f931fd812faf1423c96e60a2a254324e8da65)), closes [#242](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/issues/242)
+
+
+### Bug fixes
+
+* **docs:** keep the registration upgrade's API steps under the API ([#249](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/issues/249)) ([dfbe37e](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/commit/dfbe37ebbb84d8d4f56ead63c8cb54c680b32cf1))
+
 ## [10.0.0](https://github.com/Pierre-MarieMarchio/cleanarch-dotnet/compare/v1.0.0...v10.0.0) (2026-12-08)
 
 
