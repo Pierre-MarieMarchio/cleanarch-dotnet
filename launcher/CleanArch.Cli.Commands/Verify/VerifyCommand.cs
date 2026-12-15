@@ -116,7 +116,7 @@ internal static class VerifyCommand
         return ExitCode.FirstFailureOf(
         [
             () => shell.Run(Pnpm.In(project, ProjectLayout.Web, "install", "--frozen-lockfile")),
-            () => shell.Run(WebSchema.Check(project, ProjectLayout.OpenApiReference(project))),
+            () => shell.Run(WebSchema.Check(project)),
         ]);
     }
 

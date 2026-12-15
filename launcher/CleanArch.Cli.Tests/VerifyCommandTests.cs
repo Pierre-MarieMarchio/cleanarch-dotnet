@@ -183,7 +183,7 @@ public sealed class VerifyCommandTests : IDisposable
         [
             ["--version"],
             ["install", "--frozen-lockfile"],
-            ["exec", "node", "scripts/generate.mjs", "--check", _reference],
+            ["exec", "node", "scripts/generate.mjs", "--check", Path.Combine(project.Root, _reference)],
             ["audit"],
             ["install", "--frozen-lockfile"],
             ["lint"],

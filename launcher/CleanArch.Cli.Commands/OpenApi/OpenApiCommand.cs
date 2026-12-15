@@ -59,7 +59,7 @@ internal static class OpenApiCommand
     [
         () => OpenApiReference.Check(project, shell, generation.NoBuild),
         .. project.File.Client ? [() => CheckClient(project, shell)] : Array.Empty<Func<int>>(),
-        .. generation.Web ? [() => shell.Run(WebSchema.Check(project, OpenApiReference.PathOf(project)))] : Array.Empty<Func<int>>(),
+        .. generation.Web ? [() => shell.Run(WebSchema.Check(project))] : Array.Empty<Func<int>>(),
     ];
 
     private static int CheckClient(LocatedProject project, Shell shell)
