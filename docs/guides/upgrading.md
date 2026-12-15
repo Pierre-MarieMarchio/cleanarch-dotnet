@@ -264,6 +264,7 @@ before it should take it, and do by hand what the report cannot:
 
 1. Write the identity context's migration for the pending registrations with
    `dotnet cleanarch migrations add <Name> --context auth`, then apply it as any other.
+<!--#if (api)-->
 2. Run `dotnet cleanarch openapi`: `register` answers a `registrationId`, `register/verify` and
    `register/resend` join it, and the clients written from the reference follow.
 3. Delete the `EmailConfirmation` and `IdentityTokens` sections from the appsettings files, and
@@ -272,18 +273,32 @@ before it should take it, and do by hand what the report cannot:
 4. Replace a front end's `/confirm-email` page with a step of its registration page that asks for
    the mailed code, as [the pages contract](../features/accounts.md#the-pages-the-mailed-links-open)
    says: `register/verify` takes the code with the `registrationId` and signs the account in.
+<!--#else-->
+2. Delete the `EmailConfirmation` and `IdentityTokens` sections from the appsettings files, and
+   their keys from the environment and the deployment, `CONFIRM_EMAIL_URL` under Compose included:
+   nothing reads them any more. The new `Registration` section needs no value.
+<!--#endif-->
 
+<!--#if (api)-->
 A link mailed before the upgrade opens nothing any more: `confirm-email` and
 `resend-confirmation-email` answer `410` `auth.emailConfirmation.retired`, and its holder registers
-again. An account whose address was never confirmed cannot be confirmed either. The maintenance pass
+again.
+<!--#endif-->
+An account whose address was never confirmed cannot be confirmed either. The maintenance pass
 deletes every such account at its first run, whatever its age and its external sign-ins, as an
 administrator's deletion does, and a verified registration or an external sign-in at its address
-replaces it. `Jobs:Maintenance:PurgeUnconfirmedAccountsEnabled` set to `false` keeps them;
+replaces it. `Jobs:Maintenance:PurgeUnconfirmedAccountsEnabled` set to `false` keeps them.
+<!--#if (api)-->
 `DELETE /api/v1/maintenance/accounts/unconfirmed` deletes them at once.
+<!--#endif-->
 
+<!--#if (api)-->
 The accounts already confirmed stay as they are. Review them, and consider asking their holders to
 check their sessions and sign-in methods and to reset their password through `forgot-password` if
 anything there is unfamiliar.
+<!--#else-->
+The accounts already confirmed stay as they are. Review them.
+<!--#endif-->
 
 <!--#endif-->
 ## What the report compares
